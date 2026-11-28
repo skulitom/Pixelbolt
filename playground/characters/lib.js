@@ -2,9 +2,9 @@
 // exactly what the browser page runs.
 //
 // A share link encodes the engine version, character preset, animation, playback speed and any recolored palette keys:
-//   https://skulitom.github.io/Pixelbolt/playground/characters/#v=0.21.0&c=four-way-mage&a=walk-down&s=1&p=r:8b2635,c:ffb703
+//   https://skulitom.github.io/Pixelbolt/playground/characters/#v=0.22.0&c=four-way-mage&a=walk-down&s=1&p=r:8b2635,c:ffb703
 
-export const CHARACTER_TOY_VERSION = '0.21.0';
+export const CHARACTER_TOY_VERSION = '0.22.0';
 export const LINK_LIMIT = 16384;
 export const SPEEDS = [0.5, 1, 1.5, 2];
 export const BACKGROUNDS = [
@@ -95,7 +95,7 @@ const fail = message => { throw new CharacterToyError(message); };
 
 export function checkVersion(version) {
   if (typeof version !== 'string' || !/^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/.test(version)) {
-    fail('The engine version must look like 0.21.0.');
+    fail('The engine version must look like 0.22.0.');
   }
   return version;
 }
