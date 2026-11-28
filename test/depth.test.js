@@ -100,6 +100,11 @@ test('a sorted tilemap joins the group tile by tile, so a wall covers a hero beh
   const front = renderScene(prepareScene(court({ heroAt: [10, 30] })), { depth: true });
   assert.deepEqual(colour(front, 10, 22), HERO, 'the hero standing on row 30 covers the face');
   assert.deepEqual(front.depth.sorted.map(s => s.name), ['walls', 'walls', 'hero']);
+  // Standing on row 20, the hero is between the cap's row (15) and the face's (23): over the cap, under the face.
+  const between = renderScene(prepareScene(court({ heroAt: [10, 20] })), { depth: true });
+  assert.deepEqual(colour(between, 10, 12), HERO, 'the hero covers the cap, which stands on row 15');
+  assert.deepEqual(colour(between, 10, 18), FACE, 'the face, standing on row 23, covers the hero');
+  assert.deepEqual(between.depth.sorted, [{ name: 'walls', ground: 15, tiles: 4 }, { name: 'hero', at: [10, 20] }, { name: 'walls', ground: 23, tiles: 4 }]);
   // Unsorted, the tilemap draws once in list order, under the hero wherever the hero stands.
   const listed = renderScene(prepareScene(court({ sorted: false })), { depth: true });
   assert.deepEqual(colour(listed, 10, 10), HERO);

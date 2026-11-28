@@ -270,13 +270,17 @@ test('CLI inspection of a pinned stack cell renders intermediate headings and re
   const inspect = pin => {
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/pixelbolt.js', import.meta.url)),
       'inspect', '-', '--pin', pin, '--grid'], { input:JSON.stringify(block), encoding:'utf8' });
-    return JSON.parse(result.stdout || result.stderr);
+    return { ...result, reply: JSON.parse(result.stdout || result.stderr) };
   };
-  const review = inspect('south,1,0,0');
+  // A caller in a script reads the exit code: 0 with the reply on stdout, 1 with the error on stderr.
+  const passed = inspect('south,1,0,0'), review = passed.reply;
+  assert.deepEqual([passed.status, passed.stderr], [0, '']);
   assert.equal(review.ok, true);
   assert.deepEqual([review.width, review.height, review.frames], [36,36,5]);
   assert.deepEqual(review.grids.map(grid => grid.frame), ['heading-358','heading-359','heading-0','heading-1','heading-2']);
-  assert.match(inspect('south,100,0,0').error, /solid cell/);
+  const refused = inspect('south,100,0,0');
+  assert.deepEqual([refused.status, refused.stdout, refused.reply.ok], [1, '', false]);
+  assert.match(refused.reply.error, /solid cell/);
 });
 
 test('a camera lock matches the authored pose plus one local rotation, including a vertex on a second socket', () => {
