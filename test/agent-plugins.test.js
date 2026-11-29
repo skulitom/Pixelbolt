@@ -76,7 +76,7 @@ test('root mcp.json is a closed stdio config with portable placeholders that kee
   }
   assert.deepEqual(config.mcpServers.pixelbolt, {
     type: 'stdio', command: 'node',
-    args: ['${PLUGIN_ROOT}/bin/pixelbolt.js', 'mcp', '--root', '${PLUGIN_DATA}', '--out', '${PLUGIN_DATA}/output']
+    args: ['${PLUGIN_ROOT}/bin/pixelbolt.js', 'mcp', '--no-skill', '--root', '${PLUGIN_DATA}', '--out', '${PLUGIN_DATA}/output']
   });
   for (const file of ['plugin.json', 'mcp.json']) {
     const text = await read(file);

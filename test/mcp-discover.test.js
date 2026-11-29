@@ -36,11 +36,11 @@ function complete(reply, cacheable = false) {
   return reply.result;
 }
 
-for (const ui of [false, true]) test(`MCP discover before initialize advertises ${ui ? 'tools and the UI resource' : 'only tools'}`, async t => {
+for (const ui of [false, true]) test(`MCP discover before initialize advertises tools and skills ${ui ? 'with' : 'without'} MCP Apps`, async t => {
   const mcp = await session(t), capabilities = ui ? uiCapabilities : {};
   const discovery = complete(await mcp.modern('server/discover', {}, capabilities), true);
   assert.deepEqual(discovery.supportedVersions, supported);
-  assert.deepEqual(discovery.capabilities, { tools: {}, ...(ui && { resources: {} }) });
+  assert.deepEqual(discovery.capabilities, { tools: {}, resources: {}, extensions: { 'io.modelcontextprotocol/skills': {} } });
   assert.equal(Object.hasOwn(discovery, 'serverInfo'), false);
   const initialized = (await mcp.init(capabilities)).result;
   assert.equal(discovery.instructions, initialized.instructions);
@@ -77,13 +77,13 @@ test('MCP tool workers receive each request UI flag and keep preview metadata be
   }
 });
 
-for (const method of ['resources/list', 'resources/templates/list', 'resources/read']) test(`MCP serves ${method} statelessly only for that request's UI capability`, async t => {
+for (const method of ['resources/list', 'resources/templates/list', 'resources/read']) test(`MCP serves ${method} statelessly with the viewer matching that request's UI capability`, async t => {
   const mcp = await session(t), params = method === 'resources/read' ? { uri: UI_URI } : {};
   for (const capabilities of [uiCapabilities, {}, uiCapabilities]) {
     const reply = await mcp.modern(method, params, capabilities);
-    if (capabilities !== uiCapabilities) { assert.equal(reply.error.code, -32601); continue; }
+    if (method === 'resources/read' && capabilities !== uiCapabilities) { assert.equal(reply.error.code, -32602); continue; }
     const result = complete(reply, true);
-    if (method === 'resources/list') assert.equal(result.resources[0].mimeType, UI_MIME);
+    if (method === 'resources/list') assert.equal(result.resources.some(resource => resource.mimeType === UI_MIME), capabilities === uiCapabilities);
     if (method === 'resources/templates/list') assert.deepEqual(result.resourceTemplates, []);
     if (method === 'resources/read') { assert.equal(result.contents[0].uri, UI_URI); assert.match(result.contents[0].text, /ui\/initialize/); }
   }

@@ -400,6 +400,8 @@ command = "npx"
 args = ["-y", "pixelbolt@latest", "mcp", "--out", "/absolute/path/to/pixelbolt-output"]
 ```
 
+The server also hands over the pixel art skill, through MCP's Skills extension, to clients that support it. In Claude Code that is a public beta (2.1.331 or later, in the terminal or a local Desktop session, signed in with a Pro, Max or Ultra plan; not `claude -p`): a server named `pixelbolt`, added with `claude mcp add` or `.mcp.json`, shows `/pixelbolt:pixelbolt-pixel-art` with nothing else to install. `--no-skill` after `mcp` turns it off. The plugin carries the skill itself.
+
 On Windows, a client that starts the server without a shell can't run `npx` (Kimi Code reports `spawn npx ENOENT`). Use `"command": "cmd"` with `"args": ["/c", "npx", "-y", "pixelbolt@latest", "mcp", "--out", "C:/Art/pixelbolt-output"]` there instead.
 
 To run a checkout instead (for example `main`, which can be ahead of npm), clone the repository and use `"command": "node"` with `"args": ["/absolute/path/to/Pixelbolt/bin/pixelbolt.js", "mcp", "--out", "/absolute/path/to/Pixelbolt/output"]`.

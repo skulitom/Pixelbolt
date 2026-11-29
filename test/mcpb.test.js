@@ -78,7 +78,7 @@ test('the Gemini CLI extension runs its own copy of the server in the user\'s fo
   // as with the Claude Code plugin, and never into the installed extension.
   const server = gemini.mcpServers.pixelbolt;
   assert.equal(server.command, 'node');
-  assert.deepEqual(server.args.slice(0, 2), ['${extensionPath}${/}bin${/}pixelbolt.js', 'mcp']);
+  assert.deepEqual(server.args, ['${extensionPath}${/}bin${/}pixelbolt.js', 'mcp', '--no-skill']);
   assert.equal(Object.hasOwn(server, 'cwd'), false);
   // Gemini CLI loads skills from skills/<name>/SKILL.md beside the manifest.
   assert.match(await readFile(path.join(root, 'skills/pixelbolt-pixel-art/SKILL.md'), 'utf8'), /^---\nname: /);

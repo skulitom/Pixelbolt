@@ -5,7 +5,7 @@
   "mcpServers": {
     "pixelbolt": {
       "command": "node",
-      "args": ["${extensionPath}${/}bin${/}pixelbolt.js", "mcp"]
+      "args": ["${extensionPath}${/}bin${/}pixelbolt.js", "mcp", "--no-skill"]
     }
   }
 }

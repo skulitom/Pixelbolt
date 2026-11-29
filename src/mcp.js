@@ -21,6 +21,7 @@ import { listPresets, briefListing, findListing, findPreset, loadPreset, presetN
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
 import { discoverRequest, discoverResult, completeResult } from './mcp-discover.js';
+import { loadSkill } from './mcp-skills.js';
 import { validateAction, compileAction, patchAction, inspectAction, renderAction, sceneViewAction, importAction, sequenceAction } from './actions.js';
 
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -684,8 +685,9 @@ function createToolHost({ directory, root, version, timeLimit, memoryLimit }) {
   return { run, close: async () => { await worker?.thread.terminate(); } };
 }
 
-export async function startMCP({ directory = 'output', root = process.cwd(), input = process.stdin, output = process.stdout, timeLimit = TOOL_TIME_LIMIT, memoryLimit = TOOL_MEMORY_LIMIT } = {}) {
+export async function startMCP({ directory = 'output', root = process.cwd(), input = process.stdin, output = process.stdout, timeLimit = TOOL_TIME_LIMIT, memoryLimit = TOOL_MEMORY_LIMIT, skill = true, skillFolder } = {}) {
   const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  let skillLoad;
   // The recipe's full JSON Schema is about 30 KB; repeated in four tool listings it cost every client about 30,000
   // tokens before the first call. The server checks recipes itself and names the path of any mistake, so the tools
   // describe the recipe briefly and pixel_help's schema topic carries the full schema. Option descriptions stay short
@@ -814,14 +816,21 @@ export async function startMCP({ directory = 'output', root = process.cwd(), inp
       }
       result({ protocolVersion: protocol, capabilities: { tools: {}, ...(ui && { resources: {} }) }, serverInfo: { name: 'pixelbolt', version }, instructions }); return;
     }
-    if (method === 'server/discover') { result(discoverResult(versions, context.ui, instructions)); return; }
+    const served = context?.modern && skill && (method === 'server/discover' || method.startsWith('skills/') || method.startsWith('resources/'))
+      && await (skillLoad ??= loadSkill(version, skillFolder));
+    if (method === 'server/discover') { result(discoverResult(versions, context.ui, instructions, served)); return; }
     if (!initialized && !context) { error(-32000, 'Initialize the server first'); return; }
     const showUI = context ? context.ui : ui;
     if (method === 'tools/list') { result({ tools: showUI ? tools.map(tool => pictureTools.has(tool.name) ? { ...tool, _meta: { ui: { resourceUri: UI_URI }, 'ui/resourceUri': UI_URI } } : tool) : tools }); return; }
-    if (showUI && method === 'resources/list') { result({ resources: [{ uri: UI_URI, name: 'Pixelbolt viewer', description: 'Play and inspect pixel art frames and animations.', mimeType: UI_MIME }] }); return; }
-    if (showUI && method === 'resources/templates/list') { result({ resourceTemplates: [] }); return; }
-    if (showUI && method === 'resources/read') {
-      if (params?.uri !== UI_URI) { error(-32002, 'Resource not found'); return; }
+    if (served && served.answer(method, params?.uri, result, error)) return;
+    if ((showUI || served) && method === 'resources/list') {
+      const resources = showUI ? [{ uri: UI_URI, name: 'Pixelbolt viewer', description: 'Play and inspect pixel art frames and animations.', mimeType: UI_MIME }] : [];
+      if (served) resources.push(served.resource);
+      result({ resources }); return;
+    }
+    if ((showUI || served) && method === 'resources/templates/list') { result({ resourceTemplates: [] }); return; }
+    if ((showUI || served) && method === 'resources/read') {
+      if (!showUI || params?.uri !== UI_URI) { error(-32002, 'Resource not found'); return; }
       const { viewerHTML } = await import('./mcp-app.js');
       // A host border separates the player controls from chat; omitted CSP means no network access is needed.
       result({ contents: [{ uri: UI_URI, mimeType: UI_MIME, text: viewerHTML(version), _meta: { ui: { prefersBorder: true } } }] }); return;
