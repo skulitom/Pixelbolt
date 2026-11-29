@@ -52,7 +52,7 @@ const installedIntro = version => {
 };
 // The skill as shipped assumes the package two directories above it. Its standalone copy says where things are: in
 // the installed copy's words, or in the MCP server's, which ships no files beside it (mcp-skills.js).
-export function standaloneSkill(text, version, intro = installedIntro(version), examples = "(copied into this skill's `examples/` folder)") {
+export function standaloneSkill(text, version, intro = installedIntro(version)) {
   const end = text.startsWith('---') ? text.indexOf('\n---', 3) + 4 : 0;
   const head = text.slice(0, end), paragraphs = text.slice(end).split(/\n{2,}/);
   const body = [];
@@ -60,7 +60,7 @@ export function standaloneSkill(text, version, intro = installedIntro(version), 
     // The plugin's server, the portable build and the SKILL.md-only copy (`npx skills add`) don't apply to this copy.
     if (/^In (?:the (?:Claude Code plugin|portable Pixelbolt Studio build)|a copy of this file alone),/.test(paragraph)) continue;
     body.push(paragraph.replace(/ ?Pixelbolt lives at the project root two directories above this skill's directory\./, '')
-      .replace(/\(in the Pixelbolt folder two directories above this skill's directory\)/g, examples));
+      .replace(/\(in the Pixelbolt folder two directories above this skill's directory\)/g, "(copied into this skill's `examples/` folder)"));
     if (/^# /.test(paragraph)) body.push(intro);
   }
   return head + body.join('\n\n');

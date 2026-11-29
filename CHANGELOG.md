@@ -6,7 +6,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### MCP
 
-- `pixelbolt mcp` hands the pixel art skill to clients that support MCP's Skills extension (2026-07-28), so one server gives an agent the tools and the skill. Claude Code's public beta of MCP skills names it `/pixelbolt:pixelbolt-pixel-art`. The server now declares resources to every 2026-07-28 client, as the extension requires; 2025 clients see no change. `--no-skill` turns it off, and the plugins use that flag because they already carry the skill.
+- `pixelbolt mcp` hands the pixel art skill to clients that support MCP's Skills extension (2026-07-28), so one server gives an agent the tools and the skill. Claude Code's public beta of MCP skills names it `/pixelbolt:pixelbolt-pixel-art` for a server named `pixelbolt`. The server now declares resources to every 2026-07-28 client, as the extension requires; 2025 clients see no change. `--no-skill` turns it off, and the plugins use that flag because they already carry the skill. With `pixelbolt skill install`'s copy as well, pass it too, or the skill is listed twice.
 
 ### Fixes
 

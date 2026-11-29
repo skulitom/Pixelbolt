@@ -47,7 +47,7 @@ test('Skills discovery is independent of client capabilities and never changes i
     assert.deepEqual((await modern('server/discover', {}, capabilities)).result.capabilities, { tools: {}, resources: {}, ...skills });
     const legacy = { tools: {}, ...(capabilities === apps && { resources: {} }) };
     assert.deepEqual((await request('initialize', { protocolVersion: '2025-11-25', capabilities })).result.capabilities, legacy);
-    assert.deepEqual((await request('server/discover', { _meta: meta(capabilities, '2025-11-25') })).result.capabilities, legacy);
+    for (const older of ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']) assert.deepEqual((await request('server/discover', { _meta: meta(capabilities, older) })).result.capabilities, legacy, older);
     for (const method of ['skills/list', 'skills/get']) {
       assert.equal((await request(method, { uri })).error.code, -32601);
       assert.equal((await request(method, { uri, _meta: { progressToken: 1 } })).error.code, -32601);
@@ -80,7 +80,7 @@ test('skill entries and resource discovery describe exactly the Markdown served'
     assert.equal(resources.length, capabilities === apps ? 2 : 1);
     assert.deepEqual((await modern('resources/read', { uri }, capabilities)).result.contents, contents);
     assert.deepEqual((await modern('resources/templates/list', {}, capabilities)).result.resourceTemplates, []);
-    for (const bad of ['skill://unknown/SKILL.md', undefined, 42, { uri }]) {
+    for (const bad of ['skill://unknown/SKILL.md', undefined, 42, { uri }, `${uri}?x`, `${uri}/`, `${uri}#top`, `skill://${name}`, `skill://${name}/docs/agent-guide.md`, uri.toUpperCase()]) {
       for (const method of ['skills/get', 'resources/read']) assert.equal((await modern(method, { uri: bad }, capabilities)).error.code, -32602);
     }
   }
@@ -110,6 +110,21 @@ test('the standalone Markdown names real tools, CLI commands and versioned repos
   assert.doesNotMatch(text, /if configured/);
 });
 
+// The mapping the served text opens with: each command it sends to a tool, and each help topic, does what it says.
+test('every tool, option and help topic the intro maps a command to exists', async t => {
+  const { modern } = session(t), [{ text }] = (await modern('resources/read', { uri })).result.contents;
+  const tools = new Map((await modern('tools/list')).result.tools.map(tool => [tool.name, Object.keys(tool.inputSchema.properties)]));
+  for (const [command, tool] of [['compile', 'pixel_compile'], ['validate', 'pixel_validate'], ['inspect', 'pixel_inspect'], ['patch', 'pixel_patch'], ['render', 'pixel_render'], ['scene', 'pixel_scene'], ['import', 'pixel_import'], ['autotile', 'pixel_compile']]) {
+    assert.ok(text.includes(`\`${command}\` is \`${tool}\``), command); assert.ok(tools.has(tool), tool);
+  }
+  for (const [tool, options] of [['pixel_compile', ['preset', 'source']], ['pixel_render', ['gif', 'sequence', 'project', 'revision']], ['pixel_help', ['topic', 'name', 'find']]]) for (const option of options) assert.ok(tools.get(tool).includes(option), `${tool} ${option}`);
+  const help = async args => (await modern('tools/call', { name: 'pixel_help', arguments: args })).result;
+  const autotile = JSON.parse(await readFile(path.join(root, 'examples', 'meadow.autotile.json'), 'utf8'));
+  assert.notEqual((await modern('tools/call', { name: 'pixel_compile', arguments: { source: autotile } })).result.isError, true);
+  assert.ok(text.includes('its topic `presets` with `find`') && text.includes('its topic `preset` with `name`'));
+  for (const args of [{}, { topic: 'presets', find: 'tile' }, { topic: 'preset', name: 'examples/hero.poses.json' }, { topic: 'guide', name: 'cutout' }, { topic: 'craft', name: 'Characters' }, { topic: 'schema' }]) assert.notEqual((await help(args)).isError, true, JSON.stringify(args));
+});
+
 test('frontmatter preserves every plain string in the shipped header', () => {
   assert.deepEqual(parseFrontmatter(source), { name, description: /^description: (.+)$/m.exec(source)[1] });
   assert.deepEqual(parseFrontmatter('---\nname: café\nlicense: MIT\nhome-page: https://example.com/#art\n---\n'), {
@@ -120,11 +135,12 @@ test('frontmatter preserves every plain string in the shipped header', () => {
 test('frontmatter refuses ambiguous YAML and incomplete headers', () => {
   const refused = ['"quoted"', "'quoted'", '|', '>', '- item', '? key', ': value', ',item', '[one]', '{k: v}', '&anchor', '*alias',
     '!tag', '%directive', '@reserved', '`reserved', '# comment', 'word # comment', 'a: b', 'ends:', 'yes', 'OFF', 'True', 'false',
-    'NULL', '~', '0', '42', '-3', '+0xA', '0o75', '0b01', '01_000', '.5', '1.2e3', '.NaN', '+.inf', '12:34:56', '2001-12-15'];
+    'NULL', '~', '0', '42', '-3', '+0xA', '0o75', '0b01', '01_000', '.5', '1.2e3', '.NaN', '+.inf', '12:34:56', '2001-12-15', '<<', '=', 'trailing ', 'tab\t', 'a\ufeffb', 'a\u0007b', '-1:30', '2001-1-2T03:04'];
   for (const value of refused) assert.throws(() => parseFrontmatter(`---\nkey: ${value}\n---\n`), undefined, value);
   for (const field of ['key:', 'key:\n  nested: map', 'key:\n  - list', 'key: first\nkey: second', 'key: first\n  continuation']) {
     assert.throws(() => parseFrontmatter(`---\n${field}\n---\n`), undefined, field);
   }
+  for (const field of ['on: v', '1: v', 'a b: v', 'key:\tv', 'true: v']) assert.throws(() => parseFrontmatter(`---\n${field}\n---\n`), undefined, field);
   for (const text of ['name: absent', '---\nname: unfinished\n', '---\nname: bad\n---suffix\n']) assert.throws(() => parseFrontmatter(text));
 });
 
@@ -141,9 +157,9 @@ test('the server reads the skill lazily, normalizes CRLF and keeps the first cop
   assert.deepEqual(skills[0].frontmatter, parseFrontmatter(header));
 });
 
-for (const state of ['missing', 'malformed', 'disabled']) test(`a ${state} skill leaves the tools and viewer available`, async t => {
+for (const state of ['missing', 'malformed', 'misnamed', 'undescribed', 'disabled']) test(`a ${state} skill leaves the tools and viewer available`, async t => {
   const skillFolder = await tempSkill(t), file = path.join(skillFolder, 'SKILL.md');
-  if (state !== 'missing') await writeFile(file, state === 'disabled' ? source : source.replace(/^description: .+$/m, 'description: [wrong]'));
+  if (state !== 'missing') await writeFile(file, { malformed: source.replace(/^description: .+$/m, 'description: [wrong]'), misnamed: source.replace(/^name: .+$/m, 'name: other-skill'), undescribed: source.replace(/^description: .+\n/m, ''), disabled: source }[state]);
   const { modern } = session(t, { skillFolder, skill: state !== 'disabled' });
   assert.deepEqual((await modern('server/discover')).result.capabilities, { tools: {} });
   await writeFile(file, source); // An unsuccessful first read is final for this server, too.
