@@ -8,6 +8,11 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 - `pixelbolt mcp` hands the pixel art skill to clients that support MCP's Skills extension (2026-07-28), so one server gives an agent the tools and the skill. Claude Code's public beta of MCP skills names it `/pixelbolt:pixelbolt-pixel-art` for a server named `pixelbolt`. The server now declares resources to every 2026-07-28 client, as the extension requires; 2025 clients see no change. `--no-skill` turns it off, and the plugins use that flag because they already carry the skill. Pass it beside a copy installed on its own too: the names differ, so both would be listed.
 
+### A model-drawn sprite onto its pixel grid
+
+- `pixelbolt import --snap` finds the cell size and offset of an enlarged sprite and imports one pixel per cell. `--colors` limits the palette (default 32) and `--alpha` sets the lowest opaque alpha (default 128). MCP `pixel_import` takes `snap: true` or an object with `colors`, `alpha` and `cell`.
+- Inconsistent grids and grids smaller than four cells on either axis are refused. Give a known size with `--cell`, including fractional sizes. Use `--cell 1` for just the palette and alpha steps at native resolution.
+
 ### Fixes
 
 - A preset search for `torch` or `campfire` (`pixel_help` with `"topic": "presets"` and `find`, or `pixelbolt presets --find`) lists the small `torch` and `campfire` presets with lines that say what they lack and name `wall-torch` and `campfire-stones`. Their lines read only "Torch: gas." and "Campfire: gas.", and asked for a wall torch, three of four agent jobs compiled the 16 x 32 `torch`. Studio's Fluid lab shows the same notes.

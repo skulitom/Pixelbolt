@@ -112,6 +112,8 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            A sprite sheet becomes its frames by its atlas, or by the size of one frame;
                                            an image given neither is one frame (a still up to 4096 a side)
                     [--cutout cuts.json]  Save a pose source with named feet, optional arms and generated walks
+                    [--snap [--colors N] [--alpha N] [--cell px]]
+                                           Recover an enlarged pixel grid with hard alpha and a limited palette
                     [--embedded]         Recover the recipe carried inside the PNG instead of its pixels
   pixelbolt preview [file.json] [--port N] [--open]
                                            Studio for a recipe or scene; sources open as their compiled recipe.
@@ -190,7 +192,7 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 
 // The options each command takes: the one place an option is listed. One named in FLAGS takes no value; every other
 // takes the argument after it.
-const FLAGS = new Set(['force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'init', 'no-skill']);
+const FLAGS = new Set(['force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'init', 'no-skill', 'snap']);
 const OPTIONS = {
   build: ['check', 'force', 'only', 'keep', 'init'],
   init: ['force'],
@@ -208,7 +210,7 @@ const OPTIONS = {
   autotile: ['out', 'metadata', 'preview', 'force'],
   scene: ['out', 'force', 'image', 'time', 'view', 'scale', 'guides', 'list-files', 'embed-recipe'],
   overlay: ['changes', 'selections', 'out', 'force'],
-  import: ['out', 'name', 'atlas', 'frame', 'padding', 'frames', 'metadata', 'force', 'embedded', 'cutout'],
+  import: ['out', 'name', 'atlas', 'frame', 'padding', 'frames', 'metadata', 'force', 'embedded', 'cutout', 'snap', 'colors', 'alpha', 'cell'],
   presets: ['full', 'find', 'out', 'force'],
   share: [],
   skill: ['project', 'dir', 'force']
@@ -616,7 +618,7 @@ try {
     } else if (command === 'import' && options.embedded) {
       if (!options.out || !/\.json$/i.test(options.out)) throw new Error('import requires --out <new.json>');
       if (!positional[0] || positional[0] === '-') throw new Error('import requires a PNG filename');
-      for (const key of ['name', 'atlas', 'frame', 'padding', 'frames', 'metadata', 'cutout']) if (options[key] !== undefined) throw new Error(`--${key} cannot be combined with --embedded`);
+      for (const key of ['name', 'atlas', 'frame', 'padding', 'frames', 'metadata', 'cutout', 'snap', 'colors', 'alpha', 'cell']) if (options[key] !== undefined) throw new Error(`--${key} cannot be combined with --embedded`);
       const embedded = await readEmbeddedRecipe(await readFile(positional[0]));
       if (!embedded) throw new Error('This PNG carries no Pixelbolt recipe; drop --embedded to import its pixels.');
       const { version, kind, recipe } = embedded;
@@ -648,9 +650,16 @@ try {
         value = createOverlay(input.document, await readProject(options.changes, '--changes'), options.selections ? await readProject(options.selections, '--selections') : {});
       } else {
         if (!positional[0] || positional[0] === '-') throw new Error('import requires a PNG filename');
+        const snap = {};
+        for (const key of ['colors', 'alpha', 'cell']) if (options[key] !== undefined) {
+          if (!options.snap) throw new Error(`--${key} goes with --snap`);
+          snap[key] = Number(options[key]);
+        }
+        if (options.snap && options.atlas !== undefined) throw new Error('--snap cannot be combined with --atlas. Its rectangles use the original PNG pixels');
         const imported = importAction(await readFile(positional[0]), {
           name: options.name,
           file: positional[0],
+          ...(options.snap && { snap }),
           atlas: options.atlas ? await readProject(options.atlas, '--atlas') : undefined,
           ...(options.cutout !== undefined && { cutout: await readProject(options.cutout, '--cutout') }),
           ...(options.frame !== undefined && { frame: options.frame, framePath: '--frame' }),
