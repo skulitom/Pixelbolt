@@ -1,9 +1,10 @@
-// Deliberately narrow, lossless PNG interchange: every colour type at up to 8 bits per channel (RGB, RGBA, greyscale,
+// Lossless PNG interchange unless snap is requested: every colour type at up to 8 bits per channel (RGB, RGBA, greyscale,
 // greyscale with alpha, indexed), with tRNS transparency, decoded to straight RGBA without rounding. 16-bit,
 // interlaced and animated PNGs are refused.
 import { inflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { crc32 } from './png.js';
+import { snapImage } from './snap.js';
 import { PixelError, renderProject, isObject, FRAME_LIMIT, CANVAS_SIDE, FRAME_PIXELS, STILL_SIDE, FRAME_AREA, frameFits, frameAreaProblem, frameTotalProblem } from './core.js';
 
 const fail = message => { throw new PixelError('import', message); };
@@ -195,12 +196,15 @@ function atlasAnimations(atlas, frames, name, renamed) {
   }));
 }
 
-export function importPNG(bytes, { name = 'imported', atlas, frame, padding, frames: count } = {}) {
-  const image = decodePNG(bytes), keyed = image.encoding.tRNS;
+export function importPNG(bytes, { name = 'imported', atlas, frame, padding, frames: count, snap } = {}) {
+  const png = decodePNG(bytes), keyed = png.encoding.tRNS;
   if (count !== undefined && atlas !== undefined) fail('frames: an atlas already says which frames to keep; give frame instead');
   if (frame !== undefined && atlas !== undefined) fail('frame: an atlas already says where the frames are; give one or the other');
   if (frame === undefined && padding !== undefined) fail('padding: goes with frame, the size of one frame in a sheet');
   if (frame === undefined && count !== undefined) fail('frames: goes with frame, the size of one frame in a sheet');
+  const snapping = snap !== undefined && snap !== false;
+  if (snapping && atlas !== undefined) fail('snap: cannot be combined with an atlas (--atlas). Its rectangles use the original PNG pixels');
+  const snapped = snapping ? snapImage(png, snap) : undefined, image = snapped?.image ?? png;
   if (frame !== undefined) atlas = gridFrames(image, name, frame, padding, count);
   if (atlas !== undefined && (!atlas || typeof atlas !== 'object' || Array.isArray(atlas) || String(atlas.meta?.scale ?? '1') !== '1')) fail('atlas must use unscaled source pixels (meta.scale 1)');
   if (atlas?.frames && !isObject(atlas.frames) && !Array.isArray(atlas.frames)) fail('atlas.frames: expected an object or an array of named frames');
@@ -270,5 +274,11 @@ export function importPNG(bytes, { name = 'imported', atlas, frame, padding, fra
   renderProject(recipe);
   // How many cells `frames` can keep: a recipe's 256 frames, and fewer where frames this size pass the frame total.
   const most = Math.min(256, Math.floor(FRAME_AREA / (width * height)));
-  return { recipe, provenance: { format: 'pixelforge-raster-import', version: 1, sha256: createHash('sha256').update(bytes).digest('hex'), width: image.width, height: image.height, encoding: image.encoding, lossless: true, ...(keyed && { hiddenRGB: 'not kept: tRNS gives a fully transparent pixel its palette entry\'s or key\'s colour' }), representation: compact ? 'palette grids with hidden-RGB corrections' : 'exact RGBA pixels', authoritative: 'The imported recipe. Original drawing operations cannot be reconstructed; rebuild generators must explicitly incorporate it.', ...(grid && { grid }) }, ...(grid && count === undefined && { notes: [`${grid.empty} of ${grid.cells} cells are empty and were left out; frames N (--frames N) keeps the first N cells, empty ones included${grid.cells <= most ? ` (${grid.cells} keeps them all)` : `, up to ${most}`}`] }) };
+  const notes = [];
+  if (snapped) {
+    const { cell, offset, colors, alpha } = snapped.facts;
+    notes.push(`snapped the ${png.width}×${png.height} PNG to ${image.width}×${image.height} cells of ${cell} px from (${offset.join(', ')}); ${colors.kept} of ${colors.found} colours kept; alpha ${alpha} and up is opaque`);
+  }
+  if (grid && count === undefined) notes.push(`${grid.empty} of ${grid.cells} cells are empty and were left out; frames N (--frames N) keeps the first N cells, empty ones included${grid.cells <= most ? ` (${grid.cells} keeps them all)` : `, up to ${most}`}`);
+  return { recipe, provenance: { format: 'pixelforge-raster-import', version: 1, sha256: createHash('sha256').update(bytes).digest('hex'), width: png.width, height: png.height, encoding: png.encoding, lossless: !snapped, ...(snapped && { snap: snapped.facts }), ...(keyed && { hiddenRGB: 'not kept: tRNS gives a fully transparent pixel its palette entry\'s or key\'s colour' }), representation: compact ? 'palette grids with hidden-RGB corrections' : 'exact RGBA pixels', authoritative: 'The imported recipe. Original drawing operations cannot be reconstructed; rebuild generators must explicitly incorporate it.', ...(grid && { grid }) }, ...(notes.length && { notes }) };
 }

@@ -120,9 +120,11 @@ export function importCutoutPNG(bytes, { cutout, ...options }) {
   const compiled = compilePoses(source);
   return { source, recipe: compiled.recipe, warnings: compiled.warnings ?? [], provenance: {
     format: 'pixelforge-cutout-import', version: 1, sha256: imported.provenance.sha256,
-    width: imported.recipe.width, height: imported.recipe.height, encoding: imported.provenance.encoding,
+    width: imported.provenance.snap ? imported.provenance.width : imported.recipe.width,
+    height: imported.provenance.snap ? imported.provenance.height : imported.recipe.height, encoding: imported.provenance.encoding,
+    ...(imported.provenance.snap && { lossless: false, snap: imported.provenance.snap }),
     views: Object.keys(cutout.views), representation: 'Editable pose parts cut from visible source pixels. RGB under fully transparent pixels is discarded.'
-  } };
+  }, ...(imported.provenance.snap && { notes: imported.notes }) };
 }
 
 function cutoutSource(recipe, spec) {
