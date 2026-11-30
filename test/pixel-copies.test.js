@@ -17,6 +17,14 @@ const counting = Base => class extends Base {
   subarray(...args) { this.constructor.copies++; return super.subarray(...args); }
 };
 
+// How many copies a call makes on any typed array, wherever it makes them.
+const copiesOf = call => {
+  const shared = Object.getPrototypeOf(Uint8Array.prototype), { set } = shared;
+  let copies = 0;
+  shared.set = function (...args) { copies++; return set.apply(this, args); };
+  try { return [call(), copies]; } finally { shared.set = set; }
+};
+
 test('fillColor writes every pixel of any size, with one write and the fewest doublings', () => {
   for (const Base of [Uint8Array, Uint8ClampedArray]) for (const pixels of [1, 2, 3, 4, 5, 7, 8, 63, 64, 65, 1000]) for (const color of [[1, 2, 3, 255], [200, 100, 50, 128], [0, 0, 0, 0]]) {
     const Counted = counting(Base), data = new Counted(pixels * 4), expected = new Base(pixels * 4);
@@ -61,4 +69,11 @@ test('a recipe, a scene and a video frame on a background start from it, whateve
   const { files } = createSequence(dot, { fps: 10, size: '5x3', scale: 1, background: '#102030' });
   const image = decodePNG(files.get('dot-a_0001.png'));
   assert.deepEqual([...image.data], Array.from({ length: 15 }, (_, i) => (i === 7 ? [255, 0, 0, 255] : [16, 32, 48, 255])).flat());
+  // Not a pixel at a time: a 128 × 128 picture has 16,384 of them, and each takes fewer than two copies a row.
+  const sky = { version: 1, name: 'sky', width: 128, height: 128, background: 'k', palette: { k: '#102030' }, frames: [{ name: 'a', duration: 100, ops: [] }] };
+  const yard = prepareScene({ format: 'pixelforge-scene', version: 1, name: 'sky', width: 128, height: 128, duration: 1000, background: '#102030', assets: {}, instances: [] });
+  for (const [what, call] of Object.entries({ recipe: () => renderProject(sky), scene: () => renderScene(yard, { time: 0 }), sequence: () => createSequence(dot, { fps: 10, size: '128x128', scale: 1, background: '#102030' }) })) {
+    const [, copies] = copiesOf(call);
+    assert.ok(copies < 256, `${what}: ${copies} copies`);
+  }
 });

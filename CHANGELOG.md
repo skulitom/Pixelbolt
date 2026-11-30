@@ -10,7 +10,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Speed
 
-- Frames, scenes and video frames that start from a background colour are drawn about nine times faster before anything is put on them, and a 1080p sequence on a background is written in about a third of the time. Tile views of big frames take about 40% less. The pixels are the same.
+- Frames and scenes that start from a background colour are filled about nine times faster, and a 1080p sequence of a small sprite on a background is made in about a third of the time. The tile view of a 1024 × 256 frame takes about 40% less. The pixels are the same.
 
 ### Fixes
 
