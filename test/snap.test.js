@@ -140,6 +140,18 @@ test('a grid at a multiple of the cell is not kept when sharp edges fall between
   }
 });
 
+test('a fractional cell keeps its fitted phase: an enlargement sampled at pixel centres comes back exact', () => {
+  // Nearest-neighbour at each pixel's centre, (X - pad + 0.5) / scale, puts the 2.5 px cells' boundaries at 1, 3, 6,
+  // 8, 11...: a phase near 0.8, which rounding to 1 would move to 1, 4, 6, 9, 11.
+  const colours = [[200, 30, 30, 255], [30, 200, 30, 255], [30, 30, 200, 255], [220, 220, 40, 255]];
+  const source = picture(16, 16, (x, y) => colours[(x * 7 + y * 3 + x * y % 5) % 4]);
+  for (const [scale, pad] of [[2.5, 1], [2.5, 2], [2.25, 1]]) {
+    const side = Math.ceil(16 * scale) + 2 * pad, at = v => Math.floor((v - pad + 0.5) / scale);
+    const drawn = picture(side, side, (x, y) => at(x) >= 0 && at(y) >= 0 && at(x) < 16 && at(y) < 16 ? colours[(at(x) * 7 + at(y) * 3 + at(x) * at(y) % 5) % 4] : [0, 0, 0, 0]);
+    for (const options of [true, { cell: scale }]) assert.deepEqual(trimmed(snapImage(drawn, options).image), trimmed(source), `${scale} px from ${pad}`);
+  }
+});
+
 test('a cell straddling two colours keeps the one that covers most of it, never a blend', () => {
   const source = picture(12, 12, (x, y) => (x + y) % 2 ? [216, 75, 32, 255] : [28, 92, 177, 255]);
   const drawn = modelDrawn(source, { scale: 8, ...clean });
@@ -337,6 +349,9 @@ test('MCP pixel_import snaps base64 PNG bytes and reports the same provenance as
     return JSON.parse(value).result;
   }
   await request('initialize', { protocolVersion: '2025-11-25' });
+  // The listing offers the cell sizes snapImage takes: exactly 1, or 2 to 64.
+  const listed = (await request('tools/list', {})).tools.find(tool => tool.name === 'pixel_import');
+  assert.deepEqual(listed.inputSchema.properties.snap.oneOf[1].properties.cell, { oneOf: [{ const: 1 }, { type: 'number', minimum: 2, maximum: 64 }] });
   const bytes = png(fixture(FIXTURES[2]).drawn), data = bytes.toString('base64');
   for (const snap of [true, { cell: 6.5, colors: 4, alpha: 145 }]) {
     const result = await request('tools/call', { name: 'pixel_import', arguments: { data, snap } });

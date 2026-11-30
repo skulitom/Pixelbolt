@@ -173,7 +173,9 @@ function fitGrid(profiles, seed, fixed) {
     }
     offsets = fits.map(fit => {
       let phase = fit.position - cell * fit.index;
-      if (Math.abs(phase - Math.round(phase)) < 0.32) phase = Math.round(phase);
+      // A whole-pixel cell keeps every line on a pixel boundary, so its phase can snap to one; a fractional cell's
+      // lines fall between pixels by design, and moving its phase would move the rounded boundaries with it.
+      if (Number.isInteger(cell) && Math.abs(phase - Math.round(phase)) < 0.32) phase = Math.round(phase);
       return ((phase % cell) + cell) % cell;
     });
   }
