@@ -270,7 +270,7 @@ export function importPNG(bytes, { name = 'imported', atlas, frame, padding, fra
   if (still && listed > FRAME_PIXELS) fail(`a ${width}×${height} still has ${listed.toLocaleString('en-US')} pixels that ${compact ? 'keep a colour under full transparency' : 'need more than 256 colours'}, past the ${FRAME_PIXELS.toLocaleString('en-US')} a frame lists; give frame, the size of one frame in a sheet, to split it into an animation`);
   const animations = atlasAnimations(atlas, frames, name, renamed), pivot = atlas?.meta?.pixelfx?.pivot, grid = frame !== undefined && atlas.grid;
   const anchor = Array.isArray(pivot) && pivot.length === 2 && [pivot[0], pivot[1]].every((v, i) => Number.isInteger(v) && v >= 0 && v <= [width, height][i]) ? pivot : undefined;
-  const recipe = { version: 1, name, width, height, ...(compact && { palette: Object.fromEntries([...colors].map(([color, key]) => [key, snapped ? color.slice(0, 7) : color])) }), frames, ...(animations && { animations }), ...(anchor && { anchor }) };
+  const recipe = { version: 1, name, width, height, ...(compact && { palette: Object.fromEntries([...colors].map(([color, key]) => [key, color])) }), frames, ...(animations && { animations }), ...(anchor && { anchor }) };
   renderProject(recipe);
   // How many cells `frames` can keep: a recipe's 256 frames, and fewer where frames this size pass the frame total.
   const most = Math.min(256, Math.floor(FRAME_AREA / (width * height)));

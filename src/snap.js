@@ -443,7 +443,22 @@ export function snapImage(input, options = {}) {
   if (xs.length < 4 || ys.length < 4) refuse(`a ${rounded(cell)} px cell gives a ${xs.length}×${ys.length} grid. Need at least 4 cells on each axis. Check --cell (MCP snap.cell) or import without --snap`);
   const { image, counts, noise } = sampleCells(input, cell, xs, ys, alpha);
   const entries = Array.from(counts, ([rgb, mass]) => ({ rgb, mass }));
-  const seeds = noiseClusters(entries, noise), kept = limitColors(seeds, colors);
+  const seeds = noiseClusters(entries, noise);
+  // A grid found at a half or a third of the true cell gives a picture of 2 × 2 or 3 × 3 equal cells: snap again at the
+  // whole cell, so a sprite never comes back at twice its size. Cells are compared with only the picture's own noise
+  // merged, before the colour limit, which could make neighbours equal that the drawing keeps apart.
+  if (fixed === undefined) {
+    const seedOf = new Map(entries.map(entry => [entry.rgb, (entry.parent ?? entry).rgb])), data = new Uint8ClampedArray(image.data);
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3]) {
+      const rgb = seedOf.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+      data[i] = rgb >> 16; data[i + 1] = (rgb >> 8) & 255; data[i + 2] = rgb & 255;
+    }
+    for (const k of [2, 3]) if (Math.min(image.width, image.height) >= 4 * k && cell * k <= 64 && blocks({ ...image, data }, k)) {
+      // Should the whole cell fail the grid check after all, the finer grid stands.
+      try { return snapImage(input, { ...options, cell: cell * k }); } catch { break; }
+    }
+  }
+  const kept = limitColors(seeds, colors);
   if (kept < entries.length) {
     for (const entry of entries) {
       let root = entry;
@@ -455,12 +470,6 @@ export function snapImage(input, options = {}) {
       const rgb = counts.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
       data[i] = rgb >> 16; data[i + 1] = (rgb >> 8) & 255; data[i + 2] = rgb & 255;
     }
-  }
-  // A grid found at a half or a third of the true cell gives a picture of 2 × 2 or 3 × 3 equal cells: snap again at the
-  // whole cell, so a sprite never comes back at twice its size.
-  if (fixed === undefined) for (const k of [2, 3]) if (Math.min(image.width, image.height) >= 4 * k && cell * k <= 64 && blocks(image, k)) {
-    // Should the whole cell fail the grid check after all, the finer grid stands.
-    try { return snapImage(input, { ...options, cell: cell * k }); } catch { break; }
   }
   return { image, facts: { cell: rounded(cell), offset: offset.map(rounded), grid: [image.width, image.height],
     colors: { found: seeds.length, kept }, alpha, edges: edges.map(rounded) } };

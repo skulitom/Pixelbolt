@@ -14,6 +14,7 @@ import { importPNG } from '../src/import.js';
 import { startMCP } from '../src/mcp.js';
 import { encodePNG } from '../src/png.js';
 import { snapImage } from '../src/snap.js';
+import { importCutoutPNG } from '../src/cutout-import.js';
 import { FIXTURES, fixture, modelDrawn, shippedPicture } from './fixtures/model-drawn.js';
 
 const png = image => encodePNG(image.data, image.width, image.height);
@@ -105,6 +106,26 @@ test('a grid first found at half the cell is snapped again at the whole cell, ne
   assert.ok(Math.abs(facts.cell - 48) <= 0.05, `cell ${facts.cell}`);
   assert.deepEqual(facts.grid, [24, 24]);
   assert.deepEqual(paletteClasses(trimmed(image)), paletteClasses(trimmed(source)));
+});
+
+test('a colour limit never coarsens the grid: the whole-cell check runs before it', () => {
+  // Two families of two shades, each nearer its twin than the other family: every pixel differs from its neighbours,
+  // but with colors 2 the twins merge and the picture is 2 × 2 blocks of one colour.
+  const shades = [[[0, 0, 0], [150, 0, 0]], [[0, 180, 0], [150, 180, 0]]];
+  const source = picture(16, 16, (x, y) => [...shades[(Math.floor(x / 2) + Math.floor(y / 2)) % 2][(x + y) % 2], 255]);
+  const drawn = modelDrawn(source, { scale: 6, offset: [2, 3], ...clean });
+  const plain = snapImage(drawn, true).facts, limited = snapImage(drawn, { colors: 2 }).facts;
+  assert.deepEqual([plain.cell, plain.colors.found], [6, 4]);
+  assert.deepEqual([limited.grid, limited.cell, limited.colors], [plain.grid, 6, { found: 4, kept: 2 }]);
+});
+
+test('a snapped cutout reads opaque colours as opaque: joint overlaps and extended feet work as on a plain import', () => {
+  // A 12 × 16 figure: body rows, two feet, a coat hem over them; the overlap row and extendFeet both need opaque pixels.
+  const source = picture(12, 16, (x, y) => y < 4 || x < 2 || x > 9 ? [0, 0, 0, 0] : y < 12 ? [100, 150, 120, 255] : (x >= 3 && x <= 4) || (x >= 7 && x <= 8) ? [60, 40, 30, 255] : [0, 0, 0, 0]);
+  const cutout = { views: { right: { feet: [[3, 12, 2, 4], [7, 12, 2, 4]], overlap: [[2, 11, 8, 1]], extendFeet: 2 } } };
+  const plain = importCutoutPNG(png(source), { cutout });
+  const snapped = importCutoutPNG(png(source), { cutout, snap: { cell: 1 } });
+  assert.deepEqual(renderProject(snapped.recipe).frames.map(frame => frame.data), renderProject(plain.recipe).frames.map(frame => frame.data));
 });
 
 test('a cell straddling two colours keeps the one that covers most of it, never a blend', () => {
@@ -234,7 +255,8 @@ test('CLI import snaps a PNG to an inspectable palette recipe, limits colours an
   const recipe = JSON.parse(await read('sprite.json')), meta = JSON.parse(await read('meta.json'));
   assert.deepEqual(reply.notes, ['snapped the 231×231 PNG to 33×33 cells of 7 px from (3, 5); 20 of 20 colours kept; alpha 128 and up is opaque']);
   assert.deepEqual([recipe.width, recipe.height, Object.keys(recipe.palette).length], [33, 33, 20]);
-  assert.ok(Object.values(recipe.palette).every(color => /^#[0-9a-f]{6}$/.test(color)));
+  // Opaque, in the same #rrggbbaa form as an ordinary import, which the cutout's opacity checks read.
+  assert.ok(Object.values(recipe.palette).every(color => /^#[0-9a-f]{6}ff$/.test(color)));
   assert.deepEqual(meta.encoding, { colorType: 'RGBA', bitDepth: 8, tRNS: false });
   assert.deepEqual([meta.width, meta.height, meta.lossless], [231, 231, false]);
   assert.equal(meta.sha256, createHash('sha256').update(bytes).digest('hex'));
