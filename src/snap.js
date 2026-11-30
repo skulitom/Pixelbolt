@@ -202,12 +202,14 @@ function rasterPhase(profile, cell, fitted) {
   return ((best % cell) + cell) % cell;
 }
 
-// How many times finer the true grid is (2 or 3), when the found one is a multiple of it: real edges then fall at the
-// lines' halves (or thirds) on both axes, far above the edge energy at the positions no finer grid would use either.
-// Noise and a blurred line's shoulder reach those positions about equally, so a sprite at its true cell stays put.
+// How many times finer the true grid is (2 to 8), when the found one is a multiple of it: real edges then fall at the
+// lines' halves (thirds, quarters...) on both axes, far above the edge energy at the positions no grid of cell / k
+// uses. Noise and a blurred line's shoulder reach those positions about equally, so a sprite at its true cell stays
+// put. The smallest k that passes wins: at a quarter of the cell the halves' in-between positions hold edges too, so
+// k = 2 fails there and k = 4 passes, while a true half passes at k = 2 before k = 4 could halve it again.
 function finerGrid(profiles, cell, offsets) {
   const at = (profile, position) => { const i = Math.round(position); return i >= 1 && i < profile.length ? profile[i] : 0; };
-  for (const k of [2, 3]) {
+  for (const k of [2, 3, 4, 5, 6, 7, 8]) {
     if (cell / k < 2) return 0;
     const sharp = profiles.every((profile, axis) => {
       let between = 0, away = 0, lines = 0, count = 0;

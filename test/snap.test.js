@@ -130,12 +130,12 @@ test('a snapped cutout reads opaque colours as opaque: joint overlaps and extend
 
 test('a grid at a multiple of the cell is not kept when sharp edges fall between its lines, however faint', () => {
   // Low-contrast detail every pixel (red 0 and red) inside high-contrast blocks (green 0 or 180): the blocks' edges
-  // rank a multiple of the cell first, but the detail's edges sit between those lines. Faint detail (red 16, 8) and
-  // 6 × 6 blocks (36 px, then 18, then 6) both come back at the cell.
-  for (const [red, block, side] of [[64, 2, 16], [16, 2, 16], [8, 2, 16], [64, 6, 36]]) {
+  // rank a multiple of the cell first, but the detail's edges sit between those lines. Faint detail (red 16, 8),
+  // 6 × 6 blocks (36 px, then 18, then 6) and 4 × 4 and 5 × 5 blocks (a quarter, a fifth) all come back at the cell.
+  for (const [red, block, side] of [[64, 2, 16], [16, 2, 16], [8, 2, 16], [64, 6, 36], [32, 4, 32], [32, 5, 40]]) for (const offset of [[2, 3], [0, 0]]) {
     const source = picture(side, side, (x, y) => [(x + y) % 2 * red, (Math.floor(x / block) + Math.floor(y / block)) % 2 * 180, 0, 255]);
-    const { image, facts } = snapImage(modelDrawn(source, { scale: 6, offset: [2, 3], ...clean }), true);
-    assert.deepEqual([facts.cell, facts.colors.found], [6, 4], `red ${red}, ${block} × ${block} blocks`);
+    const { image, facts } = snapImage(modelDrawn(source, { scale: 6, offset, ...clean }), true);
+    assert.deepEqual([facts.cell, facts.colors.found], [6, 4], `red ${red}, ${block} × ${block} blocks from ${offset}`);
     assert.deepEqual(trimmed(image), trimmed(source));
   }
 });
