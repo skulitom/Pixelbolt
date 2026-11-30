@@ -77,6 +77,39 @@ test('every script, stylesheet and module a studio page reaches is served, as th
   t.diagnostic(summary.join('; '));
 });
 
+// A page shows commands as `pixelbolt …`, which a portable build does not put on the PATH: its folder holds `.\pixelbolt`
+// (Windows) or `./pixelbolt` (macOS and Linux). A page cannot tell which build serves it, so each place that shows a
+// command says so beside it.
+test('every command a studio page shows says how to type it in the portable folder', async () => {
+  const launcher = 'In the portable folder, type .\\pixelbolt (Windows) or ./pixelbolt (macOS, Linux)', shown = [];
+  const words = html => html.replace(/<\/?(?:code|p)\b[^>]*>/g, '');
+  for (const page of (await readdir(path.join(root, 'studio'))).filter(name => name.endsWith('.html')).sort()) {
+    const html = await readFile(path.join(root, 'studio', page), 'utf8'), seen = new Set(), ids = new Set();
+    // The page's own modules and the studio modules they import: the elements any of them writes a command into.
+    const queue = pageAssets(html).map(href => path.posix.basename(href));
+    while (queue.length) {
+      const name = queue.pop(), file = path.join(root, 'studio', name);
+      if (seen.has(name) || !name.endsWith('.js') || !existsSync(file)) continue;
+      seen.add(name);
+      const text = await readFile(file, 'utf8');
+      queue.push(...imports(text).map(specifier => path.posix.basename(specifier)));
+      for (const [, id] of text.matchAll(/\$\('([\w-]+)'\)\.textContent = \[?`pixelbolt /g)) ids.add(id);
+      // The powder lab shows what powder-controls.js returns as `cli`.
+      if (/\bcli: \[`pixelbolt /.test(text)) ids.add('cli');
+    }
+    for (const id of ids) {
+      const at = html.indexOf(`id="${id}"`);
+      assert.ok(at > 0, `${page} has no element with the id ${id}`);
+      assert.ok(words(html.slice(Math.max(0, at - 420), at + 220)).includes(launcher), `${page} shows a command in #${id} and does not say beside it: ${launcher}`);
+      shown.push(`${page}#${id}`);
+    }
+  }
+  assert.deepEqual(shown.sort(), ['effects.html#cli', 'fluid.html#cli', 'index.html#frames-call', 'index.html#parts-call', 'powder.html#cli', 'scene.html#depth-cli']);
+  // The quick guide says it for every way Pixelbolt is run, as `pixelbolt help` does.
+  const guide = words(await readFile(path.join(root, 'studio/index.html'), 'utf8')).match(/Run pixelbolt help for the command line.*/)[0];
+  for (const says of [launcher, 'in a checkout, node bin/pixelbolt.js', 'npx -y pixelbolt@latest']) assert.ok(guide.includes(says), `the quick guide does not say: ${says}`);
+});
+
 test('the import reader finds imports written over several lines, re-exports and bare imports, and skips comments', () => {
   const text = [
     "import { a } from './a.js';",
