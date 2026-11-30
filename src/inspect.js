@@ -4,7 +4,7 @@ import { idsOf, cleanupIds } from './craft.js';
 import { layoutText, FONT_HEIGHT, hasGlyph } from './font.js';
 import {
   PixelError, fail, own, object, integer, boolean, list, name,
-  parseColor, blend, BlendOrigins, frameColours, grouped, PNG_PIXELS,
+  parseColor, fillColor, blend, BlendOrigins, frameColours, grouped, PNG_PIXELS,
   stillsHaveNoAnimation, scalePixels, readGuides, drawGuides, toHex
 } from './recipe.js';
 
@@ -125,10 +125,8 @@ function drawSheet(sources, width, region, { scale, background = null, columns, 
   }
   if (layoutOnly) return { ...layout, data: null };
   const data = new Uint8ClampedArray(layout.width * layout.height * 4), square = Math.max(2, Math.ceil(8 / layout.scale)), composed = new Map();
-  // The gutter colour is written once and doubled with copyWithin; each cell pixel's source colour is read into one
-  // reused buffer for blend, rather than a new view of the frame a pixel.
-  data.set(gutterColor, 0);
-  for (let filled = 4; filled < data.length; filled *= 2) data.copyWithin(filled, 0, Math.min(filled, data.length - filled));
+  // Each cell pixel's source colour is read into one reused buffer for blend, rather than a new view of the frame a pixel.
+  fillColor(data, gutterColor);
   const color = new Uint8ClampedArray(4);
   sources.forEach((source, n) => {
     if (!composed.has(source)) {
@@ -149,11 +147,11 @@ function drawSheet(sources, width, region, { scale, background = null, columns, 
 
 // A frame repeated 3x3, for judging how a tile reads when it tiles.
 export function tileRepeat(data, width, height) {
-  const out = new Uint8ClampedArray(width * height * 9 * 4), w = width * 3;
-  for (let y = 0; y < height * 3; y++) for (let x = 0; x < w; x++) {
-    const from = ((y % height) * width + x % width) * 4;
-    out.set(data.subarray(from, from + 4), (y * w + x) * 4);
-  }
+  const row = width * 4, band = row * 3 * height, out = new Uint8ClampedArray(band * 3);
+  // Each row of the frame three times along, then that band of three copies twice more below it.
+  for (let y = 0; y < height; y++) for (let x = 0; x < 3; x++) out.set(data.subarray(y * row, (y + 1) * row), (y * 3 + x) * row);
+  out.copyWithin(band, 0, band);
+  out.copyWithin(band * 2, 0, band);
   return out;
 }
 // Advisory seam evidence. Opposite edges do not need to match to tile well; what reads as a seam is (a) a line that
@@ -255,8 +253,7 @@ function drawPartLegend(sheet, legend) {
   if (width > SHEET_SIDE * 2 || height > SHEET_SIDE * 2 || width * height > PNG_PIXELS) fail('inspect.view', `the parts legend would make the sheet ${width}×${height} pixels, past the ${grouped(PNG_PIXELS)} one PNG holds; select fewer frames, a smaller region or a lower scale`);
   if (!sheet.data) return { ...sheet, width, height };
   const data = new Uint8ClampedArray(width * height * 4);
-  data.set(gutterColor, 0);
-  for (let filled = 4; filled < data.length; filled *= 2) data.copyWithin(filled, 0, Math.min(filled, data.length - filled));
+  fillColor(data, gutterColor);
   for (let y = 0; y < sheet.height; y++) data.set(sheet.data.subarray(y * sheet.width * 4, (y + 1) * sheet.width * 4), y * width * 4);
   const fill = (x0, y0, w, h, color) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) data.set(color, (y * width + x) * 4); };
   let left = sheet.width + pad;
@@ -300,8 +297,7 @@ export function pictureSheet({ palette = {}, headings = [], rows: lines, scale =
   const height = headHeight + rowHeights.reduce((sum, h) => sum + h + gap, 0);
   if (width > SHEET_SIDE || height > SHEET_SIDE) fail('sheet', `the picture sheet would be ${width}×${height} pixels, above the 4096-pixel limit; show fewer or smaller pictures (every cell spans each picture's pixels, anchor and points, so an anchor or point far from its pixels widens them all)`);
   const data = new Uint8ClampedArray(width * height * 4);
-  data.set(gutterColor, 0);
-  for (let filled = 4; filled < data.length; filled *= 2) data.copyWithin(filled, 0, Math.min(filled, data.length - filled));
+  fillColor(data, gutterColor);
   const fill = (x0, y0, w, h, color) => { for (let y = Math.max(0, y0); y < Math.min(height, y0 + h); y++) for (let x = Math.max(0, x0); x < Math.min(width, x0 + w); x++) data.set(color, (y * width + x) * 4); };
   const write = (text, x0, y0) => text.rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') fill(x0 + x * t, y0 + (y + text.top) * t, t, t, LABEL_INK); });
   const ring = (x0, y0, color) => { fill(x0 - 1, y0 - 1, s + 2, 1, color); fill(x0 - 1, y0 + s, s + 2, 1, color); fill(x0 - 1, y0, 1, s, color); fill(x0 + s, y0, 1, s, color); };
@@ -505,9 +501,7 @@ export function stackViews(views) {
   const { sheets, t, pad, band, labels, width, height } = measureStack(views), stack = [];
   if (width * height > PNG_PIXELS) fail('beside', `the ${views.length} sheets stacked would be ${width}×${height} pixels, past the ${grouped(PNG_PIXELS)} one PNG holds; compare fewer recipes, or show fewer cells (maxCells), a smaller region or a lower scale`);
   const data = new Uint8ClampedArray(width * height * 4);
-  // The gutter colour is written once and doubled with copyWithin, as drawSheet does, not set pixel by pixel.
-  data.set(gutterColor, 0);
-  for (let filled = 4; filled < data.length; filled *= 2) data.copyWithin(filled, 0, Math.min(filled, data.length - filled));
+  fillColor(data, gutterColor);
   let y = 0;
   sheets.forEach((sheet, index) => {
     const text = labels[index], top = y + 2 * t + text.top * t;

@@ -8,6 +8,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 - `pixelbolt mcp` hands the pixel art skill to clients that support MCP's Skills extension (2026-07-28), so one server gives an agent the tools and the skill. Claude Code's public beta of MCP skills names it `/pixelbolt:pixelbolt-pixel-art` for a server named `pixelbolt`. The server now declares resources to every 2026-07-28 client, as the extension requires; 2025 clients see no change. `--no-skill` turns it off, and the plugins use that flag because they already carry the skill. Pass it beside a copy installed on its own too: the names differ, so both would be listed.
 
+### Speed
+
+- Frames, scenes and video frames that start from a background colour are drawn about nine times faster before anything is put on them, and a 1080p sequence on a background is written in about a third of the time. Tile views of big frames take about 40% less. The pixels are the same.
+
 ### Fixes
 
 - The browser architecture check follows Studio’s root-relative imports and literal dynamic imports, and detects bare Node built-ins as well as prefixed ones.

@@ -3,7 +3,7 @@
 // the sorted ones; `lift`, and the height of a raised iso cell (`raise`), only draw it higher. What stands on a cell of
 // an iso map is drawn with that cell, right after its tile, and a placement wider than a cell is drawn in pieces, one
 // for each cell it stands on (`pieces` in renderScene), so the ground under a building never covers it.
-import { renderProject, parseColor, animationPosition, tileRepeat, tileReport, rampShifter, reviewPixels, scalePixels, readGuides, drawGuides, CANVAS_SIDE, FRAME_AREA, FRAME_PIXELS, frameFits, frameAreaProblem, fail } from './core.js';
+import { renderProject, parseColor, fillColor, animationPosition, tileRepeat, tileReport, rampShifter, reviewPixels, scalePixels, readGuides, drawGuides, CANVAS_SIDE, FRAME_AREA, FRAME_PIXELS, frameFits, frameAreaProblem, fail } from './core.js';
 import { EASINGS, ease, pixelId, random, nearestColor, patternProblem, ditherThreshold } from './craft.js';
 import { fields, point, number, integer, compileNormals } from './authoring.js';
 import { compileStack } from './stack.js';
@@ -643,7 +643,7 @@ export function renderScene(scene, { time = 0, lit = true, density = false, dept
     const factor = i < 0 ? [1, 1] : parallaxOf(scene, i);
     return [wholeShare(camera[0] * factor[0]), wholeShare(camera[1] * factor[1])];
   };
-  for (let at = 0; at < data.length; at += 4) data.set(background, at);
+  fillColor(data, background);
   const clipped = new Map();
   // Depth bookkeeping: one entry per drawn placement copy (shade placements darken and own nothing), the entry that
   // drew each pixel last, and pixel counts of placement `front` covering placement `behind`. An entry covers when it

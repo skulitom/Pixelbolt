@@ -134,6 +134,23 @@ const CASES = [
   { id: 'render/waterfall', what: 'renderProject (compiled waterfall)', inputs: ['waterfall'],
     setup: async load => ({ renderProject: (await load('src/core.js')).renderProject, recipe: prepared('waterfall') }),
     run: ({ renderProject, recipe }) => { const project = renderProject(recipe); return { frames: project.frames.length, hash: projectHash(project) }; } },
+  // Big pictures that start from one colour (P-190): a recipe's background, a scene's, a video frame's, and a tile view.
+  { id: 'render/background', what: 'renderProject: 16 frames of 1024 × 256 on a background',
+    setup: async load => ({ renderProject: (await load('src/core.js')).renderProject, recipe: { version: 1, name: 'sky', width: 1024, height: 256, background: 'k', palette: { k: '#102030', s: '#f0c080' },
+      frames: Array.from({ length: 16 }, (_, i) => ({ name: `f${i}`, duration: 100, ops: [{ op: 'rect', x: i * 8, y: 8, w: 16, h: 16, color: 's' }] })) } }),
+    run: ({ renderProject, recipe }) => { const project = renderProject(recipe); return { frames: project.frames.length, hash: projectHash(project) }; } },
+  { id: 'scene/background', what: 'renderScene: an empty 1024 × 256 scene, 16 times',
+    setup: async load => { const { prepareScene, renderScene } = await load('src/scene.js'); return { renderScene, scene: prepareScene({ format: 'pixelforge-scene', version: 1, name: 'sky', width: 1024, height: 256, duration: 1600, background: '#102030', assets: {}, instances: [] }) }; },
+    run: ({ renderScene, scene }) => ({ frames: 16, hash: hash(...Array.from({ length: 16 }, (_, i) => renderScene(scene, { time: i * 100 }).data)) }) },
+  { id: 'sequence/background', what: 'createSequence: the forest spirit at 1080p and 24 fps on a background',
+    setup: async load => ({ createSequence: (await load('src/sequence.js')).createSequence, project: (await load('src/core.js')).renderProject(example('forest-spirit.json')) }),
+    run: ({ createSequence, project }) => { const { info, files } = createSequence(project, { fps: 24, size: '1080p', background: '#101828' }); return { frames: info.differentFrames, hash: hash(...files.values()) }; } },
+  { id: 'inspect/tile', what: 'inspectProject: the tile view of a 1024 × 256 frame',
+    setup: async load => {
+      const { renderProject, inspectProject } = await load('src/core.js');
+      return { inspectProject, project: renderProject({ version: 1, name: 'ground', width: 1024, height: 256, palette: { k: '#102030', s: '#f0c080' }, frames: [{ name: 'still', ops: [{ op: 'rect', x: 0, y: 0, w: 1024, h: 256, color: 'k' }, { op: 'dither', color: 's', density: 0.3, pattern: 'noise' }] }] }) };
+    },
+    run: ({ inspectProject, project }) => { const view = inspectProject(project, { view: 'tile' }); return { frames: 1, hash: hash(JSON.stringify(view.tiles), view.sheet.data) }; } },
   // A patch preview's comparison (P-064): a palette recolour of a large still changes every pixel, and a dithered HD
   // still's recolour changes most of them through two colours.
   ...[['compare/still-recolour', 'compareProjects: a 2560 × 1440 still recoloured, every pixel changed', 2560, 1440, []],

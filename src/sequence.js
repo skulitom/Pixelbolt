@@ -1,7 +1,7 @@
 // Image sequences for video editors: one numbered PNG per video frame at a constant frame rate, on a canvas of the
 // video's size. Editors read these directly and keep the alpha; nothing here encodes video. Timing is exact integer
 // arithmetic on the frame rate as a fraction, so 29.97 means 30000/1001 and a sequence is the same on every machine.
-import { parseColor, fail, stillsHaveNoAnimation } from './core.js';
+import { parseColor, fillColor, fail, stillsHaveNoAnimation } from './core.js';
 import { renderScene, SCENE_SIDE, SCENE_AREA } from './scene.js';
 import { bodiesFrames } from './bodies.js';
 import { powderFrames } from './powder.js';
@@ -130,7 +130,7 @@ export function placeSprite(width, height, { size, scale, fit = 'contain', align
 // Parts of the sprite that fall outside the canvas are left out.
 function compose(pixels, width, height, place, background) {
   const out = new Uint8Array(place.width * place.height * 4), s = place.scale;
-  if (background) for (let i = 0; i < out.length; i += 4) out.set(background, i);
+  if (background) fillColor(out, background);
   // The canvas columns and rows the sprite touches.
   const left = Math.max(0, place.x), right = Math.min(place.width, place.x + place.spriteWidth), top = Math.max(0, place.y), bottom = Math.min(place.height, place.y + place.spriteHeight);
   const row = new Uint8Array((right - left) * 4);
