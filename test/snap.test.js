@@ -115,6 +115,12 @@ test('the shared grid must explain both axes of noise, a smooth disc and unequal
     /import: snap: no consistent pixel grid .*best guess .*% \/ .*%.*Crop.*--cell.*snap\.cell.*without --snap/);
 });
 
+test('native pixel art given snap is refused, never read as a coarser grid', () => {
+  for (const file of ['examples/sprite-walk.png', 'examples/hero.poses.json', 'examples/fox.poses.json', 'examples/four-way-knight.poses.json', 'examples/four-way-mage.poses.json', 'examples/coin.json', 'examples/forest-spirit.json', 'examples/shrine.json', 'examples/hermit-chest.poses.json']) {
+    assert.throws(() => snapImage(shippedPicture(file), true), /no consistent pixel grid/, file);
+  }
+});
+
 test('a refusal with the cell size given says to check it, and one without names --cell 1 for a native PNG', () => {
   const blurred = modelDrawn(shippedPicture('examples/fox.poses.json'), { scale: 7, offset: [2, 3], blur: 8, noise: 20 });
   assert.throws(() => snapImage(blurred, { cell: 7 }), error => /no consistent pixel grid \(given 7 px a cell, .*Check the cell size given \(--cell, MCP snap\.cell\)/.test(error.message) && !/give --cell/.test(error.message));
