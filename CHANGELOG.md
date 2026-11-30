@@ -11,7 +11,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 ### A model-drawn sprite onto its pixel grid
 
 - `pixelbolt import --snap` finds the cell size and offset of an enlarged sprite and imports one pixel per cell. `--colors` limits the palette (default 32) and `--alpha` sets the lowest opaque alpha (default 128). MCP `pixel_import` takes `snap: true` or an object with `colors`, `alpha` and `cell`.
-- Inconsistent grids and grids smaller than four cells on either axis are refused. Give a known size with `--cell`, including fractional sizes. Use `--cell 1` for just the palette and alpha steps at native resolution.
+- Inconsistent grids and grids smaller than four cells on either axis are refused. Give a known size with `--cell`: 1, or 2 to 64 including fractional sizes. Use `--cell 1` for just the palette and alpha steps at native resolution.
 
 ### Fixes
 

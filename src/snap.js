@@ -181,6 +181,31 @@ function fitGrid(profiles, seed, fixed) {
   return { cell, axes, rank: (axes[0].rank + axes[1].rank) / 2 };
 }
 
+// How many times finer the true grid is (2 or 3), when the found one is a multiple of it: real edges then fall at the
+// lines' halves (or thirds) on both axes, far above the edge energy at the positions no finer grid would use either.
+// Noise and a blurred line's shoulder reach those positions about equally, so a sprite at its true cell stays put.
+function finerGrid(profiles, cell, offsets) {
+  const at = (profile, position) => { const i = Math.round(position); return i >= 1 && i < profile.length ? profile[i] : 0; };
+  for (const k of [2, 3]) {
+    if (cell / k < 2) return 0;
+    const sharp = profiles.every((profile, axis) => {
+      let between = 0, away = 0, lines = 0, count = 0;
+      for (let j = Math.floor(-offsets[axis] / cell) - 1; offsets[axis] + j * cell < profile.length; j++) {
+        const start = offsets[axis] + j * cell;
+        if (start + cell < 1) continue;
+        lines += at(profile, start); count++;
+        for (let m = 1; m < k; m++) between += at(profile, start + m * cell / k);
+        // The midpoints between the finer lines: no grid of cell / k draws an edge there.
+        for (let m = 0; m < k; m++) away += at(profile, start + (m + 0.5) * cell / k);
+      }
+      between /= count * (k - 1); away /= count * k; lines /= count;
+      return between > 8 * away && between > lines / 64;
+    });
+    if (sharp) return k;
+  }
+  return 0;
+}
+
 function findGrid(image, fixed) {
   if (fixed === 1) return { cell: 1, offset: [0, 0], edges: [1, 1], inset: [0, 0] };
   const profiles = edgeProfiles(image);
@@ -213,7 +238,7 @@ function findGrid(image, fixed) {
     refuse(`no consistent pixel grid (${fixed === undefined ? 'best guess' : 'given'} ${rounded(cell)} px a cell, ${edges.map(e => Math.round(100 * e) + '%').join(' / ')} of edge energy on x / y lines, ${reason}). ${tryNext}`);
   }
   const offset = axes.map(a => a.offset);
-  return { cell, offset, edges, inset: profiles.map((p, i) => blurInset(p, cell, offset[i])) };
+  return { cell, offset, edges, inset: profiles.map((p, i) => blurInset(p, cell, offset[i])), finer: fixed === undefined ? finerGrid(profiles, cell, offset) : 0 };
 }
 
 // Fold edge energy by distance to the nearest rasterized line. Energy halfway to the next line is the
@@ -437,8 +462,12 @@ export function snapImage(input, options = {}) {
   const { colors = 32, alpha = 128, cell: fixed } = options;
   if (!Number.isInteger(colors) || colors < 2 || colors > 256) refuse('colors: expected a whole number from 2 to 256');
   if (!Number.isInteger(alpha) || alpha < 1 || alpha > 255) refuse('alpha: expected a whole number from 1 to 255');
-  if (fixed !== undefined && (!Number.isFinite(fixed) || fixed < 1 || fixed > 64)) refuse('cell: expected a number from 1 to 64');
-  const { cell, offset, edges, inset } = findGrid(input, fixed);
+  // Detection works from 2 PNG pixels a cell; between 1 and 2, every other line falls on the next pixel and no band
+  // tells them apart, so such a size is refused rather than sampled wrong.
+  if (fixed !== undefined && (!Number.isFinite(fixed) || !(fixed === 1 || (fixed >= 2 && fixed <= 64)))) refuse('cell: expected 1 (a PNG already at one pixel a cell) or a number from 2 to 64');
+  const { cell, offset, edges, inset, finer } = findGrid(input, fixed);
+  // A finer grid that the edges show but the ranking passed over: snap at it, unless it fails the grid check itself.
+  if (finer) try { return snapImage(input, { ...options, cell: cell / finer }); } catch { /* the grid found stands */ }
   const xs = spans(input.width, cell, offset[0], inset[0]), ys = spans(input.height, cell, offset[1], inset[1]);
   if (xs.length < 4 || ys.length < 4) refuse(`a ${rounded(cell)} px cell gives a ${xs.length}×${ys.length} grid. Need at least 4 cells on each axis. Check --cell (MCP snap.cell) or import without --snap`);
   const { image, counts, noise } = sampleCells(input, cell, xs, ys, alpha);

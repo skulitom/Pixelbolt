@@ -858,7 +858,7 @@ function frame() {
 
 ## Lossless raster return path
 
-For a model-drawn or enlarged sprite, `--snap` recovers the grid before frame splitting or cutout. Use `--colors 2–256` (default 32), `--alpha 1–255` (default 128) or `--cell 1–64` for a known size, including a fraction. A cell size of 1 keeps the native grid. MCP takes `snap: true` or an object with the same three keys. The note summarizes the result and `provenance.snap` records the grid, offset, cell size, edge shares, alpha and colour counts. See [From a model-drawn sprite to an editable recipe](animate-your-sprite.md#from-a-model-drawn-sprite-to-an-editable-recipe).
+For a model-drawn or enlarged sprite, `--snap` recovers the grid before frame splitting or cutout. Use `--colors 2–256` (default 32), `--alpha 1–255` (default 128) or `--cell` for a known size: 1, or 2–64 including fractions. A cell size of 1 keeps the native grid. MCP takes `snap: true` or an object with the same three keys. The note summarizes the result and `provenance.snap` records the grid, offset, cell size, edge shares, alpha and colour counts. See [From a model-drawn sprite to an editable recipe](animate-your-sprite.md#from-a-model-drawn-sprite-to-an-editable-recipe).
 
 ```sh
 node bin/pixelbolt.js import corrected.png --name refined --atlas optional.atlas.json --out refined.json --metadata import.provenance.json

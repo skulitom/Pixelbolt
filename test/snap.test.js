@@ -128,6 +128,15 @@ test('a snapped cutout reads opaque colours as opaque: joint overlaps and extend
   assert.deepEqual(renderProject(snapped.recipe).frames.map(frame => frame.data), renderProject(plain.recipe).frames.map(frame => frame.data));
 });
 
+test('a grid at twice the cell is not kept when sharp edges fall halfway between its lines', () => {
+  // Low-contrast detail every pixel (red 0 or 64) inside high-contrast 2 × 2 blocks (green 0 or 180): the blocks'
+  // edges rank 12 px first, but the detail's edges sit at the halves of those cells.
+  const source = picture(16, 16, (x, y) => [(x + y) % 2 * 64, (Math.floor(x / 2) + Math.floor(y / 2)) % 2 * 180, 0, 255]);
+  const { image, facts } = snapImage(modelDrawn(source, { scale: 6, offset: [2, 3], ...clean }), true);
+  assert.deepEqual([facts.cell, facts.colors.found], [6, 4]);
+  assert.deepEqual(trimmed(image), trimmed(source));
+});
+
 test('a cell straddling two colours keeps the one that covers most of it, never a blend', () => {
   const source = picture(12, 12, (x, y) => (x + y) % 2 ? [216, 75, 32, 255] : [28, 92, 177, 255]);
   const drawn = modelDrawn(source, { scale: 8, ...clean });
@@ -214,7 +223,7 @@ test('snap refuses unknown keys, invalid options and fewer than four logical row
     [null, /snap: expected true or an object/], [{ colour: 4 }, /snap: colour: unknown/],
     ...[1, 257, 4.5, '4', null].map(colors => [{ colors }, /snap: colors:.*2 to 256/]),
     ...[0, 256, 1.5, '1', null].map(alpha => [{ alpha }, /snap: alpha:.*1 to 255/]),
-    ...[0.9, 64.1, NaN, Infinity, '6', null].map(cell => [{ cell }, /snap: cell:.*1 to 64/])
+    ...[0.9, 1.5, 1.99, 64.1, NaN, Infinity, '6', null].map(cell => [{ cell }, /snap: cell: expected 1 \(a PNG already at one pixel a cell\) or a number from 2 to 64/])
   ]) assert.throws(() => importAction(bytes, { snap: options }), error);
   assert.throws(() => importPNG(bytes, { snap: true, atlas: {} }), /snap:.*atlas/);
   const short = picture(7, 3, (x, y) => [(x + y) % 2 * 255, 0, 0, 255]);
@@ -279,7 +288,7 @@ test('CLI import help, dependent flags, invalid values and mutually exclusive op
   for (const [args, error] of [
     ...['colors', 'alpha', 'cell'].map(key => [[`--${key}`, '4'], new RegExp(`--${key} goes with --snap`)]),
     [['--snap', '--colors', '2.5'], /colors:.*2 to 256/], [['--snap', '--alpha', '256'], /alpha:.*1 to 255/],
-    [['--snap', '--cell', 'n/a'], /cell:.*1 to 64/], [['--snap', '--atlas', 'rects.json'], /--snap.*--atlas/],
+    [['--snap', '--cell', 'n/a'], /cell:.*from 2 to 64/], [['--snap', '--atlas', 'rects.json'], /--snap.*--atlas/],
     [['--embedded', '--snap'], /--snap.*--embedded/],
     ...['colors', 'alpha', 'cell'].map(key => [['--embedded', `--${key}`, '4'], new RegExp(`--${key}.*--embedded`)])
   ]) {
