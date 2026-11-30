@@ -17,7 +17,8 @@ const strip = (count, more = {}) => ({ version: 1, name: 'blast', width: 64, hei
   frames: Array.from({ length: count }, (_, i) => ({ name: `f${i}`, ops: [{ op: 'rect', x: 2 + i * 3, y: 20, w: 12 + i, h: 24, color: i % 2 ? 'a' : 'b' }] })), ...more });
 const check = (recipe, expect) => checkDelivery(renderProject(recipe), { recipe, expect: readExpect(expect) });
 // The change a fix quotes, applied as an agent would apply it.
-const patched = (recipe, fix) => { const change = JSON.parse(fix.slice(fix.indexOf('pixel_patch ') + 12, fix.lastIndexOf(', then render again'))); return patchRecipe(recipe, [change].flat()).recipe; };
+const quotedPatch = fix => JSON.parse(fix.slice(fix.indexOf('pixel_patch ') + 12, fix.lastIndexOf(', then render again')));
+const patched = (recipe, fix) => patchRecipe(recipe, [quotedPatch(fix)].flat()).recipe;
 const pngSize = bytes => [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
 
 test('a sheet asked for as a size or a one-row strip fails on the default 8-column wrap, and its fix makes it', () => {
@@ -63,7 +64,11 @@ test('the sheet fix picks the fewest empty cells, keeps a recipe\'s own sheet fi
   // check of a render call gives the patch.
   assert.match(check(strip(8, { sheet: { columns: 4 } }), { sheet: { width: 640, height: 64 } }).problems[0].fix, /^10 columns by 1 row of 64x64 cells, a 640x64 sheet with 2 empty cells: pixel_patch \{"set":"sheet.columns","value":10\}/);
   const wide = strip(8, { sheet: { columns: 4 } });
-  for (const call of ['cli', 'mcp']) assert.match(checkDelivery(renderProject(wide), { recipe: wide, expect: readExpect({ sheet: { width: 640, height: 64 } }), call }).problems[0].fix, /pixel_patch \{"set":"sheet.columns","value":10\}/, call);
+  for (const call of ['cli', 'mcp']) {
+    const fix = checkDelivery(renderProject(wide), { recipe: wide, expect: readExpect({ sheet: { width: 640, height: 64 } }), call }).problems[0].fix;
+    const example = quotedPatch(fix);
+    assert.deepEqual(call === 'mcp' ? example.changes : [example], [{ set: 'sheet.columns', value: 10 }]);
+  }
   assert.match(checkDelivery(renderProject(wide), { recipe: wide, expect: readExpect({ sheet: { rows: 1 } }), call: 'mcp' }).problems[0].fix, /: pixel_render again with columns: 8$/);
   // Frames at half the asked size, in a recipe without a sheet field: the sheet's patch carries the scale, so applying
   // it alone fixes both, and the frame-size patch is the one it replaces.

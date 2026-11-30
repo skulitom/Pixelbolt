@@ -33,7 +33,9 @@ async function fixture(t) {
   const command = (expected, ...args) => {
     const run = spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8' });
     assert.equal(run.status, expected, `${args.join(' ')}\n${run.stderr}\n${run.stdout}`);
-    return JSON.parse(run.stdout || run.stderr);
+    const failed = expected !== 0;
+    assert.equal(failed ? run.stdout : run.stderr, '', args.join(' ') + ' wrote to both streams or the wrong stream');
+    return JSON.parse(failed ? run.stderr : run.stdout);
   };
   await put('art.json', recipe);
   return { at, put, command, build: options => build(dir, options), manifest: (entries, extra) => put(manifest, { ...extra, entries }),

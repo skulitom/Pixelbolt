@@ -92,7 +92,7 @@ test('gif --preset makes the GIF that compile then gif make, with a sheet of its
   assert.deepEqual([whole.name, whole.width, whole.height, whole.resized, whole.sheet], ['campfire', 64, 96, undefined, undefined]);
   assert.deepEqual(await readFile(at('whole.gif')), await readFile(at('whole.two.gif')));
   const cut = JSON.parse((await run('gif', '--preset', 'campfire', '--size', '32x32', '--out', at('cut.gif'), '--sheet', at('cut.png'))).stdout);
-  assert.deepEqual([cut.width, cut.height, cut.resized, cut.sheet], [32, 32, undefined, at('cut.png')]);
+  assert.deepEqual([cut.width, cut.height, cut.resized, path.resolve(cut.sheet)], [32, 32, undefined, at('cut.png')]);
   assert.match(cut.warnings.join(' '), /The 32×32 canvas leaves out .* of what the 32×48 drawing draws/);
   assert.deepEqual(await readFile(at('cut.gif')), await readFile(at('cut.two.gif')));
   assert.equal((await readFile(at('cut.png'))).subarray(1, 4).toString(), 'PNG');
@@ -104,7 +104,7 @@ test('gif --preset makes the GIF that compile then gif make, with a sheet of its
   assert.ok(hero.animation === 'walk' && hero.animations.includes('idle'));
   const filed = JSON.parse((await run('gif', at('whole.json'), '--size', '32x32', '--out', at('filed.gif'), '--sheet', at('filed.png'))).stdout);
   assert.deepEqual(await readFile(at('filed.gif')), await readFile(at('cut.gif')));
-  assert.equal(filed.sheet, at('filed.png'));
+  assert.equal(path.resolve(filed.sheet), at('filed.png'));
   for (const [args, message] of [
     [[at('whole.json'), '--preset', 'campfire', '--out', at('no.gif')], /gif takes a recipe file or --preset <name>, not both/],
     [['--preset', 'campfire', '--out', at('no.gif'), '--sheet', at('no.jpg')], /--sheet must name a new .png file/],

@@ -24,7 +24,15 @@ const tiny = { version: 1, name: 'sample', width: 2, height: 1, frames: [{ name:
 const ignoresCase = async dir => {
   const probe = path.join(dir, 'case-probe');
   await writeFile(probe, '');
-  try { await access(path.join(dir, 'CASE-PROBE')); return true; } catch { return false; } finally { await rm(probe); }
+  try {
+    await access(path.join(dir, 'CASE-PROBE'));
+    return true;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return false;
+  } finally {
+    await rm(probe);
+  }
 };
 test('PNG encodes exact RGBA scanlines including transparency', () => {
   const bytes = new Uint8Array([255,0,0,255,0,0,0,0]), chunks = pngChunks(encodePNG(bytes, 2, 1));
@@ -212,7 +220,7 @@ test('a forced export after a rename that only changes letter case writes the ne
     assert.ok(!top.includes('Sample.png'), top.join()); assert.equal(written.removed, undefined);
   }
 });
-test('a forced export never removes files Pixelbolt does not write: another extension spelling, or another name where case matters', async t => {
+test('a forced export preserves another file with an uppercase PNG extension', async t => {
   const root = path.resolve(os.tmpdir()), dir = await mkdtemp(path.join(root, 'pixelbolt-test-'));
   t.after(async () => { assert.ok(dir.startsWith(root + path.sep)); await rm(dir, { recursive: true, force: true }); });
   await writeBundle(await createBundle(tiny), dir);
@@ -220,12 +228,18 @@ test('a forced export never removes files Pixelbolt does not write: another exte
   await writeFile(path.join(dir, 'frames', 'photo.PNG'), 'mine');
   assert.equal((await writeBundle(await createBundle(tiny), dir, { force: true })).removed, undefined);
   assert.equal(await readFile(path.join(dir, 'frames', 'photo.PNG'), 'utf8'), 'mine');
-  // A case-sensitive folder on Windows (as a case-sensitive APFS volume on macOS): Sample.png beside sample.png is
-  // another file, and so are another sequence's Coin-Spin frames beside coin-spin's.
-  if (process.platform !== 'win32') return;
-  const sensitive = path.join(dir, 'sensitive'); await mkdir(sensitive);
-  if (spawnSync('fsutil.exe', ['file', 'setCaseSensitiveInfo', sensitive, 'enable'], { encoding: 'utf8' }).status !== 0) { t.diagnostic('this machine cannot make a case-sensitive folder'); return; }
-  assert.equal(await ignoresCase(sensitive), false);
+});
+test('a forced export preserves other recipes and sequences differing only in case on a case-sensitive filesystem', async t => {
+  const sensitive = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-case-'));
+  t.after(() => rm(sensitive, { recursive: true, force: true }));
+  // Windows may allow per-directory case sensitivity. fsutil can exit zero on access denial.
+  if (process.platform === 'win32' && await ignoresCase(sensitive)) {
+    spawnSync('fsutil.exe', ['file', 'setCaseSensitiveInfo', sensitive, 'enable'], { windowsHide: true });
+  }
+  if (await ignoresCase(sensitive)) {
+    t.skip('This directory treats Sample.png and sample.png as the same file');
+    return;
+  }
   await writeFile(path.join(sensitive, 'Sample.png'), 'mine');
   await writeBundle(await createBundle(tiny), sensitive);
   await writeBundle(await createBundle(tiny), sensitive, { force: true });

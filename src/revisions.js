@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { PixelError } from './core.js';
 
-const digest = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
+export const revisionIdFromText = text => createHash('sha256').update(text).digest('hex').slice(0, 12);
 const fail = message => { throw new PixelError('revision', message); };
 const readText = async file => {
   try { return await readFile(file, 'utf8'); }
@@ -14,7 +14,7 @@ const readText = async file => {
 export function createRevisionStore(directory) {
   const root = path.resolve(directory), folder = path.join(root, '.revisions');
   async function remember(recipe) {
-    const text = JSON.stringify(recipe), id = digest(text), file = path.join(folder, `${id}.json`);
+    const text = JSON.stringify(recipe), id = revisionIdFromText(text), file = path.join(folder, `${id}.json`);
     const existing = await readText(file);
     if (existing !== undefined) {
       if (existing !== text) fail(`stored revision ${id} differs from this recipe; refusing to overwrite it`);
@@ -41,7 +41,7 @@ export function createRevisionStore(directory) {
     if (typeof id !== 'string' || !/^[a-f0-9]{12}$/.test(id)) fail('expected a 12-character revision id from a Pixelbolt response');
     const text = await readText(path.join(folder, `${id}.json`));
     if (text !== undefined) {
-      if (digest(text) !== id) fail(`stored revision ${id} is damaged; send the original project again using a fresh output directory`);
+      if (revisionIdFromText(text) !== id) fail(`stored revision ${id} is damaged; send the original project again using a fresh output directory`);
       try { return JSON.parse(text); }
       catch { fail(`stored revision ${id} is not valid JSON`); }
     }
@@ -60,7 +60,7 @@ export function createRevisionStore(directory) {
         let recipe;
         try { recipe = JSON.parse(await readFile(path.join(bundle, file.name), 'utf8')); }
         catch (error) { if (error instanceof SyntaxError || error.code === 'ENOENT') continue; throw error; }
-        if (digest(JSON.stringify(recipe)) === id) { await remember(recipe); return recipe; }
+        if (revisionIdFromText(JSON.stringify(recipe)) === id) { await remember(recipe); return recipe; }
       }
     }
     fail(`unknown revision ${id} in ${root}; use the same MCP --out directory or send the saved project`);

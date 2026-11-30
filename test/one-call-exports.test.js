@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,6 +45,27 @@ test('render --scale and pixel_render scale enlarge every exported file, as shee
   // The revision returned is the recipe as rendered: a later call with it keeps the size.
   assert.deepEqual((await tool('pixel_render', { revision: rendered.info.revision })).info.check.delivered.size, [24, 24]);
   assert.equal((await tool('pixel_render', { project: sprite, scale: 0 })).isError, true);
+});
+
+test('pixel_render lists every optional GIF and numbered sequence file when listFiles is set', async t => {
+  const tool = client(t, await folder(t));
+  const options = { project: sprite, gif: {}, sequence: { fps: 30 } };
+  const short = await tool('pixel_render', options);
+  assert.ok(!short.isError, short.info.error);
+  assert.ok(short.info.files.includes('frames/<frame name>.png'));
+  assert.deepEqual(short.info.gifs.files, ['gifs/glow.gif']);
+  assert.ok(short.info.sequence.frames > 1);
+  assert.ok(short.info.files.every(name => !name.startsWith('sequence/')));
+  const full = await tool('pixel_render', { ...options, listFiles: true });
+  assert.ok(!full.isError, full.info.error);
+  const dir = full.info.directory;
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  const written = entries.filter(entry => entry.isFile()).map(entry =>
+    path.relative(dir, path.join(entry.parentPath ?? entry.path, entry.name)).split(path.sep).join('/'));
+  assert.deepEqual([...full.info.files].sort(), written.sort());
+  assert.ok(full.info.files.includes('gifs/glow.gif'));
+  assert.ok(full.info.files.includes('sequence/sequence.json'));
+  assert.equal(full.info.files.filter(name => /^sequence\/.*\.png$/.test(name)).length, full.info.sequence.frames);
 });
 
 test('render --normal writes the sprite with its normal map and the Godot CanvasTexture that lights it', async t => {
@@ -272,6 +293,36 @@ test('tile sets are presets, and a shipped scene answers to its name where a sou
   assert.match(saved.info.next, /^A scene: pixelbolt presets iso-glade --out <new\.scene\.json> saves it, and each file its assets name is a preset to save beside it/);
   assert.deepEqual(JSON.parse(await readFile(path.join(dir, 'glade.scene.json'), 'utf8')), JSON.parse(await readFile(path.join(root, 'examples/iso-glade.scene.json'), 'utf8')));
   assert.match(run('compile', '--preset', 'iso-glade', '--out', 'x.json').said, /no preset named .{1,2}iso-glade/);
+});
+
+test('the lit scene preset instructions retrieve both passes and reproduce its shipped preview', async t => {
+  const dir = await folder(t), run = cli(dir), tool = client(t, dir);
+  const guide = await tool('pixel_help', { topic: 'preset', name: 'forest-spirit-lit' });
+  assert.ok(!guide.isError, guide.info.error);
+  const scene = guide.info.source;
+  assert.deepEqual(scene, JSON.parse(await readFile(path.join(root, 'examples/forest-spirit-lit.scene.json'), 'utf8')));
+  const template = /pixel_compile (\{[^}]+\})/.exec(guide.info.next);
+  assert.ok(template, guide.info.next);
+  const saved = run('presets', scene.name, '--out', 'room.scene.json');
+  assert.equal(saved.status, 0, saved.said);
+  for (const [pass, file] of Object.entries(scene.assets.spirit)) {
+    const compiled = await tool('pixel_compile', JSON.parse(template[1].replace('<asset>', file)));
+    assert.ok(!compiled.isError, file + ': ' + compiled.info.error);
+    assert.match(compiled.info.revision, /^[0-9a-f]{12}$/);
+    scene.assets.spirit[pass] = { revision: compiled.info.revision };
+    const asset = run('presets', file, '--out', file);
+    assert.equal(asset.status, 0, asset.said);
+    assert.equal(asset.info.name, file);
+    assert.deepEqual(JSON.parse(await readFile(path.join(dir, file), 'utf8')),
+      JSON.parse(await readFile(path.join(root, 'examples', file), 'utf8')));
+  }
+  const composed = await tool('pixel_scene', { scene, scale: 1 });
+  assert.ok(!composed.isError, composed.info.error);
+  const image = composed.content.find(part => part.type === 'image');
+  assert.ok(image);
+  const viewed = run('scene', 'room.scene.json', '--scale', '1', '--image', 'room.png');
+  assert.equal(viewed.status, 0, viewed.said);
+  assert.deepEqual(Buffer.from(image.data, 'base64'), await readFile(path.join(dir, 'room.png')));
 });
 
 test('a scene export keeps what replays it in player/, and the page finds every file it loads', async () => {

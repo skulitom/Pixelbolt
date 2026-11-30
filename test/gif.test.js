@@ -280,7 +280,7 @@ test('CLI gif writes only the requested file and refuses to replace it', async t
   const native = run('--out', path.join(dir, 'native.gif')), nativeReport = JSON.parse(native.stdout);
   assert.deepEqual([native.status, nativeReport.scale, nativeReport.width, decodeGIF(await readFile(path.join(dir, 'native.gif'))).width], [0, 1, 24, 24]);
   await rm(path.join(dir, 'native.gif'));
-  assert.deepEqual([report.ok, report.name, report.animation, report.width, report.frames, report.file, report.notes, report.data], [true, 'forest-spirit', 'bob', 96, 4, out, [], undefined]);
+  assert.deepEqual([report.ok, report.name, report.animation, report.width, report.frames, path.resolve(root, report.file), report.notes, report.data], [true, 'forest-spirit', 'bob', 96, 4, out, [], undefined]);
   assert.deepEqual(await readdir(dir), ['spirit.gif']);
   assert.equal(decodeGIF(await readFile(out)).frames.length, 4);
   assert.match(JSON.parse(run('--out', out).stderr).error, /already exists/);
@@ -408,7 +408,7 @@ test('CLI gif-frames turns a folder of PNG frames into an exact GIF and writes o
   const written = run(frames, '--fps', '12.5', '--out', out, '--loops', '2');
   assert.equal(written.status, 0, written.stderr);
   const report = JSON.parse(written.stdout);
-  assert.deepEqual([report.frames, report.width, report.delays, report.duration, report.loops, report.colors, report.tables, report.transparent, report.partialAlpha, report.file, report.data], [4, 2, { 80: 4 }, 320, 2, 3, 'shared', true, 2, out, undefined]);
+  assert.deepEqual([report.frames, report.width, report.delays, report.duration, report.loops, report.colors, report.tables, report.transparent, report.partialAlpha, path.resolve(root, report.file), report.data], [4, 2, { 80: 4 }, 320, 2, 3, 'shared', true, 2, out, undefined]);
   assert.deepEqual([report.source.prefix, report.source.first, report.source.last, report.source.gaps], ['glow_', 'glow_0001.png', 'glow_0005.png', [[4, 4]]]);
   assert.match(report.notes[0], /^The numbering skips 4\. The GIF holds only the frames that exist/);
   assert.ok(report.notes.some(note => /2 partly transparent pixels/.test(note)) && report.notes.some(note => /1 other PNG file was left out: cover\.png/.test(note)));

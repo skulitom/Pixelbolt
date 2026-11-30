@@ -97,7 +97,7 @@ test('sprite-walk closes knee and neck gaps and keeps the idle to a one-pixel br
   }
 });
 
-test('the documented mirrored-rest review leaves every played frame unchanged', () => {
+test('reviewing the same gait with a mirrored rest gives the same measurements in both directions', () => {
   const reviewSource = expandPoses(source);
   reviewSource.poses.push({ name: 'walk-rest-left', mirror: reviewSource.rig.rest });
   reviewSource.rig.rest = 'walk-rest-left';
@@ -106,9 +106,25 @@ test('the documented mirrored-rest review leaves every played frame unchanged', 
     assert.deepEqual(rendered.frames.find(other => other.name === item.name), item, item.name);
   }
   assert.deepEqual(review.recipe.animations, compiled.recipe.animations);
-  const motion = inspectMotion(rendered, { animation: 'walk-left', metadata: review.metadata }).motion;
-  assert.ok(Object.values(motion.checks).every(value => value === true));
+  for (const animation of ['walk', 'walk-left']) {
+    const motion = inspectMotion(rendered, { animation, metadata: review.metadata }).motion;
+    assert.ok(Object.values(motion.checks).every(value => value === true), animation);
+    assert.equal(motion.gait.lift.largest.degrees, 34);
+  }
+});
+
+test('mirroring an already mirrored walk restores its original knee-lift measurement', () => {
+  const doubled = expandPoses(source);
+  const frames = doubled.animations['walk-left'].frames.map(mirror => {
+    const name = 'again-' + mirror;
+    doubled.poses.push({ name, mirror });
+    return name;
+  });
+  doubled.animations.again = { frames, loop: true };
+  const { recipe, metadata } = compilePoses(doubled);
+  const motion = inspectMotion(renderProject(recipe), { animation: 'again', metadata }).motion;
   assert.equal(motion.gait.lift.largest.degrees, 34);
+  assert.equal(motion.checks.kneeLift, true);
 });
 
 test("the guide's numbers are the motion review's own, so a change to the review or the recipe shows on the page", () => {
@@ -118,9 +134,8 @@ test("the guide's numbers are the motion review's own, so a change to the review
   const slide = motion => [...new Set(motion.slide.map(foot => foot.pixels))];
   assert.deepEqual(slide(walk), [0.32]);
   assert.ok(page.includes(`slide ${slide(walk)[0]} px a foot`));
-  assert.deepEqual([left.checks.kneeLift, left.gait.lift.largest.degrees, left.gait.lift.maximum], [false, 170, 45]);
-  assert.deepEqual(Object.entries(left.checks).filter(([, pass]) => !pass).map(([name]) => name), ['kneeLift']);
-  assert.ok(page.includes(`\`kneeLift: false\` (${left.gait.lift.largest.degrees}° against a limit of ${left.gait.lift.maximum}°)`));
+  assert.equal(left.gait.lift.largest.degrees, walk.gait.lift.largest.degrees);
+  assert.deepEqual(left.checks, walk.checks);
   assert.ok(page.includes(`knee lift of ${walk.gait.lift.largest.degrees}°`));
   assert.deepEqual([fast.checks.slide, slide(fast)], [false, [2.24]]);
   assert.ok(page.includes(`slide ${slide(fast)[0]} px and the slide check fails`));
@@ -141,7 +156,7 @@ test('the tutorial commands read existing files or outputs made earlier in the p
   };
   // A script the page says to save runs where a shell block runs it, so its reads are checked there.
   const scripts = new Map([...page.matchAll(/Save this as `([^`]+\.mjs)`[^\n]*\n\n```js\n([\s\S]*?)```/g)].map(match => [match[1], match[2]]));
-  assert.deepEqual([...scripts.keys()], [`${out}rest-copies.mjs`, `${out}left-review.mjs`]);
+  assert.deepEqual([...scripts.keys()], [`${out}rest-copies.mjs`]);
   for (const block of page.matchAll(/```sh\n([\s\S]*?)```/g)) for (const line of block[1].split('\n')) {
     const args = line.trim().split(/\s+/);
     if (line.startsWith('node bin/pixelbolt.js ')) {

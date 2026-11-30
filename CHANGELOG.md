@@ -15,6 +15,32 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Fixes
 
+- The full preset inventory test now covers an empty measurement cache and checks every advertised fact against the completed inventory, even on a busy runner.
+- `pixel_render` with `listFiles: true` now includes optional GIFs, numbered sequence frames and the sequence metadata in its list of exported paths.
+- Schema help now tells you when its suggested property path opens a further outline. The documentation check follows each CLI and MCP example to the final JSON.
+- An MCP render check now includes the returned revision and the `changes` list in its suggested patch. You can send the size repair directly and render the corrected revision.
+- The MCP patch examples now show where to read timing-only edits and when to expect a before/after PNG.
+- MCP connection instructions and the craft guide now explain how to reuse a recipe revision in a scene manifest.
+- Failed builds and `build --check` now send their complete JSON diagnostics to stderr. Successful builds keep their reports on stdout.
+- Validating several files now sends the complete report to stderr when any recipe fails. It still reports every file in the supplied order.
+- The skill and craft guide now pass the scene file when exporting a bundle. Their examples check the previews, GIF, Godot parallax planes and Tiled map.
+- The skill and authoring guide now use Lodekeeper’s shipped axle for their socket sweep. The CLI and MCP examples produce the same four-angle contact sheet.
+- The colour and normal passes of a shipped scene can now be retrieved by their filenames with `pixel_compile` or `pixelbolt presets`. The lit forest-spirit scene renders identically through either route.
+- The README now names the 16-location limit on clipping reports and shows where to find the omitted count.
+- The patch references now explain where to find the affected pixels when a large edit or recolour returns a bounding box and colour counts. The public command index is exercised with a 64-pixel edit.
+- Four CLI tests now resolve the temporary directory the same way as the child process. They failed on macOS when the system exposed that directory through a symlink.
+- The quick start, craft notes and skill now explain how to fix the first structural validation error and how to read grouped errors from drawing operations.
+- The frame-editing tutorial now points to the ten protected pixel corrections in the saved recipe and shows how to inspect their result on the complete frame.
+- The four-direction knight tutorial now reviews and exports the pose file its preset command saved. The walkthrough checks all four walks in the Godot resource.
+- The wave, fluid, rigid-body and crystal guides now give the MCP arguments that return the full JSON schema and explain how to get the shorter outline.
+- Mirroring a walk now preserves its knee-lift measurement. The sprite-walk tutorial reviews both directions against the original rig and measures 34° on each side.
+- The workflow's first scene tilemap now draws its water and shore cells. Its legend used a dot, which is reserved for an empty cell.
+- The forced-export test now checks whether the filesystem can actually keep names differing only in case. It exercises that behavior on case-sensitive Linux, macOS and Windows directories and always checks that a user's `photo.PNG` survives export.
+- CLI tests now check the reported file locations with temporary folders both inside and outside the checkout. Twelve tests expected absolute paths for files the CLI reports relative to its working directory.
+- The cutout tutorial saves the right and left walk reviews in separate PNG files, so both strips are available for comparison.
+- The quick start now shows the hero's template walk and the four-direction knight's rigid walk cycles with the review command each rig supports.
+- Opening “Characters and motion review” in the authoring guide now returns the rig and gait-review instructions. They appeared under the preceding cutout section, leaving the requested topic empty.
+- The README's figure walkthrough now opens the shipped hero rig. Its preview, editable poses, draft views and run review work from a fresh checkout.
 - A preset search for `torch` or `campfire` (`pixel_help` with `"topic": "presets"` and `find`, or `pixelbolt presets --find`) lists the small `torch` and `campfire` presets with lines that say what they lack and name `wall-torch` and `campfire-stones`. Their lines read only "Torch: gas." and "Campfire: gas.", and asked for a wall torch, three of four agent jobs compiled the 16 x 32 `torch`. Studio's Fluid lab shows the same notes.
 
 ### Poke the pixels: a live fluid toy

@@ -177,7 +177,7 @@ test('CLI sequence writes a new folder for a recipe, an effects source and a sce
   const coin = run('examples/coin.json', '--fps', '30', '--size', '480x270', '--align', 'bottom', '--offset', '0,-4', '--out', path.join(dir, 'coin'));
   assert.equal(coin.status, 0, coin.stderr);
   const report = JSON.parse(coin.stdout);
-  assert.deepEqual([report.ok, report.name, report.frames, report.width, report.directory, report.files, report.timing], [true, 'coin-spin', 20, 480, path.join(dir, 'coin'), 22, undefined]);
+  assert.deepEqual([report.ok, report.name, report.frames, report.width, path.resolve(root, report.directory), report.files, report.timing], [true, 'coin-spin', 20, 480, path.join(dir, 'coin'), 22, undefined]);
   // The 24-pixel coin fits 270 pixels eleven times (264); bottom-aligned and lifted 4 pixels, it sits 2 from the top.
   assert.deepEqual(report.placement, { scale: 11, x: 108, y: 2, width: 264, height: 264, source: [24, 24] });
   assert.equal((await readdir(path.join(dir, 'coin'))).length, 22);

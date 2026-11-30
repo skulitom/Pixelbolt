@@ -93,7 +93,7 @@ The other six frames are byte-for-byte what they were, `doze` included. The same
 ## What `"scope": "frame"` does
 
 - It applies to the canvas changes (`paint`, `grid`, `move`, `recolor` and `cleanup`). The default, `"inherited"`, lets the edit flow on to every frame built from the one you change.
-- To keep the other frames as they were, it adds per-pixel corrections (the frame's `pixels` list) to each later frame the edit would have changed. `doze` now holds ten of them, named by the palette key that drew each pixel. Read them with `pixelbolt inspect fixed.json --frames doze --grid`.
+- To keep the other frames as they were, it adds per-pixel corrections to each later frame the edit would have changed. In `fixed.json`, `frames[doze].pixels` is the list on the frame named `doze`. Its ten entries give the coordinates and palette key of each correction. Run `pixelbolt inspect fixed.json --frames doze --grid` to see the complete frame after those corrections.
 - Only frames after the one you patch can be built from it (`from` names an earlier frame), so only those are protected.
 - To fix a few frames, send one change per frame, each with `"scope": "frame"`. To change the character everywhere, patch its base pose (or the symbol it stamps) at the default scope, as in step 1.
 - Keep the original: `--out` refuses a file that exists unless you pass `--force`, and a patch that fails writes nothing.

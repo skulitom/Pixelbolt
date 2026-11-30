@@ -12,6 +12,19 @@ permissions:
   contents: read
 
 jobs:
+  documentation:
+    name: Documented commands
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/verify-docs.mjs
+
   test:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -36,7 +49,15 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      # On one runner, exercise the CLI's relative reply paths for files under its working directory.
+      - name: Run the suite with temporary files in the checkout
+        if: runner.os == 'Linux' && matrix.node == 22
+        run: |
+          mkdir -p output/test-tmp
+          ln -s test-tmp output/test-tmp-link
+          TMPDIR="$PWD/output/test-tmp-link" npm test
       - run: npm test
+        if: runner.os != 'Linux' || matrix.node != 22
       - name: Check for undeclared identifiers (no-undef)
         if: runner.os == 'Linux' && matrix.node == 24
         run: npm run lint:undef

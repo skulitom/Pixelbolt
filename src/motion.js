@@ -97,6 +97,24 @@ function gaitReview(entries, metadata, duration) {
   const apart = gap.length && !gap.includes(null) && duration > 0 ? phaseApart(lead, gap, entries.map(e => 360 * e.start / duration)) : null;
   const fromOpposite = apart === null ? null : 180 - apart;
   const rest = typeof rig.rest === 'string' ? metadata.poses?.[rig.rest]?.parts : undefined;
+  // Mirroring a whole pose negates its world angles. Follow the recorded mirrors on both sides
+  // of the comparison: a rest can itself be mirrored, and a second mirror restores the first facing.
+  const facings = new Map();
+  const facing = name => {
+    const chain = [];
+    while (!facings.has(name) && typeof metadata.poses?.[name]?.mirror === 'string') {
+      chain.push(name);
+      facings.set(name, 0);
+      name = metadata.poses[name].mirror;
+    }
+    let sign = facings.get(name) ?? 1;
+    if (!sign) fail('metadata', `pose ${name} belongs to a mirror cycle; use the metadata from compile`);
+    while (chain.length) {
+      sign = -sign;
+      facings.set(chain.pop(), sign);
+    }
+    return sign;
+  };
   const angle = (parts, name) => Number.isInteger(parts?.[name]?.worldAngle) ? parts[name].worldAngle : null;
   const bend = (parts, chain) => { const a = angle(parts, chain[0]), b = angle(parts, chain[1]); return a === null || b === null ? null : Math.abs(angleDelta(a, b)); };
   const marker = (entry, chain) => entry.markers.find(m => m.part === chain.at(-1))?.name;
@@ -106,10 +124,14 @@ function gaitReview(entries, metadata, duration) {
     const degrees = bend(entry.parts, chain);
     if (degrees !== null) bent.push({ frame: entry.frame.name, leg: chain.at(-1), degrees: Math.max(0, degrees - (bend(rest, chain) ?? 0)) });
   }
-  if (entries.some(down)) for (const entry of entries) for (const chain of legs) {
-    if (entry.contacts === undefined || entry.contacts.includes(marker(entry, chain))) continue;
-    const thigh = angle(entry.parts, chain[0]);
-    if (thigh !== null) lifted.push({ frame: entry.frame.name, leg: chain[0], degrees: Math.abs(angleDelta(angle(rest, chain[0]) ?? 90, thigh)) });
+  if (entries.some(down)) for (const entry of entries) {
+    const sign = facing(entry.frame.name) * facing(rig.rest);
+    for (const chain of legs) {
+      if (entry.contacts === undefined || entry.contacts.includes(marker(entry, chain))) continue;
+      const thigh = angle(entry.parts, chain[0]);
+      const restAngle = sign * (angle(rest, chain[0]) ?? 90);
+      if (thigh !== null) lifted.push({ frame: entry.frame.name, leg: chain[0], degrees: Math.abs(angleDelta(restAngle, thigh)) });
+    }
   }
   const largest = list => list.reduce((best, item) => item.degrees > best.degrees ? item : best, list[0]);
   const worst = largest(bent), highest = largest(lifted);

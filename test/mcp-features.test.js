@@ -80,6 +80,53 @@ test('an agent inspects a socket sweep, reuses the model by id and gets the same
   }
 });
 
+test('the patch in a render check can be sent directly and fixes the reported mismatch', async t => {
+  const dir = await temp(t, 'render-repair'), mcp = session({ directory: dir, root: dir });
+  t.after(() => { mcp.input.end(); return mcp.running; });
+  await mcp.init();
+  const project = { ...strip, frames: ['a', 'b'].map(name => ({ name, ops: [{ op: 'pixel', x: 0, y: 0, color: 'k' }] })) };
+  for (const expect of [{ width: 8, height: 4 }, { width: 3, height: 3 }, { sheet: { columns: 3 } }, { loop: false }]) {
+    const { info } = await mcp.call('pixel_render', { project, expect });
+    assert.equal(info.check.ok, false);
+    const fix = info.check.problems[0].fix;
+    const example = /pixel_patch (\{.*\})(?:, then render again|\), fit the drawing)/.exec(fix);
+    assert.ok(example, fix);
+    const args = JSON.parse(example[1]);
+    const reply = await mcp.request('tools/call', { name: 'pixel_patch', arguments: args });
+    assert.ok(!reply.error, JSON.stringify(reply.error));
+    const edit = JSON.parse(reply.result.content[0].text);
+    assert.ok(edit.ok, edit.error);
+    assert.equal(args.revision, info.revision);
+    assert.ok(Array.isArray(args.changes));
+    const checked = await mcp.call('pixel_render', { revision: edit.revision, expect });
+    assert.equal(checked.info.check.ok, true, JSON.stringify(checked.info.check));
+  }
+});
+
+test('the advertised patch examples return a timing report and a visual comparison', async t => {
+  const dir = await temp(t, 'patch-examples'), mcp = session({ directory: dir, root: dir });
+  t.after(() => { mcp.input.end(); return mcp.running; });
+  await mcp.init();
+  const tools = (await mcp.request('tools/list', {})).result.tools;
+  const { description } = tools.find(tool => tool.name === 'pixel_patch');
+  const changes = [...description.matchAll(/\{"(?:set|paint)":.*?\}(?= or |;|\.)/g)].map(match => JSON.parse(match[0]));
+  assert.equal(changes.length, 2);
+  const project = { version: 1, name: 'patch-demo', width: 10, height: 8, palette: { k: '#000' }, frames: [{ name: 'blink', duration: 80 }] };
+  const timed = await mcp.call('pixel_patch', { project, changes: [changes[0]] });
+  assert.ok(timed.info.ok, timed.info.error);
+  assert.notEqual(timed.info.base, timed.info.revision);
+  assert.deepEqual(timed.result.content.map(part => part.type), ['text']);
+  assert.deepEqual(timed.info.frames.durations, [{ frame: 'blink', from: 80, to: changes[0].value }]);
+  const painted = await mcp.call('pixel_patch', { revision: timed.info.revision, changes: [changes[1]] });
+  assert.ok(painted.info.ok, painted.info.error);
+  assert.equal(painted.info.frames.changed[0].pixels, 1);
+  assert.equal(painted.result.content.find(part => part.type === 'image')?.mimeType, 'image/png');
+  const quick = (await mcp.request('tools/call', { name: 'pixel_help', arguments: {} })).result.content[0].text;
+  for (const advice of [description, quick, await readFile(path.join(root, 'README.md'), 'utf8')]) {
+    assert.match(advice, /frames\.durations/, 'explain where the timing-only patch result is reported');
+  }
+});
+
 test('MCP keeps what an agent reads small: brief tool schemas, a quick start, and the long documents as topics', async t => {
   const dir = await temp(t, 'help'), mcp = session({ directory: dir }); await mcp.init();
   try {
@@ -126,10 +173,11 @@ test('MCP keeps what an agent reads small: brief tool schemas, a quick start, an
       assert.ok(text.includes(`\n### ${heading}\n`) && everything.includes(text.slice(text.indexOf(`### ${heading}`)).trimEnd()), heading);
       assert.ok(size(text) < 16384, `${heading}: ${size(text)} bytes`);
     }
-    // No heading of the guide or the workflow returns more than 12 KB.
-    for (const topic of ['guide', 'workflow']) for (const heading of [...(await section(topic, 'all')).matchAll(/^###? (.*)$/gm)].map(match => match[1])) {
+    // Every documented heading returns guidance within the reply budget, including the skill's craft checklists.
+    for (const topic of ['guide', 'workflow', 'craft']) for (const heading of [...(await section(topic, 'all')).matchAll(/^###? (.*)$/gm)].map(match => match[1])) {
       const text = await section(topic, heading);
       assert.ok(text.includes(`# ${heading}\n`) && size(text) < 12288, `${topic} ${heading}: ${size(text)} bytes`);
+      assert.ok(text.split('\n').some(line => line.trim() && !line.startsWith('#')), `${topic} "${heading}" only returned headings`);
     }
     assert.match(await section('guide', 'Calling the tool'), /\n## Calling the tool\n/);
     assert.match(await section('workflow', 'Depth'), /\n## Depth and perspective\n\n[^>]/);
@@ -388,7 +436,8 @@ test('MCP refuses a video sequence over 512 MB before writing anything', async t
 
 test('MCP compiles pose sources and autotile templates into revisions it can render and review in scenes', async t => {
   const dir = await temp(t, 'compile'), mcp = session({ directory: dir, root: dir });
-  await mcp.init();
+  t.after(() => { mcp.input.end(); return mcp.running; });
+  const { instructions } = (await mcp.init()).result;
   const poses = { format: 'pixelforge-poses', version: 1, name: 'actor', width: 6, height: 4, palette: { a: '#f00' }, parts: { body: { rows: ['aa', 'a.'], points: { hand: [1, 0] } } },
     poses: [{ name: 'right', origin: [2, 3], parts: [{ name: 'body', part: 'body' }], markers: [{ name: 'hand', part: 'body', point: 'hand' }] }, { name: 'left', mirror: 'right' }] };
   const compiled = await mcp.call('pixel_compile', { source: poses, metadata: true });
@@ -406,7 +455,19 @@ test('MCP compiles pose sources and autotile templates into revisions it can ren
   assert.equal(Buffer.from(view.result.content[1].data, 'base64').readUInt32BE(16), 16);
   const bad = await mcp.call('pixel_compile', { source: { format: 'other' } });
   assert.equal(bad.result.isError, true); assert.equal(bad.info.path, 'source.format');
-  mcp.input.end(); await mcp.running;
+  assert.equal(view.info.revision, undefined);
+  const listed = (await mcp.request('tools/list', {})).result.tools;
+  const recipeTools = listed.filter(tool => tool.inputSchema.properties.project);
+  assert.ok(recipeTools.length);
+  for (const tool of recipeTools) assert.ok(tool.inputSchema.properties.revision, tool.name);
+  const sceneTool = listed.find(tool => tool.name === 'pixel_scene');
+  assert.deepEqual(sceneTool.inputSchema.required, ['scene']);
+  assert.equal(sceneTool.inputSchema.properties.revision, undefined);
+  const craft = (await mcp.request('tools/call', { name: 'pixel_help', arguments: { topic: 'craft', name: 'MCP' } })).result.content[0].text;
+  for (const advice of [instructions, craft]) {
+    assert.match(advice, /scene manifest/i);
+    assert.match(advice, /assets?[^.]*\{["`]?revision["`]?:/i);
+  }
 });
 
 test('CLI and MCP cut the same editable pose source and render identical Godot files', async t => {
@@ -488,7 +549,7 @@ test('CLI resolves shared palettes, keeps the link when writing edits, builds au
   await writeFile(path.join(dir, 'art', 'linked.json'), JSON.stringify(recipe));
   const validated = JSON.parse(run('validate', path.join(dir, 'art', 'linked.json')).stdout);
   assert.deepEqual(validated.clipping, [{ path: 'project.frames[0].ops[1]', pixels: 1 }]);
-  assert.deepEqual(validated.resolved, [path.join(dir, 'palette.json')]);
+  assert.deepEqual(validated.resolved.map(file => path.resolve(root, file)), [path.join(dir, 'palette.json')]);
   await writeFile(path.join(dir, 'fix.json'), JSON.stringify([{ set: 'palette.b', value: '#0000ff' }, { remove: 'frames[a].ops[1]' }]));
   const patched = run('patch', path.join(dir, 'art', 'linked.json'), '--changes', path.join(dir, 'fix.json'), '--out', path.join(dir, 'art', 'fixed.json'));
   assert.equal(patched.status, 0, patched.stderr);

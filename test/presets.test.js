@@ -78,29 +78,34 @@ before(async () => {
 test('the presets listing covers every source and looping recipe in examples/, measured from the files themselves', async t => {
   const directory = await temp(t, 'presets-list'), mcp = session(t, { directory, root: examples });
   await mcp.init();
-  // The server measures for 20 seconds a call and keeps what it measured in the export directory. A busy machine
-  // measures few presets in that time, so after the server's first listing the rest are measured here with no budget,
-  // as a shell measures them, into the same folder: the listings after it give every preset's facts on any machine.
-  const first = reply(await mcp.call('pixel_help', { topic: 'presets', full: true })).presets;
-  const kept = path.join(directory, '.presets'), written = (await readdir(kept)).filter(name => /^[0-9a-f]{64}\.json$/.test(name));
-  await listPresets({ budget: Infinity, cache: kept });
-  const { guide, presets } = reply(await mcp.call('pixel_help', { topic: 'presets', full: true }));
+  // An exhausted budget can leave no cache. Fill it with the shell's unbounded measurement
+  // before asking the server for every fact, independent of how busy the runner is.
+  const kept = path.join(directory, '.presets');
+  const deferred = await listPresets({ budget: -1, cache: kept });
+  assert.ok(deferred.presets.length && deferred.presets.every(entry => entry.unmeasured));
+  await assert.rejects(readdir(kept), { code: 'ENOENT' });
+  const measured = await listPresets({ budget: Infinity, cache: kept });
+  const written = (await readdir(kept)).filter(name => /^[0-9a-f]{64}\.json$/.test(name));
+  const helpListing = async args => {
+    const result = await mcp.call('pixel_help', args), info = reply(result);
+    assert.ok(!result.isError, info.error);
+    return info;
+  };
+  const { guide, presets } = await helpListing({ topic: 'presets', full: true });
+  assert.deepEqual(presets, measured.presets);
   // What an agent reads by default, on every effect request: a line per preset, from the measurements just kept.
-  const brief = reply(await mcp.call('pixel_help', { topic: 'presets' }));
+  const brief = await helpListing({ topic: 'presets' });
   // preset without a name is the listing, not an error asking for one.
-  assert.deepEqual(reply(await mcp.call('pixel_help', { topic: 'preset' })), brief);
+  assert.deepEqual(await helpListing({ topic: 'preset' }), brief);
   const help = (await mcp.tools()).find(tool => tool.name === 'pixel_help');
   for (const [args, message] of [[{ topic: 'guide', full: true }, /full goes with topic "presets"/], [{ topic: 'presets', full: 'true' }, /expected a boolean/]]) {
     const refused = await mcp.call('pixel_help', args);
     assert.equal(refused.isError, true, JSON.stringify(args)); assert.equal(reply(refused).path, 'full'); assert.match(reply(refused).error, message);
   }
   // An agent after one effect asks for it by a word and reads its line, not the listing.
-  const found = reply(await mcp.call('pixel_help', { topic: 'presets', find: 'Campfire' }));
+  const found = await helpListing({ topic: 'presets', find: 'Campfire' });
   assert.deepEqual([found.guide, Object.keys(found.presets)], [FIND_NOTE, ['campfire', 'campfire-stones']]);
-  // Each call measures for 20 seconds and keeps what it measured, so on a slow machine the brief listing may have
-  // been written before the campfire was measured and this one after: the lines then differ, and both are right.
-  if (!/; not measured/.test(brief.presets.campfire)) assert.equal(found.presets.campfire, brief.presets.campfire);
-  else assert.ok(found.presets.campfire.startsWith('fluid'), found.presets.campfire);
+  assert.equal(found.presets.campfire, brief.presets.campfire);
   assert.ok(Buffer.byteLength(JSON.stringify(found)) < 1024);
   for (const [args, message] of [[{ topic: 'guide', find: 'fire' }, /find goes with topic "presets"/], [{ topic: 'presets', find: 'fire', full: true }, /without full/], [{ topic: 'presets', find: ' ' }, /expected words/], [{ topic: 'presets', find: 3 }, /expected words/]]) {
     const refused = await mcp.call('pixel_help', args);
@@ -116,8 +121,6 @@ test('the presets listing covers every source and looping recipe in examples/, m
   for (const entry of presets) {
     const line = brief.presets[entry.name];
     assert.ok(line.length <= 200, `${entry.name}: ${line.length} characters`);
-    // A preset measured in both listings reads the same facts; one past the budget in either starts with its kind.
-    if (entry.unmeasured || /; not measured/.test(line)) { assert.ok(line.startsWith(`${entry.kind}`), entry.name); continue; }
     const count = Object.keys(entry.animations).length + (entry.moreAnimations ?? 0);
     assert.equal(line, `${entry.kind}, ${entry.size}, ${entry.frames} frames${count > 1 ? ` in ${count} animations` : ''}, ${entry.plays}, ${entry.colors} colours. ${entry.for}`);
     // The line already says loop or one-shot, so what a preset is for doesn't repeat it from a lab's note.
@@ -125,27 +128,18 @@ test('the presets listing covers every source and looping recipe in examples/, m
   }
   // A figure holding a prop is listed as one, so an agent asked for a character with a sword finds it.
   const sword = presets.find(entry => entry.name === 'hero-sword');
-  if (sword && !sword.unmeasured) assert.match(sword.for, /idle, walk, attack, with sword in hand\.$/);
+  assert.match(sword.for, /idle, walk, attack, with sword in hand\.$/);
   // A drawing hung along the hand bone from its start is the forearm itself, not a prop (the imported sprite's).
   const sprite = presets.find(entry => entry.name === 'sprite-walk');
-  if (sprite && !sprite.unmeasured) assert.equal(sprite.for, 'A character rig whose motion templates make walk, idle.');
+  assert.equal(sprite.for, 'A character rig whose motion templates make walk, idle.');
   // The measurements are kept in the export directory for the next listing (presets-cache.test.js), so pixel_help
-  // writes files and must not tell clients it is read-only (P-074): some run read-only tools without asking. Its
-  // first listing wrote the file, and what was measured here went into the same one.
+  // writes files and must not tell clients it is read-only (P-074). The warm calls share one engine cache.
   assert.equal(written.length, 1);
   assert.deepEqual((await readdir(kept)).filter(name => /^[0-9a-f]{64}\.json$/.test(name)), written);
   assert.deepEqual(help.annotations, { title: 'Pixelbolt guide and schema', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
   assert.match(guide, /pixel_compile \{"preset": "<name>"\}/);
   assert.deepEqual(presets.map(entry => entry.file.slice('examples/'.length)).sort(), [...sources, ...recipes].sort());
   assert.equal(new Set(presets.map(entry => entry.name.toLowerCase())).size, presets.length, 'names are unique');
-  // A busy machine may pass the listing's time budget: presets not started by then are named, not measured (the
-  // command line, with no budget, measures all of them; see presets-cli.test.js). Measured in parallel, the skipped
-  // ones need not be the last ones, so they are picked by their flag.
-  const skipped = first.filter(entry => entry.unmeasured);
-  assert.ok(skipped.length < first.length && skipped.every(entry => Object.keys(entry).join() === 'name,kind,file,unmeasured'));
-  if (skipped.length) t.diagnostic(`${skipped.length} presets listed past the time budget`);
-  // What the server measured is what it lists from then on, and with the rest measured above no preset is left out.
-  for (const entry of first) if (!entry.unmeasured) assert.deepEqual(presets.find(listed => listed.name === entry.name), entry);
   assert.deepEqual(presets.filter(entry => entry.unmeasured).map(entry => entry.name), []);
   for (const entry of presets) {
     assert.equal(entry.error, undefined, `${entry.name} compiles`);

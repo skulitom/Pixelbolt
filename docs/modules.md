@@ -119,7 +119,7 @@ When you add a module, give it one line in the map and its notes here.
   It reads the folder when asked and takes titles from the Fluid and Effects labs' lists, so a new example is listed with no list to update; a preset compiles exactly as its file does.
   The listing an agent reads by default is a line per preset (`briefListing`), under a size cap in `test/presets.test.js`; `full` gives every field.
   `find` (`presets --find`, `findListing`) gives only the lines a few words match, by name first, and in a shell measures only those presets.
-  The MCPB bundle ships every top-level example for it.
+  A top-level recipe a shipped scene uses as a colour, normal or emissive pass can also be requested by its exact filename. The MCPB bundle ships every top-level example for it.
 - `src/runtime.js`: exported Canvas animation player. It lowers its scale for a frame that would take the canvas past 8192 pixels a side (8 times a 1024-pixel frame), since browsers draw nothing on a larger canvas and say nothing.
 - `src/share.js`: browser-compatible share links (the recipe in a playground URL's fragment) and recipes inside PNGs (a compressed iTXt chunk, keyword `pixelbolt-recipe`).
   It has no static imports, so the playground serves a byte-identical copy as `playground/share.js`; `test/share.test.js` keeps the two equal.
@@ -149,3 +149,4 @@ When you add a module, give it one line in the map and its notes here.
   The graph is file-level and some modules (`src/authoring.js`, `src/mcp.js`) are imported widely, so a change to a shared module still reaches most tests.
 - `schema.json`, `poses.schema.json`, `scene.schema.json`, `autotile.schema.json`, `fx.schema.json`, `fluid.schema.json`, `wave.schema.json`, `crystal.schema.json`, `powder.schema.json`, `bodies.schema.json`, `normals.schema.json`: generated with `node scripts/generate-schema.js`.
 - `examples/`: generated with `node scripts/generate-examples.js`.
+- `scripts/verify-docs.mjs` runs the fenced shell walkthroughs, quick-start command templates, inline help commands and literal MCP calls in the public guides. Each invocation gets a fresh working folder with the inputs named by its tutorial. The runner checks replies and output files and reports the location and reason for each skipped command it extracts. Run all pages in CI or pass one document path when editing a guide.

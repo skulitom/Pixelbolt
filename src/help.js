@@ -162,8 +162,9 @@ export function helpSchema(topic, text, name, via = 'mcp', presets = []) {
     return `- \`${key}\`${required.has(key) ? ' (required)' : ''}: ${kind(child)}${large ? `, ${size(child)}` : ''}${text ? `. ${text.length > 220 ? `${text.slice(0, 200).replace(/\s+\S*$/, '')} …` : text}` : '.'}${kids ? ` Holds ${Object.entries(kids).map(([name, each]) => (bytes(each) > 2048 ? `${name} (${size(each)})` : name)).join(', ')}.` : ''}`;
   };
   // The example path is the largest part: the one a reader most often needs.
-  const first = Object.entries(properties).sort((a, b) => bytes(b[1]) - bytes(a[1]))[0][0];
-  return [`# ${schema.title ?? topic}${path ? `: ${path}` : ''}`, '', `> A schema of ${size(node)}, outlined. To read one part as JSON, ${SCHEMA_ASK[via](topic, under(first))} (a path of property names); "all" is the whole schema.`,
+  const [first, child] = Object.entries(properties).sort((a, b) => bytes(b[1]) - bytes(a[1]))[0];
+  const form = inside(child) && bytes(child) > PART_BYTES ? 'an outline' : 'JSON';
+  return [`# ${schema.title ?? topic}${path ? `: ${path}` : ''}`, '', `> A schema of ${size(node)}, outlined. To read one part as ${form}, ${SCHEMA_ASK[via](topic, under(first))} (a path of property names); "all" is the whole schema.`,
     ...(deref(node)?.description ? ['', deref(node).description] : []),
     ...(!path && presets.length ? ['', `Shipped sources in this format, to start from (${via === 'mcp' ? 'pixel_help with topic "preset" and name' : 'pixelbolt presets <name>'}): ${presets.join(', ')}.`] : []),
     '', ...Object.entries(properties).map(line)].join('\n') + '\n';

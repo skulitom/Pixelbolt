@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, readdir, realpath } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,7 +24,8 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 // Unused, valid symbol data makes a long link without making rendering expensive.
 const oversized = { ...blink, palette: { ...blink.palette, ...Object.fromEntries([...'0123456789abcdef'].map(key => [key, '#123'])) }, symbols: { noise: Array.from({ length: 192 }, (_, y) => [0, 1, 2].map(x => hash(`${x},${y}`)).join('')) } };
 const temp = async t => {
-  const base = path.resolve(os.tmpdir()), dir = await mkdtemp(path.join(base, 'pixelbolt-share-'));
+  // Use the same physical path the CLI sees as its working directory.
+  const base = await realpath(os.tmpdir()), dir = await mkdtemp(path.join(base, 'pixelbolt-share-'));
   t.after(async () => { assert.ok(dir.startsWith(base + path.sep)); await rm(dir, { recursive: true, force: true }); });
   return dir;
 };
@@ -95,12 +96,12 @@ test('CLI render embeds source in every PNG only on request, preserving every ot
   for (const [recipe, source] of [[coin, coinFile], [blink, '-']]) {
     const bundle = await createBundle(recipe), plain = path.join(dir, recipe.name), embedded = path.join(dir, recipe.name + '-embedded');
     const input = source === '-' ? JSON.stringify(recipe) : undefined;
-    const old = cli(['render', source, '--out', plain], { input });
+    const old = cli(['render', source, '--out', plain], { cwd: dir, input });
     // The folder once, and its files relative to it, the frames as one entry: the summary already names each frame.
-    assert.deepEqual(JSON.parse(old.stdout), JSON.parse(JSON.stringify({ ok: true, ...summary(bundle.project, recipe), directory: plain, sheet: `${recipe.name}.png`, atlas: `${recipe.name}.atlas.json`, files: [...new Set([...bundle.files.keys()].filter(name => !name.startsWith('player/') && !(!name.includes('/') && (name.endsWith('.js') || name === 'README.txt'))).map(name => (name.startsWith('frames/') ? 'frames/<frame name>.png' : name)))], check: briefCheck(checkDelivery(bundle.project, { recipe })) })));
+    assert.deepEqual(JSON.parse(old.stdout), JSON.parse(JSON.stringify({ ok: true, ...summary(bundle.project, recipe), directory: path.basename(plain), sheet: `${recipe.name}.png`, atlas: `${recipe.name}.atlas.json`, files: [...new Set([...bundle.files.keys()].filter(name => !name.startsWith('player/') && !(!name.includes('/') && (name.endsWith('.js') || name === 'README.txt'))).map(name => (name.startsWith('frames/') ? 'frames/<frame name>.png' : name)))], check: briefCheck(checkDelivery(bundle.project, { recipe })) })));
     await checkBundle(plain, bundle);
-    const carried = cli(['render', source, '--out', embedded, '--embed-recipe'], { input });
-    assert.equal(carried.stdout.replaceAll(JSON.stringify(embedded).slice(1, -1), JSON.stringify(plain).slice(1, -1)), old.stdout);
+    const carried = cli(['render', source, '--out', embedded, '--embed-recipe'], { cwd: dir, input });
+    assert.equal(carried.stdout.replace(JSON.stringify(path.basename(embedded)), JSON.stringify(path.basename(plain))), old.stdout);
     await checkBundle(embedded, bundle, recipe);
   }
 });
@@ -111,11 +112,11 @@ test('CLI scene embeds its resolved source only in scene.png and unlit.png; defa
   assert.equal(typeof document.assets.spirit.recipe, 'object');
   assert.deepEqual(document.assets.spirit.recipe, JSON.parse(await readFile(path.join(root, 'examples/forest-spirit.json'), 'utf8')));
   const bundle = await createSceneBundle(document), plain = path.join(dir, 'plain'), embedded = path.join(dir, 'embedded');
-  const old = cli(['scene', source, '--out', plain]);
-  assert.deepEqual(JSON.parse(old.stdout), JSON.parse(JSON.stringify({ ok: true, directory: plain, files: [...bundle.files.keys()].filter(name => !name.startsWith('frames/') && !name.startsWith('player/') && !(!name.includes('/') && (name.endsWith('.js') || name === 'README.txt'))), warnings: bundle.warnings, resolved: files.map(file => path.relative(root, file).split(path.sep).join('/')) })));
+  const old = cli(['scene', source, '--out', plain], { cwd: dir });
+  assert.deepEqual(JSON.parse(old.stdout), JSON.parse(JSON.stringify({ ok: true, directory: 'plain', files: [...bundle.files.keys()].filter(name => !name.startsWith('frames/') && !name.startsWith('player/') && !(!name.includes('/') && (name.endsWith('.js') || name === 'README.txt'))), warnings: bundle.warnings, resolved: files })));
   await checkBundle(plain, bundle);
-  const carried = cli(['scene', source, '--out', embedded, '--embed-recipe']);
-  assert.equal(carried.stdout.replaceAll(JSON.stringify(embedded).slice(1, -1), JSON.stringify(plain).slice(1, -1)), old.stdout);
+  const carried = cli(['scene', source, '--out', embedded, '--embed-recipe'], { cwd: dir });
+  assert.equal(carried.stdout.replace(JSON.stringify(path.basename(embedded)), JSON.stringify(path.basename(plain))), old.stdout);
   await checkBundle(embedded, bundle, document, name => ['scene.png', 'unlit.png'].includes(name));
 });
 
@@ -149,8 +150,8 @@ test('CLI import --embedded recovers source, protects output and reports missing
   const dir = await temp(t), bundle = await createBundle(blink), original = bundle.files.get('frames/on.png');
   const plain = path.join(dir, 'plain.png'), carried = path.join(dir, 'carried.png'), out = path.join(dir, 'recovered.json');
   await writeFile(plain, original); await writeFile(carried, await embedRecipe(original, blink, version));
-  const result = cli(['import', carried, '--embedded', '--out', out]);
-  assert.deepEqual(JSON.parse(result.stdout), { ok: true, recipe: out, embedded: { version, kind: 'project' } });
+  const result = cli(['import', carried, '--embedded', '--out', out], { cwd: dir });
+  assert.deepEqual(JSON.parse(result.stdout), { ok: true, recipe: 'recovered.json', embedded: { version, kind: 'project' } });
   assert.equal(await readFile(out, 'utf8'), formatJSON(blink));
   assert.match(cli(['import', carried, '--embedded', '--out', out], { status: 1 }).stderr, /already exists/);
   assert.equal(await readFile(out, 'utf8'), formatJSON(blink));
@@ -167,13 +168,13 @@ test('CLI import --embedded recovers source, protects output and reports missing
   await assert.rejects(readFile(absent), { code: 'ENOENT' });
   // An import is named after its file.
   const imported = importPNG(original, { name: path.basename(plain, '.png') }), pixels = path.join(dir, 'pixels.json');
-  const old = cli(['import', plain, '--out', pixels]);
-  assert.deepEqual(JSON.parse(old.stdout), { ok: true, recipe: pixels });
+  const old = cli(['import', plain, '--out', pixels], { cwd: dir });
+  assert.deepEqual(JSON.parse(old.stdout), { ok: true, recipe: 'pixels.json' });
   assert.equal(await readFile(pixels, 'utf8'), formatJSON(imported.recipe));
   // Even a recipe-carrying PNG still takes the pixel-import path unless --embedded is supplied.
   const embeddedBytes = Buffer.from(await embedRecipe(original, blink, version)); await writeFile(carried, embeddedBytes);
   const traced = importPNG(embeddedBytes, { name: path.basename(carried, '.png') }), tracedOut = path.join(dir, 'traced.json');
-  assert.deepEqual(JSON.parse(cli(['import', carried, '--out', tracedOut]).stdout), { ok: true, recipe: tracedOut });
+  assert.deepEqual(JSON.parse(cli(['import', carried, '--out', tracedOut], { cwd: dir }).stdout), { ok: true, recipe: 'traced.json' });
   assert.equal(await readFile(tracedOut, 'utf8'), formatJSON(traced.recipe));
 });
 

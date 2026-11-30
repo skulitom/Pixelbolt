@@ -253,10 +253,10 @@ A **tilemap** placement draws a whole character map as one declaration:
 
 ```json
 { "name": "ground", "asset": "shore", "at": [0, 0], "tilemap": {
-  "rows": ["~~..", "~...", "~~.."],
+  "rows": ["~~ss", "~sss", "~~ss"],
   "legend": {
     "~": { "frames": ["water-a0", "water-b0"] },
-    ".": { "animation": "shore-{mask}", "autotile": "blob", "match": ".g" }
+    "s": { "animation": "shore-{mask}", "autotile": "blob", "match": "sg" }
   }
 } }
 ```
@@ -608,7 +608,7 @@ node bin/pixelbolt.js gif output/campfire.json --scale 4 --background "#1b1d2a" 
 node bin/pixelbolt.js preview examples/campfire.fluid.json   # the studio shows the compiled recipe
 ```
 
-MCP `pixel_compile` takes the same source (`pixel_help` with `topic: "fluid"` returns the schema). The studio's **Fluid lab** (`/fluid.html`, linked from the studio) runs the same compiler in the browser: pick a preset, move a few sliders and download the GIF, sprite sheet, recipe or edited source; it shows the matching command line and MCP calls.
+MCP `pixel_compile` takes the same source. `pixel_help` with `topic: "fluid"` and `name: "all"` returns the JSON schema. Omit `name` for an outline. The studio's **Fluid lab** (`/fluid.html`, linked from the studio) runs the same compiler in the browser: pick a preset, move a few sliders and download the GIF, sprite sheet, recipe or edited source; it shows the matching command line and MCP calls.
 
 ### Gases
 
@@ -708,7 +708,7 @@ One step costs about what one compiled frame does. On a desktop CPU, the portfol
 
 ## Rigid bodies
 
-A `pixelforge-bodies` source drops balls, boxes and convex polygons into a canvas with gravity, walls, pixel obstacles and fixed containers, simulates them and compiles every frame into an ordinary recipe of palette grids. Bodies bounce, slide, roll, stack, knock each other about and come to rest; `joints`, `ropes` and `cloths` add swinging, sagging, draping and tearing. Units are the fluid's: pixels, frames, pixels a frame. `pixel_compile` (or `pixelbolt compile`) builds it; `pixel_help` topic `bodies` returns the schema. Every effect is one-shot, except cloth in a wind with `loop`.
+A `pixelforge-bodies` source drops balls, boxes and convex polygons into a canvas with gravity, walls, pixel obstacles and fixed containers, simulates them and compiles every frame into an ordinary recipe of palette grids. Bodies bounce, slide, roll, stack, knock each other about and come to rest; `joints`, `ropes` and `cloths` add swinging, sagging, draping and tearing. Units are the fluid's: pixels, frames, pixels a frame. `pixel_compile` (or `pixelbolt compile`) builds it. `pixel_help` with `topic: "bodies"` and `name: "all"` returns the JSON schema. Omit `name` for an outline. Every effect is one-shot, except cloth in a wind with `loop`.
 
 ```json
 { "format": "pixelforge-bodies", "version": 1, "name": "drop", "width": 48, "height": 32,
@@ -768,7 +768,7 @@ A `pixelforge-bodies` source drops balls, boxes and convex polygons into a canva
 
 ## Crystal growth
 
-A `pixelforge-crystal` source grows crystals from seeds and compiles every frame into an ordinary recipe of palette grids: faceted crystals (quartz and amethyst points, ice spikes, pyrite cubes, octahedra) alone, in clusters or lining a geode, and six-armed snowflakes. Every effect is one-shot with clear beats: each crystal starts as one bright seed pixel, grows, and once grown a glint runs up its lit edge and twinkles at its end; then the picture holds still. `pixel_compile` (or `pixelbolt compile`) builds it; `pixel_help` topic `crystal` returns the schema.
+A `pixelforge-crystal` source grows crystals from seeds and compiles every frame into an ordinary recipe of palette grids: faceted crystals (quartz and amethyst points, ice spikes, pyrite cubes, octahedra) alone, in clusters or lining a geode, and six-armed snowflakes. Every effect is one-shot with clear beats: each crystal starts as one bright seed pixel, grows, and once grown a glint runs up its lit edge and twinkles at its end; then the picture holds still. `pixel_compile` (or `pixelbolt compile`) builds it. `pixel_help` with `topic: "crystal"` and `name: "all"` returns the JSON schema. Omit `name` for an outline.
 
 ```json
 { "format": "pixelforge-crystal", "version": 1, "name": "points", "width": 40, "height": 32,

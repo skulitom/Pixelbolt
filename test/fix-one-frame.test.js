@@ -68,6 +68,14 @@ test('fix-one-frame: the documented CLI commands give the replies the page quote
   assert.deepEqual([blink.frames.changed.map(frame => frame.frame), blink.frames.unchanged], [['blink'], ['rest', 'rise', 'float', 'doze', 'fall', 'settle']]);
   assert.deepEqual(blink.image.frames, [{ frame: 'blink', status: 'changed' }]);
   // The corrections that hold doze in place are named by palette key, so a palette edit still reaches them.
-  const doze = JSON.parse(await readFile(fixed, 'utf8')).frames.find(frame => frame.name === 'doze');
-  assert.deepEqual([...new Set(doze.pixels.map(pixel => pixel.color))].sort(), ['h', 'k']);
+  const guide = await readFile(path.join(root, 'docs/fix-one-frame.md'), 'utf8');
+  const location = /`frames\[([^\]]+)\]\.(\w+)`/.exec(guide);
+  assert.ok(location, 'the walkthrough must identify the saved list of protected corrections');
+  const saved = JSON.parse(await readFile(fixed, 'utf8')).frames.find(frame => frame.name === location[1]);
+  const corrections = saved[location[2]];
+  assert.equal(corrections.length, blink.edits[0].protected[0].pixels);
+  assert.deepEqual([...new Set(corrections.map(pixel => pixel.color))].sort(), ['h', 'k']);
+  const [grid] = run('inspect', fixed, '--frames', location[1], '--grid').grids;
+  assert.deepEqual([grid.frame, grid.rows.length, grid.rows[0].length], ['doze', 24, 24]);
+  for (const { x, y, color } of corrections) assert.equal(grid.rows[y][x], color);
 });

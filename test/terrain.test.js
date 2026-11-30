@@ -200,7 +200,7 @@ test('CLI autotile writes the test map with --preview and suggests it otherwise'
   const run = cli('autotile', meadow, '--out', path.join(dir, 'meadow.json'), '--preview', path.join(dir, 'meadow-map.png'));
   assert.equal(run.status, 0, run.stderr || run.stdout);
   const reply = JSON.parse(run.stdout);
-  assert.equal(reply.preview, path.join(dir, 'meadow-map.png'));
+  assert.equal(path.resolve(reply.preview), path.join(dir, 'meadow-map.png'));
   // No warnings is said, not left out, so an agent can tell a clean compile from a reply without the field.
   assert.deepEqual(reply.warnings, []);
   const png = await readFile(reply.preview);

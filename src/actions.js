@@ -14,6 +14,7 @@ import { inspectPoseSheet, compileStackSlices } from './stack.js';
 import { createBundle, describeAnimations } from './export.js';
 import { animationGIF, STILLS_GIF_NOTE } from './gif.js';
 import { readExpect, checkDelivery } from './check.js';
+import { revisionIdFromText } from './revisions.js';
 import { createSequence, createSceneSequence, createBodiesSequence, createPowderSequence, frameGrid } from './sequence.js';
 import { readSize, resizeRecipe, resizeWarning, resizeMargins, keepFrames, keepAnimations } from './resize.js';
 import { tilemapOf } from './autotile.js';
@@ -182,7 +183,8 @@ export async function renderAction(sourceRecipe, { scale, columns, normal: norma
   }
   const gifs = wantsGif && !bundle.project.stills ? Object.keys(bundle.project.animations).map(name => animationGIF(bundle.project, name, gif)) : [];
   const gifNotes = gifs.flatMap(item => item.notes.map(text => `${item.animation}: ${text}`)).slice(0, 16);
-  const check = checkDelivery(bundle.project, { recipe, gifs: (call === 'mcp' || wantsGif) && !bundle.project.stills ? gifs : undefined, expect, animation, call, scale, recipeScale });
+  const check = checkDelivery(bundle.project, { recipe, gifs: (call === 'mcp' || wantsGif) && !bundle.project.stills ? gifs : undefined, expect, animation, call, scale, recipeScale,
+    getRevision: () => revisionIdFromText(JSON.stringify(recipe)) });
   return { recipe, bundle, view, gifs, gifNotes, check };
 }
 

@@ -3,7 +3,7 @@
 // top-level examples/*.fluid.json, *.fx.json, *.wave.json, *.crystal.json, *.powder.json, *.bodies.json or *.poses.json source, or a
 // plain recipe whose animations all loop (a coin spin, a flickering ember) and that no source there compiles to. Titles
 // and notes come from the Fluid, Effects and Powder labs' lists where those have one; anything else is described from its own
-// name and animations.
+// name and animations. A shipped scene's stills and normal maps also resolve by exact filename.
 import { readdir, readFile, writeFile, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -72,6 +72,25 @@ export async function presetEntries() {
   return entries.map(entry => ({ ...entry, name: count.get(key(entry)) > 1 ? `${entry.base}.${entry.kind}` : entry.base }));
 }
 
+// A scene can name a still or normal map outside the looping preset catalog. Match only
+// top-level files the package actually ships and an asset pass of a shipped scene actually uses.
+async function sceneRecipe(wanted) {
+  const files = (await readdir(PRESET_FOLDER, { withFileTypes: true })).filter(item => item.isFile()).map(item => item.name);
+  const file = files.find(name => name.toLowerCase() === wanted);
+  if (!file) return;
+  for (const name of files.filter(name => SCENE.test(name))) {
+    const scene = await readJSON(name);
+    const usesFile = Object.values(scene?.assets ?? {}).some(asset =>
+      asset === file || [asset?.recipe, asset?.normal, asset?.emissive].includes(file));
+    if (!usesFile) continue;
+    const document = await readJSON(file);
+    if (document?.version === 1 && document.format === undefined && Array.isArray(document.frames)) {
+      return { file, base: file.slice(0, -5), name: file, kind: 'recipe', document };
+    }
+    break;
+  }
+}
+
 // The preset a name means: its name, `<name>.<kind>` or its file name (as the listing gives it, examples/ and all),
 // ignoring case. Names are matched against the folder's own listing, never used as a path.
 export async function findPreset(name, where = 'preset', scenes = false) {
@@ -81,6 +100,10 @@ export async function findPreset(name, where = 'preset', scenes = false) {
   if (scenes) for (const file of await readdir(PRESET_FOLDER)) { const match = SCENE.exec(file); if (match && [match[1], file].some(alias => alias.toLowerCase() === wanted)) return { file, base: match[1], name: match[1], kind: 'scene' }; }
   const found = entries.filter(entry => [entry.name, `${entry.base}.${entry.kind}`, entry.file].some(alias => alias.toLowerCase() === wanted));
   if (found.length === 1) return found[0];
+  if (wanted.endsWith('.json')) {
+    const asset = await sceneRecipe(wanted);
+    if (asset) return asset;
+  }
   const shared = entries.filter(entry => entry.base.toLowerCase() === wanted);
   if (shared.length > 1) throw new PixelError(where, `"${name}" names ${shared.length} presets: use ${shared.map(entry => `"${entry.name}"`).join(' or ')}`);
   const near = entries.filter(entry => entry.name.toLowerCase().includes(wanted) || wanted.includes(entry.base.toLowerCase())).slice(0, 6);
