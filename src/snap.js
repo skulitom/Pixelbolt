@@ -263,7 +263,17 @@ function findGrid(image, fixed, refining = false) {
     refuse(`no consistent pixel grid (${fixed === undefined ? 'best guess' : 'given'} ${rounded(cell)} px a cell, ${edges.map(e => Math.round(100 * e) + '%').join(' / ')} of edge energy on x / y lines, ${reason}). ${tryNext}`);
   }
   const offset = axes.map(a => a.offset);
-  return { cell, offset, edges, inset: profiles.map((p, i) => blurInset(p, cell, offset[i])), finer: fixed === undefined || refining ? finerGrid(profiles, cell, offset) : 0 };
+  const finer = fixed === undefined || refining ? finerGrid(profiles, cell, offset) : 0;
+  // A coarse pitch can fit just a few bright outlines. If a finer candidate explains more
+  // distinct lines and substantially more edge energy on both axes, the spacing is ambiguous.
+  if (fixed === undefined && !finer) {
+    const ambiguous = supported.some(g => g.cell < cell / 1.5 && g.rank >= grids[0].rank * 0.6 &&
+      g.axes.every((a, i) => a.supported >= axes[i].supported && a.share > axes[i].share) &&
+      g.axes.some((a, i) => a.supported > axes[i].supported) &&
+      g.axes[0].share + g.axes[1].share > edges[0] + edges[1] + 0.08);
+    if (ambiguous) refuse(`a finer pitch also fits the image at the detected ${rounded(cell)} px spacing. Give --cell <px> (MCP snap.cell) if you know the size.`);
+  }
+  return { cell, offset, edges, inset: profiles.map((p, i) => blurInset(p, cell, offset[i])), finer };
 }
 
 // Fold edge energy by distance to the nearest rasterized line. Energy halfway to the next line is the
@@ -492,8 +502,8 @@ export function snapImage(input, options = {}, refining = false) {
   // tells them apart, so such a size is refused rather than sampled wrong.
   if (fixed !== undefined && (!Number.isFinite(fixed) || !(fixed === 1 || (fixed >= 2 && fixed <= 64)))) refuse('cell: expected 1 (a PNG already at one pixel a cell) or a number from 2 to 64');
   const { cell, offset, edges, inset, finer } = findGrid(input, fixed, refining);
-  // A finer grid that the edges show but the ranking passed over: snap at it, unless it fails the grid check itself.
-  if (finer) try { return snapImage(input, { ...options, cell: cell / finer }, true); } catch { /* the grid found stands */ }
+  // Strong evidence for edges inside the chosen cells rules out the coarser result.
+  if (finer) return snapImage(input, { ...options, cell: cell / finer }, true);
   const xs = spans(input.width, cell, offset[0], inset[0]), ys = spans(input.height, cell, offset[1], inset[1]);
   if (xs.length < 4 || ys.length < 4) refuse(`a ${rounded(cell)} px cell gives a ${xs.length}×${ys.length} grid. Need at least 4 cells on each axis. Check --cell (MCP snap.cell) or import without --snap`);
   const { image, counts, noise } = sampleCells(input, cell, xs, ys, alpha);

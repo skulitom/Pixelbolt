@@ -128,6 +128,20 @@ test('a snapped cutout reads opaque colours as opaque: joint overlaps and extend
   assert.deepEqual(renderProject(snapped.recipe).frames.map(frame => frame.data), renderProject(plain.recipe).frames.map(frame => frame.data));
 });
 
+test('ambiguous softened outlines never return a coarser sprite', () => {
+  for (const [file, scale, offset, margin, seed] of [
+    ['examples/shrine.json', 6, [1, 0], [1, 2], 7],
+    ['examples/ember.json', 4, [0, 0], [0, 0], 0],
+    ['examples/forest-spirit-normal.json', 4, [0, 2], [0, 0], 2],
+  ]) {
+    const { drawn, source } = fixture({ file, scale, offset, margin, seed });
+    let result;
+    try { result = snapImage(drawn, true); }
+    catch (error) { assert.match(error.message, /cell/i); continue; }
+    assert.deepEqual(trimmed(result.image).size, trimmed(source).size);
+  }
+});
+
 test('a grid at a multiple of the cell is not kept when sharp edges fall between its lines, however faint', () => {
   // Low-contrast detail every pixel (red 0 and red) inside high-contrast blocks (green 0 or 180): the blocks' edges
   // rank a multiple of the cell first, but the detail's edges sit between those lines. Faint detail (red 16, 8),
