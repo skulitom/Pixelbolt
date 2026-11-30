@@ -182,7 +182,7 @@ function fitGrid(profiles, seed, fixed) {
 }
 
 function findGrid(image, fixed) {
-  if (fixed === 1) return { cell: 1, offset: [0, 0], edges: [1, 1] };
+  if (fixed === 1) return { cell: 1, offset: [0, 0], edges: [1, 1], inset: [0, 0] };
   const profiles = edgeProfiles(image);
   const seeds = fixed === undefined ? [...new Set([...profiles.flatMap(periods), 2, 64])] : [fixed];
   const candidates = seeds.map(seed => fitGrid(profiles, seed, fixed !== undefined));
@@ -212,25 +212,49 @@ function findGrid(image, fixed) {
       : 'Check the cell size given (--cell, MCP snap.cell), crop the PNG to the sprite, or import without --snap to keep every pixel';
     refuse(`no consistent pixel grid (${fixed === undefined ? 'best guess' : 'given'} ${rounded(cell)} px a cell, ${edges.map(e => Math.round(100 * e) + '%').join(' / ')} of edge energy on x / y lines, ${reason}). ${tryNext}`);
   }
-  return { cell, offset: axes.map(a => a.offset), edges };
+  const offset = axes.map(a => a.offset);
+  return { cell, offset, edges, inset: profiles.map((p, i) => blurInset(p, cell, offset[i])) };
 }
 
-// Keep cells whose centres are in [0, length). Sample the middle two thirds, away from blurred borders.
-function spans(length, cell, offset) {
+// Fold edge energy by distance to the nearest rasterized line. Energy halfway to the next line is the
+// noise floor. Discard each successive ring that still carries over 1/16 of the peak above that floor.
+function blurInset(profile, cell, offset) {
+  const half = Math.floor(cell / 2), energy = new Float64Array(half + 1), count = new Uint32Array(half + 1);
+  for (let i = 1; i < profile.length; i++) {
+    const line = Math.round(offset + cell * Math.round((i - offset) / cell));
+    const d = Math.min(half, Math.abs(i - line));
+    energy[d] += profile[i]; count[d]++;
+  }
+  for (let d = 0; d <= half; d++) energy[d] /= Math.max(1, count[d]);
+  const threshold = energy[half] + (energy[0] - energy[half]) / 16;
+  let inset = 0;
+  while (inset + 1 < half && energy[inset + 1] > threshold) inset++;
+  return inset;
+}
+
+// Keep cells whose centres are in [0, length). Round shared boundaries to PNG pixel boundaries.
+// The measured blur can remove at most the outer pixels on each side, leaving at least one sample.
+function spans(length, cell, offset, inset) {
   const spans = [];
   const first = Math.ceil(-offset / cell - 0.5);
   for (let k = first; ; k++) {
     const center = offset + (k + 0.5) * cell;
     if (center >= length) return spans;
-    const lo = Math.max(0, Math.ceil(center - cell / 3 - 0.5));
-    const hi = Math.min(length, Math.ceil(center + cell / 3 - 0.5));
-    spans.push(hi > lo ? [lo, hi] : [Math.floor(center), Math.floor(center) + 1]);
+    const left = Math.round(offset + k * cell), right = Math.round(offset + (k + 1) * cell);
+    const margin = Math.min(inset, Math.floor((right - left - 1) / 2));
+    const lo = Math.max(0, Math.min(length - 1, left + margin));
+    spans.push([lo, Math.max(lo + 1, Math.min(length, right - margin))]);
   }
 }
 
+// Each cell's colour from its samples: a trimmed midrange estimates a flat colour under bounded jitter, and the
+// median serves at a clipped endpoint (the missing half of the noise would move pure black or white inward) and in a
+// cell whose samples spread far past the picture's own noise (more than twice its median spread and 4 more): such a
+// cell straddles two colours, and the median keeps the one that holds most of it where a midrange would blend them.
 function sampleCells(input, cell, xs, ys, alpha) {
   const width = xs.length, height = ys.length, data = new Uint8ClampedArray(width * height * 4);
-  const spread = new Uint32Array(256), samples = [[], [], [], []], counts = new Map();
+  const median = new Uint8Array(width * height * 4), widest = new Uint8Array(width * height);
+  const spread = new Uint32Array(256), samples = [[], [], [], []];
   let measured = 0;
   for (let y = 0, at = 0; y < height; y++) for (let x = 0; x < width; x++, at += 4) {
     if (cell === 1) {
@@ -247,19 +271,23 @@ function sampleCells(input, cell, xs, ys, alpha) {
       if ((samples[3][mid] + samples[3][n - 1 - mid]) / 2 < alpha) continue;
       for (let c = 0; c < 3; c++) {
         const values = samples[c].sort((a, b) => a - b);
-        // A trimmed midrange estimates a flat colour under bounded jitter. At a clipped endpoint use the
-        // median instead: the missing half of the noise distribution would move pure black or white inward.
         const trim = Math.floor(n / 16), low = values[trim], high = values[n - 1 - trim];
-        data[at + c] = low === 0 || high === 255 ? Math.round((values[mid] + values[n - 1 - mid]) / 2) : Math.round((low + high) / 2);
+        median[at + c] = Math.round((values[mid] + values[n - 1 - mid]) / 2);
+        data[at + c] = low === 0 || high === 255 ? median[at + c] : Math.round((low + high) / 2);
+        widest[at / 4] = Math.max(widest[at / 4], high - low);
         if (n >= 4) { spread[high - low]++; measured++; }
       }
     }
     data[at + 3] = 255;
-    const rgb = (data[at] << 16) | (data[at + 1] << 8) | data[at + 2];
-    counts.set(rgb, (counts.get(rgb) ?? 0) + 1);
   }
   let range = 0, seen = spread[0];
   while (seen < measured / 2) seen += spread[++range];
+  const counts = new Map();
+  for (let at = 0; at < data.length; at += 4) if (data[at + 3]) {
+    if (widest[at / 4] > 2 * range + 4) for (let c = 0; c < 3; c++) data[at + c] = median[at + c];
+    const rgb = (data[at] << 16) | (data[at + 1] << 8) | data[at + 2];
+    counts.set(rgb, (counts.get(rgb) ?? 0) + 1);
+  }
   return { image: { width, height, data }, counts, noise: range / 2 };
 }
 
@@ -389,6 +417,19 @@ function limitColors(seeds, limit) {
   return kept;
 }
 
+// Whether every k × k block of cells, at some phase, holds one colour (a block cut by an edge included).
+function blocks({ data, width, height }, k) {
+  for (let py = 0; py < k; py++) for (let px = 0; px < k; px++) {
+    let same = true;
+    for (let y = 0; y < height && same; y++) for (let x = 0; x < width && same; x++) {
+      const first = (Math.max(0, y - (y + py) % k) * width + Math.max(0, x - (x + px) % k)) * 4, at = (y * width + x) * 4;
+      for (let c = 0; c < 4; c++) if (data[first + c] !== data[at + c]) { same = false; break; }
+    }
+    if (same) return true;
+  }
+  return false;
+}
+
 export function snapImage(input, options = {}) {
   if (options === true) options = {};
   if (!isObject(options)) refuse('expected true or an object with colors, alpha or cell');
@@ -397,8 +438,8 @@ export function snapImage(input, options = {}) {
   if (!Number.isInteger(colors) || colors < 2 || colors > 256) refuse('colors: expected a whole number from 2 to 256');
   if (!Number.isInteger(alpha) || alpha < 1 || alpha > 255) refuse('alpha: expected a whole number from 1 to 255');
   if (fixed !== undefined && (!Number.isFinite(fixed) || fixed < 1 || fixed > 64)) refuse('cell: expected a number from 1 to 64');
-  const { cell, offset, edges } = findGrid(input, fixed);
-  const xs = spans(input.width, cell, offset[0]), ys = spans(input.height, cell, offset[1]);
+  const { cell, offset, edges, inset } = findGrid(input, fixed);
+  const xs = spans(input.width, cell, offset[0], inset[0]), ys = spans(input.height, cell, offset[1], inset[1]);
   if (xs.length < 4 || ys.length < 4) refuse(`a ${rounded(cell)} px cell gives a ${xs.length}×${ys.length} grid. Need at least 4 cells on each axis. Check --cell (MCP snap.cell) or import without --snap`);
   const { image, counts, noise } = sampleCells(input, cell, xs, ys, alpha);
   const entries = Array.from(counts, ([rgb, mass]) => ({ rgb, mass }));
@@ -414,6 +455,12 @@ export function snapImage(input, options = {}) {
       const rgb = counts.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
       data[i] = rgb >> 16; data[i + 1] = (rgb >> 8) & 255; data[i + 2] = rgb & 255;
     }
+  }
+  // A grid found at a half or a third of the true cell gives a picture of 2 × 2 or 3 × 3 equal cells: snap again at the
+  // whole cell, so a sprite never comes back at twice its size.
+  if (fixed === undefined) for (const k of [2, 3]) if (Math.min(image.width, image.height) >= 4 * k && cell * k <= 64 && blocks(image, k)) {
+    // Should the whole cell fail the grid check after all, the finer grid stands.
+    try { return snapImage(input, { ...options, cell: cell * k }); } catch { break; }
   }
   return { image, facts: { cell: rounded(cell), offset: offset.map(rounded), grid: [image.width, image.height],
     colors: { found: seeds.length, kept }, alpha, edges: edges.map(rounded) } };

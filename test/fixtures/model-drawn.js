@@ -18,6 +18,9 @@ function hash(x, y, channel, seed) {
 }
 // A whole number from -amount to amount, the same for the same arguments.
 const jitter = (x, y, channel, seed, amount) => amount ? hash(x, y, channel, seed) % (2 * amount + 1) - amount : 0;
+// Bell-shaped noise with no hard bound in practice: half the sum of four such draws (from -2 × amount to 2 × amount,
+// most near 0), as a camera or an image model's grain is, unlike jitter's flat spread.
+const bell = (x, y, channel, seed, amount) => amount ? Math.round([8, 16, 24, 32].reduce((sum, k) => sum + jitter(x, y, channel + k, seed, amount), 0) / 2) : 0;
 
 // One pass of a 3 × 3 box blur over straight RGBA, each channel rounded to the nearest whole number; the edge repeats
 // its outermost pixels.
@@ -36,9 +39,10 @@ function boxBlur(data, width, height) {
 
 // source: { data (straight RGBA), width, height }. scale: PNG pixels a source pixel (6, 7, 6.5...); offset: [x, y],
 // where the source's top-left pixel starts in the new picture (0 up to the scale); margin: [right, bottom] transparent
-// pixels past the last cell. blur: box-blur passes; noise: the most each colour channel moves; haze: the most alpha a
-// background pixel gains; body: the most alpha an opaque pixel loses.
-export function modelDrawn(source, { scale, offset = [0, 0], margin = [0, 0], blur = 1, noise = 4, haze = 20, body = 24, seed = 1 }) {
+// pixels past the last cell. blur: box-blur passes; noise: the most each colour channel moves; grain: bell-shaped
+// noise added on top (see bell); haze: the most alpha a background pixel gains; body: the most alpha an opaque pixel
+// loses.
+export function modelDrawn(source, { scale, offset = [0, 0], margin = [0, 0], blur = 1, noise = 4, grain = 0, haze = 20, body = 24, seed = 1 }) {
   const width = Math.ceil(offset[0] + source.width * scale) + margin[0], height = Math.ceil(offset[1] + source.height * scale) + margin[1];
   let data = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -51,7 +55,7 @@ export function modelDrawn(source, { scale, offset = [0, 0], margin = [0, 0], bl
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const at = (y * width + x) * 4, alpha = data[at + 3];
     if (alpha >= 128) {
-      for (let c = 0; c < 3; c++) data[at + c] = data[at + c] + jitter(x, y, c, seed, noise);
+      for (let c = 0; c < 3; c++) data[at + c] = data[at + c] + jitter(x, y, c, seed, noise) + bell(x, y, c, seed, grain);
       data[at + 3] = alpha - (body ? hash(x, y, 3, seed) % (body + 1) : 0);
     } else {
       if (alpha) for (let c = 0; c < 3; c++) data[at + c] = data[at + c] + jitter(x, y, c, seed, noise);

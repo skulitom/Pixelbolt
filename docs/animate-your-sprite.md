@@ -10,7 +10,7 @@ Use `--snap` when a sprite looks like pixel art but each visible cell covers sev
 
 The reply says how many cells the importer found, their size in PNG pixels, the grid offset, how many colours it kept and which alpha values became opaque. It samples the centre of each cell and makes cells below the alpha threshold transparent. The metadata's `snap` object (MCP `provenance.snap`) records those values. Its `edges` pair gives the fraction of edge energy on the grid lines along each axis, x first. The hash and PNG dimensions describe the original file.
 
-If the axes disagree or too little edge energy falls on their lines, crop the PNG to the sprite or supply the known cell size, for example `--cell 6.5`. The grid needs at least four cells on each axis. Import without `--snap` to keep every PNG pixel. Snapping does not remove a painted background, redraw shapes or repair a grid that drifts across the picture.
+If the axes disagree or too little edge energy falls on their lines, crop the PNG to the sprite or supply the known cell size, for example `--cell 6.5`. The grid needs at least four cells on each axis. Import without `--snap` to keep every PNG pixel. Snapping does not remove a painted background, redraw shapes or repair a grid that drifts across the picture. When the reply keeps more colours than your sprite has (heavy blur or grain can leave a few near-duplicates at cell edges), import again with `--colors` set to its own count.
 
 Use `snapped.pixel.json` as the imported recipe in [Import, cut and attach](#import-cut-and-attach), starting with inspection. To make a cutout directly, add `--snap` to the cutout command below and measure the rectangles in the snapped picture. Sheet frame sizes also use snapped pixels.
 

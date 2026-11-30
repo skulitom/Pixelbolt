@@ -57,6 +57,66 @@ for (const f of FIXTURES) test(`snap recovers every ${f.name} cell up to a bijec
   assert.ok(facts.edges.every(share => share >= 0.5 && share <= 1));
 });
 
+// Number opaque colours by their first occurrence. Equal sequences mean a bijection at every
+// position, including one-cell shades. Zero records the transparent mask.
+function paletteClasses({ pixels }) {
+  const palette = new Map();
+  const classes = pixels.map(pixel => {
+    if (pixel === '00000000') return 0;
+    assert.equal(pixel.slice(-2), 'ff');
+    if (!palette.has(pixel)) palette.set(pixel, palette.size + 1);
+    return palette.get(pixel);
+  });
+  return { classes, count: palette.size };
+}
+
+// Past the bar. Noise 8 alone comes back exact at the default colours. With heavier blur, bell-shaped grain or smaller
+// cells the grid and every pixel's class still come back, but a few edge cells can add near-duplicate colours
+// (at most a handful with grain), so those cases give colors the sprite's own count, as the docs tell a user to.
+// given: pass colors, the sprite's own count; else the default colours must find that count exactly, or at most
+// `spare` more (and then only the count is checked).
+const recovers = (f, settings, { given = false, spare = 0 } = {}) => {
+  const { drawn, source } = fixture({ ...f, ...settings }), expected = trimmed(source), sourceClasses = paletteClasses(expected);
+  if (!given) {
+    const { found } = snapImage(drawn, true).facts.colors;
+    assert.ok(found >= sourceClasses.count && found <= sourceClasses.count + spare, `${found} colours found for ${sourceClasses.count}`);
+    if (spare) return;
+  }
+  const { image, facts } = snapImage(drawn, given ? { colors: sourceClasses.count } : true), actual = trimmed(image);
+  assert.deepEqual(actual.size, expected.size);
+  assert.equal(facts.colors.kept, sourceClasses.count);
+  assert.deepEqual(paletteClasses(actual), sourceClasses);
+};
+for (const f of FIXTURES) {
+  test(`snap recovers the ${f.name} mask and palette at noise 8 with the default colours`, () => recovers(f, { noise: 8, seed: f.seed + 20 }));
+  test(`snap recovers the ${f.name} mask and palette under bell-shaped grain, at most four colours over by default`, () => {
+    recovers(f, { noise: 0, grain: 4 }, { spare: 4 });
+    recovers(f, { noise: 0, grain: 4 }, { given: true });
+  });
+  test(`snap recovers the ${f.name} mask and palette at blur 2, given its colour count`, () => recovers(f, { blur: 2 }, { given: true }));
+}
+test('snap recovers the fox at 4 and 5.25 px a cell, given its colour count', () => {
+  for (const scale of [4, 5.25]) recovers(FIXTURES[2], { scale }, { given: true });
+});
+
+test('a grid first found at half the cell is snapped again at the whole cell, never returned at twice the size', () => {
+  // The knight's 2-pixel features make 24 px a strong harmonic of its 48 px cells.
+  const source = shippedPicture('examples/four-way-knight.poses.json'), { image, facts } = snapImage(modelDrawn(source, { scale: 48, offset: [3, 2] }), true);
+  assert.ok(Math.abs(facts.cell - 48) <= 0.05, `cell ${facts.cell}`);
+  assert.deepEqual(facts.grid, [24, 24]);
+  assert.deepEqual(paletteClasses(trimmed(image)), paletteClasses(trimmed(source)));
+});
+
+test('a cell straddling two colours keeps the one that covers most of it, never a blend', () => {
+  const source = picture(12, 12, (x, y) => (x + y) % 2 ? [216, 75, 32, 255] : [28, 92, 177, 255]);
+  const drawn = modelDrawn(source, { scale: 8, ...clean });
+  // The cell at (4, 4) is blue with its first 3 of 8 columns painted orange.
+  for (let y = 32; y < 40; y++) for (let x = 32; x < 35; x++) drawn.data.set([216, 75, 32, 255], (y * drawn.width + x) * 4);
+  const { image, facts } = snapImage(drawn, true);
+  assert.deepEqual(image, source);
+  assert.deepEqual(facts.colors, { found: 2, kept: 2 });
+});
+
 test('a clean enlargement returns its exact RGBA, including close colours', () => {
   const { drawn, source } = fixture({ ...FIXTURES[0], ...clean });
   assert.deepEqual(trimmed(snapImage(drawn).image), trimmed(source));
