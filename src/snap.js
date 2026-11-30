@@ -179,8 +179,27 @@ function fitGrid(profiles, seed, fixed) {
       return ((phase % cell) + cell) % cell;
     });
   }
+  // A small fractional cell (under 3 PNG pixels) is sampled between rounded boundaries one or two pixels apart, so
+  // its phase is settled on those: within half a PNG pixel of the fit, in 32nds, the one whose rounded boundaries
+  // carry the most edge energy (the nearer on a tie). Larger cells keep the fit: blur spreads each edge over several
+  // pixels there, and the busiest rounded position can sit a pixel off the line.
+  if (!Number.isInteger(cell) && cell < 3) offsets = profiles.map((p, i) => rasterPhase(p, cell, offsets[i]));
   const axes = profiles.map((p, i) => measure(p, cell, offsets[i]));
   return { cell, axes, rank: (axes[0].rank + axes[1].rank) / 2 };
+}
+
+function rasterPhase(profile, cell, fitted) {
+  let best = fitted, most = -1;
+  for (const step of [0, ...Array.from({ length: 16 }, (_, i) => [i + 1, -(i + 1)]).flat()]) {
+    const phase = fitted + step / 32;
+    let energy = 0;
+    for (let k = Math.ceil(-phase / cell); phase + k * cell < profile.length; k++) {
+      const i = Math.round(phase + k * cell);
+      if (i >= 1 && i < profile.length) energy += profile[i];
+    }
+    if (energy > most) { most = energy; best = phase; }
+  }
+  return ((best % cell) + cell) % cell;
 }
 
 // How many times finer the true grid is (2 or 3), when the found one is a multiple of it: real edges then fall at the

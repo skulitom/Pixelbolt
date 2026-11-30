@@ -152,6 +152,13 @@ test('a fractional cell keeps its fitted phase: an enlargement sampled at pixel 
   }
 });
 
+test('a small fractional cell given by size settles its phase on the rounded boundaries', () => {
+  // 2.25 px cells from (1, 1): the line fit's phase rounded the second row's boundary into the wrong pixel (0011).
+  const rows = ['0000', '0111', '1001', '0010'], colours = [[0xd8, 0x4b, 0x20, 255], [0x1c, 0x5c, 0xb1, 255]];
+  const source = picture(4, 4, (x, y) => colours[rows[y][x]]);
+  for (const offset of [[1, 1], [0, 0]]) assert.deepEqual(trimmed(snapImage(modelDrawn(source, { scale: 2.25, offset, ...clean }), { cell: 2.25 }).image), trimmed(source), `from ${offset}`);
+});
+
 test('a cell straddling two colours keeps the one that covers most of it, never a blend', () => {
   const source = picture(12, 12, (x, y) => (x + y) % 2 ? [216, 75, 32, 255] : [28, 92, 177, 255]);
   const drawn = modelDrawn(source, { scale: 8, ...clean });
