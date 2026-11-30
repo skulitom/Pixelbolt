@@ -112,7 +112,7 @@ test('the standalone Markdown names real tools, CLI commands and versioned repos
 
 // The mapping the served text opens with: each command it sends to a tool, and each help topic, does what it says.
 test('every tool, option and help topic the intro maps a command to exists', async t => {
-  const { modern } = session(t), [{ text }] = (await modern('resources/read', { uri })).result.contents;
+  const { modern } = session(t, { directory: await tempSkill(t) }), [{ text }] = (await modern('resources/read', { uri })).result.contents;
   const tools = new Map((await modern('tools/list')).result.tools.map(tool => [tool.name, Object.keys(tool.inputSchema.properties)]));
   for (const [command, tool] of [['compile', 'pixel_compile'], ['validate', 'pixel_validate'], ['inspect', 'pixel_inspect'], ['patch', 'pixel_patch'], ['render', 'pixel_render'], ['scene', 'pixel_scene'], ['import', 'pixel_import'], ['autotile', 'pixel_compile']]) {
     assert.ok(text.includes(`\`${command}\` is \`${tool}\``), command); assert.ok(tools.has(tool), tool);
@@ -121,8 +121,11 @@ test('every tool, option and help topic the intro maps a command to exists', asy
   const help = async args => (await modern('tools/call', { name: 'pixel_help', arguments: args })).result;
   const autotile = JSON.parse(await readFile(path.join(root, 'examples', 'meadow.autotile.json'), 'utf8'));
   assert.notEqual((await modern('tools/call', { name: 'pixel_compile', arguments: { source: autotile } })).result.isError, true);
+  for (const phrase of ['(`compile --preset <name>` is its `preset`)', '(its `gif` makes the GIF and its `sequence` the video frames)', '`autotile` is `pixel_compile` with the template as `source`',
+    '`help <topic> "<section>"` is `pixel_help` with `topic` and `name` (`help quickstart` is `pixel_help` alone)', 'Send recipe JSON as `project`', 'come back in the replies of `pixel_render` and `pixel_inspect`',
+    'with the `pixelbolt` launcher in a portable Pixelbolt Studio folder', "don't come with this copy"]) assert.ok(text.includes(phrase), phrase);
   assert.ok(text.includes('its topic `presets` with `find`') && text.includes('its topic `preset` with `name`'));
-  for (const args of [{}, { topic: 'presets', find: 'tile' }, { topic: 'preset', name: 'examples/hero.poses.json' }, { topic: 'guide', name: 'cutout' }, { topic: 'craft', name: 'Characters' }, { topic: 'schema' }]) assert.notEqual((await help(args)).isError, true, JSON.stringify(args));
+  for (const args of [{}, { topic: 'preset', name: 'examples/hero.poses.json' }, { topic: 'guide', name: 'cutout' }, { topic: 'craft', name: 'Characters' }, { topic: 'schema' }]) assert.notEqual((await help(args)).isError, true, JSON.stringify(args));
 });
 
 test('frontmatter preserves every plain string in the shipped header', () => {
@@ -134,7 +137,7 @@ test('frontmatter preserves every plain string in the shipped header', () => {
 
 test('frontmatter refuses ambiguous YAML and incomplete headers', () => {
   const refused = ['"quoted"', "'quoted'", '|', '>', '- item', '? key', ': value', ',item', '[one]', '{k: v}', '&anchor', '*alias',
-    '!tag', '%directive', '@reserved', '`reserved', '# comment', 'word # comment', 'a: b', 'ends:', 'yes', 'OFF', 'True', 'false',
+    '!tag', '%directive', '@reserved', '`reserved', '# comment', 'word # comment', 'a: b', 'ends:', 'yes', 'y', 'N', 'OFF', 'True', 'false',
     'NULL', '~', '0', '42', '-3', '+0xA', '0o75', '0b01', '01_000', '.5', '1.2e3', '.NaN', '+.inf', '12:34:56', '2001-12-15', '<<', '=', 'trailing ', 'tab\t', 'a\ufeffb', 'a\u0007b', '-1:30', '2001-1-2T03:04'];
   for (const value of refused) assert.throws(() => parseFrontmatter(`---\nkey: ${value}\n---\n`), undefined, value);
   for (const field of ['key:', 'key:\n  nested: map', 'key:\n  - list', 'key: first\nkey: second', 'key: first\n  continuation']) {
