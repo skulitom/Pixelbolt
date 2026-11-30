@@ -78,9 +78,9 @@ test('every script, stylesheet and module a studio page reaches is served, as th
 });
 
 // A page shows commands as `pixelbolt …`, which a portable build does not put on the PATH: its folder holds `.\pixelbolt`
-// (Windows) or `./pixelbolt` (macOS and Linux). A page cannot tell which build serves it, so each place that shows a
-// command says so beside it.
-test('every command a studio page shows says how to type it in the portable folder', async () => {
+// (Windows) or `./pixelbolt` (macOS and Linux). A page cannot tell which build serves it, so each place a page writes a
+// command into says so beside it. Error messages that name a command (studio.js, the compilers) are not covered.
+test('a studio page that writes a command says beside it how to type it in the portable folder', async () => {
   const launcher = 'In the portable folder, type .\\pixelbolt (Windows) or ./pixelbolt (macOS, Linux)', shown = [];
   const words = html => html.replace(/<\/?(?:code|p)\b[^>]*>/g, '');
   for (const page of (await readdir(path.join(root, 'studio'))).filter(name => name.endsWith('.html')).sort()) {
@@ -93,19 +93,30 @@ test('every command a studio page shows says how to type it in the portable fold
       seen.add(name);
       const text = await readFile(file, 'utf8');
       queue.push(...imports(text).map(specifier => path.posix.basename(specifier)));
-      for (const [, id] of text.matchAll(/\$\('([\w-]+)'\)\.textContent = \[?`pixelbolt /g)) ids.add(id);
-      // The powder lab shows what powder-controls.js returns as `cli`.
-      if (/\bcli: \[`pixelbolt /.test(text)) ids.add('cli');
+      // A text that starts with a command is written into an element on its line; the powder lab shows what
+      // powder-controls.js returns as `cli`. Any other way to write one needs its own case here.
+      for (const [line] of text.matchAll(/^(?! *\/\/).*['"`](?:npx [^'"`]*)?pixelbolt(?:@latest)? [a-z]+[ '"`].*$/gm)) {
+        const id = line.match(/\$\('([\w-]+)'\)\.textContent = \[?`/)?.[1] ?? (/\bcli: \[`/.test(line) ? 'cli' : null);
+        assert.ok(id, `${name} writes a command this test cannot place: ${line.trim().slice(0, 120)}`);
+        ids.add(id);
+      }
     }
     for (const id of ids) {
       const at = html.indexOf(`id="${id}"`);
       assert.ok(at > 0, `${page} has no element with the id ${id}`);
-      assert.ok(words(html.slice(Math.max(0, at - 420), at + 220)).includes(launcher), `${page} shows a command in #${id} and does not say beside it: ${launcher}`);
+      // Beside it: in the label before it, or in the scene page's footnote below, outside the region read out as it changes.
+      const beside = words(html.slice(Math.max(0, at - 420), at + 1200));
+      assert.ok(beside.includes(launcher), `${page} shows a command in #${id} and does not say beside it: ${launcher}`);
+      if (page !== 'scene.html') assert.match(beside.slice(beside.indexOf(launcher)), /^.* and give the (file|recipe|source)’s full path/, `${page}: #${id} names a file, and the portable folder is not where it is`);
       shown.push(`${page}#${id}`);
     }
   }
   assert.deepEqual(shown.sort(), ['effects.html#cli', 'fluid.html#cli', 'index.html#frames-call', 'index.html#parts-call', 'powder.html#cli', 'scene.html#depth-cli']);
-  // The quick guide says it for every way Pixelbolt is run, as `pixelbolt help` does.
+  // Markup shows a command only in the quick guide, which says it for the portable folder, a checkout and npm.
+  for (const page of (await readdir(path.join(root, 'studio'))).filter(name => name.endsWith('.html'))) {
+    const commands = [...(await readFile(path.join(root, 'studio', page), 'utf8')).matchAll(/<code>(?:node bin\/pixelbolt\.js|npx [^<]*pixelbolt|pixelbolt)[^<]*<\/code>/g)].map(([tag]) => words(tag));
+    assert.deepEqual(commands, page === 'index.html' ? ['pixelbolt help', 'pixelbolt mcp', 'node bin/pixelbolt.js', 'npx -y pixelbolt@latest'] : [], page);
+  }
   const guide = words(await readFile(path.join(root, 'studio/index.html'), 'utf8')).match(/Run pixelbolt help for the command line.*/)[0];
   for (const says of [launcher, 'in a checkout, node bin/pixelbolt.js', 'npx -y pixelbolt@latest']) assert.ok(guide.includes(says), `the quick guide does not say: ${says}`);
 });
