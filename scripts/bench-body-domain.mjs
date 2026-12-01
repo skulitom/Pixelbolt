@@ -48,7 +48,7 @@ async function compile(root, shape, size, refusal) {
   return { ms, peakMB, price, frames: value.recipe.frames.length, hash: resultHash(value) };
 }
 
-function checkMCP(root, shape, size, memory, refusal) {
+function checkMCP(root, shape, size, memory, refusal, captureDeadline = false) {
   const cwd = mkdtempSync(path.join(tmpdir(), 'pixelbolt-body-proof-'));
   try {
     const included = ['--root', '.', '--out', 'out', '--no-skill'];
@@ -67,7 +67,10 @@ function checkMCP(root, shape, size, memory, refusal) {
     assert.equal(init.result.protocolVersion, '2025-11-25');
     assert.equal(call.id, 2);
     if (refusal) { assert.equal(call.result.isError, true); assert.match(JSON.stringify(call.result), /more than 400 million/); }
-    else assert.ok(call.result.content && !call.result.isError, JSON.stringify(call.result));
+    else if (captureDeadline && call.result.isError) {
+      assert.match(JSON.stringify(call.result), /pixel_compile took longer than 50 s and was stopped/);
+      return { ms, deadline: call, tool: resultHash(call) };
+    } else assert.ok(call.result.content && !call.result.isError, JSON.stringify(call.result));
     const measured = tree && processMemory(tree, child.pid);
     if (measured) assert.ok(measured.processes.length >= 2);
     return { ms, handshake: resultHash(init), tool: resultHash(call), ...(refusal && { refusal: call.result }),
@@ -90,6 +93,8 @@ if (args[0] === '--prepare-disposable-checkout') {
   writeFileSync(file, text.replace(original, 'frames: 256, work: 450000000'));
 } else if (args[0] === '--sample') {
   console.log(JSON.stringify(await compile(path.resolve(args[1]), args[2], args[3], args[4] === 'refuse')));
+} else if (args[0] === '--plain') {
+  console.log(JSON.stringify(checkMCP(path.resolve(args[1]), args[2], args[3], false, false, true)));
 } else if (args[0] === '--check-mcp') {
   console.log(JSON.stringify(checkMCP(path.resolve(args[1]), args[2], args[3], true, args[4] === 'refuse')));
 } else {
