@@ -12,7 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(here, '..', '..');
 
-// The Fluid lab's gas presets, in the Fluid lab's order. Titles and notes come from studio/fluid-controls.js.
+// The Fluid lab's gas presets, in the Fluid lab's order. Titles come from studio/fluid-controls.js. Its notes don't: one
+// can name presets the extension doesn't have, and a label in Aseprite doesn't wrap.
 export const PRESETS = ['campfire', 'explosion', 'smoke-puff', 'steam-vent', 'magic-swirl', 'torch', 'dust-wave'];
 
 // What the port implements. `fields` lists every allowed key of an object; `values` restricts a key that selects a
@@ -114,7 +115,8 @@ export async function loadPresets(root = ROOT, names = PRESETS, examples = proce
     const effect = readPreset(source, file);
     const listed = FLUID_PRESETS.find(p => p.file === name);
     if (!listed) fail(file, 'fluid', 'not listed in the Fluid lab (studio/fluid-controls.js)');
-    return { name, title: listed.title, note: listed.note, effect, source, order: Object.keys(source.palette ?? {}) };
+    const kind = source.effects[effect].loop === true ? 'loop' : 'one-shot';
+    return { name, title: listed.title, note: `Gas · ${kind}`, effect, source, order: Object.keys(source.palette ?? {}) };
   });
 }
 

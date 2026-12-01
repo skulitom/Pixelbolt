@@ -206,8 +206,59 @@ function craft.traceLine(x, y, x2, y2, visit)
   end
 end
 
--- src/craft.js:174-187 (c915af9), cleanupIds (strays branch).
--- Replaces a pixel whose neighbours all agree.
+-- src/craft.js:193-232 (9ac23e1), cleanupIds (strays branch, the empty neighbours of a pinhole).
+-- Counts the empty cells around (x, y), leaving out (sx, sy), and returns the last one met.
+local function openAround(chars, W, H, x, y, sx, sy)
+  local count, ox, oy = 0, nil, nil
+  for dy = -1, 1 do
+    for dx = -1, 1 do
+      local px, py = x + dx, y + dy
+      -- Past the canvas edge is neither drawn nor open, so it never opens a hole.
+      if (dx ~= 0 or dy ~= 0) and not (px == sx and py == sy)
+        and px >= 0 and py >= 0 and px < W and py < H and chars[py * W + px + 1] == 0 then
+        count, ox, oy = count + 1, px, py
+      end
+    end
+  end
+  return count, ox, oy
+end
+
+-- src/craft.js:193-232 (9ac23e1), cleanupIds (strays branch, a pinhole between colours).
+-- The colour an empty cell closed in by drawn ones takes, or nil where it stays open: the one most of them have, the
+-- first met on a tie. Two holes that touch only at a corner, each closed in but for the other, are pinholes too.
+local function pinholeFill(chars, W, H, x, y)
+  local count, gx, gy = openAround(chars, W, H, x, y, x, y)
+  if count > 1 or (count == 1 and (gx == x or gy == y or openAround(chars, W, H, gx, gy, x, y) > 0)) then
+    return nil
+  end
+  local counts, order = {}, {}
+  for dy = -1, 1 do
+    for dx = -1, 1 do
+      local px, py = x + dx, y + dy
+      if (dx ~= 0 or dy ~= 0) and px >= 0 and py >= 0 and px < W and py < H then
+        local n = chars[py * W + px + 1]
+        if n ~= 0 then
+          -- A list beside the counts: pairs() has no order, and the first met wins a tie.
+          if not counts[n] then
+            counts[n] = 0
+            order[#order + 1] = n
+          end
+          counts[n] = counts[n] + 1
+        end
+      end
+    end
+  end
+  local most, fill = 0, nil
+  for _, n in ipairs(order) do
+    if counts[n] > most then
+      most, fill = counts[n], n
+    end
+  end
+  return fill
+end
+
+-- src/craft.js:193-232 (9ac23e1), cleanupIds (strays branch).
+-- Replaces a pixel whose neighbours all agree, and fills a pinhole closed in by several colours.
 function craft.strays(chars, W, H, solid)
   -- Cleanup reads earlier edits in row-major order; a second buffer would change it.
   for y = 0, H - 1 do
@@ -234,6 +285,8 @@ function craft.strays(chars, W, H, solid)
         end
         if uniform and shared ~= nil then
           chars[c] = shared
+        elseif not uniform and chars[c] == 0 then
+          chars[c] = pinholeFill(chars, W, H, x, y) or 0
         end
       end
     end

@@ -347,5 +347,58 @@ check("alerts: the long palette message comes as short lines that fit a small sc
   has(env.alerts[#env.alerts], "palette is full", "message")
 end)
 
+check("strays: pinholes fill as Pixelbolt's cleanup fills them, and open holes stay", function()
+  local _, use = fresh()
+  local craft = use("fluid/craft")
+  -- '.' is empty, '#' a drawn cell the cleanup may not change, '!' an empty one. Right: cleanupIds in src/craft.js.
+  local cases = {
+    { "a pinhole between two bands", "aaaa a.bb bbbb", "aaaa aabb bbbb" },
+    { "a tie takes the first met", "aab a.b abb", "aab aab abb" },
+    { "the colour most of them have, though another is met first", "abb b.b bbb", "abb bbb bbb" },
+    { "two holes that touch at a corner", "aaaa a.ba ab.a aaaa", "aaaa aaba abaa aaaa" },
+    { "two holes that touch along a side stay", "aaaa a..b bbbb", "aaaa a..b bbbb" },
+    { "three holes in a diagonal stay", "aaaaa a.baa ab.ba aab.a aaaaa", "aaaaa a.baa ab.ba aab.a aaaaa" },
+    { "a corner pair at the canvas corner", ".aab a.bb aabb", "aaab aabb aabb" },
+    { "a hole on the canvas edge", "a.b aab", "aab aab" },
+    { "a hole beside a fixed cell", "aab a.# abb", "aab aa# abb" },
+    { "a fixed hole stays", "aab a!b abb", "aab a!b abb" },
+    { "a fixed speck stays", "aaa a#a aaa", "aaa a#a aaa" },
+    { "one colour all round", "aaa a.a aaa", "aaa aaa aaa" },
+    { "a speck of another colour", "aaa aba aaa", "aaa aaa aaa" },
+    { "an isolated drawn pixel", "... .a. ...", "... ... ..." },
+    { "edits are read in scan order", "aabb a.b. aabb", "aabb aabb aabb" }
+  }
+  for _, case in ipairs(cases) do
+    local W, text = case[2]:find(" ") - 1, case[2]:gsub(" ", "")
+    local chars, solid, before = {}, {}, {}
+    for c = 1, #text do
+      local ch = text:sub(c, c)
+      chars[c] = (ch == "." or ch == "!") and 0 or ch:byte()
+      solid[c], before[c] = ch == "#" or ch == "!", chars[c]
+    end
+    craft.strays(chars, W, #text // W, solid)
+    local out = {}
+    for c = 1, #text do
+      if solid[c] then out[c] = chars[c] == before[c] and text:sub(c, c) or "?"
+      else out[c] = chars[c] == 0 and "." or string.char(chars[c]) end
+    end
+    eq(table.concat(out), (case[3]:gsub(" ", "")), case[1])
+  end
+end)
+
+check("dialog: every preset's line is short and says whether it loops", function()
+  local _, use = fresh()
+  local plugin = use("plugin")
+  local dlg = plugin.open()
+  local loops = { campfire = true, ["steam-vent"] = true, ["magic-swirl"] = true, torch = true }
+  local presets = use("presets")
+  eq(#presets, 7, "presets")
+  for _, preset in ipairs(presets) do
+    dlg.widgets.preset.option = preset.title; dlg.widgets.preset.onchange()
+    -- A label doesn't wrap, so a long one widens the dialog past a small screen.
+    eq(dlg.widgets.note.text, loops[preset.name] and "Gas, loop, simulated live" or "Gas, one-shot, simulated live", preset.name)
+  end
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
