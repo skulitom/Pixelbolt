@@ -1,4 +1,4 @@
-name: Native body allowance proof
+name: Native body meter coverage
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   price_body_allowance:
-    name: Body allowance / ${{ matrix.os }} / Node ${{ matrix.node }}
+    name: Body meter coverage / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -41,12 +41,12 @@ jobs:
       - name: Prepare the proposed limit in a disposable checkout
         run: |
           git -C candidate worktree add --detach ../allowance HEAD
-          node candidate/scripts/bench-body-allowance.mjs --prepare-disposable-checkout allowance
-      - name: Compare the original and proposed boundaries in alternating processes
-        run: node candidate/scripts/bench-body-allowance.mjs baseline allowance body-limits.json
+          node candidate/scripts/bench-body-domain.mjs --prepare-disposable-checkout allowance
+      - name: Screen three other body workloads through the public MCP tool
+        run: node candidate/scripts/body-domain-screen.mjs baseline allowance body-domain.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: body-450m-${{ matrix.os }}-node-${{ matrix.node }}
-          path: body-limits.json
+          name: body-domain-${{ matrix.os }}-node-${{ matrix.node }}
+          path: body-domain.json
           if-no-files-found: error
