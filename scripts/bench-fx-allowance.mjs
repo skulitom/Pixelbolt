@@ -10,7 +10,7 @@ import { resultHash } from './bench-hash.mjs';
 import { processMemory } from './bench-interfaces.mjs';
 
 const self = fileURLToPath(import.meta.url);
-const shapes = ['burst', 'moving', 'trail', 'cropped'];
+const shapes = ['dissolve', 'tint'];
 const cases = JSON.parse(readFileSync(new URL('./fx-allowance-inputs.json', import.meta.url)));
 
 function fixture(shape, size) {
