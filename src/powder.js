@@ -46,7 +46,7 @@ const ONE = 4294967296; // a chance of 1, as a threshold on a 32-bit draw
 const SUB = 256, TOP = 6 * SUB, SPLASH = 2 * SUB;
 // How far a resting liquid looks along its row for somewhere lower, or for more of its kind to join.
 const FAR = 40;
-const LIMITS = { side: 1024, materials: 200, reactions: 256, colors: 8, emits: 2, scene: 512, strokes: 65536, inputs: 512, clips: 16, frames: 256, steps: 20000, work: 200e6 };
+const LIMITS = { side: 1024, materials: 200, reactions: 256, colors: 8, emits: 2, scene: 512, strokes: 65536, inputs: 512, clips: 16, frames: 256, steps: 20000, work: 210e6 };
 // The work a compile may do (LIMITS.work) is counted in cell steps, a busy grid's step of one cell (about 60 ns). A
 // scripted input costs, each time it runs, these many for each cell of the box round its stroke (or each face of the
 // moving air): `plain` to erase, heat or paint speckled cells, `patterned` to paint blotch or grain (value noise per
