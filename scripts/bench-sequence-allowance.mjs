@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -59,7 +59,7 @@ async function action(root, label, size, refusal) {
   return { ms, peakMB, hash: resultHash(result), delivered };
 }
 function request(root, label, size, memory, refusal = false) {
-  const source = cases[label], cwd = mkdtempSync(path.join(tmpdir(),'pixelbolt-sequence-'));
+  const source = cases[label], cwd = realpathSync(mkdtempSync(path.join(tmpdir(),'pixelbolt-sequence-')));
   try {
     const messages = [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion:'2025-11-25', capabilities:{}, clientInfo:{name:'sequence-allowance',version:'1'} } },
