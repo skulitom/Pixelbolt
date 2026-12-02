@@ -1,0 +1,134 @@
+--- a/src/bodies.js
++++ b/src/bodies.js
+@@ -757,6 +757,45 @@
+ }
+ 
+ // ---- Simulating -------------------------------------------------------------------------------------------------------
++// An impulse on a contact moves each side by the inverse mass and inertia it is solved with (contact.ma … ib, set as
++// each substep prepares its contacts: none for a solid side).
++function applyImpulse(contact, point, px, py) {
++  const { a, b, ma, ia, mb, ib } = contact;
++  if (ma || ia) { a.vx -= ma * px; a.vy -= ma * py; a.w -= ia * (point.rax * py - point.ray * px); }
++  if (mb || ib) { b.vx += mb * px; b.vy += mb * py; b.w += ib * (point.rbx * py - point.rby * px); }
++}
++// Project the relative velocity directly onto the requested contact axis. Each side's rotational
++// velocity is added before subtraction, in the same order for normal, tangent and restitution impulses.
++function relativeAlong({ a, b, move }, point, x, y) {
++  const ax = a.vx - a.w * point.ray, ay = a.vy + a.w * point.rax;
++  const bx = b ? b.vx - b.w * point.rby : move ? move[0] : 0;
++  const by = b ? b.vy + b.w * point.rbx : move ? move[1] : 0;
++  return (bx - ax) * x + (by - ay) * y;
++}
++function solveContacts(contacts, bias, invDt) {
++  for (const contact of contacts) {
++    const { nx, ny } = contact, tx = ny, ty = -nx;
++    for (const point of contact.points) {
++      const vn = relativeAlong(contact, point, nx, ny);
++      let target;
++      if (point.sep > 0) target = point.sep * invDt;
++      // Soft ground (a fluid's resting sand) stops a body sinking into it but never shoves one out of it, so sand that runs
++      // in under a plank doesn't jack it up.
++      else if (bias && !contact.soft) target = Math.max(BIAS * Math.min(0, point.sep + SLOP) * invDt, -MAX_PUSH);
++      else target = 0;
++      const old = point.normal, next = Math.max(old - point.normalMass * (vn + target), 0), impulse = next - old;
++      point.normal = next; point.most = Math.max(point.most, next);
++      applyImpulse(contact, point, nx * impulse, ny * impulse);
++    }
++    for (const point of contact.points) {
++      const vt = relativeAlong(contact, point, tx, ty), limit = contact.friction * point.normal;
++      const old = point.tangent, next = Math.max(-limit, Math.min(limit, old - point.tangentMass * vt)), impulse = next - old;
++      point.tangent = next;
++      applyImpulse(contact, point, tx * impulse, ty * impulse);
++    }
++  }
++}
++
+ // A world of bodies, stepped a frame at a time: `advance(f)` runs frame f's substeps (none on frame 0) and its
+ // bookkeeping (hits, sleep, bodies that left, paths). `retrace(obstacles)` replaces the pixel obstacles, for a fluid
+ // whose obstacles move. `effect` holds { substeps, iterations, gravity, walls, obstacles, bodies } as readEffect reads
+@@ -1033,45 +1072,6 @@
+ 
+   const velocityAt = (b, rx, ry) => b ? [b.vx - b.w * ry, b.vy + b.w * rx] : [0, 0];
+   const solid = b => !b || b.fixed || b.asleep;
+-  // An impulse on a contact moves each side by the inverse mass and inertia it is solved with (contact.ma … ib, set as
+-  // each substep prepares its contacts: none for a solid side).
+-  const apply = (contact, point, px, py) => {
+-    const { a, b, ma, ia, mb, ib } = contact;
+-    if (ma || ia) { a.vx -= ma * px; a.vy -= ma * py; a.w -= ia * (point.rax * py - point.ray * px); }
+-    if (mb || ib) { b.vx += mb * px; b.vy += mb * py; b.w += ib * (point.rbx * py - point.rby * px); }
+-  };
+-  // Project the relative velocity directly onto the requested contact axis. Each side's rotational
+-  // velocity is added before subtraction, in the same order for normal, tangent and restitution impulses.
+-  const relativeAlong = ({ a, b, move }, point, x, y) => {
+-    const ax = a.vx - a.w * point.ray, ay = a.vy + a.w * point.rax;
+-    const bx = b ? b.vx - b.w * point.rby : move ? move[0] : 0;
+-    const by = b ? b.vy + b.w * point.rbx : move ? move[1] : 0;
+-    return (bx - ax) * x + (by - ay) * y;
+-  };
+-  const solve = (contacts, bias) => {
+-    for (const contact of contacts) {
+-      const { nx, ny } = contact, tx = ny, ty = -nx;
+-      for (const point of contact.points) {
+-        const vn = relativeAlong(contact, point, nx, ny);
+-        let target;
+-        if (point.sep > 0) target = point.sep * invDt;
+-        // Soft ground (a fluid's resting sand) stops a body sinking into it but never shoves one out of it, so sand that runs
+-        // in under a plank doesn't jack it up.
+-        else if (bias && !contact.soft) target = Math.max(BIAS * Math.min(0, point.sep + SLOP) * invDt, -MAX_PUSH);
+-        else target = 0;
+-        const old = point.normal, next = Math.max(old - point.normalMass * (vn + target), 0), impulse = next - old;
+-        point.normal = next; point.most = Math.max(point.most, next);
+-        apply(contact, point, nx * impulse, ny * impulse);
+-      }
+-      for (const point of contact.points) {
+-        const vt = relativeAlong(contact, point, tx, ty), limit = contact.friction * point.normal;
+-        const old = point.tangent, next = Math.max(-limit, Math.min(limit, old - point.tangentMass * vt)), impulse = next - old;
+-        point.tangent = next;
+-        apply(contact, point, tx * impulse, ty * impulse);
+-      }
+-    }
+-  };
+-
+   // Restitution on a contact's two points at once (a 2 × 2 block), so both leave at their bounce together; false where
+   // the block's answer would pull rather than push.
+   const bounceBoth = contact => {
+@@ -1084,7 +1084,7 @@
+     const xp = (k22 * bp - k12 * bq) / det, xq = (k11 * bq - k12 * bp) / det;
+     if (p.normal + xp < 0 || q.normal + xq < 0) return false;
+     p.normal += xp; q.normal += xq;
+-    apply(contact, p, nx * xp, ny * xp); apply(contact, q, nx * xq, ny * xq);
++    applyImpulse(contact, p, nx * xp, ny * xp); applyImpulse(contact, q, nx * xq, ny * xq);
+     return true;
+   };
+   // An approach faster than this is an impact, that bounces and counts as a hit: REST_SPEED, or more where a substep of
+@@ -1269,10 +1269,10 @@
+     }
+     for (const contact of contacts) for (const point of contact.points) {
+       const { nx, ny } = contact;
+-      apply(contact, point, nx * point.normal + ny * point.tangent, ny * point.normal - nx * point.tangent);
++      applyImpulse(contact, point, nx * point.normal + ny * point.tangent, ny * point.normal - nx * point.tangent);
+     }
+     resetJoints(joints);
+-    for (let k = 0; k < iterations; k++) { solve(contacts, true); solveJoints(joints, dt, 1); }
++    for (let k = 0; k < iterations; k++) { solveContacts(contacts, true, invDt); solveJoints(joints, dt, 1); }
+     // A pull travels along a chain one joint a pass, so a rope of many links gets as many more passes as its longest
+     // chain has links: without them each link stays a little stretched and a rope of 64 hangs half as long again.
+     if (chain) solveJoints(joints, dt, chain);
+@@ -1291,7 +1291,7 @@
+     // Joints correct the drift a velocity solve leaves, then their bodies are placed again for contacts and drawing.
+     if (joints.length) { correctJoints(joints); for (const b of bodies) if (!b.gone) place(b); }
+     // Relax: the push out of overlaps leaves no velocity behind.
+-    for (let k = 0; k < Math.max(1, iterations >> 1); k++) solve(contacts, false);
++    for (let k = 0; k < Math.max(1, iterations >> 1); k++) solveContacts(contacts, false, invDt);
+     // Restitution, from the approach speed before the solve, on points that pushed. An approach slower than `impact`
+     // doesn't bounce, so a dropped ball settles; a body with a held speed bounces at any approach (it slid along a wall
+     // it met at a glance, kept there for hundreds of frames by its held speed). A contact's two points that both bounce
+@@ -1306,7 +1306,7 @@
+         const vn = relativeAlong(contact, point, nx, ny);
+         const old = point.normal, more = Math.max(old - point.normalMass * (vn + contact.bounce * point.approach), 0), impulse = more - old;
+         point.normal = more;
+-        apply(contact, point, nx * impulse, ny * impulse);
++        applyImpulse(contact, point, nx * impulse, ny * impulse);
+       }
+     }
+     for (const contact of contacts) for (const point of contact.points) {

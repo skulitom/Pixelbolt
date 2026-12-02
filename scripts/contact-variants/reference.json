@@ -1,0 +1,62 @@
+{
+  "parent": "84b8255569708231ed3dbf017adc5e74c7dfc54f",
+  "source": {
+    "format": "pixelforge-bodies",
+    "version": 1,
+    "name": "subpixel-boxes",
+    "width": 32,
+    "height": 32,
+    "subpixels": 3,
+    "palette": {
+      "r": "#c29"
+    },
+    "effects": {
+      "fall": {
+        "frames": 223,
+        "substeps": 15,
+        "iterations": 16,
+        "gravity": [
+          0,
+          0.04
+        ],
+        "walls": [
+          "left",
+          "right",
+          "bottom"
+        ],
+        "bodies": [
+          {
+            "shape": "box",
+            "size": [
+              28,
+              26
+            ],
+            "at": [
+              3,
+              3
+            ],
+            "angle": 30,
+            "grid": {
+              "count": [
+                14,
+                16
+              ],
+              "step": [
+                2,
+                2
+              ]
+            },
+            "fill": "r"
+          }
+        ]
+      }
+    }
+  },
+  "hash": "9a25848e78233452ed4380e75f568ef294f18fe0474d8d544d853f2485269aed",
+  "modules": {
+    "release": "c0f20437bd3f1eda63f4ae23979f8228f73d895fa90c83d7d9ee487aeeb094b1",
+    "points": "7e83a0c64dbaca0317dae0ab200759a94646d26d6c577e6c7d0add43bd36cb32",
+    "awake": "4a3dceb66ce35a29cdab303b84e29fd7855ef654eba826f18b3f37a70848b578",
+    "sweep": "ecd8202b8a166764f412a1e6491ece3d6ac53a6886aee9bd7e4712f511086567"
+  }
+}

@@ -1,0 +1,46 @@
+--- a/src/bodies.js
++++ b/src/bodies.js
+@@ -640,11 +640,15 @@
+ // separation negative where they overlap and up to `margin` where they are about to touch.
+ // Circles on the same centre push apart along `apart` (the way they are moving apart, if they are): a split's copies
+ // start on their taker and fly off along their own headings, where pushed along y they lost them.
++// Every detected contact point carries the same offsets, masses and accumulated impulses into the solver.
++const contactPoint = (x, y, sep, id) => ({ x, y, sep, id, rax: 0, ray: 0, rbx: 0, rby: 0,
++  approach: 0, normalMass: 0, tangentMass: 0, normal: 0, tangent: 0, most: 0 });
++
+ function circleCircle(a, b, margin, apart = [0, 1]) {
+   const dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy), sep = d - a.r - b.r;
+   if (sep > margin) return null;
+   const nx = d > 1e-9 ? dx / d : apart[0], ny = d > 1e-9 ? dy / d : apart[1];
+-  return { nx, ny, points: [{ x: a.x + nx * (a.r + sep / 2), y: a.y + ny * (a.r + sep / 2), sep, id: 0 }] };
++  return { nx, ny, points: [contactPoint(a.x + nx * (a.r + sep / 2), a.y + ny * (a.r + sep / 2), sep, 0)] };
+ }
+ 
+ // The normal points from the polygon to the circle.
+@@ -666,7 +670,7 @@
+     }
+   }
+   const sep = dist - total, gap = c.r + sep / 2;
+-  return { nx, ny, points: [{ x: c.x - nx * gap, y: c.y - ny * gap, sep, id }] };
++  return { nx, ny, points: [contactPoint(c.x - nx * gap, c.y - ny * gap, sep, id)] };
+ }
+ 
+ function maxSeparation(a, b) {
+@@ -714,7 +718,7 @@
+     if (sep > margin) continue;
+     // Halfway between the two surfaces.
+     const refX = px - nx * (depth - ref.r), refY = py - ny * (depth - ref.r), incX = px - nx * inc.r, incY = py - ny * inc.r;
+-    out.push({ x: (refX + incX) / 2, y: (refY + incY) / 2, sep, id: (flip ? 4096 : 0) + edge * 64 + tag });
++    out.push(contactPoint((refX + incX) / 2, (refY + incY) / 2, sep, (flip ? 4096 : 0) + edge * 64 + tag));
+   }
+   if (!out.length) return null;
+   return { nx: flip ? -nx : nx, ny: flip ? -ny : ny, points: out, reference: flip ? 'b' : 'a', edge };
+@@ -736,7 +740,7 @@
+       sep = d - part.r; id = t < 0 ? 1 : 2;
+     }
+     const gap = part.r + sep / 2;
+-    return { nx, ny, points: [{ x: part.x + nx * gap, y: part.y + ny * gap, sep, id }] };
++    return { nx, ny, points: [contactPoint(part.x + nx * gap, part.y + ny * gap, sep, id)] };
+   }
+   // A polygon's centre behind the segment, across from it, is inside the solid; the faces around it push. (Behind the
+   // segment's line but past its end, it isn't: a long plank lying from the floor onto a low step has its centre below

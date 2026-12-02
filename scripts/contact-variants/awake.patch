@@ -1,0 +1,23 @@
+--- a/src/bodies.js
++++ b/src/bodies.js
+@@ -1150,7 +1150,7 @@
+     const woken = new Set();
+     for (const contact of contacts) {
+       const { a, b } = contact;
+-      if (!b) continue;
++      if (!b || (!a.asleep && !b.asleep)) continue;
+       for (const [sleeper, other] of [[a, b], [b, a]]) {
+         if (!sleeper.asleep || !moving(other)) continue;
+         const point = contact.points[0], rax = point.x - a.x, ray = point.y - a.y, rbx = point.x - b.x, rby = point.y - b.y;
+@@ -1159,10 +1159,9 @@
+         if (vn < -WAKE_SPEED || other.fixed || (!sleeper.weightless && otherSpeed > 4 * SLEEP_SPEED)) { sleeper.asleep = false; sleeper.sleepy = 0; woken.add(sleeper); }
+       }
+     }
+-    rouse(woken);
+     // Woken bodies meet what they touch this substep too: gathered while they slept, a stack knocked from the side had
+     // no contacts among its crates or with the floor, and its crates sank half a pixel into each other.
+-    if (woken.size) contacts = gather();
++    if (woken.size) { rouse(woken); contacts = gather(); }
+     // Velocities: gravity, drag, and the speed limits.
+     for (const b of bodies) {
+       if (!dynamic(b) || b.asleep) continue;
