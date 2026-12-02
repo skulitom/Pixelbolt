@@ -1,3 +1,4 @@
+// Decodes source files and renders on a worker. Only complete results for the current request reach the editor.
 import { loadEngine, renderRecipe, framesDigest, sceneSheet, assertInline } from './render.js';
 import { encodePNG } from './png.js';
 import { checkVersion, recipeKind, RECIPE_LIMIT, EMBED_LIMIT, shareLink, readShareLink, embedRecipe, readEmbeddedRecipe } from './share.js';
@@ -82,7 +83,9 @@ export async function handleRequest(request, onSource = () => {}) {
     text = sourceText(opened.recipe, EDITOR_LINES); version = opened.version;
   } else if (type === 'open') {
     if (request.png) {
-      const opened = await readEmbeddedRecipe(new Uint8Array(request.png));
+      // A File can be sent again after a history restore without keeping another copy of its bytes.
+      const bytes = request.png instanceof Blob ? await request.png.arrayBuffer() : request.png;
+      const opened = await readEmbeddedRecipe(new Uint8Array(bytes));
       if (!opened) throw new Error('This PNG carries no Pixelbolt recipe.');
       text = sourceText(opened.recipe, EDITOR_LINES); version = opened.version;
     } else { parse(text); }
@@ -116,6 +119,13 @@ export async function handleRequest(request, onSource = () => {}) {
     return { ...preview, version, digest: item.digest, frames: result.frames.map(frame => ({ ...frame, data: frame.data.slice() })) };
   }
   const name = safeName(result.name), files = [], warnings = [];
+  const exportName = (part, extension, others) => {
+    const label = safeName(part), prefix = name + '-';
+    if (extension === 'gif' && label === name) return name + '.gif';
+    // A frame named "hero-step" can keep that name unless "step" already downloads as hero-step.png.
+    const prefixed = label.startsWith(prefix) && !others.includes(label.slice(prefix.length));
+    return (prefixed ? label : prefix + label) + '.' + extension;
+  };
   // Every PNG carries its recipe, except one too large to carry and still open in Pillow (embedRecipe refuses it):
   // that PNG is written without it, and a warning says so.
   const pngFile = async (pixels, filename) => {
@@ -135,7 +145,7 @@ export async function handleRequest(request, onSource = () => {}) {
     const scale = request.scale, most = framePNGScale(result.width, result.height);
     if (Number.isInteger(scale) && scale > most) throw new Error(`At scale ${scale} this ${result.width}×${result.height} frame would be ${result.width * scale}×${result.height * scale}, more than the ${PNG_PIXELS.toLocaleString('en')} pixels one PNG holds. Choose scale ${most} or lower.`);
     files.push(await pngFile({ width: result.width * scale, height: result.height * scale,
-      data: engine.core.scalePixels(frame.data, result.width, result.height, scale) }, `${name}-${safeName(frame.name)}.png`));
+      data: engine.core.scalePixels(frame.data, result.width, result.height, scale) }, exportName(frame.name, 'png', result.frames.map(entry => entry.name))));
   } else if (request.export === 'sheet' || request.export === 'atlas') {
     if (request.export === 'atlas' && !result.project) throw new Error('Scenes are sampled images and have no sprite atlas metadata. Download the sheet instead.');
     const atlas = result.project ? engine.core.buildAtlas(result.project) : sceneSheet(result);
@@ -144,10 +154,11 @@ export async function handleRequest(request, onSource = () => {}) {
     // from before stills has none, and no stills).
     if (request.export === 'atlas') files.push(jsonFile(`${name}.atlas.json`, engine.core.exportAtlas ? engine.core.exportAtlas(result.recipe, result.project, atlas.metadata) : atlas.metadata));
   } else if (request.export === 'gif') {
+    if (result.stillTiles && !result.project.stillTiles) throw new Error('These individual tiles have no animation to make a GIF of. Name an animation in the recipe.');
     const project = result.project ?? { ...result, palette: {} };
     const gif = engine.gif.animationGIF(project, request.animation, { scale: request.scale, background: 'transparent' });
-    files.push({ name: `${name}-${safeName(request.animation)}.gif`, type: 'image/gif', data: gif.data });
-    warnings.push(...gif.notes);
+    files.push({ name: exportName(request.animation, 'gif', Object.keys(result.animations)), type: 'image/gif', data: gif.data });
+    warnings.push(...gif.notes.map(note => note.replace('Pass a background colour to blend them instead.', 'Use Frame PNG to keep partial transparency.')));
   } else throw new Error('Unknown export.');
   return { files, warnings };
 }
