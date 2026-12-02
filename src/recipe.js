@@ -591,6 +591,8 @@ export function renderProject(spec, options = {}) {
   // Operations draw in list order; ground-sorted layers draw far to near and ties keep list order.
   // A part layer paints its transformed geometry first, then any canvas-space operations.
   function drawOps(data, ops, path, origins, bounds = null, sorted = false, instance = null) {
+    // All operations in this list draw with the same frame or layer palette.
+    let colours;
     // Conservative dirty bounds, including writes later erased. Global operations still see the complete buffer.
     const touch = (x, y) => {
       if (!bounds) return;
@@ -670,13 +672,15 @@ export function renderProject(spec, options = {}) {
       };
       // Palette characters, optionally remapped to other palette keys or colors for this operation only.
       const paletteSampler = () => {
+        if (op.remap === undefined) {
+          colours ??= Object.create(null);
+          return char => char === '.' || char === ' ' ? null : (colours[char] ??= color(char, `${p}.rows`));
+        }
         const remap = new Map(), cache = new Map();
-        if (op.remap !== undefined) {
-          object(op.remap, `${p}.remap`);
-          for (const [char, value] of Object.entries(op.remap)) {
-            if (char.length !== 1 || char === '.' || char === ' ') fail(`${p}.remap.${char}`, 'remap keys are single grid characters other than dot or space');
-            remap.set(char, color(value, `${p}.remap.${char}`));
-          }
+        object(op.remap, `${p}.remap`);
+        for (const [char, value] of Object.entries(op.remap)) {
+          if (char.length !== 1 || char === '.' || char === ' ') fail(`${p}.remap.${char}`, 'remap keys are single grid characters other than dot or space');
+          remap.set(char, color(value, `${p}.remap.${char}`));
         }
         return char => {
           if (char === '.' || char === ' ') return null;
