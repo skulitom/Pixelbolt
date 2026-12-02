@@ -46,7 +46,7 @@ const ONE = 4294967296; // a chance of 1, as a threshold on a 32-bit draw
 const SUB = 256, TOP = 6 * SUB, SPLASH = 2 * SUB;
 // How far a resting liquid looks along its row for somewhere lower, or for more of its kind to join.
 const FAR = 40;
-const LIMITS = { side: 1024, materials: 200, reactions: 256, colors: 8, emits: 2, scene: 512, strokes: 65536, inputs: 512, clips: 16, frames: 256, steps: 20000, work: 200e6 };
+const LIMITS = { side: 1024, materials: 200, reactions: 256, colors: 8, emits: 2, scene: 512, strokes: 65536, inputs: 512, clips: 16, frames: 256, steps: 20000, work: 210e6 };
 // The work a compile may do (LIMITS.work) is counted in cell steps, a busy grid's step of one cell (about 60 ns). A
 // scripted input costs, each time it runs, these many for each cell of the box round its stroke (or each face of the
 // moving air): `plain` to erase, heat or paint speckled cells, `patterned` to paint blotch or grain (value noise per
@@ -446,6 +446,8 @@ export function createLivePowder(source, options = {}) {
   let t = 0, tick = 0, r = 1;
   // Set when a solid appears or goes, so the pieces that fall are found again; and while any piece is loose.
   let supportChanged = T.anyFalls, loose = false;
+  // Blocks of 32 cells that have held a falling solid. Only a material change, a brush or a falling piece can put one there.
+  let fallBlocks = !TUMBLE && T.anyFalls ? new Uint8Array(Math.ceil(N / 32)) : null;
   // Settled regions. The grid is cut into 16 × 16 chunks, and a chunk is stepped (its cells and its heat) only while
   // something in it moved, changed or still might. A cell that moves or changes wakes its chunk for the next frame,
   // and the chunks beside it when it lies on an edge; a cell that is busy without changing (burning, ageing, a gas, a
@@ -676,6 +678,7 @@ export function createLivePowder(source, options = {}) {
   // A cell changes material in place and keeps its temperature (a phase change, burning out, a life ending).
   const become = (c, m) => {
     if (state[mat[c]] === SOLID || state[m] === SOLID) supportChanged = true;
+    if (fallBlocks && falls[m]) fallBlocks[c >>> 5] = 1;
     mat[c] = m; flag[c] = 0; shade[c] = m ? shadeAt(c, m) : 0; life[c] = lifeDraw(m);
     vx[c] = 0; vy[c] = 0; fx[c] = 0; fy[c] = 0;
     touch(c);
@@ -1092,6 +1095,7 @@ export function createLivePowder(source, options = {}) {
     if (tag > 2147480000) { seen.fill(0); tag = 0; }
     const held = ++tag;
     for (let c = 0; c < N; c++) {
+      if (!(c & 31) && fallBlocks && !fallBlocks[c >>> 5]) { c += 31; continue; }
       if (!falls[mat[c]] || seen[c] === held) continue;
       let anchored = c >= N - W;
       if (!anchored) { const count = around(c); for (let i = 0; i < count && !anchored; i++) { const n = mat[nb[i]]; anchored = state[n] === SOLID && !falls[n]; } }
@@ -1100,6 +1104,7 @@ export function createLivePowder(source, options = {}) {
       for (let k = 0; k < n; k++) if (vy[piece[k]]) { vy[piece[k]] = 0; fy[piece[k]] = 0; }
     }
     for (let c = 0; c < N; c++) {
+      if (!(c & 31) && fallBlocks && !fallBlocks[c >>> 5]) { c += 31; continue; }
       if (!falls[mat[c]] || seen[c] >= held) continue;
       const own = ++tag, n = flood(c, own);
       let weight = 0;
@@ -1137,7 +1142,11 @@ export function createLivePowder(source, options = {}) {
       }
       for (let k = cells.length - 1; k >= 0; k--) swap(cells[k], cells[k] + W);
       for (let k = 0; k < cells.length; k++) seen[cells[k]] = 0;
-      for (let k = 0; k < cells.length; k++) seen[cells[k] += W] = own;
+      for (let k = 0; k < cells.length; k++) {
+        const to = cells[k] += W;
+        seen[to] = own;
+        if (fallBlocks) fallBlocks[to >>> 5] = 1;
+      }
     }
     for (let k = 0; k < cells.length; k++) { vy[cells[k]] = v; fy[cells[k]] = v ? a & 255 : 0; }
   };
@@ -1725,6 +1734,7 @@ export function createLivePowder(source, options = {}) {
   };
   const place = (c, m, temperature) => {
     if (state[mat[c]] === SOLID || state[m] === SOLID) supportChanged = true;
+    if (fallBlocks && falls[m]) fallBlocks[c >>> 5] = 1;
     mat[c] = m; flag[c] = 0; shade[c] = m ? shadeAt(c, m) : 0; life[c] = m ? lifeDraw(m) : 0; temp[c] = m ? temperature ?? birth[m] : ambient; stamp[c] = 0;
     vx[c] = 0; vy[c] = 0; fx[c] = 0; fy[c] = 0;
     touch(c);
@@ -1925,7 +1935,8 @@ export function createLivePowder(source, options = {}) {
     render: target => render(target),
     // The cell arrays, for tests and for hooks that read the grid (temperatures in sixteenths of a degree, velocities in
     // 256ths of a pixel per frame).
-    get cells() { return { mat, shade, flag, life, temp, vx, vy }; }
+    // A caller holding the material array can put a solid in any block between steps.
+    get cells() { fallBlocks = null; return { mat, shade, flag, life, temp, vx, vy }; }
   };
 
   // ---- Drawing ----
