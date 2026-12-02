@@ -1,4 +1,4 @@
-name: Dense bodies at 405 million with shared contacts
+name: Dense contact compiler profiles
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   price_body_allowance:
-    name: Subpixel body deadline / ${{ matrix.os }} / Node ${{ matrix.node }}
+    name: Dense contact profile / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -33,13 +33,13 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: Verify normal and killed worker peak measurement and ordinary reply fidelity
-        run: node candidate/scripts/bench-check-worker-peak.mjs
-      - name: Compare original and proposed dense bodies in three alternating rounds
-        run: node candidate/scripts/bench-body-contacts.mjs baseline candidate body-limits.json subpixels 3
+      - name: Profile the admitted compiler and preserve its complete output hash
+        run: |
+          node candidate/scripts/profile-dense-body.mjs cpu profiles 395f7c4a48970310749ca454bc936c2c54ded29cd563ecb16701e003bbd5d9fd
+          node candidate/scripts/profile-dense-body.mjs heap profiles 395f7c4a48970310749ca454bc936c2c54ded29cd563ecb16701e003bbd5d9fd
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: body-405m-${{ matrix.os }}-node-${{ matrix.node }}
-          path: body-limits.json
+          name: dense-contact-profiles-${{ matrix.os }}-node-${{ matrix.node }}
+          path: profiles/
           if-no-files-found: error
