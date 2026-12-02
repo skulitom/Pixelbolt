@@ -1,3 +1,5 @@
+// Export a prepared scene as engine assets or an animation. Its offline player is part of the byte-stable bundle.
+import { readTar } from './tar.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { prepareScene, renderScene, sceneImage, sceneColors, sceneHaze, scenePlanes, wholeDraws, parallaxOf, MAX_PLANE } from './scene.js';
@@ -265,7 +267,9 @@ export async function createSceneBundle(source, options) {
   files.set('review.json', Buffer.from(JSON.stringify({ placements: view.placements, warnings: [...view.warnings, ...tileWarnings] }, null, 2) + '\n'));
   // The page that replays the scene, with what it runs on in player/: the folder's top level is what a game takes
   // (scene.tscn, scene.tmx, planes/, assets/), not a dozen engine modules among it.
-  for (const file of ['core.js', 'recipe.js', 'inspect.js', 'craft.js', 'font.js', 'authoring.js', 'pose-geometry.js', 'motions.js', 'autotile.js', 'terrain.js', 'slopes.js', 'stack-facets.js', 'stack-paths.js', 'stack.js', 'scene.js']) files.set(`player/${file}`, await readFile(new URL(file, import.meta.url)));
+  // The engine sources are part of each exported game. Load their pinned bytes independently of the live renderer.
+  const player = readTar(await readFile(new URL('../studio/scene-preview.tar', import.meta.url)));
+  for (const file of ['core.js', 'recipe.js', 'inspect.js', 'craft.js', 'font.js', 'authoring.js', 'pose-geometry.js', 'motions.js', 'autotile.js', 'terrain.js', 'slopes.js', 'stack-facets.js', 'stack-paths.js', 'stack.js', 'scene.js']) files.set(`player/${file}`, player.get(`src/${file}`).read());
   for (const file of ['scene-player.js', 'scene.css']) files.set(`player/${file}`, await readFile(new URL(`../studio/${file}`, import.meta.url)));
   const page = await readFile(new URL('../studio/scene.html', import.meta.url), 'utf8'), placed = page.replace('href="./scene.css"', 'href="./player/scene.css"').replace('src="./scene-player.js"', 'src="./player/scene-player.js"');
   if (placed === page || !placed.includes('./player/scene.css') || !placed.includes('./player/scene-player.js')) throw new Error('studio/scene.html no longer names scene.css and scene-player.js as the scene export expects');

@@ -808,7 +808,10 @@ function simulate(effect, context) {
       const remap = recolour && Object.keys(recolour).length ? { remap: recolour } : {};
       const x0 = Math.max(0, -left), y0 = Math.max(0, -top), x1 = Math.min(w, width - left), y1 = Math.min(h, height - top);
       if (!progress && x0 === 0 && y0 === 0 && x1 === w && y1 === h) { ops.push({ op: 'stamp', symbol, x: left, y: top, ...remap }); operations++; return; }
-      const kept = rows.slice(y0, y1).map((row, j) => [...row.slice(x0, x1)].map((char, i) => (char === ' ' || gone(left + x0 + i, top + y0 + j) ? '.' : char)).join(''));
+      // Only dissolving particles inspect each retained character. A plain crop just normalizes transparent spaces.
+      const kept = progress
+        ? rows.slice(y0, y1).map((row, j) => [...row.slice(x0, x1)].map((char, i) => (char === ' ' || gone(left + x0 + i, top + y0 + j) ? '.' : char)).join(''))
+        : rows.slice(y0, y1).map(row => row.slice(x0, x1).replaceAll(' ', '.'));
       if (kept.some(row => /[^.]/.test(row))) { ops.push({ op: 'grid', x: left + x0, y: top + y0, rows: kept, ...remap }); operations++; }
     });
     // Each sprite emitter's grid (what is left of its sprite, under its pixel particles, oldest first) is cropped to its

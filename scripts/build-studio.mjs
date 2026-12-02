@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { crc32 } from '../src/png.js';
+import { readTar } from '../src/tar.js';
 import { studioPacker } from './environment.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
@@ -86,18 +87,7 @@ export function writeZip(files, { date = new Date(Date.UTC(1980, 0, 1)) } = {}) 
 // Reads the regular files of a gzip-compressed tar archive as name -> { size, mode, read() }. Long names in the
 // ustar prefix, GNU "L" records and pax "path" records are followed; links and directories are skipped.
 export function readTarGz(buffer) {
-  const tar = zlib.gunzipSync(buffer), entries = new Map(), text = (at, length) => { const end = tar.indexOf(0, at); return tar.toString('utf8', at, end === -1 || end > at + length ? at + length : end); };
-  let longName = null;
-  for (let at = 0; at + 512 <= tar.length && tar[at] !== 0;) {
-    const size = parseInt(text(at + 124, 12).trim() || '0', 8), type = String.fromCharCode(tar[at + 156] || 48), start = at + 512;
-    if (!Number.isFinite(size) || start + size > tar.length) throw new Error('Damaged tar archive');
-    const stored = text(at + 257, 5) === 'ustar' && tar[at + 345] ? `${text(at + 345, 155)}/${text(at, 100)}` : text(at, 100);
-    if (type === 'L') longName = text(start, size);
-    else if (type === 'x') { const record = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(tar.toString('utf8', start, start + size)); if (record) longName = record[1]; }
-    else { if (type === '0' || type === '7') entries.set(longName ?? stored, { size, mode: parseInt(text(at + 100, 8).trim(), 8) & 0o777, read: () => tar.subarray(start, start + size) }); longName = null; }
-    at = start + Math.ceil(size / 512) * 512;
-  }
-  return entries;
+  return readTar(zlib.gunzipSync(buffer));
 }
 // ustar in gzip, written by hand so that no clock, user name or host system leaks into the bytes: fixed owner 0,
 // the given time on every entry, and a gzip header that always says "Unix". `modes` gives a file's permission bits.

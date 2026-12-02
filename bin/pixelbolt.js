@@ -589,7 +589,7 @@ try {
       const { installSkill } = await import('../src/skill.js');
       print({ ok: true, ...await installSkill({ version: await engineVersion(), force: options.force, project: options.project, dir: options.dir }) });
     } else if (command === 'mcp') {
-      const { startMCP } = await import('../src/mcp.js');
+      const { startMCP } = await import('../src/mcp-stdio.js');
       // A tool call that runs longer is stopped and answered with an error; the default is 50 seconds.
       const limit = options['time-limit'] === undefined ? undefined : Number(options['time-limit']);
       if (limit !== undefined && !(limit >= 1 && limit <= 3600)) throw new Error('--time-limit must be 1 to 3600 seconds');

@@ -52,6 +52,22 @@ export function workCases() {
     }
   }));
   cases.push({
+    id: 'fx/cropped-particles', area: 'fx', what: '80,000 spinning particle stamps clipped at the canvas edge',
+    runs: 1, warmup: 0, budget: 650,
+    setup: async load => {
+      const source = workSource('fx');
+      source.palette.b = '#5278ad';
+      source.symbols.dot = ['...yyy...', '..yyyyy..', '.byyyyyb.', 'byyyyyyyb', 'byyyyyyyb', 'byyyyyyyb', '.byyyyyb.', '..byyyb..', '...bbb...'];
+      Object.assign(source.effects.glow.emitters[0], { at: [2, 14], area: [1, 3], angle: 90, spin: 10 });
+      return { compile: (await load('src/fx.js')).compileEffects, source };
+    },
+    run: ({ compile, source }) => {
+      const value = compile(source, { frames: 8, stats: true });
+      if (value.metadata.effects.glow.operations !== 80000) throw new Error('the clipped burst must simulate 80,000 particles');
+      return { frames: value.recipe.frames.length, value };
+    }
+  });
+  cases.push({
     id: 'sequence/bodies-500000000', area: 'bodies at video resolution', size: 'work limit',
     what: '250 body frames drawn at 2000 × 1000, including every PNG', runs: 1, warmup: 0,
     setup: async load => {

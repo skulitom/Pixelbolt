@@ -192,9 +192,9 @@ const CASES = [
       return { compareProjects, before: renderProject(still('#102030')), after: renderProject(still('#112233')) };
     },
     run: ({ compareProjects, before, after }) => { const report = compareProjects(before, after); return { frames: report.frames.changed.length, value: report }; } })),
-  // A batch of small paints on a frame full of corrections: each change merges into the frame's whole list, so this is
-  // the cost the work budget caps; the refusal note's bookkeeping must not add a second pass over the list.
-  { id: 'patch/paint-many', what: 'patchRecipe: 128 one-pixel paints on a 256 × 256 still with 65,536 corrections', budget: 3000,
+  // A batch of small paints on a frame full of corrections. The first edit indexes the whole list;
+  // the rest update its positions and their owners in order.
+  { id: 'patch/paint-many', what: 'patchRecipe: 128 one-pixel paints on a 256 × 256 still with 65,536 corrections', budget: 60,
     setup: async load => {
       const pixels = [];
       for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) pixels.push({ x, y, color: 's' });

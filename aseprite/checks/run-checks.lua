@@ -50,6 +50,23 @@ local function hostOf(env)
   return { app = env.app, Sprite = env.Sprite, Image = env.Image, ImageSpec = env.ImageSpec, Point = env.Point, ColorMode = env.ColorMode, Color = env.Color }
 end
 
+check("mixed-colour pinholes follow scan order and preserve an open gap", function()
+  local _, use = fresh()
+  local strays = use("fluid/craft").strays
+  local function fill(width, height, pattern)
+    local cells, solid = {}, {}
+    for i = 1, #pattern do
+      cells[i] = tonumber(pattern:sub(i, i))
+      solid[i] = cells[i] ~= 0
+    end
+    strays(cells, width, height, solid)
+    return table.concat(cells)
+  end
+  eq(fill(3, 3, "122201121"), "122211121", "first colour on a tie")
+  eq(fill(4, 4, "1111101222022222"), "1111111222222222", "two diagonal pinholes")
+  eq(fill(3, 3, "121001212"), "121001212", "side-connected gap")
+end)
+
 check("new sprite, RGB: size, frames, durations, layer, cels, pixels, tag, one undo step", function()
   local env, use = fresh()
   local bake, preset = use("bake"), presetNamed(use, "torch")
@@ -209,7 +226,7 @@ check("dialog: menu command, credit and link, preview with 'baking...', bake int
   eq(env.launched[1].params.path, "https://github.com/skulitom/Pixelbolt", "link url")
   -- Pick the torch, move Strength, preview.
   dlg.widgets.preset.option = "Torch"; dlg.widgets.preset.onchange()
-  eq(dlg.widgets.note.text, "Gas, loop, simulated live", "note")
+  eq(dlg.widgets.note.text, "A bare flame on a wooden torch (no bracket, smoke or wall light); for a torch on a wall, use wall-torch, loop, simulated live", "note")
   dlg.widgets.strength.value = 25; dlg.widgets.strength.onchange()
   eq(dlg.widgets.strength.label, "Strength  x 1.50", "strength label")
   dlg.widgets.preview.onclick()

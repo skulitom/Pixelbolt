@@ -534,6 +534,7 @@ test('MCPB builds are byte-identical, including across CRLF and LF checkouts', a
   assert.ok(files.has('bin/pixelbolt.js'));
   assert.ok(files.has('bin/pixelforge.js'));
   assert.ok(files.has('studio/scene-player.js'));
+  assert.deepEqual(files.get('studio/scene-preview.tar').read(), await readFile(path.join(root, 'studio/scene-preview.tar')));
   for (const file of ['src/mcp-app.js', 'src/mcp-app-model.js', 'src/mcp-preview.js']) assert.ok(files.has(file), file);
   for (const excluded of ['src/server.js', 'studio/index.html', 'server.json', 'scripts/build-mcpb.mjs', 'docs/PUBLISHING.md']) assert.equal(files.has(excluded), false, excluded);
 });
@@ -578,7 +579,7 @@ test('the verifier stops a bundled server that never answers', async () => {
 });
 
 test('the verifier reports missing help and scene export assets and cleans up', async () => {
-  for (const missing of ['docs/art-workflow.md', 'studio/scene-player.js']) {
+  for (const missing of ['docs/art-workflow.md', 'studio/scene-player.js', 'studio/scene-preview.tar']) {
     const files = new Map([...readZip(build.bytes)].map(([name, entry]) => [name, entry.read()]));
     files.delete(missing);
     const broken = path.join(temp, `${path.basename(missing)}.mcpb`);

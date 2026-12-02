@@ -1,6 +1,6 @@
 // node scripts/build-mcpb.mjs [--out dist/mcpb] [--check]
 // node scripts/build-mcpb.mjs --registry-entry --tag vX.Y.Z --bundle file [--out file]
-// All shipped inputs are UTF-8 text, read from disk and normalized to LF. Git's Windows checkout conversion
+// Text inputs are normalized to LF. The offline scene engine archive is copied byte for byte. Git's checkout conversion
 // therefore cannot change a clean build. ZIP dates and ordering are fixed; use the same Node/zlib for byte equality.
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +43,8 @@ export async function assembleMcpb({ base = root } = {}) {
   ];
   const files = new Map([['manifest.json', json(manifest)]]);
   for (const file of names.sort()) files.set(file, Buffer.from((await readFile(path.join(base, file), 'utf8')).replace(/\r\n/g, '\n')));
+  const engine = 'studio/scene-preview.tar';
+  files.set(engine, await readFile(path.join(base, engine)));
   const bytes = writeZip(new Map([...files].sort(([a], [b]) => a < b ? -1 : 1)), { date: new Date(Date.UTC(1980, 0, 1)) });
   return { bytes, manifest, files: files.size, hash: sha256(bytes) };
 }

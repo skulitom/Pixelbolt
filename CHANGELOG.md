@@ -6,15 +6,25 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Performance
 
+- Consecutive canvas patches reuse correction positions. Regional edits reuse the pixels they generate, reducing time and memory for large grids, moves and recolors.
+- Offline scene exports read their original player engine from a single archive. Repeated exports spend less time loading the player.
+- Godot SpriteFrames exports write sanitized texture identifiers directly.
 - GIF export sizes its compression dictionary to the frame and palette. Small animations use less working memory.
+- Particle effects clip undissolved symbols by row. Spinning particles at a canvas edge use less time to compile.
 - Pixel cleanup skips cells whose neighbours already settle the result. Particle effects spend less time checking solid areas and outline corners.
 - Sprite stacks reuse a scanline when drawing solid voxels. Stacks with glass, facets or moving parts allocate only the rows they use.
+- Repeated stamps and grids in one frame or layer reuse their decoded palette colours. Particle bursts and moving sparks take less time to draw.
 - The renderer writes opaque samples directly, including their blend provenance. Layered sprites take less time to draw. Large solid rectangles and ellipses fill contiguous rows, including when clipped at the canvas edge.
-- PNG import builds editable rows directly from RGBA bytes. Large stills use less time and memory to recover their palette and hidden colours. Contact sheets draw unscaled cells directly on the sheet and copy repeated frames from their first cell.
+- PNG import builds editable rows directly from RGBA bytes. Large stills use less time and memory to recover their palette and hidden colours. Contact sheets draw unscaled cells directly on the sheet and copy repeated frames from their first cell. Motion strips copy opaque pixels directly onto their background.
 - Crystal growth compiles palette rows directly from their pixel codes and shares empty rows across frames.
+- The MCP coordinator starts without loading the tool worker’s compilers and exporters, reducing startup time and memory for stdio calls.
 - CLI help and ordinary recipe validation start without loading the source compilers or reading the preset cache fingerprint.
 - Rigid-body contacts project velocities directly onto each contact axis. Dense piles and matches visit nearby bodies in index order without sorting the candidate list for each body.
 - The benchmark now measures every compiler, editing and export operations, cold CLI and MCP calls, and the five original work limits. Comparisons check complete results and report peak memory alongside time.
+
+### Aseprite fixes
+
+- The fluid baker fills pinholes where color bands meet. Explosion and Dust wave now match the JavaScript renderer in every frame.
 
 ### Playground fixes
 
@@ -27,7 +37,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 ### Poke the pixels: a live fluid toy
 
 - The playground gains **Poke the pixels** (`playground/fluids/`): a campfire, honey, slime, a waterfall, a potion, a magic swirl and steam run live in the browser with the released engine's `createLiveFluid`. Drag to push the fluid with the pointer's speed; hold to pour a liquid or add heat and smoke to a gas; arrow keys and Space do the same from the keyboard. **Save GIF** saves the last four seconds at about 320 pixels on the long side, blended onto the stage colour. **Copy link** makes a link (#v, p and i, all in the fragment) that replays what was done on the same frames, so the person who opens it sees the same pixels; a two-minute busy session fits in about 7,000 characters, and a longer one is cut at a poke to fit. Touching the effect during a replay takes over, and a new link carries both. **Edit the recipe** opens the preset in the playground. The page has a 1200 × 630 link card, drawn by `scripts/fluid-toy-preview.mjs`, and the deploy script lists it in the sitemap and links it from the home page.
-- The playground and the toy load 0.22.0 by default, and the playground lists 0.9.2's slash hit, fire explosion, lightning strike, healing circle and cel-shaded water effects. Links that name an earlier version still open on it.
+- The playground and the toy load 0.23.0 by default, and the playground lists 0.9.2's slash hit, fire explosion, lightning strike, healing circle and cel-shaded water effects. Links that name an earlier version still open on it.
 - The playground's Examples menu goes back to "Choose an example…" when a share link or an opened file replaces the recipe. It kept naming the example it had replaced, so the page showed two recipes as current (the explosion generator, built from the same page, did it after a preset link).
 
 ### Character & Walk-Cycle Studio

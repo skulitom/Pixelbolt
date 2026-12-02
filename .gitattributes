@@ -3,4 +3,5 @@
 *.gif binary
 *.zip binary
 *.tgz binary
+*.tar binary
 *.cmd -text

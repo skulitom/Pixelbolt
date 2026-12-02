@@ -63,6 +63,7 @@ function interfaceCase(kind, size) {
   const mcp = kind === 'mcp', help = kind === 'help';
   return {
     id: help ? 'cli/help' : (mcp ? 'mcp/validate' : 'cli/validate') + '/size-' + size,
+    ...(mcp && size === 'shipped' && { budget: 400 }),
     area: mcp ? 'mcp' : 'cli', size, what: mcp ? 'stdio initialize and pixel_validate (' + size + ')' : help ? 'cold CLI help' : 'cold CLI validate (' + size + ')',
     setup: async (_load, root) => {
       const cwd = mkdtempSync(path.join(os.tmpdir(), 'pixelbolt-bench-interface-'));

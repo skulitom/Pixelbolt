@@ -28,7 +28,7 @@ test('the repository\'s import graph reaches modules directly, through others, t
   assert.deepEqual(pose.get('test/templates.test.js'), [['src/pose-geometry.js', ['src/authoring.js']]]);
   assert.ok(!pose.has('test/share.test.js'), 'the share links never load the pose compiler');
   // The MCP worker is started with new URL('./mcp-worker.js', import.meta.url).
-  assert.deepEqual(related('src/mcp-worker.js').get('test/bodies.test.js'), [['src/mcp-worker.js', ['src/mcp.js']]]);
+  assert.deepEqual(related('src/mcp-worker.js').get('test/bodies.test.js'), [['src/mcp-worker.js', ['src/mcp.js', 'src/mcp-stdio.js']]]);
   // A fixture a test opens the same way.
   assert.deepEqual([...related('test/goldens/fluid.json').keys()], ['test/fluid.test.js']);
 });

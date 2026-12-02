@@ -935,6 +935,14 @@ export function createBodyWorld(effect, context) {
   let nearby = new Uint32Array(0), cellStart = new Int32Array(0), cellItems = new Int32Array(0);
   // A pair's contacts, a before b in index order: an awake body meets anything; a moving fixed body meets sleeping ones,
   // to wake them; two fixed bodies never meet.
+  const contactOf = (a, b, key, manifold, face, cell) => {
+    const material = b ?? face ?? cell;
+    // Collision clipping has finished. Keep the axes and points the solver uses in the same
+    // fields for body pairs, moving obstacle faces and territory cells.
+    return { a, b, key, nx: manifold.nx, ny: manifold.ny, points: manifold.points,
+      bounce: Math.max(a.bounce, material.bounce), friction: Math.sqrt(a.friction * material.friction),
+      face, soft: face?.soft, move: face?.move, cell, ma: 0, ia: 0, mb: 0, ib: 0 };
+  };
   const pairWith = (a, b, speeds, contacts) => {
     if (a.fixed && b.fixed) return;
     if (!awake(a) && !awake(b) && !(a.asleep && b.fixed && moving(b)) && !(b.asleep && a.fixed && moving(a))) return;
@@ -950,7 +958,7 @@ export function createBodyWorld(effect, context) {
       else if (pa.kind === 'circle') { m = polygonCircle(pb, pa, margin); if (m) { m.nx = -m.nx; m.ny = -m.ny; } }
       else if (pb.kind === 'circle') m = polygonCircle(pa, pb, margin);
       else m = polygonPolygon(pa, pb, margin);
-      if (m) contacts.push({ a, b, key: `${a.index}:${b.index}:${ia}:${ib}`, ...m, bounce: Math.max(a.bounce, b.bounce), friction: Math.sqrt(a.friction * b.friction) });
+      if (m) contacts.push(contactOf(a, b, `${a.index}:${b.index}:${ia}:${ib}`, m));
     }));
   };
   const collide = () => {
@@ -1008,14 +1016,14 @@ export function createBodyWorld(effect, context) {
         const s = world.segments[index];
         a.world.forEach((pa, ia) => {
           const m = partSegment(pa, s, margin);
-          if (m) contacts.push({ a, b: null, key: `${a.index}:s${index}:${ia}`, face: s, ...m, bounce: Math.max(a.bounce, s.bounce), friction: Math.sqrt(a.friction * s.friction), soft: s.soft, move: s.move });
+          if (m) contacts.push(contactOf(a, null, `${a.index}:s${index}:${ia}`, m, s));
         });
       }
       // Cells of the other teams' territory are walls to it.
       if (turf) for (const { s, key } of turf.near(a, x0 - margin, y0 - margin, x1 + margin, y1 + margin)) {
         a.world.forEach((pa, ia) => {
           const m = partSegment(pa, s, margin);
-          if (m) contacts.push({ a, b: null, key: `${a.index}:${key}:${ia}`, ...m, bounce: Math.max(a.bounce, s.bounce), friction: Math.sqrt(a.friction * s.friction), cell: s });
+          if (m) contacts.push(contactOf(a, null, `${a.index}:${key}:${ia}`, m, undefined, s));
         });
       }
     }

@@ -206,8 +206,45 @@ function craft.traceLine(x, y, x2, y2, visit)
   end
 end
 
--- src/craft.js:174-187 (c915af9), cleanupIds (strays branch).
--- Replaces a pixel whose neighbours all agree.
+-- src/craft.js (ee8f11c), cleanupIds. A pinhole can span two diagonal pixels.
+-- Outside the canvas has no colour. A tie between colours takes the first in scan order.
+local function pinhole(chars, W, H, x, y)
+  local gapX, gapY
+  local counts, order = {}, {}
+  for py = math.max(0, y - 1), math.min(H - 1, y + 1) do
+    for px = math.max(0, x - 1), math.min(W - 1, x + 1) do
+      if px ~= x or py ~= y then
+        local color = chars[py * W + px + 1]
+        if color == 0 then
+          if px == x or py == y or gapX ~= nil then return nil end
+          gapX, gapY = px, py
+        else
+          if counts[color] == nil then
+            order[#order + 1] = color
+            counts[color] = 0
+          end
+          counts[color] = counts[color] + 1
+        end
+      end
+    end
+  end
+  if gapX ~= nil then
+    for py = math.max(0, gapY - 1), math.min(H - 1, gapY + 1) do
+      for px = math.max(0, gapX - 1), math.min(W - 1, gapX + 1) do
+        if (px ~= gapX or py ~= gapY) and (px ~= x or py ~= y) and chars[py * W + px + 1] == 0 then
+          return nil
+        end
+      end
+    end
+  end
+  local fill, most = nil, 0
+  for _, color in ipairs(order) do
+    if counts[color] > most then fill, most = color, counts[color] end
+  end
+  return fill
+end
+
+-- Replaces a stray pixel with its neighbours' colour and fills closed mixed-colour pinholes.
 function craft.strays(chars, W, H, solid)
   -- Cleanup reads earlier edits in row-major order; a second buffer would change it.
   for y = 0, H - 1 do
@@ -234,6 +271,9 @@ function craft.strays(chars, W, H, solid)
         end
         if uniform and shared ~= nil then
           chars[c] = shared
+        elseif not uniform and chars[c] == 0 then
+          local fill = pinhole(chars, W, H, x, y)
+          if fill ~= nil then chars[c] = fill end
         end
       end
     end

@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSceneBundle } from '../src/scene-export.js';
@@ -221,19 +222,29 @@ test('browser-compatible modules reachable from studio/ or scene player/ import 
 });
 
 test('exported scene player/ folder matches the exact transitive modules of scene.js and scene-player.js', async () => {
-  const resolvePlayer = (fromFile, specifier) => {
-    if (!specifier.startsWith('.')) return null;
-    const base = path.posix.basename(specifier);
-    if (existsSync(path.join(root, 'src', base))) return `src/${base}`;
-    if (existsSync(path.join(root, 'studio', base))) return `studio/${base}`;
-    return null;
-  };
-  const needed = walkGraph(['src/scene.js', 'studio/scene-player.js'], resolvePlayer);
-  const expectedNames = [...needed].map(f => path.posix.basename(f)).sort();
   const scene = JSON.parse(readFileSync(path.join(root, 'examples', 'quality', 'stride.scene.json'), 'utf8'));
   const { files } = await createSceneBundle(scene);
-  const packedNames = [...files.keys()].filter(name => name.startsWith('player/') && name.endsWith('.js')).map(name => name.slice('player/'.length)).sort();
-  assert.deepEqual(packedNames, expectedNames);
+  const resolvePlayer = (from, specifier) => {
+    assert.ok(specifier.startsWith('.'), `${from} imports ${specifier} outside the offline player`);
+    return path.posix.join(path.posix.dirname(from), specifier);
+  };
+  const needed = walkGraph(['player/scene.js', 'player/scene-player.js'], resolvePlayer, name => {
+    assert.ok(files.has(name), `missing offline module ${name}`);
+    return parseModuleLinks(files.get(name).toString('utf8'));
+  });
+  const packedNames = [...files.keys()].filter(name => name.startsWith('player/') && name.endsWith('.js'));
+  assert.deepEqual(packedNames.sort(), [...needed].sort());
+  // All eighteen offline viewer members, including the rewritten HTML, in the original export order.
+  const player = entries => [...entries].filter(([name]) => name.startsWith('player/') || name === 'preview.html');
+  const digest = entries => {
+    const hash = createHash('sha256');
+    for (const [name, bytes] of player(entries)) hash.update(name).update('\0').update(bytes).update('\0');
+    return hash.digest('hex');
+  };
+  const original = '76f5451ad7e65b23ff39c11bbe2a3e95f9e17e42d47dfeaa59718ac8f3ce54a3';
+  assert.equal(digest(files), original);
+  for (const [, bytes] of player(files)) bytes.fill(0);
+  assert.equal(digest((await createSceneBundle(scene)).files), original);
 });
 
 test('every static relative import and re-export across src/, bin/, studio/ and scripts/ resolves to an exported symbol', () => {

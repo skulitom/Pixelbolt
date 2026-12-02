@@ -457,11 +457,18 @@ function motionStrip(project, entries, motion, requestedScale, background, metad
   fillColor(data, bg);
   const pixel = (x, y, color) => { if (x >= 0 && y >= 0 && x < width && y < height) data.set(color, (y * width + x) * 4); };
   const draw = (entry, x, y) => {
+    const source = entry.frame.data;
     if (motion.ground !== null) for (let gx = x; gx < x + w; gx++) pixel(gx, y + motion.ground + 1, [80, 100, 115, 255]);
     for (let sy = 0; sy < h; sy++) for (let sx = 0; sx < w; sx++) {
-      const from = (sy * w + sx) * 4, to = ((y + sy) * width + x + sx) * 4, alpha = entry.frame.data[from + 3] / 255, outAlpha = alpha + data[to + 3] / 255 * (1 - alpha);
-      if (!alpha) continue;
-      for (let c = 0; c < 3; c++) data[to + c] = outAlpha ? Math.round((entry.frame.data[from + c] * alpha + data[to + c] * data[to + 3] / 255 * (1 - alpha)) / outAlpha) : 0;
+      const from = (sy * w + sx) * 4, opacity = source[from + 3];
+      if (!opacity) continue;
+      const to = ((y + sy) * width + x + sx) * 4;
+      if (opacity === 255) {
+        data[to] = source[from]; data[to + 1] = source[from + 1]; data[to + 2] = source[from + 2]; data[to + 3] = 255;
+        continue;
+      }
+      const alpha = opacity / 255, outAlpha = alpha + data[to + 3] / 255 * (1 - alpha);
+      for (let c = 0; c < 3; c++) data[to + c] = outAlpha ? Math.round((source[from + c] * alpha + data[to + c] * data[to + 3] / 255 * (1 - alpha)) / outAlpha) : 0;
       data[to + 3] = Math.round(outAlpha * 255);
     }
     for (const marker of entry.markers) if (entry.contacts?.includes(marker.name)) {
