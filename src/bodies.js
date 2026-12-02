@@ -25,7 +25,7 @@ import { readCloths, createCloth, stepCloth, paintCloth, clothWork } from './clo
 
 export const BODY_SHAPES = ['circle', 'box', 'polygon', 'hoop'];
 export const BODY_WALLS = ['left', 'right', 'top', 'bottom'];
-const LIMITS = { effects: 16, entries: 64, bodies: 256, obstacles: 32, frames: 256, work: 400000000 };
+const LIMITS = { effects: 16, entries: 64, bodies: 256, obstacles: 32, frames: 256, work: 405000000 };
 // A looping cloth is blown through whole cycles of its wind, undrawn, until one ends within SEAM pixels of where it
 // began: at most the cycles that make WARM frames, and never fewer than four.
 const LOOP = { warm: 192, seam: 1 / 16 };
