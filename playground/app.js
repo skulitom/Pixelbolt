@@ -1,11 +1,13 @@
+// Owns the editor, its worker and the replay address. A restored tab resumes only the source it still owns.
 import { RECIPE_LIMIT } from './share.js';
 import { advancePlayback, editGuard, engineOverride, filterExamples, fitScale, formatSize, framePNGScale, safeName, timeLimit } from './lib.js';
 
-export const PINNED_VERSION = '0.22.0';
+export const PINNED_VERSION = '0.23.0';
 const REQUEST_TIMEOUT = timeLimit(location.href);
 const $ = id => document.getElementById(id);
 const editor = $('recipe'), canvas = $('preview'), context = canvas.getContext('2d');
 const override = engineOverride(location.href), reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let suspended = false, interrupted = null;
 let version = PINNED_VERSION, worker, pending, requestId = 0, debounce, editGeneration = 0;
 // What the page shows of its state comes from four things, in controls(), so its parts cannot disagree: `pending` (the
 // request in flight), `valid` (the render on screen is the editor's text), `failure` (why that text has no render:
@@ -39,13 +41,14 @@ function controls() {
   // Stills ("animations": {}) have no animation to pick or make a GIF of: the picker is hidden and GIF is off.
   const stills = rendered?.stills === true;
   if (stills) $('export-gif').disabled = true;
-  $('export-gif').title = stills ? 'The frames are stills ("animations": {}), so there is no animation to make a GIF of.' : '';
+  $('export-gif').title = stills ? (rendered.stillTiles ? 'These individual tiles have no named animation to make a GIF of.' : 'The frames are stills ("animations": {}), so there is no animation to make a GIF of.') : '';
   $('animation').hidden = stills; $('animation-label').hidden = stills;
   $('export-atlas').disabled = !ready || rendered?.kind === 'scene';
   $('export-atlas').title = rendered?.kind === 'scene' ? 'Scenes have no sprite atlas metadata. Download the sheet instead.' : 'Download the sheet PNG and its atlas JSON';
   $('atlas-help').hidden = rendered?.kind !== 'scene';
   $('export-recipe').disabled = busy || !editor.value.trim();
   for (const id of ['animation', 'play', 'step-back', 'step-forward']) $(id).disabled = !rendered;
+  $('play').disabled = !rendered || stills;
   $('cancel').hidden = !busy;
   $('retry').hidden = busy || valid || !editor.value.trim();
   $('play').textContent = playing ? 'Pause' : 'Play';
@@ -94,6 +97,8 @@ function ensureWorker() {
   worker.onmessage = ({ data }) => {
     if (!pending || data.id !== pending.id) return;
     if (data.source) {
+      // Once the file, example or link has decoded, the editor owns its text.
+      pending.replay = { type: 'render', extra: {} };
       sourceChanged(data.source.text, data.source.version); linked(pending.type === 'link' ? pending.hash : '');
       // The examples menu names an example only while the editor holds it: a link or a file that takes the editor
       // puts the menu back to its placeholder, as typing does.
@@ -120,6 +125,7 @@ async function request(type, extra) {
     const generation = editGeneration;
     while (acting) await acting.catch(() => {});
     if (generation !== editGeneration) throw aborted();
+    if (suspended) { interrupted = { type, extra }; throw aborted(); }
     valid = false; playing = false;
   } else owed = '';
   if (pending) stopWorker();
@@ -130,9 +136,9 @@ async function request(type, extra) {
     try {
       ensureWorker();
       const id = ++requestId;
-      pending = { id, type, source, hash: extra.hash, resolve, reject, timer: setTimeout(() => stopWorker(new Error(`Stopped: ${doing} took longer than ${REQUEST_TIMEOUT / 1000} s.`)), REQUEST_TIMEOUT) };
+      pending = { id, type, source, replay: source ? { type, extra } : null, hash: extra.hash, resolve, reject, timer: setTimeout(() => stopWorker(new Error(`Stopped: ${doing} took longer than ${REQUEST_TIMEOUT / 1000} s.`)), REQUEST_TIMEOUT) };
       controls();
-      worker.postMessage({ id, type, text: editor.value, version, override: override.base, ...extra }, extra.png ? [extra.png] : []);
+      worker.postMessage({ id, type, text: editor.value, version, override: override.base, ...extra });
     } catch (error) { stopWorker(error); reject(error); }
   });
 }
@@ -182,7 +188,7 @@ function acceptRender(result) {
     const option = document.createElement('option'); option.value = name; option.textContent = name; return option;
   }));
   if (Object.hasOwn(result.animations, previous)) $('animation').value = previous;
-  playing = !reducedMotion.matches && animation().frames.length > 1;
+  playing = !result.stills && !reducedMotion.matches && animation().frames.length > 1;
   failure = null; document.body.dataset.digest = result.digest;
   $('digest').textContent = result.digest; $('kind').textContent = result.kind;
   $('dimensions').textContent = `${result.width}×${result.height} px`;
@@ -206,6 +212,7 @@ function renderEdit() {
 // The editor's text changed, or is about to be replaced: its render and its failure are no longer its own. A render
 // in flight is stopped; a download or a link in flight is left to finish (see act).
 function invalidate() {
+  interrupted = null;
   editGeneration++; clearTimeout(debounce);
   if (pending?.source) stopWorker();
   valid = false; playing = false; failure = null; owed = '';
@@ -232,7 +239,14 @@ $('show-error').addEventListener('click', () => {
   editor.focus(); editor.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0));
   editor.scrollTop = Math.max(0, (line - 4) * (parseFloat(getComputedStyle(editor).lineHeight) || 20));
 });
-$('use-pin').addEventListener('click', () => { invalidate(); version = PINNED_VERSION; versionLabel(); renderEdit(); });
+$('use-pin').addEventListener('click', () => {
+  invalidate(); version = PINNED_VERSION;
+  if (shownHash && location.hash === shownHash) {
+    const params = new URLSearchParams(shownHash.slice(1));
+    params.set('v', version); linked('#' + params.toString());
+  }
+  versionLabel(); renderEdit();
+});
 // Cancelling a download or a link stops only that: the render on screen is as valid as it was. A cancelled render
 // leaves the text with none.
 $('cancel').addEventListener('click', () => {
@@ -248,8 +262,7 @@ async function openFile(file) {
     if (/\.png$/i.test(file.name) || file.type === 'image/png') {
       // Bound the input allocation too; recipe decompression has its own stricter limit in share.js.
       if (file.size > 96 * 1024 * 1024) throw new Error('Choose a PNG no larger than 96 MiB.');
-      const png = await file.arrayBuffer();
-      if (generation === editGeneration) await runRender('open', { png });
+      await runRender('open', { png: file });
     } else if (/\.json$/i.test(file.name) || file.type === 'application/json') {
       if (file.size > RECIPE_LIMIT) throw new Error(`The recipe is larger than ${RECIPE_LIMIT.toLocaleString('en')} bytes.`);
       const text = await file.text();
@@ -335,7 +348,7 @@ function step(delta) {
   playing = false; position = (position + delta + animation().frames.length) % animation().frames.length; nextAt = 0; controls(); draw();
 }
 function togglePlay() {
-  if (!rendered) return;
+  if (!rendered || rendered.stills) return;
   playing = !playing; nextAt = 0;
   if (playing && position === animation().frames.length - 1) position = 0;
   controls(); draw();
@@ -363,7 +376,20 @@ function tick(now) {
 }
 document.addEventListener('visibilitychange', () => { nextAt = 0; });
 reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) { playing = false; controls(); } });
-addEventListener('pagehide', () => { clearDownloads(); stopWorker(); });
+addEventListener('pagehide', event => {
+  suspended = Boolean(event?.persisted);
+  if (suspended) {
+    clearTimeout(debounce);
+    interrupted = pending?.replay ?? (!valid && !failure && editor.value ? { type: 'render', extra: {} } : null);
+  }
+  clearDownloads(); stopWorker();
+});
+addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  suspended = false;
+  const replay = interrupted; interrupted = null;
+  if (replay) runRender(replay.type, replay.extra);
+});
 // The address names a link only while the editor's recipe came from it. `shownHash` is that link, recorded when it
 // has decoded and its recipe is in the editor, never before; an example or a file that takes the editor takes the
 // fragment away (replaceState: no navigation, no history entry). Typing leaves it: the address still says where the
