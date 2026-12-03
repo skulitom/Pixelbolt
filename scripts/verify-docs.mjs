@@ -111,7 +111,7 @@ function readmeValidation(line) {
 // a reference. Complete option examples run on a suitable input; option names without a
 // value have their own exclusion. An unrecognised command with arguments fails the walk.
 function remainingCli(page, text, found) {
-  const commands = /^(?:autotile|build|compile|gif|gif-frames|help|import|init|inspect|mcp|overlay|patch|presets|preview|render|scene|schema|sequence|share|skill|validate)(?:\s|$)/;
+  const commands = /^(?:autotile|build|compile|gif|gif-frames|help|import|init|inspect|mcp|overlay|patch|presets|preview|render|scene|schema|sequence|share|skill|still|validate)(?:\s|$)/;
   const attachments = [
     [/^render --(?:scale \d+|columns \d+ --expect .+|expect '.+'|gif)$/, 'sample-for-options.json', '--out rendered'],
     [/^compile --(?:expand|metadata \S+)$/, 'examples/hero.poses.json', ''],
@@ -793,7 +793,7 @@ function examples(page, text) {
         const workflowCall = page === 'docs/art-workflow.md' && /^(?:pixelbolt )?(?:compile|inspect|render|autotile|sequence|scene|presets|validate|import|preview) (?!--)/.test(span);
         const craftCall = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?(?:compile|inspect|gif|gif-frames|render|autotile|sequence|presets|validate|import|preview) (?!--)/.test(span);
         const craftPresetGIF = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?gif --preset /.test(span);
-        const guideCall = page === 'docs/agent-guide.md' && /^(?:(?:pixelbolt |node bin\/pixelbolt\.js )?(?:presets|inspect|patch|render|gif|gif-frames|compile|sequence|validate|preview)) (?!--)/.test(span);
+        const guideCall = page === 'docs/agent-guide.md' && /^(?:(?:pixelbolt |node bin\/pixelbolt\.js )?(?:presets|inspect|patch|render|gif|gif-frames|still|compile|sequence|validate|preview)) (?!--)/.test(span);
         const presetCompile = /^(?:pixelbolt )?compile --preset /.test(span);
         const presetLookup = /^(?:pixelbolt )?presets --(?:find \S+|full$)/.test(span);
         if (/^(?:pixelbolt )?sequence <source>(?: |$)/.test(span)) {
@@ -1075,7 +1075,7 @@ function inlineCommand(command) {
     '<dir>': 'bundle', '<folder>': 'shots/prism', '<recipe|source|scene>': 'sample.json',
     '<recipe>': command.includes('--stack ') ? 'stack-parts.json' : 'sample.json', '<new recipe>': 'patched.json', '<directory>': 'assets', '<frames.png>': 'frames.png',
     '<command>': 'validate', '<recipe.json>': 'sample.json', '<new-recipe.json>': 'patched.json', '<changes.json>': 'changes.json',
-    '<sheet.png>': 'contact.png', '<new.json>': 'patched.json', '<diff.png>': 'diff.png', '<new.gif>': 'sprite.gif',
+    '<sheet.png>': 'contact.png', '<new.json>': 'patched.json', '<diff.png>': 'diff.png', '<new.gif>': 'sprite.gif', '<new.png>': 'still.png',
     '<new folder>': 'assets', '<fresh-directory>': 'assets', '<source.json>': command.startsWith('autotile ') ? 'examples/meadow.autotile.json' : 'actor.poses.json',
     '<map.png>': 'map.png', '<scene.json>': 'room.scene.json', '<start.png>': 'start.png', '<end.png>': 'end.png', '<view.png>': 'view.png', '<image.png>': 'examples/sprite-walk.png',
     '<source.poses.json>': 'examples/hero.poses.json', '<template.json>': 'examples/meadow.autotile.json',
@@ -1084,7 +1084,7 @@ function inlineCommand(command) {
     '<section>': command.includes('workflow') ? 'Fluid effects' : 'Rules'
   };
   const bound = command.replace('[name]', 'smoke-puff').replace('[--animation name]', '--animation idle')
-    .replace('[--scale 1-16]', '--scale 2').replace('[--background color]', '--background "#14213d"')
+    .replace('[--scale 1-16]', '--scale 2').replace('[--frame name]', '--frame rise').replace('[--background color]', '--background "#14213d"')
     .replace('[--prefix name_]', '--prefix prism_').replace(/\[(--[^\]]+)\]/g, '$1')
     .replace('--out <recipe.json>', '--out result.json').replace('--out <source.json>', '--out preset-source.json')
     .replace(/^init <recipe.json>$/, 'init started.json')
