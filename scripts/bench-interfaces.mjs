@@ -11,7 +11,7 @@ const preload = 'data:text/javascript,' + encodeURIComponent(measure);
 // Each OS high-water mark includes that process's worker threads. The sum is a conservative
 // upper bound, since peaks need not coincide. For the sampled total, carry each reading until
 // the next one from that process, and remove it at exit. Sampling is outside all timed calls.
-function processMemory(directory, coordinator) {
+export function processMemory(directory, coordinator) {
   const events = [], processes = [];
   for (const file of readdirSync(directory)) {
     const { pid, ppid, peakKB, samples } = JSON.parse(readFileSync(path.join(directory, file), 'utf8'));

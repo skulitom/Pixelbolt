@@ -1,0 +1,766 @@
+{
+  "ball": {
+    "format": "pixelforge-bodies",
+    "version": 1,
+    "name": "bouncing-pixel",
+    "width": 48,
+    "height": 32,
+    "palette": {
+      "s": "#4a5068",
+      "f": "#6f7896",
+      "w": "#fff6d6",
+      "y": "#f2c94c"
+    },
+    "symbols": {
+      "floor": [
+        "ffffffffffffffffffffffffffffffffffffffffffffffff",
+        "ssssssssssssssssssssssssssssssssssssssssssssssss",
+        "ssssssssssssssssssssssssssssssssssssssssssssssss"
+      ],
+      "stairs": [
+        "........ffffffff",
+        "........ssssssss",
+        "........ssssssss",
+        "....ffffssssssss",
+        "....ssssssssssss",
+        "....ssssssssssss",
+        "ffffssssssssssss",
+        "ssssssssssssssss",
+        "ssssssssssssssss"
+      ],
+      "ledge": [
+        "ffffffffffff",
+        "ssssssssssss"
+      ]
+    },
+    "effects": {
+      "bouncing-pixel": {
+        "frames": 250,
+        "duration": 40,
+        "gravity": [
+          0,
+          0.1
+        ],
+        "walls": [
+          "left",
+          "right",
+          "top"
+        ],
+        "obstacles": [
+          {
+            "symbol": "floor",
+            "x": 0,
+            "y": 29
+          },
+          {
+            "symbol": "stairs",
+            "x": 32,
+            "y": 20
+          },
+          {
+            "symbol": "ledge",
+            "x": 6,
+            "y": 15
+          }
+        ],
+        "bodies": [
+          {
+            "name": "pixel",
+            "shape": "circle",
+            "radius": 0.5,
+            "at": [
+              3.5,
+              6.5
+            ],
+            "velocity": [
+              2.4,
+              -1.4
+            ],
+            "bounce": 0.85,
+            "friction": 0.3,
+            "drag": 0.012,
+            "fill": "w",
+            "trail": {
+              "color": "y",
+              "length": 2
+            }
+          }
+        ]
+      }
+    }
+  },
+  "spoke": {
+    "format": "pixelforge-bodies",
+    "version": 1,
+    "name": "bouncing-pixel",
+    "width": 48,
+    "height": 32,
+    "palette": {
+      "s": "#4a5068",
+      "f": "#6f7896",
+      "w": "#fff6d6",
+      "y": "#f2c94c"
+    },
+    "symbols": {
+      "floor": [
+        "ffffffffffffffffffffffffffffffffffffffffffffffff",
+        "ssssssssssssssssssssssssssssssssssssssssssssssss",
+        "ssssssssssssssssssssssssssssssssssssssssssssssss"
+      ],
+      "stairs": [
+        "........ffffffff",
+        "........ssssssss",
+        "........ssssssss",
+        "....ffffssssssss",
+        "....ssssssssssss",
+        "....ssssssssssss",
+        "ffffssssssssssss",
+        "ssssssssssssssss",
+        "ssssssssssssssss"
+      ],
+      "ledge": [
+        "ffffffffffff",
+        "ssssssssssss"
+      ]
+    },
+    "effects": {
+      "bouncing-pixel": {
+        "frames": 250,
+        "duration": 40,
+        "gravity": [
+          0,
+          0.1
+        ],
+        "walls": [
+          "left",
+          "right",
+          "top"
+        ],
+        "obstacles": [
+          {
+            "symbol": "floor",
+            "x": 0,
+            "y": 29
+          },
+          {
+            "symbol": "stairs",
+            "x": 32,
+            "y": 20
+          },
+          {
+            "symbol": "ledge",
+            "x": 6,
+            "y": 15
+          }
+        ],
+        "bodies": [
+          {
+            "name": "pixel",
+            "shape": "circle",
+            "radius": 0.5,
+            "at": [
+              3.5,
+              6.5
+            ],
+            "velocity": [
+              2.4,
+              -1.4
+            ],
+            "bounce": 0.85,
+            "friction": 0.3,
+            "drag": 0.012,
+            "fill": "w",
+            "trail": {
+              "color": "y",
+              "length": 2
+            }
+          },
+          {
+            "name": "spoke",
+            "shape": "box",
+            "size": [
+              14,
+              2
+            ],
+            "pivot": [
+              -6,
+              0
+            ],
+            "at": [
+              24,
+              16
+            ],
+            "fixed": true,
+            "spin": 1.39,
+            "fill": "y",
+            "outline": "s"
+          }
+        ]
+      }
+    }
+  },
+  "opaque-spoke": {
+    "format": "pixelforge-bodies",
+    "version": 1,
+    "name": "bouncing-pixel",
+    "width": 48,
+    "height": 32,
+    "palette": {
+      "s": "#4a5068",
+      "f": "#6f7896",
+      "w": "#fff6d6",
+      "y": "#f2c94c"
+    },
+    "symbols": {
+      "floor": [
+        "ffffffffffffffffffffffffffffffffffffffffffffffff",
+        "ssssssssssssssssssssssssssssssssssssssssssssssss",
+        "ssssssssssssssssssssssssssssssssssssssssssssssss"
+      ],
+      "stairs": [
+        "........ffffffff",
+        "........ssssssss",
+        "........ssssssss",
+        "....ffffssssssss",
+        "....ssssssssssss",
+        "....ssssssssssss",
+        "ffffssssssssssss",
+        "ssssssssssssssss",
+        "ssssssssssssssss"
+      ],
+      "ledge": [
+        "ffffffffffff",
+        "ssssssssssss"
+      ]
+    },
+    "effects": {
+      "bouncing-pixel": {
+        "frames": 250,
+        "duration": 40,
+        "gravity": [
+          0,
+          0.1
+        ],
+        "walls": [
+          "left",
+          "right",
+          "top"
+        ],
+        "obstacles": [
+          {
+            "symbol": "floor",
+            "x": 0,
+            "y": 29
+          },
+          {
+            "symbol": "stairs",
+            "x": 32,
+            "y": 20
+          },
+          {
+            "symbol": "ledge",
+            "x": 6,
+            "y": 15
+          }
+        ],
+        "bodies": [
+          {
+            "name": "pixel",
+            "shape": "circle",
+            "radius": 0.5,
+            "at": [
+              3.5,
+              6.5
+            ],
+            "velocity": [
+              2.4,
+              -1.4
+            ],
+            "bounce": 0.85,
+            "friction": 0.3,
+            "drag": 0.012,
+            "fill": "w",
+            "trail": {
+              "color": "y",
+              "length": 2
+            }
+          },
+          {
+            "name": "spoke",
+            "shape": "box",
+            "size": [
+              14,
+              2
+            ],
+            "pivot": [
+              -6,
+              0
+            ],
+            "at": [
+              24,
+              16
+            ],
+            "fixed": true,
+            "spin": 1.39,
+            "fill": "y",
+            "outline": "s"
+          }
+        ]
+      }
+    }
+  },
+  "blade": {
+    "format": "pixelforge-bodies",
+    "version": 1,
+    "name": "blade-bloom",
+    "width": 80,
+    "height": 80,
+    "palette": {
+      "k": "#07070d",
+      "o": "#d8d8e4",
+      "R": "#a3122a",
+      "y": "#e3b341",
+      "G": "#8d93a8",
+      "W": "#ffffff",
+      "w": "#c9e4ff",
+      "s": "#5d6378",
+      "t": "#2c3040",
+      "a": "#ff3b5c",
+      "b": "#ff7a2f",
+      "c": "#ffc93c",
+      "d": "#b8f040",
+      "e": "#41e07a",
+      "f": "#2fe0c0",
+      "g": "#35c6ff",
+      "h": "#3d7bff",
+      "i": "#7a5cff",
+      "j": "#c04dff",
+      "l": "#ff4fd8",
+      "m": "#ff4f93"
+    },
+    "symbols": {
+      "katana": [
+        "........yy..........................",
+        "RRRRRRRRyyGGGGGGGGGGGGGGGGGGGGGGG...",
+        "RyRyRyRyyyWWWWWWWWWWWWWWWWWWWWWWWWWW",
+        "RRRRRRRRyywwwwwwwwwwwwwwwwwwwwwwwww.",
+        "........yy.........................."
+      ]
+    },
+    "effects": {
+      "blade-bloom": {
+        "frames": 250,
+        "duration": 40,
+        "gravity": [
+          0,
+          0.3
+        ],
+        "background": "k",
+        "most": 900,
+        "bodies": [
+          {
+            "name": "ring",
+            "shape": "hoop",
+            "fixed": true,
+            "radius": 36,
+            "thickness": 2,
+            "sides": 48,
+            "at": [
+              40,
+              40
+            ],
+            "fill": "o"
+          },
+          {
+            "name": "blade",
+            "shape": "box",
+            "size": [
+              36,
+              3
+            ],
+            "pivot": [
+              -16,
+              0
+            ],
+            "at": [
+              40,
+              40
+            ],
+            "angle": 170,
+            "fixed": true,
+            "spin": 12,
+            "symbol": "katana",
+            "bounce": 0.2,
+            "friction": 0.1,
+            "smear": {
+              "colors": [
+                "W",
+                "s",
+                "t"
+              ],
+              "frames": 2
+            }
+          },
+          {
+            "name": "seed",
+            "shape": "circle",
+            "radius": 1,
+            "at": [
+              40,
+              10
+            ],
+            "velocity": [
+              0.5,
+              0
+            ],
+            "bounce": 0.2,
+            "friction": 0.15,
+            "fill": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f",
+              "g",
+              "h",
+              "i",
+              "j",
+              "l",
+              "m"
+            ],
+            "fillEvery": 30
+          }
+        ],
+        "strikes": [
+          {
+            "by": "blade",
+            "power": "split",
+            "count": 3,
+            "spread": 60,
+            "rest": 6,
+            "cut": 0.5
+          }
+        ],
+        "events": [
+          {
+            "frame": 200,
+            "body": "ring",
+            "power": "vanish"
+          }
+        ]
+      }
+    }
+  },
+  "rain": {
+    "format": "pixelforge-powder",
+    "version": 1,
+    "name": "rain-on-fire",
+    "base": "sandbox",
+    "width": 112,
+    "height": 72,
+    "seed": 5,
+    "air": {
+      "flow": {
+        "wind": [
+          0.35,
+          0
+        ]
+      }
+    },
+    "reactions": [
+      {
+        "a": "water",
+        "b": "fire",
+        "into": [
+          "steam",
+          "steam"
+        ],
+        "chance": 0.5
+      },
+      {
+        "a": "water",
+        "b": "wood",
+        "burning": "b",
+        "douse": "b",
+        "into": [
+          "steam",
+          null
+        ],
+        "chance": 0.3
+      }
+    ],
+    "scene": [
+      {
+        "material": "stone",
+        "rect": [
+          0,
+          68,
+          112,
+          4
+        ]
+      },
+      {
+        "material": "sand",
+        "rect": [
+          0,
+          65,
+          112,
+          3
+        ]
+      },
+      {
+        "material": "stone",
+        "rect": [
+          30,
+          62,
+          3,
+          3
+        ]
+      },
+      {
+        "material": "stone",
+        "rect": [
+          55,
+          62,
+          3,
+          3
+        ]
+      },
+      {
+        "rows": [
+          "....ww...ww....",
+          "..wwwwwwwwwww..",
+          "wwwwwwwwwwwwwww"
+        ],
+        "at": [
+          36,
+          62
+        ],
+        "legend": {
+          "w": "wood"
+        }
+      },
+      {
+        "material": "wood",
+        "rect": [
+          37,
+          64,
+          14,
+          1
+        ],
+        "burning": true
+      }
+    ],
+    "inputs": [
+      {
+        "frames": [
+          180,
+          420
+        ],
+        "every": 2,
+        "paint": {
+          "material": "water",
+          "x": 2.5,
+          "x2": 27.5,
+          "y": 1.5,
+          "y2": 1.5,
+          "radius": 0.5,
+          "fill": 0.05
+        }
+      },
+      {
+        "frames": [
+          180,
+          420
+        ],
+        "every": 2,
+        "paint": {
+          "material": "water",
+          "x": 30.5,
+          "x2": 55.5,
+          "y": 1.5,
+          "y2": 1.5,
+          "radius": 0.5,
+          "fill": 0.05
+        }
+      },
+      {
+        "frames": [
+          180,
+          420
+        ],
+        "every": 2,
+        "paint": {
+          "material": "water",
+          "x": 58.5,
+          "x2": 83.5,
+          "y": 1.5,
+          "y2": 1.5,
+          "radius": 0.5,
+          "fill": 0.05
+        }
+      },
+      {
+        "frames": [
+          180,
+          420
+        ],
+        "every": 2,
+        "paint": {
+          "material": "water",
+          "x": 86.5,
+          "x2": 111.5,
+          "y": 1.5,
+          "y2": 1.5,
+          "radius": 0.5,
+          "fill": 0.05
+        }
+      }
+    ],
+    "clips": {
+      "rain-on-fire": {
+        "frames": 250,
+        "every": 4,
+        "duration": 40
+      }
+    }
+  },
+  "hut": {
+    "format": "pixelforge-powder",
+    "version": 1,
+    "name": "stilt-hut",
+    "base": "sandbox",
+    "width": 128,
+    "height": 80,
+    "seed": 5,
+    "pieces": "tumble",
+    "scene": [
+      {
+        "material": "stone",
+        "rect": [
+          0,
+          76,
+          128,
+          4
+        ]
+      },
+      {
+        "material": "stone",
+        "rect": [
+          0,
+          50,
+          12,
+          26
+        ]
+      },
+      {
+        "material": "sand",
+        "rect": [
+          0,
+          44,
+          10,
+          6
+        ],
+        "fill": 0.95
+      },
+      {
+        "material": "stone",
+        "rect": [
+          114,
+          46,
+          14,
+          30
+        ]
+      },
+      {
+        "material": "water",
+        "rect": [
+          12,
+          56,
+          102,
+          20
+        ]
+      },
+      {
+        "material": "moss",
+        "rect": [
+          12,
+          74,
+          40,
+          2
+        ],
+        "fill": 0.5
+      },
+      {
+        "rows": [
+          "........rrrrrr........",
+          "......rrrrrrrrrr......",
+          "....rrrrrrrrrrrrrr....",
+          "..rrrrrrrrrrrrrrrrrr..",
+          "rrrrrrrrrrrrrrrrrrrrrr",
+          ".ww................ww.",
+          ".ww....wwww........ww.",
+          ".ww....w..w....www.ww.",
+          ".ww....wwww....w.w.ww.",
+          ".ww............w.w.ww.",
+          "wwwwwwwwwwwwwwwwwwwwww",
+          "wwwwwwwwwwwwwwwwwwwwww"
+        ],
+        "at": [
+          30,
+          22
+        ],
+        "legend": {
+          "r": "wood",
+          "w": "wood"
+        }
+      },
+      {
+        "material": "wood",
+        "rect": [
+          31,
+          34,
+          2,
+          42
+        ]
+      },
+      {
+        "material": "wood",
+        "rect": [
+          49,
+          34,
+          2,
+          42
+        ]
+      },
+      {
+        "material": "wood",
+        "rect": [
+          49,
+          53,
+          2,
+          3
+        ],
+        "burning": true
+      },
+      {
+        "material": "wood",
+        "rect": [
+          84,
+          54,
+          14,
+          2
+        ]
+      }
+    ],
+    "clips": {
+      "stilt-hut": {
+        "start": 160,
+        "frames": 250,
+        "every": 4,
+        "duration": 40
+      }
+    }
+  }
+}
