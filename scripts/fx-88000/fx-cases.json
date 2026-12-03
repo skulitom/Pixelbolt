@@ -1,0 +1,1266 @@
+{
+  "burst": {
+    "old": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 400,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "current": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 420,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "new": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 440,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "over": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 442,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expectedOldHash": "5d94a8caad6d6b83b5c0ae4d010de9091e60e99e4656dff4846fe9fe8dd17e49",
+    "expectedCurrentHash": "49979f6b1fe819f73b88d3e91735a63ec3136e1a7ddc94cfd8991654b587d99c"
+  },
+  "moving": {
+    "old": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 96,
+      "height": 96,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          ".yyy.",
+          "yyyyy",
+          "yyyyy",
+          "yyyyy",
+          ".yyy."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                48,
+                32
+              ],
+              "area": [
+                32,
+                12
+              ],
+              "burst": 400,
+              "life": 200,
+              "speed": [
+                0.1,
+                0.8
+              ],
+              "shapes": [
+                "dot"
+              ],
+              "gravity": [
+                0,
+                0.2
+              ],
+              "floor": 85,
+              "bounce": 0.35,
+              "drag": 0.04
+            }
+          ]
+        }
+      }
+    },
+    "current": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 96,
+      "height": 96,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          ".yyy.",
+          "yyyyy",
+          "yyyyy",
+          "yyyyy",
+          ".yyy."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                48,
+                32
+              ],
+              "area": [
+                32,
+                12
+              ],
+              "burst": 420,
+              "life": 200,
+              "speed": [
+                0.1,
+                0.8
+              ],
+              "shapes": [
+                "dot"
+              ],
+              "gravity": [
+                0,
+                0.2
+              ],
+              "floor": 85,
+              "bounce": 0.35,
+              "drag": 0.04
+            }
+          ]
+        }
+      }
+    },
+    "new": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 96,
+      "height": 96,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          ".yyy.",
+          "yyyyy",
+          "yyyyy",
+          "yyyyy",
+          ".yyy."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                48,
+                32
+              ],
+              "area": [
+                32,
+                12
+              ],
+              "burst": 440,
+              "life": 200,
+              "speed": [
+                0.1,
+                0.8
+              ],
+              "shapes": [
+                "dot"
+              ],
+              "gravity": [
+                0,
+                0.2
+              ],
+              "floor": 85,
+              "bounce": 0.35,
+              "drag": 0.04
+            }
+          ]
+        }
+      }
+    },
+    "over": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 96,
+      "height": 96,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          ".yyy.",
+          "yyyyy",
+          "yyyyy",
+          "yyyyy",
+          ".yyy."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                48,
+                32
+              ],
+              "area": [
+                32,
+                12
+              ],
+              "burst": 442,
+              "life": 200,
+              "speed": [
+                0.1,
+                0.8
+              ],
+              "shapes": [
+                "dot"
+              ],
+              "gravity": [
+                0,
+                0.2
+              ],
+              "floor": 85,
+              "bounce": 0.35,
+              "drag": 0.04
+            }
+          ]
+        }
+      }
+    },
+    "expectedOldHash": "82beb26b40700d339f79fa3202d936cb3d9dfc7b336224ce0d357a8608476aeb",
+    "expectedCurrentHash": "5896558f24fb0b06c90170cdea17a459d8d8cc6bdcf8537468b70ae50b04fdc0"
+  },
+  "trail": {
+    "old": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 224,
+      "height": 24,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                4,
+                10
+              ],
+              "area": [
+                1,
+                1
+              ],
+              "burst": 200,
+              "life": 200,
+              "speed": 1,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 0,
+              "drag": 0,
+              "trail": {
+                "color": "y",
+                "length": 12
+              }
+            },
+            {
+              "name": "flash",
+              "at": [
+                4,
+                10
+              ],
+              "burst": 200,
+              "life": 1,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "current": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 224,
+      "height": 24,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                4,
+                10
+              ],
+              "area": [
+                1,
+                1
+              ],
+              "burst": 210,
+              "life": 200,
+              "speed": 1,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 0,
+              "drag": 0,
+              "trail": {
+                "color": "y",
+                "length": 12
+              }
+            },
+            {
+              "name": "flash",
+              "at": [
+                4,
+                10
+              ],
+              "burst": 210,
+              "life": 1,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "new": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 224,
+      "height": 24,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                4,
+                10
+              ],
+              "area": [
+                1,
+                1
+              ],
+              "burst": 220,
+              "life": 200,
+              "speed": 1,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 0,
+              "drag": 0,
+              "trail": {
+                "color": "y",
+                "length": 12
+              }
+            },
+            {
+              "name": "flash",
+              "at": [
+                4,
+                10
+              ],
+              "burst": 220,
+              "life": 1,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "over": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 224,
+      "height": 24,
+      "palette": {
+        "y": "#ffdc40"
+      },
+      "symbols": {
+        "dot": [
+          "y"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                4,
+                10
+              ],
+              "area": [
+                1,
+                1
+              ],
+              "burst": 221,
+              "life": 200,
+              "speed": 1,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 0,
+              "drag": 0,
+              "trail": {
+                "color": "y",
+                "length": 12
+              }
+            },
+            {
+              "name": "flash",
+              "at": [
+                4,
+                10
+              ],
+              "burst": 221,
+              "life": 1,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expectedOldHash": "c126b51aeb8cb67f7a3b3d701f1562234974787fbce6b127208683c942c7c544",
+    "expectedCurrentHash": "6796e243146157a27f9cf175ed5fcc9e812b3442376c16caeccf3c69dd8a4605"
+  },
+  "cropped": {
+    "old": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#5278ad"
+      },
+      "symbols": {
+        "dot": [
+          "...yyy...",
+          "..yyyyy..",
+          ".byyyyyb.",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          ".byyyyyb.",
+          "..byyyb..",
+          "...bbb..."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                2,
+                14
+              ],
+              "area": [
+                1,
+                3
+              ],
+              "burst": 400,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 90,
+              "spin": 10
+            }
+          ]
+        }
+      }
+    },
+    "current": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#5278ad"
+      },
+      "symbols": {
+        "dot": [
+          "...yyy...",
+          "..yyyyy..",
+          ".byyyyyb.",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          ".byyyyyb.",
+          "..byyyb..",
+          "...bbb..."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                2,
+                14
+              ],
+              "area": [
+                1,
+                3
+              ],
+              "burst": 420,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 90,
+              "spin": 10
+            }
+          ]
+        }
+      }
+    },
+    "new": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#5278ad"
+      },
+      "symbols": {
+        "dot": [
+          "...yyy...",
+          "..yyyyy..",
+          ".byyyyyb.",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          ".byyyyyb.",
+          "..byyyb..",
+          "...bbb..."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                2,
+                14
+              ],
+              "area": [
+                1,
+                3
+              ],
+              "burst": 440,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 90,
+              "spin": 10
+            }
+          ]
+        }
+      }
+    },
+    "over": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#5278ad"
+      },
+      "symbols": {
+        "dot": [
+          "...yyy...",
+          "..yyyyy..",
+          ".byyyyyb.",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          "byyyyyyyb",
+          ".byyyyyb.",
+          "..byyyb..",
+          "...bbb..."
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                2,
+                14
+              ],
+              "area": [
+                1,
+                3
+              ],
+              "burst": 442,
+              "life": 200,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "angle": 90,
+              "spin": 10
+            }
+          ]
+        }
+      }
+    },
+    "expectedOldHash": "86fa78825b2da2fdddf431aed6c5d6cdc051bde6df612e5bbae2fc72ecc6fb5c",
+    "expectedCurrentHash": "33b1b751bb8650473219f61b65a7a30b51e73ff1128a9e776a570b9297f5621c"
+  },
+  "dissolve": {
+    "old": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 400,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "dissolve": 0.45
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "current": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 420,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "dissolve": 0.45
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "new": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 440,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "dissolve": 0.45
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "over": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 442,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "dissolve": 0.45
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "expectedOldHash": "48c40ae3740749b882bfb38213e7488e95a4ac4e34f6c60fe54faad6b39972a9",
+    "expectedCurrentHash": "aea3f4a17880a2247b86754976af12922529b423ca4bd651c60261bff6a5572b"
+  },
+  "tint": {
+    "old": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 400,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "tint": [
+                "b",
+                "w",
+                "y"
+              ]
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "current": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 420,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "tint": [
+                "b",
+                "w",
+                "y"
+              ]
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "new": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 440,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "tint": [
+                "b",
+                "w",
+                "y"
+              ]
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "over": {
+      "format": "pixelforge-fx",
+      "version": 1,
+      "name": "full-burst",
+      "width": 40,
+      "height": 40,
+      "palette": {
+        "y": "#ffdc40",
+        "b": "#2a75a9",
+        "w": "#fff3cc"
+      },
+      "symbols": {
+        "dot": [
+          "byyyb",
+          "ywwwy",
+          "ywywy",
+          "ywwwy",
+          "byyyb"
+        ]
+      },
+      "effects": {
+        "glow": {
+          "frames": 200,
+          "loop": false,
+          "seed": 7,
+          "emitters": [
+            {
+              "name": "lit",
+              "at": [
+                20,
+                20
+              ],
+              "area": [
+                16,
+                16
+              ],
+              "burst": 442,
+              "life": 224,
+              "speed": 0,
+              "shapes": [
+                "dot"
+              ],
+              "tint": [
+                "b",
+                "w",
+                "y"
+              ]
+            }
+          ],
+          "residue": true
+        }
+      }
+    },
+    "expectedOldHash": "21c17883d394000a03a56603dfc6f30d9ff46ad5f8d3340fe4846da9e33abfe9",
+    "expectedCurrentHash": "fa824e8cecdc79b8bcd5aa86c2d3a05ffe31d1c5e5efdf1e3591ac097fa4da91"
+  }
+}

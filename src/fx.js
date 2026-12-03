@@ -38,7 +38,7 @@ export const SPRITE_PIXELS = ['all', 'edge', 'outline'];
 const clear = char => char === '.' || char === ' ';
 // operations: what the recipe a compile delivers draws, every effect's frames it keeps (each turned copy's and part's)
 // together; simulated: what every effect may draw in all, kept or not, since every frame is simulated (simulate).
-const LIMITS = { effects: 64, emitters: 16, spawned: 4096, alive: 1024, operations: 20000, simulated: 84000 };
+const LIMITS = { effects: 64, emitters: 16, spawned: 4096, alive: 1024, operations: 20000, simulated: 88000 };
 // A particle's symbol stays at most 256 a side, whether written as rows or taken from a recipe: it is stamped for every
 // particle drawn, and one partly off the canvas is cropped into a grid of its own, so it is not the canvas. A sprite
 // taken from a recipe spans that recipe's canvas and follows the frame (frameFits), but as a `sprite` emitter or an
