@@ -1763,12 +1763,42 @@ function heldFine(b, axis, offset, n, q) {
   return memory[key].at / n + offset;
 }
 
-// The pixels (n times finer: fine pixels) whose centres a placed body's shape covers.
-function insideCells(placed, n) {
-  const out = [];
+// Each edge of a convex polygon admits one end of a row, all of it, or none. Find the
+// change with the original pixel-centre test so centres on a rotated edge keep their colour.
+function paintPolygonRows(part, n, grid, width, code, left, right, top, bottom) {
+  for (let j = top; j <= bottom; j++) {
+    let first = left, last = right;
+    const py = (j + 0.5) / n;
+    for (let k = 0; k < part.n && first <= last; k++) {
+      const nx = part.nx[k], vx = part.vx[k], vertical = part.ny[k] * (py - part.vy[k]);
+      const outside = i => nx * ((i + 0.5) / n - vx) + vertical > 0;
+      const startsOutside = outside(first), endsOutside = outside(last);
+      if (startsOutside && endsOutside) { first = last + 1; break; }
+      if (startsOutside === endsOutside) continue;
+      let lo = first, hi = last;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (outside(mid) === startsOutside) lo = mid;
+        else hi = mid;
+      }
+      if (startsOutside) first = hi;
+      else last = lo;
+    }
+    const row = j * width;
+    for (let i = first; i <= last; i++) grid[row + i] = code;
+  }
+}
+// Paint the visible fine pixels whose centres each placed part covers, in the parts' original order.
+function paintSmearCells(placed, n, grid, width, height, code) {
   for (const part of placed.world) {
     const [x0, y0, x1, y1] = partBox(part);
-    for (let j = Math.floor(y0 * n); j <= Math.ceil(y1 * n); j++) for (let i = Math.floor(x0 * n); i <= Math.ceil(x1 * n); i++) {
+    const left = Math.max(0, Math.floor(x0 * n)), right = Math.min(width - 1, Math.ceil(x1 * n));
+    const top = Math.max(0, Math.floor(y0 * n)), bottom = Math.min(height - 1, Math.ceil(y1 * n));
+    if (part.kind === 'polygon' && part.n > 2 && right - left >= 12) {
+      paintPolygonRows(part, n, grid, width, code, left, right, top, bottom);
+      continue;
+    }
+    for (let j = top; j <= bottom; j++) for (let i = left; i <= right; i++) {
       const px = (i + 0.5) / n, py = (j + 0.5) / n;
       let inside;
       if (part.kind === 'circle') inside = (px - part.x) * (px - part.x) + (py - part.y) * (py - part.y) <= part.r * part.r;
@@ -1780,10 +1810,9 @@ function insideCells(placed, n) {
         inside = true;
         for (let k = 0; k < part.n && inside; k++) if (part.nx[k] * (px - part.vx[k]) + part.ny[k] * (py - part.vy[k]) > 0) inside = false;
       }
-      if (inside) out.push([i, j]);
+      if (inside) grid[j * width + i] = code;
     }
   }
-  return out;
 }
 // The bodies in the order they are drawn: in order, but those that cut last, over what they pass through.
 const drawOrder = bodies => (bodies.some(b => b.cuts) ? [...bodies.filter(b => !b.cuts), ...bodies.filter(b => b.cuts)] : bodies);
@@ -1829,7 +1858,7 @@ function bodyPainter(grid, W, H, n) {
 // just behind the body, to the last at the far end of the sweep, as a pixel artist draws a fast swing. Drawn finer
 // still for a video (`n` above the source's own `sampled`), the sweep keeps the source's samples and each is filled
 // finer: sampled every half a video pixel, a sword's smear took half a second a frame for edges no smoother.
-function paintSmears(bodies, n, put, sampled = n) {
+function paintSmears(bodies, n, grid, width, height, sampled = n) {
   for (const b of bodies) {
     if (b.gone || b.hidden || !b.smear || b.poses.length < 2) continue;
     const { colors, frames } = b.smear, codes = colors.map(key => key.charCodeAt(0)), poses = b.poses, spans = poses.length - 1;
@@ -1840,7 +1869,7 @@ function paintSmears(bodies, n, put, sampled = n) {
         const u = t / steps, age = spans - k - u, a = from + turn * u, code = codes[Math.min(codes.length - 1, Math.floor(age / frames * codes.length))];
         const pose = { ...b, x: ax + (bx - ax) * u, y: ay + (by - ay) * u, c: cosDeg(a), s: sinDeg(a) };
         place(pose);
-        for (const [i, j] of insideCells(pose, n)) put(i, j, code);
+        paintSmearCells(pose, n, grid, width, height, code);
       }
     }
   }
@@ -1856,7 +1885,6 @@ function paintSmears(bodies, n, put, sampled = n) {
  */
 export function paintBodiesFine(bodies, grid, width, height, symbols, n, sampled = n) {
   const W = width * n, H = height * n;
-  const put = (x, y, code) => { if (x >= 0 && y >= 0 && x < W && y < H) grid[y * W + x] = code; };
   // Trails first, under every body: a disc a pixel narrower than the body, along where it was in recent frames.
   for (const b of bodies) {
     if (b.gone || b.hidden || !b.trail || b.history.length < 2) continue;
@@ -1875,7 +1903,7 @@ export function paintBodiesFine(bodies, grid, width, height, symbols, n, sampled
       }
     }
   }
-  paintSmears(bodies, n, put, sampled);
+  paintSmears(bodies, n, grid, W, H, sampled);
   const painter = bodyPainter(grid, W, H, n);
   for (const b of drawOrder(bodies)) {
     if (b.gone || b.hidden) continue;
@@ -2000,7 +2028,7 @@ export function paintBodies(bodies, grid, width, height, symbols) {
       }
     }
   }
-  paintSmears(bodies, 1, put);
+  paintSmears(bodies, 1, grid, width, height);
   const painter = bodyPainter(grid, width, height, 1);
   for (const b of drawOrder(bodies)) {
     if (b.gone || b.hidden) continue;
