@@ -6,7 +6,6 @@ import { PassThrough } from 'node:stream';
 import os from 'node:os';
 import path from 'node:path';
 import { startMCP } from '../src/mcp.js';
-import { createBodiesSequence } from '../src/sequence.js';
 import { presetEntries } from '../src/presets.js';
 
 const temp = async (t, label) => {
@@ -29,28 +28,6 @@ function session(options) {
 }
 const strip = { version: 1, name: 'strip', width: 4, height: 2, palette: { k: '#000' }, frames: [{ name: 'a', ops: [{ op: 'pixel', x: 3, y: 1, color: 'k' }] }, { name: 'b', duration: 90 }] };
 const info = reply => JSON.parse(reply.result.content[0].text);
-
-test('MCP writes every fine body frame and sidecar in sequence order', async t => {
-  const root = await temp(t, 'fine-body-frames'), directory = path.join(root, 'exports');
-  const source = JSON.parse(await readFile(new URL('../examples/bouncing-pixel.bodies.json', import.meta.url), 'utf8'));
-  const effect = Object.values(source.effects)[0];
-  effect.frames = 8;
-  effect.duration = 40;
-  const sequence = { fps: 50, size: '400x360' };
-  const expected = createBodiesSequence(source, sequence);
-  const mcp = session({ root, directory });
-  t.after(mcp.end);
-  await mcp.init().answered;
-  const reply = info(await mcp.call('pixel_compile', { source, sequence }).answered);
-  assert.equal(reply.ok, true);
-  assert.equal(reply.sequence.frames, 16);
-  assert.equal(expected.info.differentFrames, 8);
-  const output = path.join(reply.directory, 'sequence');
-  assert.deepEqual((await readdir(output)).sort(), [...expected.files.keys()].sort());
-  for (const [name, bytes] of expected.files) {
-    assert.deepEqual(await readFile(path.join(output, name)), bytes, name);
-  }
-});
 
 test('MCP rejects malformed method params at the request boundary, including ping', async t => {
   const mcp = session({ directory: await temp(t, 'param-types') });

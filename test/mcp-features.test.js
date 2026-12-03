@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createToolRunner, startMCP, MAX_ARGUMENT_DEPTH } from '../src/mcp.js';
 import { MAX_REQUEST_BYTES } from '../src/core.js';
+import { createBodiesSequence } from '../src/sequence.js';
 import { encodePNG } from '../src/png.js';
 import { createOverlay } from '../src/overlays.js';
 import { skinkRig, heroRig } from '../scripts/figure-rigs.mjs';
@@ -669,4 +670,26 @@ test('MCP compiles particle effects, explains the fx topic and previews cleanup 
   assert.deepEqual(fixed.info.edits, [{ cleanup: 'frames[a]', at: 'frames[0]', pixels: 2, corners: 2, strays: 0 }]);
   assert.equal(fixed.info.frames.changed[0].pixels, 2);
   mcp.input.end(); await mcp.running;
+});
+
+test('MCP writes every fine body frame and sidecar in sequence order', async t => {
+  const root = await temp(t, 'fine-body-frames'), directory = path.join(root, 'exports');
+  const source = JSON.parse(await readFile(new URL('../examples/bouncing-pixel.bodies.json', import.meta.url), 'utf8'));
+  const effect = Object.values(source.effects)[0];
+  effect.frames = 8;
+  effect.duration = 40;
+  const sequence = { fps: 50, size: '400x360' };
+  const expected = createBodiesSequence(source, sequence);
+  const mcp = session({ root, directory });
+  t.after(async () => { mcp.input.end(); await mcp.running; });
+  await mcp.init();
+  const { info: reply } = await mcp.call('pixel_compile', { source, sequence });
+  assert.equal(reply.ok, true);
+  assert.equal(reply.sequence.frames, 16);
+  assert.equal(expected.info.differentFrames, 8);
+  const output = path.join(reply.directory, 'sequence');
+  assert.deepEqual((await readdir(output)).sort(), [...expected.files.keys()].sort());
+  for (const [name, bytes] of expected.files) {
+    assert.deepEqual(await readFile(path.join(output, name)), bytes, name);
+  }
 });
