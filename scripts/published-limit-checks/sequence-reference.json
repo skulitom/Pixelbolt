@@ -1,0 +1,170 @@
+{
+  "ball": {
+    "refused": {
+      "name": "PixelError",
+      "path": "sequence",
+      "message": "sequence: the match shows 250 different frames at 2200\u00d71000, more than one call draws in its time (about 227 at that size). Run it on the command line, which has no time limit: npx -y pixelbolt sequence <source.json> --out <new folder> --fps 25 --size 2200,1000; or use a smaller size, a lower frame rate or fewer frames"
+    },
+    "refusedCall": "a43d8cba74086d9cb75a19983d9192a29435d0581dbd29b18b80ebb6ca9b84af",
+    "original": {
+      "hash": "0bc2392f51ad18bc50e029ef13137bb41066081fd8743986b0bcdd305cff3444",
+      "files": {
+        "hash": "ff398ebacbb675358c320e810c107fc3beae761ce58a9d826e3cbca25b5a3fea",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 194
+      },
+      "tool": "5db1a6a7faa0915fa071755f3168e0c9e751ddf25564b65ebb9b54f1d0d93f20"
+    },
+    "proposed": {
+      "hash": "1ecf2f7c6a040f60d0d087001725391f21542d5f6408c9eeb8786688f57e178d",
+      "files": {
+        "hash": "75e1bbcc3dc22b9d03090a42878df29e38c253275cb41b40b4b0ebfcf50b54db",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 194
+      },
+      "tool": "e194e2a1352798a2a9fa4f34773ab00ea3879ea5247167d9f11a45dd67eb5336"
+    }
+  },
+  "spoke": {
+    "refused": {
+      "name": "PixelError",
+      "path": "sequence",
+      "message": "sequence: the match shows 250 different frames at 2200\u00d71000, more than one call draws in its time (about 227 at that size). Run it on the command line, which has no time limit: npx -y pixelbolt sequence <source.json> --out <new folder> --fps 25 --size 2200,1000; or use a smaller size, a lower frame rate or fewer frames"
+    },
+    "refusedCall": "a43d8cba74086d9cb75a19983d9192a29435d0581dbd29b18b80ebb6ca9b84af",
+    "original": {
+      "hash": "8cb2cff7dfbfe37766449d52f58ad15a1896117ea7efdb9888c429b129af60e6",
+      "files": {
+        "hash": "ba98a83aa0b8908a0ce23b533307df7bb3ad8fe7642aef71fc70fc0ef36a17c6",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "779c99f355874fbe0ef14e630d8905a0fbe2a17f88021cf61c7562ed011547e4"
+    },
+    "proposed": {
+      "hash": "104ebf57e2ef265efecf0e4458f4f82070e9efdc11ea4ea6f03a18934f0bfdde",
+      "files": {
+        "hash": "767fab9e40626b8ed1f194eb0c2aca647911057c4d7d6545c82931bdbac06a4b",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "3c7497ca6f9862f64996d686949031f5aa2a67ce5b0e61b4c97f937d7665df46"
+    }
+  },
+  "opaque-spoke": {
+    "refused": {
+      "name": "PixelError",
+      "path": "sequence",
+      "message": "sequence: the match shows 250 different frames at 2200\u00d71000, more than one call draws in its time (about 227 at that size). Run it on the command line, which has no time limit: npx -y pixelbolt sequence <source.json> --out <new folder> --fps 25 --size 2200,1000; or use a smaller size, a lower frame rate or fewer frames"
+    },
+    "refusedCall": "a43d8cba74086d9cb75a19983d9192a29435d0581dbd29b18b80ebb6ca9b84af",
+    "original": {
+      "hash": "5be91ee989430a6703cfd0527f750bad4b2d55fbb960fc6b94653029009e0634",
+      "files": {
+        "hash": "06b7298ce2b8f19e6c8c2fff2f51f50592d4c8c8e944605447204200a1c85465",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "2f2ebea968b37782a634fd0b5606b1015bea32001cac3c694ca4d3d0b05db629"
+    },
+    "proposed": {
+      "hash": "9a602a4361b6be355d8cf430da894cc103a90ab06616fb474272b8d71ee20c93",
+      "files": {
+        "hash": "ae584d000b15bc3c6fa48b1da64969152db3e97178227fde5408ba33bc6d039f",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "2e322ff0717cff0c41bbadc1065dd2783eff9ded574a8d5ceb781a84d4fa47bc"
+    }
+  },
+  "blade": {
+    "refused": {
+      "name": "PixelError",
+      "path": "sequence",
+      "message": "sequence: the match shows 250 different frames at 2200\u00d71000, more than one call draws in its time (about 227 at that size). Run it on the command line, which has no time limit: npx -y pixelbolt sequence <source.json> --out <new folder> --fps 25 --size 2200,1000; or use a smaller size, a lower frame rate or fewer frames"
+    },
+    "refusedCall": "a43d8cba74086d9cb75a19983d9192a29435d0581dbd29b18b80ebb6ca9b84af",
+    "original": {
+      "hash": "dedba5f2a642c1227afc6b840c5b78e47be3c4ebd1c50a47815799e791b431cc",
+      "files": {
+        "hash": "70a8e8a0de81038089491242c0c793af66a72c0a8526511565eb5b9258fad15c",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "a3d85a080729b6c390adc1086ad8c69f2f0d65b23fa971c5353d2ad4d841b630"
+    },
+    "proposed": {
+      "hash": "c471ef3c922c0f9041c1037f6b7dbb68e37628fa04a0e486d138008c25c48962",
+      "files": {
+        "hash": "90decd194351f6b0bbda39dea43e19bc0c72c9b9f6a6713b77e46ce233fda8b5",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "7ea54233217ba87d168cab4390b66f87a3f9abb533d7aa9d14c52a75e8fb12b1"
+    }
+  },
+  "rain": {
+    "refused": {
+      "name": "PixelError",
+      "path": "sequence",
+      "message": "sequence: the clip shows 250 different frames at 2200\u00d71000, more than one call draws in its time (about 227 at that size). Run it on the command line, which has no time limit: npx -y pixelbolt sequence <source.json> --out <new folder> --fps 25 --size 2200,1000; or use a smaller size, a lower frame rate or fewer frames"
+    },
+    "refusedCall": "6379f1773fb6718233ea33ad6d3b2b230738dbe2f93586195566947cbea7e14b",
+    "original": {
+      "hash": "3503147f188a7dee010e1b7ec8658ee9ba4b47ba1bcd1b8fe92f2f477cb7ed87",
+      "files": {
+        "hash": "1241017945a2d79de4a85b3b4d4cb7979575678f4acb1d010ffd6e3b27165cdc",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 135
+      },
+      "tool": "e2452fb6393bcaaa66319ee89ea4a667be0219a51f8ddea80cccb7ea1afb205a"
+    },
+    "proposed": {
+      "hash": "6928acce417446019d7f4e08eb0d7e61037dba3b4ead31ff1342e6246a01bc22",
+      "files": {
+        "hash": "64787e994fce0d15c6a672796591a449080dbf2c84fcd2005da96c9d8f1fc349",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 135
+      },
+      "tool": "1fbebbd5959259b2f40d967880d19260791409ddb0ebbacee45a29d3815f51f1"
+    }
+  },
+  "hut": {
+    "refused": {
+      "name": "PixelError",
+      "path": "sequence",
+      "message": "sequence: the clip shows 250 different frames at 2200\u00d71000, more than one call draws in its time (about 227 at that size). Run it on the command line, which has no time limit: npx -y pixelbolt sequence <source.json> --out <new folder> --fps 25 --size 2200,1000; or use a smaller size, a lower frame rate or fewer frames"
+    },
+    "refusedCall": "6379f1773fb6718233ea33ad6d3b2b230738dbe2f93586195566947cbea7e14b",
+    "original": {
+      "hash": "593e3d071c00a87fd9f525c88e97c6e0139c5c8210474149a44090673fdec907",
+      "files": {
+        "hash": "a9eeb29e1f352ad4272eea857687dedf03d2d3fd08efd5c6d417425d011655d6",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "2ab95dfe7bc1572a365d6933b9350a1d0c2edad21288c72520fa12014b1d8b97"
+    },
+    "proposed": {
+      "hash": "405cc841fe9bf90b2cd637151ba751fccad8cb0572ccd26ff60295b3fc424bf4",
+      "files": {
+        "hash": "423a39aaa21e53ccde8dfe6981f6e7b23d81375736aa64df3c736fac85f511c5",
+        "count": 252,
+        "pngs": 250,
+        "distinctPngs": 250
+      },
+      "tool": "fc99a7fe345ca2d5b3b160448c58acb33a281a80ff2ef55a40984591e4a0a332"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "bench-fx-allowance.mjs": {
+    "originalCommit": "b4c5a145066caaac7a6f2952f59bc20133cf3754",
+    "originalSHA256": "6aa589a8b5c4879e9b8b6e0582ea74778073164897af7f40f2172dc96b3e5664",
+    "harnessSHA256": "aa12fd876dcd6af23124a914add4bdaa6c6fa7780437a4450f2ad2e50dbc31e7"
+  },
+  "fx-allowance-inputs.json": {
+    "originalCommit": "b4c5a145066caaac7a6f2952f59bc20133cf3754",
+    "originalSHA256": "62ef2bd15f8ae52c528f48d57a29c3371eb541c0dc4caca7f7d632b5ac42e126",
+    "harnessSHA256": "62ef2bd15f8ae52c528f48d57a29c3371eb541c0dc4caca7f7d632b5ac42e126"
+  },
+  "bench-powder-allowance.mjs": {
+    "originalCommit": "ddd39c0e48e5d8c5b8d5ac05195484c0c79e8e03",
+    "originalSHA256": "d6c0d2cf5d12a8975faf2dbeabca139588623f2cd3a84b57ac0ab190933083d1",
+    "harnessSHA256": "d6c0d2cf5d12a8975faf2dbeabca139588623f2cd3a84b57ac0ab190933083d1"
+  },
+  "powder-cases.json": {
+    "originalCommit": "ddd39c0e48e5d8c5b8d5ac05195484c0c79e8e03",
+    "originalSHA256": "e8f688d9b5d148b3b5fddbf0daa64e6f3799809db1f91027eb2e96cc5351c5a7",
+    "harnessSHA256": "e8f688d9b5d148b3b5fddbf0daa64e6f3799809db1f91027eb2e96cc5351c5a7"
+  },
+  "bench-sequence-allowance.mjs": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "f5082c3027499bc0378a67b0147784d017a1bfe0fa1f835c273298b08e2eaff3",
+    "harnessSHA256": "c313611134bd852405b3a1dac80036144a4519aaf9c69c0cc0984b9dff196cdd"
+  },
+  "sequence-cases.json": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "8fdaef37e6a14d02aad88c2f7fb3c582e20196d914ffdc4aba92dd57ebff569d",
+    "harnessSHA256": "8fdaef37e6a14d02aad88c2f7fb3c582e20196d914ffdc4aba92dd57ebff569d"
+  },
+  "sequence-reference.json": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "8118155dbe8b39c89fb3cdb1180a265c7ac851225e8939c77754199e109d663d",
+    "harnessSHA256": "8118155dbe8b39c89fb3cdb1180a265c7ac851225e8939c77754199e109d663d"
+  },
+  "bench-boundary-observation.mjs": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "158554fe46b80c107c301fe154aad0a77e4f5ee818414145d7709b047341ac67",
+    "harnessSHA256": "158554fe46b80c107c301fe154aad0a77e4f5ee818414145d7709b047341ac67"
+  },
+  "bench-check-worker-peak.mjs": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "63a5642af8d942eed548cd0f7415219cc28937b283d6057999083672eaf4dbbd",
+    "harnessSHA256": "76b7a6d1e1f7a26278b6223b27fc688af699629ca4da30d790f59c0f0b40e804"
+  },
+  "bench-interfaces.mjs": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "bade26bdc5e75423de4de817f7c2467448d48a0e3ba59bd875778f3a2e810e8a",
+    "harnessSHA256": "ad6fe8396539dbaaa06acd8aedce61b3c8c32eee9197855a854fb04f5ed40d3a"
+  },
+  "bench-hash.mjs": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "dae4ad503e556e9471679f89050f664046ef213d86dd257d65f7908798a0a025",
+    "harnessSHA256": "dae4ad503e556e9471679f89050f664046ef213d86dd257d65f7908798a0a025"
+  },
+  "bench-wait-tool.py": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "115ad910e2dd5dbabe04f9602bb6a46bf26b040e0132c5a43b91faf94f163441",
+    "harnessSHA256": "115ad910e2dd5dbabe04f9602bb6a46bf26b040e0132c5a43b91faf94f163441"
+  },
+  "bench-resident-trace.mjs": {
+    "originalCommit": "2d74c826ed2424a56d5f5c4a178336acecd3bd2b",
+    "originalSHA256": "bd10595a8b5de59f8362d8cd61698f17ccce49e5bf7429bb31996e7d1ddd53b8",
+    "harnessSHA256": "bd10595a8b5de59f8362d8cd61698f17ccce49e5bf7429bb31996e7d1ddd53b8"
+  }
+}
