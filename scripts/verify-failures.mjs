@@ -265,6 +265,7 @@ try {
     [['autotile', 'tiles.json', '--out'], 'tileset.json'],
     [['gif', 'sprite.json', '--out'], 'animation.gif'],
     [['gif-frames', 'pictures', '--fps', '10', '--out'], 'movie.gif'],
+    [['still', 'sprite.json', '--out'], 'icon.png'],
     [['import', 'pictures/one_0001.png', '--out'], 'imported.json'],
     [['scene', 'room.json', '--image'], 'view.png'],
     [['render', 'sprite.json', '--out'], 'bundle', 'dot.png'],

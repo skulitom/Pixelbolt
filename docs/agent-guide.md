@@ -467,6 +467,8 @@ For a video editor, `pixelbolt sequence <recipe|source|scene> --out <new folder>
 
 To deliver files at the names the user asked for, pass `pixel_render` a `saveAs` map, such as `{"sheet": "assets/hero_sheet.png", "atlas": "assets/hero.json", "gif": "assets/hero.gif"}`. Keys are `sheet`, `atlas`, `recipe`, `gif` and `apng` (the GIF or APNG of the one animation, or of `animation` when the project has several), or any PNG, GIF or JSON file the export lists, such as `frames/idle-0.png` or `gifs/walk.gif`; a GIF here makes the GIFs at the frames' own size unless `gif` says otherwise. Paths are relative to the server root and keep the file's type. Everything is checked before anything is written: a path outside the root (a symbolic link that leads out of it included), inside the revision store, under a hidden name (one starting with `.`) or in the home folder's `AppData` (Windows) or `Library` (macOS), with another extension, named twice, or of an existing file is refused by name, and `"overwrite": true` lets it replace existing files: any image, but a JSON file only if it is a recipe, atlas or sequence (an object with `frames`), a `.tres` only if it is the same kind of Godot resource (SpriteFrames, TileSet or CanvasTexture), and a `.tsx` only if it is a Tiled tileset. A saved atlas names the saved sheet (or the export folder's sheet) in `meta.image`, and `sequence/` files can be saved when `sequence` is given. With a `normal` pass, a saved CanvasTexture (key `"<name>.canvas.tres"`) names the saved sheet and the saved `<name>.normal_y_up.png` (or the export folder's), and a saved SpriteFrames (`godot`) draws through a CanvasTexture saved in the same call; saved without one it draws the plain sheet, unlit, and its `saved` entry has a `note` saying so. Paths are compared after resolving links, so a link can't lead into the revision store or name one file twice. The export folder is still written, and the reply's `saved` lists each copy (`replaced: true` where it overwrote one).
 
+From a shell, `pixelbolt still <recipe.json|-> --out <new.png> [--frame name] [--scale 1-16]` writes one frame at that name, for an icon, a favicon's PNG sizes or a README image: the bytes `pixelbolt render` writes to `frames/<frame>.png`, from the first frame unless `--frame` names one exactly, at the recipe's `sheet.scale` unless `--scale` enlarges that frame (within the 16,777,216 pixels one PNG holds). A source (poses, effects, fluid …) is compiled first, as for `render`. A `pixelbolt build` manifest's `still` output writes the same file.
+
 ## The inline viewer
 
 Clients that negotiate MCP Apps (`io.modelcontextprotocol/ui`, with MIME type `text/html;profile=mcp-app`) also get an inline player from `ui://pixelbolt/viewer` for inspect, patch, compile, render, scene and import. Its data lives only in `_meta["io.github.skulitom/pixelbolt"].preview`: version 1, native `width`/`height`, suggested integer `scale`, `frames` (`name`, `duration` in milliseconds, base64 `png`), `animations` (`name`, zero-based frame indices in expanded playback order, `loop`) and `truncated` (omitted frames). An optional `animation` selects the initial sequence. The preview keeps a prefix of at most 240 frames and 4 MiB of base64; exports stay complete. Render adds at most 64 absolute `files` paths of at most 1,024 characters each (key exports, saveAs targets and GIFs first), with `filesOmitted` counting any paths left out, `verdict` (`passed`, `failed`, or `not-checked`) and `shareLink` when requested. The viewer uses no network; its playground button asks the host to open the link. Clients without the extension keep their existing static contact sheets; exported APNGs and `preview.html` play animations in either case.
@@ -650,6 +652,17 @@ Shell `gif-frames`
 | `--loops` | integer | — | — | 0 |
 | `--background` | color | — | — | Keep one-bit GIF transparency. |
 | `--prefix` | filename prefix | — | — | Select the folder’s numbered series. |
+| `--force` | flag | — | — | Refuse to replace existing files. |
+
+### Single frame PNG options
+
+Shell `still`
+
+| CLI option | Shell value | MCP field | JSON value | When omitted |
+|---|---|---|---|---|
+| `--out` | PNG path | — | — | Required. |
+| `--frame` | name | — | — | Use the first frame. |
+| `--scale` | integer | — | — | The recipe's `sheet.scale`. |
 | `--force` | flag | — | — | Refuse to replace existing files. |
 
 ### Frame sequence options

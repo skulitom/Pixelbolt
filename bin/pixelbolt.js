@@ -5,10 +5,11 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { writeFailure, writeFileGroup } from '../src/write-group.js';
 import { resolveReferences, restorePaletteReference, linkPalette, LINKED_SOURCES } from '../src/resolve.js';
-import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectProject, briefCells, briefComparison, errorReply } from '../src/core.js';
+import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectProject, briefCells, briefComparison, errorReply, scalePixels, largestScale } from '../src/core.js';
+import { PNG_PIXELS } from '../src/recipe.js';
 import { embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
-import { encodePNG } from '../src/png.js';
+import { encodePNG, pngFrameEncoder } from '../src/png.js';
 import { briefCheck } from '../src/check.js';
 import { projectSummary, validateAction } from '../src/validate.js';
 
@@ -64,6 +65,8 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            and --sheet as for a recipe (a long scene's sheet is evenly sampled)
   pixelbolt gif-frames <folder> --fps 25 --out loop.gif [--loops 0] [--background color] [--prefix name_]
                                            A GIF from numbered PNG frames (name_0001.png ...); writes only --out
+  pixelbolt still <recipe.json|-> --out <new.png> [--frame name] [--scale 1-16] [--force]
+                                           One recipe frame as a PNG; writes only --out
   pixelbolt sequence <recipe|source|scene.json> --out folder --fps 30 [--size 1080p|WxH] [--scale n]
                     [--fit contain|cover] [--align center] [--offset x,y] [--background color] [--animation name]
                     [--loops n | --seconds s] [--step n]
@@ -175,6 +178,9 @@ GIF keeps up to 256 exact colours per frame with 1-bit transparency and 10 ms ti
 to blend onto a colour. The notes list what changed. Default scale: 1, the frames' own size.
 gif-frames reads the folder's numbered PNGs in number order, one GIF frame each, by the same rules; frames whose
 colours differ get colour tables of their own. --loops is the number of plays (0, the default, loops for ever).
+still writes the first frame unless --frame names one exactly, with the bytes render writes to frames/<frame>.png.
+Default scale: the recipe's sheet.scale; --scale (1 to 16) enlarges that one frame, within the 16,777,216 pixels
+one PNG holds.
 Build reads pixelbolt.build.json and records the files it wrote in pixelbolt.build.lock.json. Commit both files.
 Files changed by hand stay in place unless you pass --force. A module entry runs as Node runs it.
 Run pixelbolt build --check in CI to check the outputs without writing them.
@@ -202,6 +208,7 @@ const OPTIONS = {
   render: ['out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal'],
   gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'sheet', 'fps'],
   'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
+  still: ['out', 'frame', 'scale', 'force'],
   sequence: ['out', 'fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'force'],
   preview: ['port', 'open'],
   mcp: ['out', 'root', 'time-limit', 'no-skill'],
@@ -238,7 +245,7 @@ function asksForHelp(args) {
 // The notes under the usage list, by the words each starts with, and the commands each is about (null: every one).
 const NOTES = [['Options:', null], ['--force allows', Object.keys(OPTIONS).filter(command => OPTIONS[command].includes('force'))],
 ['--embed-recipe on render', ['render', 'scene']], ['render and scene reply', ['render', 'scene']], ['compile, autotile and import save', ['compile', 'autotile', 'import']],
-['Palette references', null], ['Inspect:', ['inspect']], ['Patch accepts', ['patch']], ['GIF keeps', ['gif', 'render']], ['gif-frames reads', ['gif-frames']],
+['Palette references', null], ['Inspect:', ['inspect']], ['Patch accepts', ['patch']], ['GIF keeps', ['gif', 'render']], ['gif-frames reads', ['gif-frames']], ['still writes', ['still']],
 ['Sequence writes', ['sequence']], ['Command results', null], ['Patch: --changes', ['patch']], ['Build reads', ['build']]];
 function unknownCommand(command) {
   const guess = meant(command, Object.keys(OPTIONS));
@@ -473,7 +480,7 @@ const engineVersion = async () => JSON.parse(await readFile(new URL('../package.
 function recipeOnly(command, { document, file, compiler }, own = []) {
   const format = typeof document?.format === 'string' && document.format.startsWith('pixelforge-') && !own.includes(document.format) ? document.format : null;
   if (format === 'pixelforge-scene') throw new PixelError('project.format', `this is a scene, not a recipe: use pixelbolt scene on it (--out <folder>, or --image <view.png> for one view) or pixelbolt gif (--out <new.gif>)`);
-  if (format && compiler) throw new PixelError('project.format', `this is a ${format} source: compile it first (pixelbolt compile ${file} --out <new.json>), then ${command} the recipe it writes`);
+  if (format && compiler) throw new PixelError('project.format', `this is a ${format} source: compile it first (pixelbolt compile ${file} --out <new.json>), then ${command === 'still' ? 'run still on' : command} the recipe it writes`);
 }
 // Whether a file or stdin holds a scene, which `gif` writes whole where it writes one animation of a recipe.
 // Keep stdin's resolved input for either branch: it can only be read once.
@@ -941,6 +948,29 @@ try {
       if (input.document?.format === 'pixelforge-stack') input.document = input.compiler(input.document).recipe;
       recipeOnly(command, input);
       if (command === 'validate') { const checked = validateAction(input.document, { fps: options.fps }); print({ ok: true, ...checked.summary, ...(checked.frameGrid && { frameGrid: checked.frameGrid }), ...referenced(input) }); }
+      else if (command === 'still') {
+        if (!options.out || !/\.png$/i.test(options.out)) throw new Error('still requires --out <new.png>');
+        if (options.scale !== undefined && !/^(?:[1-9]|1[0-6])$/.test(options.scale)) throw new Error('--scale expects a whole number from 1 to 16: how many times to enlarge every exported pixel');
+        // Without --scale the frame is the PNG render writes to frames/ at the recipe's own sheet.scale (as a build's
+        // still output is). With --scale only the selected frame is enlarged: the recipe is validated at scale 1 so the
+        // whole atlas need not fit at that scale; as for render's overrides, malformed sheet values still reach validation.
+        const asked = options.scale === undefined ? undefined : Number(options.scale);
+        const recipe = asked !== undefined && isObject(input.document) && (input.document.sheet === undefined || isObject(input.document.sheet))
+          ? { ...input.document, sheet: { ...input.document.sheet, scale: 1 } } : input.document;
+        const project = renderProject(recipe), scale = asked ?? project.sheet.scale;
+        const frame = options.frame === undefined ? project.frames[0] : project.frames.find(frame => frame.name === options.frame);
+        if (!frame) throw new Error(`--frame ${JSON.stringify(options.frame)} is not in recipe ${JSON.stringify(project.name)}; its frames: ${project.frames.slice(0, 12).map(frame => frame.name).join(', ')}${project.frames.length > 12 ? ` and ${project.frames.length - 12} more` : ''}`);
+        const width = project.width * scale, height = project.height * scale;
+        if (width * height > PNG_PIXELS) {
+          const fits = largestScale(project.width * project.height, PNG_PIXELS, scale);
+          throw new PixelError('--scale', `a ${project.width}×${project.height} frame at scale ${scale} is ${width}×${height}, past the 16,777,216 pixels one PNG holds; scale ${fits} is the largest that fits`);
+        }
+        // Match createBundle's frame PNGs, including filtering and compression, without building its other files.
+        const pixels = scale === 1 ? frame.data : scalePixels(frame.data, project.width, project.height, scale);
+        const { bytes } = pngFrameEncoder(width, height)(pixels);
+        const written = await writeOutputs({ file: [options.out, bytes, '--out'] }, options.force, inputsOf(input));
+        print({ ok: true, name: project.name, frame: frame.name, width, height, scale, bytes: bytes.length, ...written, ...(project.frames.length > 1 && { frames: project.frames.map(frame => frame.name) }), ...(project.warnings.length && { warnings: project.warnings }), ...referenced(input) });
+      }
       else {
         if (!options.out) throw new Error('render requires --out <directory>');
         folderOut('render', options.out, 'name a new folder: the sheet, atlas and animations are written inside it (the sheet as <name>.png); for one GIF use pixelbolt gif --out <new.gif>');

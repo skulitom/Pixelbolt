@@ -217,6 +217,7 @@ async function shellOperands(reference) {
     render: (flag, out) => ['dot.json', '--out', out],
     gif: (flag, out) => [flag === 'fps' ? 'animated.json' : 'dot.json', '--out', out + '.gif'],
     'gif-frames': (flag, out) => ['numbered', '--out', out + '.gif', ...(flag === 'fps' ? [] : ['--fps', '25'])],
+    still: (flag, out) => ['dot.json', '--out', out + '.png'],
     sequence: (flag, out) => ['dot.json', '--out', out, ...(flag === 'fps' ? [] : ['--fps', '25'])],
     preview: () => ['dot.json'], mcp: () => [],
     compile: (flag, out) => ['--preset', 'coin', '--out', out + '.json'],
