@@ -83,7 +83,7 @@ export function placeSprite(width, height, { size, scale, fit = 'contain', align
 }
 // Enlarge the sprite into the PNG scanlines, preserving the filter byte before each row.
 // Parts of the sprite that fall outside the canvas are left out.
-function drawCanvas(pixels, width, place, background, out, stride) {
+function drawCanvas(pixels, width, place, background, out, stride, fine) {
   const s = place.scale;
   if (background) {
     // Repeat the complete first row, including the filter byte in front of its pixels.
@@ -92,6 +92,24 @@ function drawCanvas(pixels, width, place, background, out, stride) {
   }
   // The canvas columns and rows the sprite touches.
   const left = Math.max(0, place.x), right = Math.min(place.width, place.x + place.spriteWidth), top = Math.max(0, place.y), bottom = Math.min(place.height, place.y + place.spriteHeight);
+  // A body drawn at video resolution already has one source pixel per canvas pixel.
+  // The matte supplies alpha for every pixel and its colour shows through empty pixels.
+  if (fine > 1 && s === 1 && background) {
+    for (let y = top; y < bottom; y++) {
+      let at = ((y - place.y) * width + left - place.x) * 4;
+      let to = y * stride + 1 + left * 4;
+      for (let x = left; x < right; x++, at += 4, to += 4) {
+        const alpha = pixels[at + 3];
+        if (!alpha) continue;
+        if (alpha === 255) {
+          out[to] = pixels[at]; out[to + 1] = pixels[at + 1]; out[to + 2] = pixels[at + 2];
+        } else {
+          for (let k = 0; k < 3; k++) out[to + k] = (pixels[at + k] * alpha + background[k] * (255 - alpha) + 127) / 255 | 0;
+        }
+      }
+    }
+    return;
+  }
   const row = new Uint8Array((right - left) * 4);
   for (let y = top; y < bottom;) {
     const sourceY = Math.floor((y - place.y) / s), rows = Math.min(bottom, place.y + (sourceY + 1) * s) - y, first = y * stride + 1 + left * 4;
@@ -132,7 +150,7 @@ function build(name, sourceWidth, sourceHeight, count, imageAt, options, describ
     : pixels => {
       const source = pixels();
       canvas ??= canvasPNGEncoder(place.width, place.height);
-      return canvas((lines, stride) => drawCanvas(source, sourceWidth * fine, drawn, background, lines, stride));
+      return canvas((lines, stride) => drawCanvas(source, sourceWidth * fine, drawn, background, lines, stride, fine));
     };
   for (let frame = 0; frame < count; frame++) {
     if (stream) {
