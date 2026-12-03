@@ -1,11 +1,12 @@
-name: Six FX workloads at 88,000 simulated operations
+name: Check the published 88,000-operation FX limit
+run-name: Published FX workloads on ${{ inputs.candidate }}
 on:
   workflow_dispatch:
     inputs:
-      baseline:
-        description: Pinned baseline commit
+      candidate:
+        description: Published product commit
         type: string
-        default: c41222eed6b1f984ad80cae2a47311b5d0292be9
+        required: true
 permissions:
   contents: read
 jobs:
@@ -13,6 +14,8 @@ jobs:
     name: FX allowance / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
+    env:
+      PIXELBOLT_PRODUCT_SHA: ${{ inputs.candidate }}
     strategy:
       fail-fast: false
       matrix:
@@ -27,12 +30,12 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          path: candidate
+          path: harness
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: baseline
-          ref: ${{ inputs.baseline }}
+          ref: c41222eed6b1f984ad80cae2a47311b5d0292be9
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -44,17 +47,27 @@ jobs:
           path: reference
           ref: c41222eed6b1f984ad80cae2a47311b5d0292be9
           persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: candidate
+          ref: ${{ inputs.candidate }}
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - name: Identify clean product trees
+        run: node harness/scripts/fx-88000/published-fx-provenance.mjs before
       - name: Verify normal and killed workers and ordinary MCP reply fidelity
         if: runner.os != 'Windows'
-        run: node candidate/scripts/fx-88000/bench-check-worker-peak.mjs
+        run: node harness/scripts/fx-88000/bench-check-worker-peak.mjs
       - name: Check each public boundary, recipe file and refusal
-        run: node candidate/scripts/fx-88000/fx-88000-native-controls.mjs baseline published candidate reference fx-controls.json
+        run: node harness/scripts/fx-88000/fx-88000-native-controls.mjs baseline published candidate reference fx-controls.json
       - name: Compare ordinary MCP calls, process memory and cold compiles for six particle workloads
-        run: node candidate/scripts/fx-88000/bench-fx-allowance.mjs baseline candidate fx-limits.json
+        run: node harness/scripts/fx-88000/bench-fx-allowance.mjs baseline candidate fx-limits.json
+      - name: Verify the same product trees and record measured file digests
+        if: always()
+        run: node harness/scripts/fx-88000/published-fx-provenance.mjs after
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
@@ -62,4 +75,6 @@ jobs:
           path: |
             fx-limits.json
             fx-controls.json
+            fx-before.json
+            fx-after.json
           if-no-files-found: error

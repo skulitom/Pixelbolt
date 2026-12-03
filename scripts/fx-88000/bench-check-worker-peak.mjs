@@ -3,7 +3,6 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {memoryEnvironment,memoryRecord} from './bench-boundary-observation.mjs';
 const tmp=mkdtempSync(path.join(tmpdir(),'pixelbolt-measure-self-'));
 try {
@@ -39,7 +38,7 @@ try {
     console.log(JSON.stringify({mode,earlySelfPeak: Number(run.stdout.trim()),waitPeak:os.peakKB,combinedPeak:memory.sampledPeakMB,upperBound:memory.upperBoundMB,workerExit:os.status}));
   }
   const mem=mkdtempSync(path.join(tmp,'validation-')), env=memoryEnvironment(mem);
-  const cli=fileURLToPath(new URL('../../bin/pixelbolt.js',import.meta.url));
+  const cli=path.resolve('candidate/bin/pixelbolt.js');
   const messages=[{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'peak-check',version:'1'}}},
     {jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'pixel_validate',arguments:{project:{version:1,name:'dot',width:2,height:2,palette:{a:'#fff'},frames:[{name:'f'}]}}}}];
   const args=[cli,'mcp','--root','.','--out','out','--no-skill'];
