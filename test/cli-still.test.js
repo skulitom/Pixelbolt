@@ -12,6 +12,8 @@ const executable = fileURLToPath(new URL('../bin/pixelbolt.js', import.meta.url)
 const cli = (args, input) => spawnSync(process.execPath, [executable, ...args], { cwd: root, input, encoding: 'utf8' });
 const accepted = out => { assert.equal(out.status, 0, out.stderr || out.error?.message); assert.equal(out.stderr, ''); return JSON.parse(out.stdout); };
 const refused = out => { assert.equal(out.status, 1, out.stdout || out.error?.message); assert.equal(out.stdout, ''); const reply = JSON.parse(out.stderr); assert.equal(reply.ok, false); return reply; };
+// The CLI names a file inside its working folder relatively (CI's temporary folder is inside the checkout).
+const at = value => path.resolve(root, value);
 const temp = async t => { const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-still-')); t.after(() => rm(dir, { recursive: true, force: true })); return dir; };
 const icon = () => ({ version: 1, name: 'icon', width: 3, height: 2, palette: { k: '#123456' },
   frames: [{ name: 'rest', ops: [{ op: 'pixel', x: 1, y: 0, color: 'k' }] }], animations: {}, sheet: { scale: 4 } });
@@ -25,8 +27,8 @@ test('still writes the exact later or first frame PNG from render at scale 3', a
     const reply = accepted(cli(['still', 'examples/coin.json', '--out', file, '--scale', '3', ...(name ? ['--frame', name] : [])]));
     const bytes = await readFile(file);
     assert.deepEqual(bytes, await readFile(path.join(bundle, 'frames', `${frame}.png`)));
-    assert.deepEqual(reply, { ok: true, name: recipe.name, frame, width: recipe.width * 3, height: recipe.height * 3,
-      scale: 3, bytes: bytes.length, file, frames: recipe.frames.map(frame => frame.name) });
+    assert.deepEqual({ ...reply, file: at(reply.file) }, { ok: true, name: recipe.name, frame, width: recipe.width * 3, height: recipe.height * 3,
+      scale: 3, bytes: bytes.length, file, ...(name ? {} : { frames: recipe.frames.map(frame => frame.name) }) });
     assert.equal(bytes.readUInt32BE(16), reply.width);
     assert.equal(bytes.readUInt32BE(20), reply.height);
   }
@@ -38,7 +40,7 @@ test('a single frame omits the frames list and, without --scale, is render\'s fr
   await writeFile(source, JSON.stringify(icon()));
   const reply = accepted(cli(['still', source, '--out', file]));
   const bytes = await readFile(file);
-  assert.deepEqual(reply, { ok: true, name: 'icon', frame: 'rest', width: 12, height: 8, scale: 4, bytes: bytes.length, file });
+  assert.deepEqual({ ...reply, file: at(reply.file) }, { ok: true, name: 'icon', frame: 'rest', width: 12, height: 8, scale: 4, bytes: bytes.length, file });
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [12, 8]);
   const bundle = path.join(dir, 'bundle');
   accepted(cli(['render', source, '--out', bundle]));
@@ -68,7 +70,12 @@ test('still matches frame names exactly and names available frames on a miss', a
   recipe.frames = Array.from({ length: 15 }, (_, i) => ({ name: `frame-${i}`, ops: [] }));
   const long = refused(cli(['still', '-', '--frame', 'absent', '--out', file], JSON.stringify(recipe)));
   assert.equal(long.error, `--frame "absent" is not in recipe "icon"; its frames: ${recipe.frames.slice(0, 12).map(frame => frame.name).join(', ')} and 3 more`);
-  assert.deepEqual(await readdir(dir), []);
+  // Without --frame the reply names at most 12 frames and counts the rest; with it, none.
+  const listed = accepted(cli(['still', '-', '--out', file], JSON.stringify(recipe)));
+  assert.deepEqual([listed.frame, listed.frames, listed.moreFrames], ['frame-0', recipe.frames.slice(0, 12).map(frame => frame.name), 3]);
+  const picked = accepted(cli(['still', '-', '--frame', 'frame-14', '--out', file, '--force'], JSON.stringify(recipe)));
+  assert.deepEqual([picked.frame, picked.frames, picked.moreFrames], ['frame-14', undefined, undefined]);
+  assert.deepEqual(await readdir(dir), ['icon.png']);
 });
 
 test('still preserves existing files unless --force replaces them', async t => {
@@ -80,7 +87,7 @@ test('still preserves existing files unless --force replaces them', async t => {
   const reply = accepted(cli([...args, '--force'])), bytes = await readFile(file);
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.equal(reply.bytes, bytes.length);
-  assert.equal(reply.file, file);
+  assert.equal(at(reply.file), file);
   assert.deepEqual(await readdir(dir), ['icon.png']);
 });
 
@@ -125,7 +132,7 @@ test('still reports project warnings and resolved palette paths', async t => {
   await writeFile(source, JSON.stringify(recipe));
   const reply = accepted(cli(['still', source, '--out', path.join(dir, 'icon.png')]));
   const render = accepted(cli(['render', source, '--scale', '1', '--out', path.join(dir, 'bundle')]));
-  assert.deepEqual(reply.resolved, [palette]);
+  assert.deepEqual(reply.resolved.map(at), [palette]);
   assert.deepEqual(reply.warnings, render.warnings);
   assert.match(reply.warnings[0], /Some drawing falls outside the canvas/);
 });
@@ -152,7 +159,7 @@ test('still help lists its options and keeps its notes with its command', () => 
     assert.equal(out.status, 0, out.stderr);
     assert.match(out.stdout, /pixelbolt still <recipe\.json\|-> --out <new\.png> \[--frame name\] \[--scale 1-16\] \[--force\]/);
     assert.match(out.stdout, /still writes the first frame unless --frame names one exactly/);
-    assert.match(out.stdout, /Default scale: the recipe's sheet\.scale; --scale \(1 to 16\) enlarges that one frame/);
+    assert.match(out.stdout, /Default scale: the recipe's sheet\.scale; --scale \(1 to 16\) sets that one frame's scale/);
   }
   const out = cli(['gif-frames', '--help']);
   assert.equal(out.status, 0, out.stderr);

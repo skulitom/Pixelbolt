@@ -179,8 +179,8 @@ to blend onto a colour. The notes list what changed. Default scale: 1, the frame
 gif-frames reads the folder's numbered PNGs in number order, one GIF frame each, by the same rules; frames whose
 colours differ get colour tables of their own. --loops is the number of plays (0, the default, loops for ever).
 still writes the first frame unless --frame names one exactly, with the bytes render writes to frames/<frame>.png.
-Default scale: the recipe's sheet.scale; --scale (1 to 16) enlarges that one frame, within the 16,777,216 pixels
-one PNG holds.
+Default scale: the recipe's sheet.scale; --scale (1 to 16) sets that one frame's scale, within the 16,777,216 pixels
+one PNG holds. The reply names the recipe's other frames (up to 12) when --frame is not given.
 Build reads pixelbolt.build.json and records the files it wrote in pixelbolt.build.lock.json. Commit both files.
 Files changed by hand stay in place unless you pass --force. A module entry runs as Node runs it.
 Run pixelbolt build --check in CI to check the outputs without writing them.
@@ -969,7 +969,7 @@ try {
         const pixels = scale === 1 ? frame.data : scalePixels(frame.data, project.width, project.height, scale);
         const { bytes } = pngFrameEncoder(width, height)(pixels);
         const written = await writeOutputs({ file: [options.out, bytes, '--out'] }, options.force, inputsOf(input));
-        print({ ok: true, name: project.name, frame: frame.name, width, height, scale, bytes: bytes.length, ...written, ...(project.frames.length > 1 && { frames: project.frames.map(frame => frame.name) }), ...(project.warnings.length && { warnings: project.warnings }), ...referenced(input) });
+        print({ ok: true, name: project.name, frame: frame.name, width, height, scale, bytes: bytes.length, ...written, ...(options.frame === undefined && project.frames.length > 1 && { frames: project.frames.slice(0, 12).map(frame => frame.name), ...(project.frames.length > 12 && { moreFrames: project.frames.length - 12 }) }), ...(project.warnings.length && { warnings: project.warnings }), ...referenced(input) });
       }
       else {
         if (!options.out) throw new Error('render requires --out <directory>');

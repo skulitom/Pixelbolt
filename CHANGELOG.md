@@ -92,6 +92,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 - The playground gains a **Character & Walk-Cycle Studio** (`playground/characters/`): pick the four-direction knight, mage or ranger, the sword hero, the fox or the slime, recolour it from a palette theme or one colour at a time, and watch it stand and walk in each direction, or in all four at once with **4-Way**, at four speeds over four backgrounds; arrow keys turn it and Space pauses. **Save GIF**, **Sprite Sheet PNG** (with the editable recipe inside it), **Atlas JSON**, **Godot 4 .tres** and **Editable JSON** download the recoloured character; **Copy Share Link** keeps the character, animation, speed and colours in the link's fragment, and **Edit in Playground** opens the recoloured source in the playground. The playground links to it, and the deploy script lists it in the sitemap and on the home page. `node scripts/build-itch-characters.mjs` packs it as an offline HTML5 ZIP for itch.io that makes no request to a CDN.
 
+### One frame as a PNG
+
+- `pixelbolt still <recipe.json> --out <new.png> [--frame name] [--scale 1-16]` writes one frame straight to a PNG: the bytes `render` writes to `frames/<frame>.png`, the first frame unless `--frame` names one, at the recipe's `sheet.scale` unless `--scale` sets it.
+
 ## 0.23.0 (2026-12-01)
 
 ### Project builds
