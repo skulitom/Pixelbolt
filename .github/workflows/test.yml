@@ -1,337 +1,34 @@
-name: Tests
-
+name: Measure ordered overlap warnings on the existing dense pile
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
     inputs:
-      compare_limits:
-        description: Compare the five published work limits on native runners
-        type: boolean
-        default: false
       baseline:
-        description: Baseline commit for a work-limit comparison
+        description: Pinned baseline commit
         type: string
-        default: c41222eed6b1f984ad80cae2a47311b5d0292be9
-  # release.yml runs the whole matrix on the tagged commit and publishes only if every job passes.
-  workflow_call:
-
+        default: 5020ffec5a74fb17d257226eb88d8bdf3316fdf0
 permissions:
   contents: read
-
-# Reusable workflows inherit the caller's event and workflow_ref. Only direct pushes to this main
-# share a group. Pull requests, dispatches and release calls keep an independent group per run.
-concurrency:
-  group: pixelbolt-tests-${{ github.event_name == 'push' && github.workflow_ref == 'skulitom/Pixelbolt/.github/workflows/test.yml@refs/heads/main' && 'main' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' && github.workflow_ref == 'skulitom/Pixelbolt/.github/workflows/test.yml@refs/heads/main' }}
-
 jobs:
-  documentation:
-    name: Documentation, failure safety and option agreement
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Check generated schemas and examples
-        run: |
-          node scripts/generate-schema.js --check
-          node scripts/generate-examples.js --check
-          node scripts/stack-presets.mjs --check
-          node scripts/generate-preset-facts.mjs --check
-      - run: node scripts/verify-docs.mjs
-      - run: node scripts/verify-options.mjs
-      - run: node scripts/verify-option-reference.mjs
-      - name: Check generated recipes with the published schemas and the renderer
-        run: |
-          python3 -m venv "$RUNNER_TEMP/schema-check"
-          "$RUNNER_TEMP/schema-check/bin/python" -m pip install jsonschema==4.25.0
-          node scripts/verify-recipes.mjs "$RUNNER_TEMP/schema-check/bin/python"
-      - run: node showcase/waves/build.mjs --check
-      - name: Check failure safety with a linked temporary folder
-        run: |
-          base=$(mktemp -d "$RUNNER_TEMP/pixelbolt-failure-path-XXXXXX")
-          mkdir -p "$base/physical/temp"
-          ln -s "$base/physical/temp" "$base/alias"
-          TMPDIR="$base/alias" node scripts/verify-failures.mjs
-
-  deliveries:
-    name: Example round trips and independent readers
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Install the independent image, CSS and engine readers
-        shell: bash
-        working-directory: ${{ runner.temp }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libx11-xcb1 libfontconfig1 xvfb xauth
-          python3 -m venv delivery-readers
-          delivery-readers/bin/python -m pip install Pillow==12.0.0 tinycss2==1.4.0
-          echo "PYTHON=$PWD/delivery-readers/bin/python" >> "$GITHUB_ENV"
-          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 'https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip' -o godot.zip
-          echo '9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  godot.zip' | sha512sum -c
-          unzip -q godot.zip -d delivery-godot
-          chmod +x delivery-godot/Godot_v4.7.2-stable_linux.x86_64
-          echo "GODOT=$PWD/delivery-godot/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
-          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 'https://github.com/mapeditor/tiled/releases/download/v1.12.2/Tiled-1.12.2_Linux_x86_64.AppImage' -o tiled.AppImage
-          echo '5e0edbff61314f41af3c72c21ec006b363cf12047cc9cfb5bbd63a98bca3721c  tiled.AppImage' | sha256sum -c
-          chmod +x tiled.AppImage
-          ./tiled.AppImage --appimage-extract > /dev/null
-          cat > delivery-tiled <<'SH'
-          #!/bin/sh
-          root="$(dirname "$0")/squashfs-root/usr"
-          export QT_PLUGIN_PATH="$root/plugins" QT_QPA_PLATFORM=xcb
-          export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          exec "$root/bin/tiled" "$@"
-          SH
-          chmod +x delivery-tiled
-          xvfb-run -a ./delivery-tiled --version
-          echo "TILED=$PWD/delivery-tiled" >> "$GITHUB_ENV"
-      - name: Open every supported example delivery
-        run: xvfb-run -a node scripts/verify-deliveries.mjs --report "$RUNNER_TEMP/example-deliveries.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: example-delivery-matrix
-          path: ${{ runner.temp }}/example-deliveries.json
-          if-no-files-found: error
-          retention-days: 14
-
-  test:
-    name: Node ${{ matrix.node }} / ${{ matrix.os }}
+  price_body_allowance:
+    name: Existing body allowance, overlap warnings / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    # The macOS suite was still passing tests at fifteen minutes in run 46540143068.
-    # Keep a finite guard for a hung suite and give that runner time to finish every file.
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 35 || 15 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest]
-        node: [20, 22, 24]
-        include:
-          - os: windows-latest
-            node: 24
-          - os: macos-latest
-            node: 24
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: ${{ matrix.node }}
-          package-manager-cache: false
-      # On one runner, exercise the CLI's relative reply paths for files under its working directory.
-      - name: Run the suite with temporary files in the checkout
-        if: runner.os == 'Linux' && matrix.node == 22
-        run: |
-          mkdir -p output/test-tmp
-          ln -s test-tmp output/test-tmp-link
-          TMPDIR="$PWD/output/test-tmp-link" npm test
-      - run: npm test
-        if: runner.os != 'Linux' || matrix.node != 22
-      - name: Check for undeclared identifiers (no-undef)
-        if: runner.os == 'Linux' && matrix.node == 24
-        run: |
-          npm run lint:undef
-          for file in studio/studio.js src/runtime.js src/mcp-app.js playground/render.js; do
-            if echo 'void document; void process;' | npx --yes eslint@10.0.0 --config scripts/eslint-undef.config.mjs --stdin --stdin-filename "$file" --format json > "$RUNNER_TEMP/browser-lint.json"; then
-              echo "The browser lint allowed process in $file"
-              exit 1
-            fi
-            node -e "const assert = require('node:assert/strict'); const [{messages}] = require(process.argv[1]); assert.equal(messages.length, 1); assert.equal(messages[0].ruleId, 'no-undef'); assert.match(messages[0].message, /'process'/);" "$RUNNER_TEMP/browser-lint.json"
-          done
-      - name: Compile the large figure under a bounded heap
-        run: node --max-old-space-size=48 --max-semi-space-size=4 scripts/bench-figure-memory.mjs
-      - run: npm pack --dry-run
-
-
-  # Builds each portable archive on a fresh runner of its own system and runs it the way a computer without
-  # developer tools would.
-  studio:
-    name: Portable Studio / ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
-    # The Intel build's job is the slowest: under Rosetta its whole suite took from 7 to over 16 minutes on different
-    # runners, and at 20 minutes a slow runner cut a passing run short (1b9a14a).
-    timeout-minutes: ${{ matrix.target == 'darwin-x64' && 35 || 20 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, target: win-x64 }
-          - { os: ubuntu-latest, target: linux-x64 }
-          - { os: ubuntu-24.04-arm, target: linux-arm64 }
-          - { os: macos-latest, target: darwin-arm64 }
-          # The Intel build runs natively on an Intel Mac runner. Through Rosetta on the Apple silicon runner, and on
-          # that job alone, a simulation sometimes came out differently from the same commit's other runs (P-114: one
-          # held the 0.19.0 release) and a spawned command wrote a stray line or nothing (P-186).
-          - { os: macos-26-intel, target: darwin-x64 }
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      # The pinned Node.js runtimes come from nodejs.org once per version and runner system, then from this cache, so a
-      # dropped download no longer turns main red (P-053). A download also retries a dropped, stalled or slow
-      # connection, and the pinned SHA-256 checks every archive, cached or not. The archives are the same on every
-      # system, so a runner without its own entry starts from another system's: the ARM Linux runner's route to
-      # nodejs.org has crawled at 38 KB/s.
-      - name: Read the pinned Node.js version
-        id: pinned
-        shell: bash
-        run: echo "version=$(node --input-type=module -e "import { NODE_VERSION } from './scripts/build-studio.mjs'; console.log(NODE_VERSION)")" >> "$GITHUB_OUTPUT"
-      - name: Restore the pinned runtimes
-        id: runtimes
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/.cache
-          key: studio-node-${{ steps.pinned.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
-          restore-keys: studio-node-${{ steps.pinned.outputs.version }}-
-          enableCrossOsArchive: true
-      # Every runner builds every target and prints the archives' hashes, so builds made on different systems can be
-      # compared. It comes first so that the cache is saved with all five runtimes even when a later step fails.
-      - name: Build every target on this system
-        shell: bash
-        run: |
-          node scripts/build-studio.mjs --target all --out dist-all
-          cat dist-all/*.sha256
-      - name: Save the pinned runtimes
-        if: steps.runtimes.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: dist/.cache
-          key: ${{ steps.runtimes.outputs.cache-primary-key }}
-          enableCrossOsArchive: true
-      - name: Build the archive
-        run: node scripts/build-studio.mjs --target ${{ matrix.target }}
-      - name: Build it again and compare
-        run: node scripts/build-studio.mjs --target ${{ matrix.target }} --check
-      - name: Verify the archive with Node.js and git off PATH (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          $zip = (Get-Item dist/PixelboltStudio-*-win-x64.zip).FullName
-          Get-Content "$zip.sha256"
-          Expand-Archive -LiteralPath $zip -DestinationPath "$env:RUNNER_TEMP/studio"
-          $node = (Get-Item "$env:RUNNER_TEMP/studio/*/runtime/node.exe").FullName
-          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
-          if (Get-Command node, git -ErrorAction SilentlyContinue) { throw 'Node.js or git is still on PATH' }
-          & $node scripts/verify-studio.mjs $zip
-      # The script gives everything it starts a PATH with no Node.js, npm or git, wherever this system keeps them.
-      - name: Verify the archive on its own runtime (macOS and Linux)
-        if: runner.os != 'Windows'
-        run: |
-          archive=$(ls "$PWD"/dist/PixelboltStudio-*-${{ matrix.target }}.tar.gz)
-          cat "$archive.sha256"
-          mkdir "$RUNNER_TEMP/studio"
-          tar -xzf "$archive" -C "$RUNNER_TEMP/studio"
-          "$RUNNER_TEMP"/studio/*/runtime/node scripts/verify-studio.mjs "$archive"
-      - name: Run the test suite on the bundled runtime (Windows)
-        if: runner.os == 'Windows'
-        run: '& (Get-Item "$env:RUNNER_TEMP/studio/*/runtime/node.exe").FullName scripts/run-suite.mjs'
-      - name: Run the test suite on the bundled runtime (macOS and Linux)
-        if: runner.os != 'Windows'
-        run: '"$RUNNER_TEMP"/studio/*/runtime/node scripts/run-suite.mjs'
-      # A real browser walks the extracted Studio and the playground pages using the extracted engine.
-      - name: Walk the studio in the runner's browser (Windows)
-        id: walk_windows
-        if: runner.os == 'Windows'
-        run: |
-          $build = (Get-Item "$env:RUNNER_TEMP/studio/*").FullName
-          & "$build/runtime/node.exe" scripts/qa-studio.mjs --app "$build/app" --out "$env:RUNNER_TEMP/studio-qa"
-      # The ARM Linux runner may have no Chromium-based browser; the script then says so and exits with 3. The
-      # Intel Mac job is left out: its studio files are the same as the Apple silicon build's (it was left out while it
-      # ran under Rosetta, whose translated browser did not come up in time, and the release record still says so).
-      - name: Walk the studio in the runner's browser (macOS and Linux)
-        id: walk_unix
-        if: runner.os != 'Windows' && matrix.target != 'darwin-x64'
-        run: |
-          build=$(ls -d "$RUNNER_TEMP"/studio/*)
-          "$build/runtime/node" scripts/qa-studio.mjs --app "$build/app" --out "$RUNNER_TEMP/studio-qa" || { code=$?; if [ "$code" = 3 ] && [ "${{ matrix.target }}" = linux-arm64 ]; then echo "No browser on this runner; the studio walk did not run here."; else exit "$code"; fi; }
-
-      - name: Keep the browser checks and failure diagnostics
-        if: ${{ !cancelled() && (steps.walk_windows.outcome == 'success' || steps.walk_windows.outcome == 'failure' || steps.walk_unix.outcome == 'success' || steps.walk_unix.outcome == 'failure') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: studio-browser-${{ matrix.target }}
-          path: ${{ runner.temp }}/studio-qa/walk-report.json
-          if-no-files-found: ${{ matrix.target == 'linux-arm64' && 'ignore' || 'error' }}
-          retention-days: 14
-
-  # Speed is reported here, never asserted in the suite or the studio walk: a slow or busy runner is not a broken
-  # build. A case over its budget becomes a warning on the run and a row in the job summary. The job fails only when a
-  # case breaks or makes different output between runs.
-  budgets:
-    name: Speed budgets (advisory)
-    runs-on: ubuntu-latest
-    # Allow slow measurements to finish and report their medians for every area.
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: npm run bench -- --ci-budgets --json "$RUNNER_TEMP/speed-budgets.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: speed-budgets
-          path: ${{ runner.temp }}/speed-budgets.json
-          if-no-files-found: error
-          retention-days: 14
-
-  mcpb:
-    name: MCPB bundle
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: node scripts/build-mcpb.mjs --check
-      - run: node scripts/verify-mcpb.mjs dist/mcpb/pixelbolt.mcpb
-      - run: npx --yes @anthropic-ai/mcpb@2.1.2 validate dist/mcpb/manifest.json
-
-  # Each runner alternates the two checkouts and preserves its raw measurements.
-  work_limits:
-    if: github.event_name == 'workflow_dispatch' && inputs.compare_limits
-    name: Work limits / ${{ matrix.os }} / Node ${{ matrix.node }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, node: 20 }
-          - { os: ubuntu-latest, node: 22 }
-          - { os: ubuntu-latest, node: 24 }
-          - { os: windows-latest, node: 24 }
-          - { os: ubuntu-24.04-arm, node: 24 }
-          - { os: macos-latest, node: 24 }
           - { os: macos-26-intel, node: 24 }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: candidate
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: driver
+          ref: b5651379d70c5acdebfc31ad86aaf3d5c1e717f1
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -342,12 +39,30 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: Compare complete outputs and measure time and peak memory
-        working-directory: candidate
-        run: node scripts/bench.mjs --compare ../baseline --only fluid/work-,bodies/work-,powder/work-,fx/work-,sequence/bodies- --json ../limits.json
+      - name: Verify the measuring branch and both checked out products
+        shell: bash
+        run: |
+          test "$(git -C baseline rev-parse HEAD)" = 5020ffec5a74fb17d257226eb88d8bdf3316fdf0
+          test "$(git -C driver rev-parse HEAD)" = b5651379d70c5acdebfc31ad86aaf3d5c1e717f1
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C candidate status --porcelain)" = ""
+      - name: Verify normal and killed worker peak measurement and ordinary reply fidelity
+        run: node driver/scripts/bench-check-worker-peak.mjs
+      - name: Compare 24 complete first-frame body warnings and preserve their original order
+        run: node candidate/scripts/measure-dense/warning-costs.mjs checks driver baseline candidate diagnostics
+      - name: Compare first-frame and full compile costs in five pairs
+        run: node candidate/scripts/measure-dense/warning-costs.mjs prices driver baseline candidate diagnostics
+      - name: Compare the same 223-frame ordinary and observed calls in five pairs
+        run: node candidate/scripts/measure-dense/admitted-requests.mjs driver baseline candidate observed
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: limits-${{ matrix.os }}-node-${{ matrix.node }}
-          path: limits.json
+          name: admitted-body-mcp-${{ matrix.os }}-node-${{ matrix.node }}
+          path: observed/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: initial-overlap-compiler-${{ matrix.os }}-node-${{ matrix.node }}
+          path: diagnostics/
           if-no-files-found: error

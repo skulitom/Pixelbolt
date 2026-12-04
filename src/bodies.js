@@ -1455,10 +1455,13 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
   };
 
   // The first frame's overlaps, reported as warnings: bodies that start inside each other or an obstacle.
+  // A compound body may report the same warning through several contacts. Keep their first-seen order.
+  const initialOverlaps = new Set();
   for (const contact of collide()) {
     const pair = contact.b ? `${contact.a.path} starts inside ${contact.b.path}` : `${contact.a.path} starts inside an obstacle or wall`;
-    if (contact.points.some(p => p.sep < -0.5) && !stats.overlaps.includes(pair)) stats.overlaps.push(pair);
+    if (contact.points.some(p => p.sep < -0.5)) initialOverlaps.add(pair);
   }
+  stats.overlaps = [...initialOverlaps];
   const advance = f => {
     current = f;
     // Fresh pieces take their grip back, slowly at first.

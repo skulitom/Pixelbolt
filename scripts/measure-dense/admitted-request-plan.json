@@ -1,0 +1,21 @@
+{
+  "pin": "5020ffec5a74fb17d257226eb88d8bdf3316fdf0",
+  "product": "5020ffec5a74fb17d257226eb88d8bdf3316fdf0",
+  "candidateResearch": "initial-overlap-warnings-5020ffe",
+  "driver": "b5651379d70c5acdebfc31ad86aaf3d5c1e717f1",
+  "input": "96471f0f230fde06150269b895099322b2484bd616593f0528ae261c0974f3cf",
+  "work": 399580320,
+  "limit": 400000000,
+  "frames": 223,
+  "solver": {
+    "original": "a0584093988b44f37ec2e29419d6b9ee64bc4c378291800fa35379abd2670ca9",
+    "candidate": "13309250198a80cf49d35a2b8fafb8872d0818fef761d073aada2c1da00eed22"
+  },
+  "handshake": {
+    "original": "475587a6adff6a0f89b3c63dd8a9bc8ce1277dcf97bf94c0e2290da17963b48c",
+    "candidate": "475587a6adff6a0f89b3c63dd8a9bc8ce1277dcf97bf94c0e2290da17963b48c"
+  },
+  "reply": "238973f4a3b287b0adc2c310349b69dda42d0f89a06b61b742c312423db360b1",
+  "tool": "e053e2dc58cf144fdc8f2f82cbcf058aa7ab4494383f58dda6787c70c2e4e09b",
+  "originalReference": "c41222eed6b1f984ad80cae2a47311b5d0292be9"
+}
