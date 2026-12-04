@@ -1,4 +1,4 @@
-name: Check the per-frame Crate Splash measurement on published revisions
+name: Check when a Crate Splash frame amount is recorded
 on:
   workflow_dispatch:
     inputs:
@@ -29,17 +29,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: current
-          ref: a75c05319b9b993c7c6b40d47820f70b676aa7e5
+          ref: 7376928db63530e07514c1690d7e8af540b9f3ee
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24.22.3'
           package-manager-cache: false
-      - name: Match frame reports and the corresponding ordered cell totals
-        run: node candidate/scripts/bench-crate-fields.mjs baseline current snapshots
+      - name: Compare immediate measurements with the retained figures and returned columns
+        run: node candidate/scripts/bench-crate-retained-run.mjs baseline current snapshots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: crate-frame-fields-${{ matrix.os }}
+          name: crate-retained-amounts-${{ matrix.os }}
           path: snapshots/
           if-no-files-found: error
