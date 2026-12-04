@@ -1111,11 +1111,28 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
   const RA_X = 0, RA_Y = 1, RB_X = 2, RB_Y = 3, NORMAL_MASS = 4, TANGENT_MASS = 5;
   const BIASED = 6, RELAXED = 7, NORMAL = 8, TANGENT = 9, MOST = 10, STRIDE = 11;
   let pointCapacity = 0, points, bodySpeeds = new Float64Array(0);
+  const END_POINT = 0, SPEED_A = 1, SPEED_B = 2, MASS_A = 3, INERTIA_A = 4, MASS_B = 5, INERTIA_B = 6;
+  const NX = 7, NY = 8, FRICTION = 9, WALL_VX = 10, WALL_VY = 11, CONTACT_STRIDE = 12;
+  let contactFields = new Float64Array(0);
   const preparePackedContacts = contacts => {
     let count = 0;
     const moves = new Uint8Array(bodies.length);
+    // Indices, masses, axes and wall speeds are fixed throughout both solves of this contact list.
+    const length = CONTACT_STRIDE * contacts.length;
+    if (contactFields.length < length) contactFields = new Float64Array(length + Math.ceil(length / 8));
+    let field = 0;
     for (const contact of contacts) {
       count += contact.points.length;
+      contactFields[field + END_POINT] = STRIDE * count;
+      contactFields[field + SPEED_A] = 3 * contact.a.index;
+      contactFields[field + SPEED_B] = contact.b ? 3 * contact.b.index : -1;
+      contactFields[field + MASS_A] = contact.ma; contactFields[field + INERTIA_A] = contact.ia;
+      contactFields[field + MASS_B] = contact.mb; contactFields[field + INERTIA_B] = contact.ib;
+      contactFields[field + NX] = contact.nx; contactFields[field + NY] = contact.ny;
+      contactFields[field + FRICTION] = contact.friction;
+      contactFields[field + WALL_VX] = contact.move ? contact.move[0] : 0;
+      contactFields[field + WALL_VY] = contact.move ? contact.move[1] : 0;
+      field += CONTACT_STRIDE;
       if (contact.ma || contact.ia) moves[contact.a.index] = 1;
       if (contact.mb || contact.ib) moves[contact.b.index] = 1;
     }
@@ -1142,18 +1159,20 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
       }
       for (let pass = 0; pass < passes; pass++) {
         let first = 0;
-        for (const contact of contacts) {
-          const { a, b, ma, ia, mb, ib, nx, ny, friction, move } = contact;
-          const end = first + STRIDE * contact.points.length;
-          const ai = 3 * a.index, bi = b ? 3 * b.index : -1;
+        for (let field = 0; field < length; field += CONTACT_STRIDE) {
+          const end = contactFields[field + END_POINT], ai = contactFields[field + SPEED_A], bi = contactFields[field + SPEED_B];
+          const ma = contactFields[field + MASS_A], ia = contactFields[field + INERTIA_A];
+          const mb = contactFields[field + MASS_B], ib = contactFields[field + INERTIA_B];
+          const nx = contactFields[field + NX], ny = contactFields[field + NY], friction = contactFields[field + FRICTION];
+          const hasBody = bi >= 0;
           let avx = bodySpeeds[ai], avy = bodySpeeds[ai + 1], aw = bodySpeeds[ai + 2];
-          let bvx = b ? bodySpeeds[bi] : move ? move[0] : 0;
-          let bvy = b ? bodySpeeds[bi + 1] : move ? move[1] : 0, bw = b ? bodySpeeds[bi + 2] : 0;
+          let bvx = hasBody ? bodySpeeds[bi] : contactFields[field + WALL_VX];
+          let bvy = hasBody ? bodySpeeds[bi + 1] : contactFields[field + WALL_VY], bw = hasBody ? bodySpeeds[bi + 2] : 0;
           for (let axis = 0; axis < 2; axis++) {
             const x = axis === 0 ? nx : ny, y = axis === 0 ? ny : -nx;
             for (let i = first; i < end; i += STRIDE) {
               const ax = avx - aw * points[i + RA_Y], ay = avy + aw * points[i + RA_X];
-              const bx = b ? bvx - bw * points[i + RB_Y] : bvx, by = b ? bvy + bw * points[i + RB_X] : bvy;
+              const bx = hasBody ? bvx - bw * points[i + RB_Y] : bvx, by = hasBody ? bvy + bw * points[i + RB_X] : bvy;
               const along = (bx - ax) * x + (by - ay) * y;
               let impulse;
               if (axis === 0) {

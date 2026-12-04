@@ -1,16 +1,16 @@
-name: Measure ordered overlap warnings on the existing dense pile
+name: Measure packed contact fields on the existing dense pile
 on:
   workflow_dispatch:
     inputs:
       baseline:
         description: Pinned baseline commit
         type: string
-        default: 5020ffec5a74fb17d257226eb88d8bdf3316fdf0
+        default: 52925f533b28582925489f25a41c3321fee3f3ee
 permissions:
   contents: read
 jobs:
   price_body_allowance:
-    name: Existing body allowance, overlap warnings / ${{ matrix.os }} / Node ${{ matrix.node }}
+    name: Dense contact fields / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -42,27 +42,24 @@ jobs:
       - name: Verify the measuring branch and both checked out products
         shell: bash
         run: |
-          test "$(git -C baseline rev-parse HEAD)" = 5020ffec5a74fb17d257226eb88d8bdf3316fdf0
+          test "$(git -C baseline rev-parse HEAD)" = 52925f533b28582925489f25a41c3321fee3f3ee
           test "$(git -C driver rev-parse HEAD)" = b5651379d70c5acdebfc31ad86aaf3d5c1e717f1
           test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C candidate status --porcelain)" = ""
-      - name: Verify normal and killed worker peak measurement and ordinary reply fidelity
-        run: node driver/scripts/bench-check-worker-peak.mjs
-      - name: Compare 24 complete first-frame body warnings and preserve their original order
-        run: node candidate/scripts/measure-dense/warning-costs.mjs checks driver baseline candidate diagnostics
-      - name: Compare first-frame and full compile costs in five pairs
-        run: node candidate/scripts/measure-dense/warning-costs.mjs prices driver baseline candidate diagnostics
-      - name: Compare the same 223-frame ordinary and observed calls in five pairs
-        run: node candidate/scripts/measure-dense/admitted-requests.mjs driver baseline candidate observed
+      - name: Check first-frame order, public velocity access and compiled and streamed dense contacts
+        run: |
+          mkdir -p diagnostics
+          node candidate/scripts/measure-dense/header-costs.mjs checks driver baseline candidate diagnostics
+          node candidate/scripts/measure-dense/ownership.mjs
+          node candidate/scripts/measure-dense/varied.mjs
+          node candidate/scripts/measure-dense/worlds.mjs > diagnostics/worlds.txt
+          node candidate/scripts/measure-dense/corpus.mjs > diagnostics/corpus.txt
+          node candidate/scripts/measure-dense/video.mjs > diagnostics/video.txt
+      - name: Run the complete compiler six times on each checkout in alternating order
+        run: node candidate/scripts/measure-dense/header-costs.mjs prices driver baseline candidate diagnostics
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: admitted-body-mcp-${{ matrix.os }}-node-${{ matrix.node }}
-          path: observed/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() }}
-        with:
-          name: initial-overlap-compiler-${{ matrix.os }}-node-${{ matrix.node }}
+          name: dense-contact-headers-${{ matrix.os }}-node-${{ matrix.node }}
           path: diagnostics/
           if-no-files-found: error
