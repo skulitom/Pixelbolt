@@ -12,9 +12,9 @@ const data=JSON.parse(readFileSync(new URL('./fluid-boundary-inputs.json',import
 const {createLiveFluid} = await import(pathToFileURL(resolve(root,'src/fluid.js')));
 const unit=data.old.meter.work / data.old.meter.steps;
 const cap=Number(ceiling);
-assert.ok([400000000,410000000].includes(cap) && Number.isInteger(unit));
+assert.ok([400000000,404000000].includes(cap) && Number.isInteger(unit));
 const allowed=Math.floor(cap/unit);
-const oldSteps=Math.floor(400000000/unit), newSteps=Math.floor(410000000/unit);
+const oldSteps=Math.floor(400000000/unit), newSteps=Math.floor(404000000/unit);
 const refused=mode==='refused'||mode==='newly-refused';
 const count=mode==='refused'?allowed+1:mode==='old'?oldSteps:newSteps;
 assert.ok(data.old.meter.steps===oldSteps && data.new.meter.steps===newSteps);

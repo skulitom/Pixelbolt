@@ -82,11 +82,11 @@ report.live={};save();
 for(const name of names.filter(n=>['campfire','water-wheel','lightning-pond'].includes(n)))for(const form of ['explicit','default']){
  const q=report.live[name+'-'+form]={original:[],proposed:[]};save();
  try{
-  q.originalSize=observe(()=>warm(candidate,name,form,'old',410000000));q.extraSteps=observe(()=>warm(base,name,form,'stepped',400000000));save();
+  q.originalSize=observe(()=>warm(candidate,name,form,'old',404000000));q.extraSteps=observe(()=>warm(base,name,form,'stepped',400000000));save();
   q.pinnedRefusal=observe(()=>warm(base,name,form,'newly-refused',400000000));save();
   for(let round=0;round<5;round++){
    for(const side of round%2?['proposed','original']:['original','proposed']){
-    const old=side==='original';q[side].push(observe(()=>warm(old?base:candidate,name,form,old?'old':'proposed',old?400000000:410000000)));save();
+    const old=side==='original';q[side].push(observe(()=>warm(old?base:candidate,name,form,old?'old':'proposed',old?400000000:404000000)));save();
    }
   }
   for(const side of ['original','proposed']){

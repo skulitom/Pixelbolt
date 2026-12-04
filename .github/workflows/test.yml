@@ -1,4 +1,4 @@
-name: Price the 410-million-update fluid allowance on seven hosts
+name: Price Aquarium and Sand Slide at 404 million fluid updates
 on:
   workflow_dispatch:
     inputs:
@@ -27,7 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          path: measurement
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
           path: candidate
+          ref: 2decd03e6e0a4c3c4b97dfdd810bbe25991afa4d
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -45,11 +50,21 @@ jobs:
           package-manager-cache: false
       - name: Verify normal and killed workers and ordinary MCP reply fidelity
         if: runner.os != 'Windows'
-        run: node candidate/scripts/bench-check-worker-peak.mjs
-      - name: Admit the proposed input on a baseline copy to check every output
-        run: node candidate/scripts/bench-make-fluid-reference.mjs cap-reference
-      - name: Measure seven compiler and tool boundaries and six live warm-ups
-        run: node candidate/scripts/bench-fluid-boundary.mjs baseline candidate cap-reference fluid-limits.json
+        run: node measurement/scripts/bench-check-worker-peak.mjs
+      - name: Verify the published and original checkouts and change just the cap on the measured copies
+        shell: bash
+        run: |
+          test "$(git -C measurement rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C baseline rev-parse HEAD)" = c41222eed6b1f984ad80cae2a47311b5d0292be9
+          test "$(git -C cap-reference rev-parse HEAD)" = c41222eed6b1f984ad80cae2a47311b5d0292be9
+          test "$(git -C candidate rev-parse HEAD)" = 2decd03e6e0a4c3c4b97dfdd810bbe25991afa4d
+          node measurement/scripts/bench-make-fluid-reference.mjs cap-reference
+          node measurement/scripts/bench-make-fluid-reference.mjs candidate
+          test "$(git -C cap-reference diff --name-only)" = src/fluid-grid.js
+          test "$(git -C candidate diff --name-only)" = src/fluid-grid.js
+          test -z "$(git -C baseline status --porcelain)"
+      - name: Compare both previously slow workloads in five interleaved pairs
+        run: node measurement/scripts/bench-fluid-boundary.mjs baseline candidate cap-reference fluid-limits.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
