@@ -12,8 +12,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(here, '..', '..');
 
-// The Fluid lab's gas presets, in the Fluid lab's order. Titles and notes come from studio/fluid-controls.js.
+// The Fluid lab's gas presets, in the Fluid lab's order. Titles come from studio/fluid-controls.js, and so does a note's
+// kind of fluid ("Carried gas") while it is a short label. A longer note is a sentence that steers an agent between the
+// Fluid lab's presets and can name one the extension doesn't have, and a label in Aseprite doesn't wrap, so the
+// extension says "Gas" instead. Loop or one-shot comes from the preset itself (P-250).
 export const PRESETS = ['campfire', 'explosion', 'smoke-puff', 'steam-vent', 'magic-swirl', 'torch', 'dust-wave'];
+const KIND_LABEL = /^[A-Za-z][A-Za-z -]{0,23}$/;
+export function noteFor(listed, effect) {
+  const kind = listed.note.split(' · ')[0];
+  return `${KIND_LABEL.test(kind) ? kind : 'Gas'} · ${effect.loop === true ? 'loop' : 'one-shot'}`;
+}
 
 // What the port implements. `fields` lists every allowed key of an object; `values` restricts a key that selects a
 // code path to the values the port handles. Anything else fails.
@@ -114,7 +122,7 @@ export async function loadPresets(root = ROOT, names = PRESETS, examples = proce
     const effect = readPreset(source, file);
     const listed = FLUID_PRESETS.find(p => p.file === name);
     if (!listed) fail(file, 'fluid', 'not listed in the Fluid lab (studio/fluid-controls.js)');
-    return { name, title: listed.title, note: listed.note, effect, source, order: Object.keys(source.palette ?? {}) };
+    return { name, title: listed.title, note: noteFor(listed, source.effects[effect]), effect, source, order: Object.keys(source.palette ?? {}) };
   });
 }
 

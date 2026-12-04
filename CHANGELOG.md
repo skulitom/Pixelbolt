@@ -85,6 +85,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 ### Aseprite fixes
 
 - The fluid baker fills pinholes where color bands meet. Explosion and Dust wave now match the JavaScript renderer in every frame.
+- The dialog's line under the preset is short again ("Gas, loop, simulated live"). For Torch and Campfire it showed the Fluid lab's long note, which points to wall-torch and campfire-stones, presets the extension doesn't have.
 
 ### Playground fixes
 

@@ -226,7 +226,7 @@ check("dialog: menu command, credit and link, preview with 'baking...', bake int
   eq(env.launched[1].params.path, "https://github.com/skulitom/Pixelbolt", "link url")
   -- Pick the torch, move Strength, preview.
   dlg.widgets.preset.option = "Torch"; dlg.widgets.preset.onchange()
-  eq(dlg.widgets.note.text, "A bare flame on a wooden torch (no bracket, smoke or wall light); for a torch on a wall, use wall-torch, loop, simulated live", "note")
+  eq(dlg.widgets.note.text, "Gas, loop, simulated live", "note")
   dlg.widgets.strength.value = 25; dlg.widgets.strength.onchange()
   eq(dlg.widgets.strength.label, "Strength  x 1.50", "strength label")
   dlg.widgets.preview.onclick()
@@ -362,6 +362,30 @@ check("alerts: the long palette message comes as short lines that fit a small sc
   assert(#lines >= 2, "more than one line")
   for _, line in ipairs(lines) do assert(#line <= 72, "line too long: " .. line) end
   has(env.alerts[#env.alerts], "palette is full", "message")
+end)
+
+-- The Fluid lab's notes for Torch and Campfire are sentences that send an agent to wall-torch or campfire-stones, which
+-- the extension doesn't have, and a label doesn't wrap (P-250). Every preset's line is a kind, loop or one-shot from the
+-- preset itself, and how it runs.
+check("dialog: every preset's note is a short line about that preset", function()
+  local env, use = fresh()
+  local dlg = use("plugin").open()
+  local seen = 0
+  for _, preset in ipairs(use("presets")) do
+    dlg.widgets.preset.option = preset.title; dlg.widgets.preset.onchange()
+    local text = dlg.widgets.note.text
+    local _, effect = next(preset.source.effects)
+    local timing = effect.loop == true and "loop" or "one-shot"
+    local kind = text:match("^(%a[%a %-]*), " .. timing:gsub("%-", "%%-") .. ", simulated live$")
+    assert(kind, preset.name .. ": " .. text)
+    assert(#text <= 48, preset.name .. ": " .. #text .. " characters: " .. text)
+    seen = seen + 1
+  end
+  eq(seen, 7, "presets")
+  dlg.widgets.preset.option = "Campfire"; dlg.widgets.preset.onchange()
+  eq(dlg.widgets.note.text, "Gas, loop, simulated live", "campfire")
+  dlg.widgets.preset.option = "Dust wave"; dlg.widgets.preset.onchange()
+  eq(dlg.widgets.note.text, "Carried gas, one-shot, simulated live", "dust wave")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))
