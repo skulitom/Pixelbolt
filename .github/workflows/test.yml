@@ -1,4 +1,4 @@
-name: Price Aquarium and Sand Slide at 404 million fluid updates
+name: Price the remaining five fluid workloads at 404 million updates
 on:
   workflow_dispatch:
     inputs:
@@ -63,7 +63,7 @@ jobs:
           test "$(git -C cap-reference diff --name-only)" = src/fluid-grid.js
           test "$(git -C candidate diff --name-only)" = src/fluid-grid.js
           test -z "$(git -C baseline status --porcelain)"
-      - name: Compare both previously slow workloads in five interleaved pairs
+      - name: Compare five fluid compiler boundaries and six live warm-ups
         run: node measurement/scripts/bench-fluid-boundary.mjs baseline candidate cap-reference fluid-limits.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
