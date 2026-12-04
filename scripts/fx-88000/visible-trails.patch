@@ -1,0 +1,28 @@
+diff --git a/src/fx.js b/src/fx.js
+index aa1d2b0..74f7597 100644
+--- a/src/fx.js
++++ b/src/fx.js
+@@ -794,12 +794,17 @@ function simulate(effect, context) {
+       const progress = fading && into >= 0 ? (into + 1) / (fading + 1) : 0, gone = (x, y) => progress > 0 && e.threshold(x - X + p.faded[0], y - Y + p.faded[1]) < progress;
+       if (e.trail) {
+         const [fromX, fromY] = p.trail[Math.max(0, p.trail.length - 1 - e.trail.length)];
+-        const pixels = [];
+-        if (fromX !== X || fromY !== Y) traceLine(fromX, fromY, X, Y, (x, y) => pixels.push([x, y]));
+-        const visible = pixels.filter(([x, y]) => inside(x, y));
+-        if (visible.length === pixels.length && pixels.length) ops.push({ op: 'line', x: fromX, y: fromY, x2: X, y2: Y, color: e.trail.color });
+-        else ops.push(...visible.map(([x, y]) => ({ op: 'pixel', x, y, color: e.trail.color })));
+-        operations += visible.length === pixels.length ? Math.min(1, pixels.length) : visible.length;
++        if (fromX !== X || fromY !== Y) {
++          // A Bresenham line stays between its endpoints. Only a trail that leaves the canvas needs individual pixels.
++          if (inside(fromX, fromY) && inside(X, Y)) {
++            ops.push({ op: 'line', x: fromX, y: fromY, x2: X, y2: Y, color: e.trail.color });
++            operations++;
++          } else {
++            traceLine(fromX, fromY, X, Y, (x, y) => {
++              if (inside(x, y)) { ops.push({ op: 'pixel', x, y, color: e.trail.color }); operations++; }
++            });
++          }
++        }
+       }
+       // Tint stages spread over the life like `play: life`, over the particle's own remap; a stage that is one colour
+       // turns the whole particle that colour.

@@ -1,32 +1,11 @@
-name: Check the published 88,000-operation FX limit
-run-name: Published FX workloads on ${{ inputs.candidate }}
-on:
-  workflow_dispatch:
-    inputs:
-      candidate:
-        description: Published product commit
-        type: string
-        required: true
+name: Recheck the published trail boundary and measure visible trail lines
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  price_fx_allowance:
-    name: FX allowance / ${{ matrix.os }} / Node ${{ matrix.node }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
-    env:
-      PIXELBOLT_PRODUCT_SHA: ${{ inputs.candidate }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, node: 20 }
-          - { os: ubuntu-latest, node: 22 }
-          - { os: ubuntu-latest, node: 24 }
-          - { os: windows-latest, node: 24 }
-          - { os: ubuntu-24.04-arm, node: 24 }
-          - { os: macos-latest, node: 24 }
-          - { os: macos-26-intel, node: 24 }
+  trail:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -39,42 +18,33 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          path: published
-          ref: 1cefe06ee7517880a958e990b32063af0c57ac7c
+          path: current
+          ref: 7376928db63530e07514c1690d7e8af540b9f3ee
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          path: reference
-          ref: c41222eed6b1f984ad80cae2a47311b5d0292be9
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          path: candidate
-          ref: ${{ inputs.candidate }}
+          path: trial
+          ref: 7376928db63530e07514c1690d7e8af540b9f3ee
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
           package-manager-cache: false
-      - name: Identify clean product trees
-        run: node harness/scripts/fx-88000/published-fx-provenance.mjs before
-      - name: Verify normal and killed workers and ordinary MCP reply fidelity
-        if: runner.os != 'Windows'
-        run: node harness/scripts/fx-88000/bench-check-worker-peak.mjs
-      - name: Check each public boundary, recipe file and refusal
-        run: node harness/scripts/fx-88000/fx-88000-native-controls.mjs baseline published candidate reference fx-controls.json
-      - name: Compare ordinary MCP calls, process memory and cold compiles for six particle workloads
-        run: node harness/scripts/fx-88000/bench-fx-allowance.mjs baseline candidate fx-limits.json
-      - name: Verify the same product trees and record measured file digests
-        if: always()
-        run: node harness/scripts/fx-88000/published-fx-provenance.mjs after
+      - name: Recheck the original and published allowances
+        run: node harness/scripts/fx-88000/bench-fx-allowance.mjs baseline current current-trail.json trail 11
+      - name: Apply and verify the isolated change
+        run: |
+          git -C trial apply --check ../harness/scripts/fx-88000/visible-trails.patch
+          git -C trial apply ../harness/scripts/fx-88000/visible-trails.patch
+          node harness/scripts/fx-88000/compare-trail-geometry.mjs current trial geometry.json
+      - name: Measure both allowances and the private trial in balanced orders
+        run: node harness/scripts/fx-88000/price-trails.mjs baseline current trial harness/scripts/fx-88000/bench-fx-allowance.mjs three-way.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() }}
+        if: always()
         with:
-          name: fx-88000-${{ matrix.os }}-node-${{ matrix.node }}
+          name: intel-trail
           path: |
-            fx-limits.json
-            fx-controls.json
-            fx-before.json
-            fx-after.json
+            current-trail.json
+            geometry.json
+            three-way.json
           if-no-files-found: error
