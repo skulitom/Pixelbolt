@@ -180,7 +180,7 @@ gif-frames reads the folder's numbered PNGs in number order, one GIF frame each,
 colours differ get colour tables of their own. --loops is the number of plays (0, the default, loops for ever).
 still writes the first frame unless --frame names one exactly, with the bytes render writes to frames/<frame>.png.
 Default scale: the recipe's sheet.scale; --scale (1 to 16) sets that one frame's scale, within the 16,777,216 pixels
-one PNG holds. The reply names the recipe's other frames (up to 12) when --frame is not given.
+one PNG holds. Without --frame the reply lists the recipe's first 12 frames and counts the rest.
 Build reads pixelbolt.build.json and records the files it wrote in pixelbolt.build.lock.json. Commit both files.
 Files changed by hand stay in place unless you pass --force. A module entry runs as Node runs it.
 Run pixelbolt build --check in CI to check the outputs without writing them.

@@ -297,7 +297,7 @@ Each text-grid character selects a palette color; `.` and space leave pixels unt
 | `name.pixel.json` | Editable source recipe |
 | `preview.html` | Standalone preview you can open directly in a browser (the sheet, for stills and a still tile set) |
 
-For an icon or README image, `pixelbolt still` writes one frame straight to a PNG, with the bytes `render` writes to `frames/<frame>.png`. It uses the first frame unless `--frame` names one exactly, and the recipe's `sheet.scale` unless `--scale` (1 to 16) sets that frame's scale, within the 16,777,216 pixels one PNG holds. An existing output needs `--force`. A favicon's sizes or a set of app icons from several recipes fit a `pixelbolt build` manifest, whose `still` output writes the same file when the whole render at that scale fits.
+For an icon or README image, `pixelbolt still` writes one frame of any recipe straight to a PNG, with the bytes `render` writes to `frames/<frame>.png`. It uses the first frame unless `--frame` names one exactly, and the recipe's `sheet.scale` unless `--scale` (1 to 16) sets that frame's scale, within the 16,777,216 pixels one PNG holds. An existing output needs `--force`. A favicon's sizes or a set of app icons from several recipes fit a `pixelbolt build` manifest, whose `still` output writes the same file when the whole render at that scale fits.
 
 ```sh
 node bin/pixelbolt.js still examples/coin.json --frame turn-0 --scale 4 --out coin-icon.png
@@ -329,7 +329,6 @@ node bin/pixelbolt.js gif-frames shots/prism --fps 30 --loops 3 --background "#1
 ```
 
 Files are read in number order (`prism_0001.png`, `prism_0002.png` …); gaps in the numbering, other PNGs in the folder and a folder holding two sequences (choose one with `--prefix`) are reported, never guessed around. Each frame keeps its exact colours: one with more than 256 is refused by name, and when the frames use different colours, each frame carries a colour table of its own, so a loop of 48 frames at 1080 × 1080 with about 120 colours per frame and 4,345 in all decodes back pixel for pixel, where a palette generator would shift some colours. Frame k starts at k × 1000 / fps ms rounded to GIF's centiseconds: 25 fps is 40 ms per frame, 30 fps alternates 30 and 40 ms and keeps the loop's length, and above 50 fps delays are raised to 20 ms, which the notes report with the new length. `--loops` is the number of plays, 0 (the default) for ever. Without transparency, each frame after the first stores only the rectangle that changed. The PNGs may be RGB, RGBA, greyscale or indexed with up to 8 bits per channel, all the same size; the loop may hold 134,217,728 pixels (115 frames at 1080 × 1080).
-
 
 ### Pixel text
 
