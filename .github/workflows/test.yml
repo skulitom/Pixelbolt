@@ -1,16 +1,16 @@
-name: Measure packed contact fields on the existing dense pile
+name: Published dense body MCP on 2decd03
 on:
   workflow_dispatch:
     inputs:
       baseline:
         description: Pinned baseline commit
         type: string
-        default: 52925f533b28582925489f25a41c3321fee3f3ee
+        default: c41222eed6b1f984ad80cae2a47311b5d0292be9
 permissions:
   contents: read
 jobs:
   price_body_allowance:
-    name: Dense contact fields / ${{ matrix.os }} / Node ${{ matrix.node }}
+    name: Published allowance, dense body MCP / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -22,8 +22,13 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          path: candidate
+          path: measurement
           ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: candidate
+          ref: 2decd03e6e0a4c3c4b97dfdd810bbe25991afa4d
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -42,24 +47,19 @@ jobs:
       - name: Verify the measuring branch and both checked out products
         shell: bash
         run: |
-          test "$(git -C baseline rev-parse HEAD)" = 52925f533b28582925489f25a41c3321fee3f3ee
+          test "$(git -C baseline rev-parse HEAD)" = c41222eed6b1f984ad80cae2a47311b5d0292be9
           test "$(git -C driver rev-parse HEAD)" = b5651379d70c5acdebfc31ad86aaf3d5c1e717f1
-          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git -C candidate status --porcelain)" = ""
-      - name: Check first-frame order, public velocity access and compiled and streamed dense contacts
-        run: |
-          mkdir -p diagnostics
-          node candidate/scripts/measure-dense/header-costs.mjs checks driver baseline candidate diagnostics
-          node candidate/scripts/measure-dense/ownership.mjs
-          node candidate/scripts/measure-dense/varied.mjs
-          node candidate/scripts/measure-dense/worlds.mjs > diagnostics/worlds.txt
-          node candidate/scripts/measure-dense/corpus.mjs > diagnostics/corpus.txt
-          node candidate/scripts/measure-dense/video.mjs > diagnostics/video.txt
-      - name: Run the complete compiler six times on each checkout in alternating order
-        run: node candidate/scripts/measure-dense/header-costs.mjs prices driver baseline candidate diagnostics
+          test "$(git -C measurement rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C candidate rev-parse HEAD)" = 2decd03e6e0a4c3c4b97dfdd810bbe25991afa4d
+          test -z "$(git -C candidate status --porcelain)"
+          test -z "$(git -C baseline status --porcelain)"
+      - name: Verify normal and killed worker peak measurement and ordinary reply fidelity
+        run: node driver/scripts/bench-check-worker-peak.mjs
+      - name: Compare the same 223-frame ordinary and observed calls in five pairs
+        run: node measurement/scripts/measure-dense/admitted-requests.mjs driver baseline candidate observed
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: dense-contact-headers-${{ matrix.os }}-node-${{ matrix.node }}
-          path: diagnostics/
+          name: admitted-body-mcp-${{ matrix.os }}-node-${{ matrix.node }}
+          path: observed/
           if-no-files-found: error
