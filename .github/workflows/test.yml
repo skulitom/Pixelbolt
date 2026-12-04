@@ -1,4 +1,4 @@
-name: Dense body MCP with numeric warm-start keys
+name: Profile the existing 223-frame body limit on Intel macOS
 on:
   workflow_dispatch:
     inputs:
@@ -10,14 +10,13 @@ permissions:
   contents: read
 jobs:
   price_body_allowance:
-    name: Existing body allowance, numeric keys / ${{ matrix.os }} / Node ${{ matrix.node }}
+    name: Dense body compile with numeric keys / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, node: 20 }
           - { os: macos-26-intel, node: 24 }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -46,13 +45,24 @@ jobs:
           test "$(git -C driver rev-parse HEAD)" = b5651379d70c5acdebfc31ad86aaf3d5c1e717f1
           test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git -C candidate status --porcelain)" = ""
-      - name: Verify normal and killed worker peak measurement and ordinary reply fidelity
-        run: node driver/scripts/bench-check-worker-peak.mjs
-      - name: Compare the same 223-frame ordinary and observed calls in five pairs
-        run: node candidate/scripts/measure-dense/admitted-requests.mjs driver baseline candidate observed
+      - name: Compare complete compiles in five interleaved pairs
+        shell: bash
+        run: |
+          mkdir -p observed
+          for round in 1 2 3 4 5; do
+            if (( round % 2 )); then sides="baseline candidate"; else sides="candidate baseline"; fi
+            for side in $sides; do
+              node driver/scripts/bench-body-contacts.mjs --sample "$side" subpixels old admit > "observed/$round-$side.json"
+              cat "observed/$round-$side.json"
+            done
+          done
+      - name: Collect CPU and allocation profiles of the complete candidate compile
+        run: |
+          node candidate/scripts/profile-existing-body.mjs cpu observed 9a25848e78233452ed4380e75f568ef294f18fe0474d8d544d853f2485269aed
+          node candidate/scripts/profile-existing-body.mjs heap observed 9a25848e78233452ed4380e75f568ef294f18fe0474d8d544d853f2485269aed
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: admitted-body-mcp-${{ matrix.os }}-node-${{ matrix.node }}
+          name: existing-body-compile-${{ matrix.os }}-node-${{ matrix.node }}
           path: observed/
           if-no-files-found: error
