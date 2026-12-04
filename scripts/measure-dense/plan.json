@@ -1,0 +1,20 @@
+{
+  "published": "e761f8671ecb8717d7e822f4138eb6b1ee175244",
+  "sourceStudy": "6801d8d8917954c4cf2801a3d96a63a11b8f8300",
+  "sources": {
+    "published": "4cf726de23406e1147fc97ed39484a05f00d644fc10970dcfc9f65ae8b58e12f",
+    "velocities": "3a3a54c1ce137a886e81502c04b0e9dd843162ac13bee580f1e4894011995806",
+    "adjacent": "d6bf3d12954ed80ec7fecefd55f53efa1a1b106e7ffc0a0f39d40c8b83cc5bb1"
+  },
+  "hashes": {
+    "old": "9a25848e78233452ed4380e75f568ef294f18fe0474d8d544d853f2485269aed",
+    "new": "395f7c4a48970310749ca454bc936c2c54ded29cd563ecb16701e003bbd5d9fd"
+  },
+  "inputSHA256": "40ded044df372793f4a0c883c3b50eb6d8cfdfb59e275d500be077d671801be9",
+  "work": {
+    "old": 399580320,
+    "new": 404955840
+  },
+  "measuredSize": "old",
+  "publicLimit": 400000000
+}
