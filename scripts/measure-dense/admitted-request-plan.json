@@ -1,0 +1,21 @@
+{
+  "pin": "0827cffab17b383fd5ff1a2f269152a911d001d6",
+  "product": "0827cffab17b383fd5ff1a2f269152a911d001d6",
+  "candidateResearch": "private-body-pair-keys-fbf6441",
+  "driver": "b5651379d70c5acdebfc31ad86aaf3d5c1e717f1",
+  "input": "96471f0f230fde06150269b895099322b2484bd616593f0528ae261c0974f3cf",
+  "work": 399580320,
+  "limit": 400000000,
+  "frames": 223,
+  "solver": {
+    "original": "d6bf3d12954ed80ec7fecefd55f53efa1a1b106e7ffc0a0f39d40c8b83cc5bb1",
+    "candidate": "a0584093988b44f37ec2e29419d6b9ee64bc4c378291800fa35379abd2670ca9"
+  },
+  "handshake": {
+    "original": "475587a6adff6a0f89b3c63dd8a9bc8ce1277dcf97bf94c0e2290da17963b48c",
+    "candidate": "475587a6adff6a0f89b3c63dd8a9bc8ce1277dcf97bf94c0e2290da17963b48c"
+  },
+  "reply": "238973f4a3b287b0adc2c310349b69dda42d0f89a06b61b742c312423db360b1",
+  "tool": "e053e2dc58cf144fdc8f2f82cbcf058aa7ab4494383f58dda6787c70c2e4e09b",
+  "originalReference": "c41222eed6b1f984ad80cae2a47311b5d0292be9"
+}

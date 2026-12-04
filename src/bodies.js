@@ -946,6 +946,7 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
   const near = privateIndices ? null : [];
   let seen = new Int32Array(0);
   let nearby = new Uint32Array(0), cellStart = new Int32Array(0), cellItems = new Int32Array(0);
+  const warmKey = (contact, id) => typeof contact.key === 'number' && id < 8192 ? contact.key + id : `${contact.key}:${id}`;
   const contactOf = (a, b, key, manifold, face) => {
     const material = b ?? face;
     // Collision clipping has finished. Keep the axes and points the solver uses in the same
@@ -971,7 +972,13 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
       else if (pa.kind === 'circle') { m = polygonCircle(pb, pa, margin); if (m) { m.nx = -m.nx; m.ny = -m.ny; } }
       else if (pb.kind === 'circle') m = polygonCircle(pa, pb, margin);
       else m = polygonPolygon(pa, pb, margin);
-      if (m) contacts.push(contactOf(a, b, `${a.index}:${b.index}:${ia}:${ib}`, m));
+      if (m) {
+        // The first part of two compiler-owned bodies has a unique pair number because a.index < b.index.
+        // Reserve 8192 point IDs for each pair. Territory callbacks and compound parts keep their named keys.
+        const compact = packPoints && !turf && ia === 0 && ib === 0 && b.index < CROWD;
+        const key = compact ? (b.index * (b.index - 1) / 2 + a.index) * 8192 : `${a.index}:${b.index}:${ia}:${ib}`;
+        contacts.push(contactOf(a, b, key, m));
+      }
     }));
   };
   const collide = () => {
@@ -1324,7 +1331,7 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
         // A face is known by its number, and a retrace numbers the faces afresh: a push kept from another way a face
         // looked is not this face's (a ball in a corner took the floor's push from the wall beside it, and was kicked
         // along the floor). One kept from a face looking the same way starts the solve as well as its own would.
-        const saved = warm.get(`${contact.key}:${point.id}`), { face } = contact, kept = saved && (!face || (saved[2] === face.nx && saved[3] === face.ny)) ? saved : null;
+        const saved = warm.get(warmKey(contact, point.id)), { face } = contact, kept = saved && (!face || (saved[2] === face.nx && saved[3] === face.ny)) ? saved : null;
         point.normal = kept ? kept[0] : 0; point.tangent = kept ? kept[1] : 0; point.most = 0;
       }
     });
@@ -1423,7 +1430,7 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
       }
     }
     for (const contact of contacts) for (const point of contact.points) {
-      next.set(`${contact.key}:${point.id}`, contact.face ? [point.normal, point.tangent, contact.face.nx, contact.face.ny] : [point.normal, point.tangent]);
+      next.set(warmKey(contact, point.id), contact.face ? [point.normal, point.tangent, contact.face.nx, contact.face.ny] : [point.normal, point.tangent]);
       if (point.approach < -impact && point.most > 0) { contact.a.hit = contact.a.struck = true; if (contact.b) contact.b.hit = contact.b.struck = true; }
       // A strike's body strikes what it pushes, a hit or not: a blade that sweeps a ball along a wall keeps striking it.
       if (turf && contact.b && point.most > 0) turf.strike(contact.a, contact.b);
