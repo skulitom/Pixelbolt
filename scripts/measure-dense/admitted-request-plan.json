@@ -1,0 +1,20 @@
+{
+  "pin": "c41222eed6b1f984ad80cae2a47311b5d0292be9",
+  "product": "e761f8671ecb8717d7e822f4138eb6b1ee175244",
+  "candidateResearch": "53bab8579d2caa2d9426b9d53c5f09dbaad35945",
+  "driver": "b5651379d70c5acdebfc31ad86aaf3d5c1e717f1",
+  "input": "96471f0f230fde06150269b895099322b2484bd616593f0528ae261c0974f3cf",
+  "work": 399580320,
+  "limit": 400000000,
+  "frames": 223,
+  "solver": {
+    "original": "e37961d678aa0741ba7cfc4d87867ee40a7bef4d72e7b9068adb3d4edd0002a4",
+    "candidate": "d6bf3d12954ed80ec7fecefd55f53efa1a1b106e7ffc0a0f39d40c8b83cc5bb1"
+  },
+  "handshake": {
+    "original": "30879216ae5c360ac326c8ae584c2890971b16447807b589e730912cd2838cdf",
+    "candidate": "475587a6adff6a0f89b3c63dd8a9bc8ce1277dcf97bf94c0e2290da17963b48c"
+  },
+  "reply": "238973f4a3b287b0adc2c310349b69dda42d0f89a06b61b742c312423db360b1",
+  "tool": "e053e2dc58cf144fdc8f2f82cbcf058aa7ab4494383f58dda6787c70c2e4e09b"
+}

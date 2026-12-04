@@ -1,13 +1,18 @@
-name: Admitted dense body layouts on e761f86
+name: Admitted dense body MCP on e761f86
 on:
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: Pinned baseline commit
+        type: string
+        default: c41222eed6b1f984ad80cae2a47311b5d0292be9
 permissions:
   contents: read
 jobs:
   price_body_allowance:
-    name: Admitted dense body compile / ${{ matrix.os }} / Node ${{ matrix.node }}
+    name: Published allowance, dense body MCP / ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -17,29 +22,39 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          path: study
+          path: candidate
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: driver
+          ref: b5651379d70c5acdebfc31ad86aaf3d5c1e717f1
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: baseline
+          ref: ${{ inputs.baseline }}
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - name: Prepare the two isolated solver changes
+      - name: Verify the measuring branch and both checked out products
         shell: bash
         run: |
-          test "$(git -C study rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C study worktree add -q --detach "$PWD/velocities" HEAD
-          git -C study worktree add -q --detach "$PWD/adjacent" HEAD
-          cp study/scripts/measure-dense/velocities.js velocities/src/bodies.js
-          cp study/scripts/measure-dense/adjacent.js adjacent/src/bodies.js
-          test "$(git -C study status --porcelain)" = ""
-          test "$(git -C velocities diff --name-only)" = src/bodies.js
-          test "$(git -C adjacent diff --name-only)" = src/bodies.js
-      - name: Compile the entire original 223-frame pile in six balanced orders
-        shell: bash
-        run: node study/scripts/measure-dense/compare.mjs measure observed.json study velocities adjacent
+          test "$(git -C baseline rev-parse HEAD)" = c41222eed6b1f984ad80cae2a47311b5d0292be9
+          test "$(git -C driver rev-parse HEAD)" = b5651379d70c5acdebfc31ad86aaf3d5c1e717f1
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C candidate status --porcelain)" = ""
+          cp candidate/scripts/measure-dense/adjacent.js candidate/src/bodies.js
+          test "$(git -C candidate diff --name-only)" = src/bodies.js
+      - name: Verify normal and killed worker peak measurement and ordinary reply fidelity
+        run: node driver/scripts/bench-check-worker-peak.mjs
+      - name: Compare the same 223-frame ordinary and observed calls in five pairs
+        run: node candidate/scripts/measure-dense/admitted-requests.mjs driver baseline candidate observed
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
-          name: admitted-layouts-${{ matrix.os }}-node-${{ matrix.node }}
-          path: observed.json
+          name: admitted-body-mcp-${{ matrix.os }}-node-${{ matrix.node }}
+          path: observed/
           if-no-files-found: error
