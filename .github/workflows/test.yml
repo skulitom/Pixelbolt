@@ -1,5 +1,5 @@
-name: Check published MCP work-limit costs
-run-name: Published work limits on ${{ inputs.candidate }}
+name: Check the published Intel Stilt Hut allowance
+run-name: Intel Stilt Hut on ${{ inputs.candidate }}
 on:
   workflow_dispatch:
     inputs:
@@ -10,21 +10,10 @@ on:
 permissions:
   contents: read
 jobs:
-  published_limits:
-    name: Published MCP workloads / ${{ matrix.host.os }} / Node ${{ matrix.host.node }}
-    runs-on: ${{ matrix.host.os }}
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        host:
-          - { os: ubuntu-latest, node: 20 }
-          - { os: ubuntu-latest, node: 22 }
-          - { os: ubuntu-latest, node: 24 }
-          - { os: ubuntu-24.04-arm, node: 24 }
-          - { os: windows-latest, node: 24 }
-          - { os: macos-latest, node: 24 }
-          - { os: macos-26-intel, node: 24 }
+  hut:
+    name: 500M original and 550M proposed Stilt Hut / Intel macOS / Node 24
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     env:
       PIXELBOLT_PUBLISHED_SHA: ${{ inputs.candidate }}
     steps:
@@ -45,29 +34,15 @@ jobs:
       - id: runtime
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: ${{ matrix.host.node }}
+          node-version: 24
           package-manager-cache: false
-      - name: Check complete and interrupted worker measurements and ordinary replies
-        if: runner.os != 'Windows'
-        run: node meter/scripts/published-limit-checks/bench-check-worker-peak.mjs published
-      - name: Measure complete fx operations and ordinary MCP calls
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        run: node meter/scripts/published-limit-checks/run-published-limit.mjs fx baseline published published-sha fx.json
-      - name: Measure complete powder operations and ordinary MCP calls
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        run: node meter/scripts/published-limit-checks/run-published-limit.mjs powder baseline published published-sha powder.json
-      - name: Measure complete sequence operations and ordinary MCP calls
-        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
-        run: node meter/scripts/published-limit-checks/run-published-limit.mjs sequence baseline published published-sha sequence.json
+      - name: Measure both sizes, the original refusal, ordinary MCP calls and worker peaks
+        run: node meter/scripts/published-limit-checks/run-published-limit.mjs sequence baseline published published-sha sequence.json hut 5
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ !cancelled() }}
         with:
-          name: published-mcp-${{ matrix.host.os }}-node-${{ matrix.host.node }}
+          name: published-hut-macos-26-intel-node-24
           path: |
-            fx.json
-            fx.json.provenance.json
-            powder.json
-            powder.json.provenance.json
             sequence.json
             sequence.json.provenance.json
           if-no-files-found: error
