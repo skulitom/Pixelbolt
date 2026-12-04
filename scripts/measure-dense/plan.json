@@ -1,0 +1,18 @@
+{
+  "published": "e761f8671ecb8717d7e822f4138eb6b1ee175244",
+  "packedMeasurement": "4602bcca88663908a36f3acb5abc961f2c1b7407",
+  "sources": {
+    "packed": "2a7715cc80f318617673eb1dda91b22d7fbd51bf9bf79512e6619dd5f1a0bfd7",
+    "impulses": "7ca292001135cb5da1220eac82741760b851e3eb98a7c14a2aae19255c0dc48f",
+    "velocities": "4fb3a3bf88109f4001e3793a4c3308023319cd966a01b5766b207442f8598992"
+  },
+  "hashes": {
+    "old": "9a25848e78233452ed4380e75f568ef294f18fe0474d8d544d853f2485269aed",
+    "new": "395f7c4a48970310749ca454bc936c2c54ded29cd563ecb16701e003bbd5d9fd"
+  },
+  "inputSHA256": "40ded044df372793f4a0c883c3b50eb6d8cfdfb59e275d500be077d671801be9",
+  "work": {
+    "old": 399580320,
+    "new": 404955840
+  }
+}
