@@ -57,6 +57,27 @@ test('the live guide shows where to centre a single-cell powder brush', async ()
   assert.match(guide, /radius: 0\.5.*x \+ 0\.5, y \+ 0\.5/);
 });
 
+// P-207: a paint made before the first step drew nothing on frame 0, and the guide didn't say where frame 0's material goes.
+test('a live paint shows after the next step, and a scene fill shows on the first frame', async () => {
+  const live = createLivePowder(sandboxSource(16, 16, []));
+  const blank = Buffer.from(live.render().rgba);
+  live.paint({ material: 'sand', x: 8, y: 4, radius: 3 });
+  assert.equal(live.frame, 0);
+  assert.equal(live.measure().counts.sand ?? 0, 0, 'a paint waits for the next step');
+  assert.equal(live.at(8, 4).material, 'empty');
+  assert.ok(Buffer.from(live.render().rgba).equals(blank), 'render() before the step draws none of the paint');
+  live.step();
+  assert.ok(live.measure().counts.sand > 0, 'the step applies the paint');
+  assert.ok(!Buffer.from(live.render().rgba).equals(blank));
+  const scened = createLivePowder(sandboxSource(16, 16, [{ material: 'sand', rect: [5, 2, 6, 4] }]));
+  assert.equal(scened.frame, 0);
+  assert.equal(scened.measure().counts.sand, 24, "the scene's fill is there before any step");
+  assert.ok(!Buffer.from(scened.render().rgba).equals(blank));
+  const guide = await helpText('workflow', 'Live powder');
+  assert.match(guide, /show a paint only after the `step\(\)` that follows it/);
+  assert.match(guide, /first frame must show goes in the source's `scene`/);
+});
+
 test('the same source and the same inputs draw the same pixels; another seed differs', () => {
   const run = seed => {
     const live = createLivePowder(hutScene(seed));
