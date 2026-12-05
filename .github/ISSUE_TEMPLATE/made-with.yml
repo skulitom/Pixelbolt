@@ -1,0 +1,56 @@
+name: Made with Pixelbolt
+description: Show a game, sprite sheet, effect or scene you made with Pixelbolt, with the name to credit.
+title: "[Made with] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Made something with Pixelbolt? Show it here: a picture, where to see it, and how you'd like to be credited.
+        Work in progress is welcome, and so are the rough edges you hit on the way.
+  - type: input
+    id: what-it-is
+    attributes:
+      label: What it is
+      placeholder: Ember Hollow, a cave platformer
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: A picture
+      description: Drag a PNG or GIF into this box. A short animation shows an effect best.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Where to see it
+      description: The game, page, store listing or repository.
+      placeholder: https://
+    validations:
+      required: false
+  - type: input
+    id: credit
+    attributes:
+      label: The name to credit
+      description: Your name, handle or studio, and a link to your page if you'd like one.
+      placeholder: Ada (https://example.com)
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: The command or recipe that made it
+      description: |
+        The command, MCP tool call or preset you started from, or the recipe itself inside a ```json block.
+        Say which parts you drew or edited by hand, if any.
+      placeholder: pixelbolt gif --preset campfire --out campfire.gif --scale 8
+    validations:
+      required: false
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Showing it
+      options:
+        - label: I made this or have the right to share it, and Pixelbolt's README and gallery may show it with the credit above.
+          required: true

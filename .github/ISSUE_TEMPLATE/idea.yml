@@ -1,0 +1,37 @@
+name: Idea or missing feature
+description: Something you wanted to make or do with Pixelbolt that it can't do yet, or does awkwardly.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tell us what you were making. The job matters more than the exact feature.
+        There may be a way to do it today, and if there isn't, the job is what a change is measured against.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you were trying to make or do
+      placeholder: A walk cycle for a four-legged creature, exported to Godot.
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What's missing or awkward
+      description: Where you got stuck, and what you did instead (a script, another tool, drawing it by hand).
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: The command, tool call or recipe you used
+      description: Paste a recipe inside a ```json block, or drag the .json file into this box.
+    validations:
+      required: false
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Pictures
+      description: Drag a sketch, a reference you made, or Pixelbolt's output into this box if it helps show the idea.
+    validations:
+      required: false

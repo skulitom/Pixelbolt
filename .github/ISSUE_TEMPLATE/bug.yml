@@ -1,0 +1,74 @@
+name: Bug report
+description: Something Pixelbolt did wrong, failed to do, or got wrong in a reply or the docs.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. A short report with the exact command or tool call is usually enough to reproduce it.
+        Remove private paths, tokens and anything else you don't want public before you submit.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The result you got, with the error message or reply text if there was one.
+      placeholder: "`pixelbolt render hero.json --out output/hero` stopped with: ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      placeholder: A sprite sheet in output/hero/ with eight frames.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: The command, tool call or recipe
+      description: |
+        The exact command, MCP tool call or Studio steps, and the smallest recipe that shows it if one is involved.
+        Paste a recipe inside a ```json block, or drag the .json file into this box.
+      placeholder: |
+        pixelbolt render hero.json --out output/hero --scale 4
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you ran it
+      multiple: true
+      options:
+        - CLI
+        - MCP server (an agent such as Claude Code, Codex or Cursor)
+        - Studio (local or portable build)
+        - Playground (in the browser)
+        - JavaScript API
+        - Aseprite extension
+        - Godot addon
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Pixelbolt version
+      description: "`pixelbolt --version`, or the version your plugin, package or portable build installed."
+      placeholder: "0.23.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Node.js version
+      description: "`node -v` prints the Node.js version. Leave Node.js out for a portable build."
+      placeholder: Windows 11, Node.js 24.11
+    validations:
+      required: false
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Pictures or files
+      description: Drag a PNG, GIF or the exported files into this box if the problem is in what Pixelbolt drew.
+    validations:
+      required: false
