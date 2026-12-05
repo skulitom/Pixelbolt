@@ -103,6 +103,8 @@ node bin/pixelbolt.js render output/portal.json --out output/portal-assets
 
 **[Play Tetherbore](https://skulitom.github.io/Tetherbore/)**, a free one-thumb mining game for the phone browser. Every sprite, tile set and effect in it, across all of its grounds, creatures and bosses, is made with Pixelbolt from [recipes in its repository](https://github.com/skulitom/Tetherbore/tree/master/art).
 
+Made something with Pixelbolt? [Show it with the made-with form](https://github.com/skulitom/Pixelbolt/issues/new?template=made-with.yml): a picture, a link and the name to credit.
+
 ## Gallery
 
 An AI agent drew these with Pixelbolt. Its scripts write the recipes, particle sources and scenes; Pixelbolt renders every sprite to a transparent sheet with an atlas, plays each 240×135 room as a scene and writes the GIFs. They are shown at 3×.

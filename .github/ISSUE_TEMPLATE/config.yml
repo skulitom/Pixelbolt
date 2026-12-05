@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Recipe reference
+    url: https://github.com/skulitom/Pixelbolt/blob/main/docs/agent-guide.md
+    about: Every source format and option, for a "how do I" question before it becomes an issue.
+  - name: Gallery
+    url: https://skulitom.github.io/Pixelbolt/gallery/
+    about: What Pixelbolt has made so far, with the recipes behind it.
