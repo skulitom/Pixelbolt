@@ -97,7 +97,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Fixes
 
-- The live powder guide (`help workflow "Live powder"`) now says a paint shows in `render()` only after the next `step()`, and that material the first frame must show goes in the source's `scene`.
+- The live powder guide (`help workflow "Live powder"`) now says a paint shows in `render()` only after the next `step()`, and that material that must show before the first step (frame 0) goes in the source's `scene`.
 
 ### Poke the pixels: a live fluid toy
 

@@ -75,7 +75,7 @@ test('a live paint shows after the next step, and a scene fill shows on the firs
   assert.ok(!Buffer.from(scened.render().rgba).equals(blank));
   const guide = await helpText('workflow', 'Live powder');
   assert.match(guide, /show a paint only after the `step\(\)` that follows it/);
-  assert.match(guide, /first frame must show goes in the source's `scene`/);
+  assert.match(guide, /must show before the first step \(frame 0\) goes in the source's `scene`/);
 });
 
 test('the same source and the same inputs draw the same pixels; another seed differs', () => {
