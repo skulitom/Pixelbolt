@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Tell us what you were making. The job matters more than the exact feature: there may be a way to do it today, and
-        if there isn't, the job is what a change is measured against.
+        Tell us what you were making. The job matters more than the exact feature.
+        There may be a way to do it today, and if there isn't, the job is what a change is measured against.
   - type: textarea
     id: goal
     attributes:
