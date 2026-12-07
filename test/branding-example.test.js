@@ -1,10 +1,11 @@
-// examples/branding/: a favicon, app icons, maskable icons, a 1200 x 630 share card and a README banner from three
+// showcase/branding/: a favicon, app icons, maskable icons, a 1200 x 630 share card and a README banner from three
 // recipes, one palette and one manifest. Rebuilds the folder in a temporary copy and checks that the committed outputs
 // are what the recipes draw at their documented sizes, that the maskable frame keeps its art inside the safe zone, and
 // that each command the folder's README lists writes the same bytes as the build.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,8 +14,8 @@ import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const cli = path.join(root, 'bin', 'pixelbolt.js');
-const folder = path.join(root, 'examples', 'branding');
+const cli = fileURLToPath(new URL('../bin/pixelbolt.js', import.meta.url));
+const folder = path.join(root, 'showcase', 'branding');
 const pngs = {
   'public/favicon-32.png': [32, 32], 'public/icon-192.png': [192, 192], 'public/icon-512.png': [512, 512],
   'public/maskable-192.png': [192, 192], 'public/maskable-512.png': [512, 512], 'public/share-card.png': [1200, 630]
@@ -51,7 +52,7 @@ test('branding: the committed outputs are what the recipes draw, at their docume
     const fresh = await png(path.join(dir, file)), committed = await png(path.join(folder, file));
     assert.deepEqual([fresh.width, fresh.height], [width, height], file);
     assert.deepEqual([committed.width, committed.height], [width, height], file);
-    assert.ok(Buffer.from(fresh.data).equals(Buffer.from(committed.data)), `${file}: rebuild it with pixelbolt build in examples/branding`);
+    assert.ok(Buffer.from(fresh.data).equals(Buffer.from(committed.data)), `${file}: rebuild it with pixelbolt build in showcase/branding`);
   }
   const fresh = decodeGIF(await readFile(path.join(dir, banner))), committed = decodeGIF(await readFile(path.join(folder, banner)));
   assert.deepEqual([fresh.width, fresh.height, fresh.frames.length], [704, 160, 8]);
@@ -70,12 +71,13 @@ test('branding: the maskable icons fill the square and keep the art inside the 4
       assert.equal(pixel[3], 255, `maskable-${size}: pixel ${x},${y} is not opaque`);
       if (Buffer.from(pixel).equals(background)) continue;
       art++;
-      assert.ok(Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) <= radius, `maskable-${size}: art at ${x},${y} is outside the safe zone`);
+      const dx = x + 0.5 - size / 2, dy = y + 0.5 - size / 2;
+      assert.ok(dx * dx + dy * dy <= radius * radius, `maskable-${size}: art at ${x},${y} is outside the safe zone`);
     }
     assert.ok(art > size * size / 20, `maskable-${size}: the bolt is missing`);
     // The ordinary icon is a rounded tile on a transparent square.
     const icon = await png(path.join(folder, `public/icon-${size}.png`));
-    assert.equal(icon.data[3], 0, `icon-${size}: the corner is transparent`);
+    for (const [x, y] of [[0, 0], [size - 1, 0], [0, size - 1], [size - 1, size - 1]]) assert.equal(icon.data[(y * size + x) * 4 + 3], 0, `icon-${size}: corner ${x},${y}`);
   }
 });
 
@@ -103,4 +105,20 @@ test('branding: each command in the README writes the same bytes as pixelbolt bu
     }
   }
   assert.deepEqual(covered.sort(), [...outputs].sort(), 'the README gives one command for every output');
+});
+
+test('branding: the committed record matches the committed files and the release the README names', async () => {
+  const record = JSON.parse(await readFile(path.join(folder, 'pixelbolt.build.lock.json'), 'utf8'));
+  const readme = await readFile(path.join(folder, 'README.md'), 'utf8');
+  const named = /npx -y pixelbolt@([0-9][0-9A-Za-z.-]*) build/.exec(readme)[1];
+  const files = [];
+  for (const entry of Object.values(record.entries)) for (const output of Object.values(entry.outputs)) {
+    assert.equal(output.pixelbolt, named, 'rebuild the folder with the release the README names');
+    for (const [file, hash] of Object.entries(output.files)) {
+      files.push(file);
+      const bytes = await readFile(path.join(folder, file));
+      assert.equal('sha256:' + createHash('sha256').update(bytes).digest('hex'), hash, `${file} differs from the record`);
+    }
+  }
+  assert.deepEqual(files.sort(), [...Object.keys(pngs), banner].sort());
 });

@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "app-icon",
+  "width": 32,
+  "height": 32,
+  "palette": { "$ref": "palette.json" },
+  "symbols": {
+    "tile": [
+      ".EEEEEEEEEEEEEEEEEEEEEEEEEE.",
+      "EELLLLLLLLLLLLLLLLLLLLLLLLEE",
+      "ELTTTTTTTTTTTTTTTTTTTTTTTTLE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "ETTTTTTTTTTTTTTTTTTTTTTTTTTE",
+      "EDDDDDDDDDDDDDDDDDDDDDDDDDDE",
+      "EEDDDDDDDDDDDDDDDDDDDDDDDDEE",
+      ".EEEEEEEEEEEEEEEEEEEEEEEEEE."
+    ],
+    "bolt": [
+      ".....WYYYY",
+      ".....WYYY.",
+      "....WYYYY.",
+      "....WYYY..",
+      "...WYYYY..",
+      "...WYYY...",
+      "..WYYYY...",
+      "..WYYY....",
+      ".WYYYY....",
+      "WWYYYYYYYO",
+      ".YYYYYOOO.",
+      ".....YYYO.",
+      ".....YYO..",
+      "....YYYO..",
+      "....YYO...",
+      "...YYYO...",
+      "...YYO....",
+      "..YYO.....",
+      "..YO......",
+      ".YYO......",
+      ".YO.......",
+      "YY........"
+    ]
+  },
+  "animations": {},
+  "frames": [
+    {
+      "name": "icon",
+      "ops": [
+        {"op": "stamp", "symbol": "tile", "x": 2, "y": 2},
+        {"op": "stamp", "symbol": "bolt", "x": 11, "y": 5}
+      ]
+    },
+    {
+      "name": "maskable",
+      "ops": [
+        {"op": "rect", "x": 0, "y": 0, "w": 32, "h": 32, "color": "T"},
+        {"op": "stamp", "symbol": "bolt", "x": 11, "y": 5}
+      ]
+    }
+  ]
+}

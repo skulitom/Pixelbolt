@@ -1,8 +1,8 @@
-# Icons, favicons and README art from one recipe
+# Icons, favicons and README art from one manifest
 
 ![An animated banner: a lightning-bolt app icon beside the words my-project](docs/banner.gif)
 
-Every repository needs a favicon, app icons, a share image and something at the top of its README. This folder makes
+A project usually wants a favicon, app icons, a share image and something at the top of its README. This folder makes
 all of them from three small recipes and one palette, with one command:
 
 ```sh
@@ -40,9 +40,9 @@ A scale is a whole number from 1 to 16, so the sizes come from the canvas:
 
 Every pixel of the art stays a sharp square at each size.
 
-The `maskable` frame is for Android and other platforms that crop app icons to a circle or a rounded shape. It
-fills the whole square and keeps the bolt inside the centre circle with a radius of 40% of the icon's width, the
-maskable safe zone ([web.dev](https://web.dev/articles/maskable-icon),
+The `maskable` frame is for platforms that crop app icons to a circle or another shape, such as Android. It fills
+the whole square and keeps the bolt inside the centre circle with a radius of 40% of the icon's width, the maskable
+safe zone ([web.dev](https://web.dev/articles/maskable-icon),
 [Web Application Manifest](https://www.w3.org/TR/appmanifest/)).
 
 ## One command for each output
@@ -57,19 +57,25 @@ Without the manifest, each output comes from one command. Each writes the same b
 | share-card.png | `npx -y pixelbolt@0.23.0 render share-card.pixel.json --out card --scale 6` | `card/frames/card.png` |
 | banner.gif | `npx -y pixelbolt@0.23.0 gif banner.pixel.json --out banner.gif --scale 4` | `banner.gif` |
 
-`render` writes a whole export folder (a sheet, an atlas, a preview page and one PNG per frame); the table names the
-frame PNG that is the output.
+`render` writes a whole export folder (a sheet, an atlas, the recipe, a preview page and one PNG per frame); the
+table names the frame PNG that is the output.
 
 ## Make it yours
 
-1. Copy this folder into your repository, for example as `branding/`.
-2. Change the colours in [`palette.json`](palette.json). All three recipes use it, so one edit recolours every output.
+1. Copy this folder (`showcase/branding` in the Pixelbolt repository) into your repository, for example as
+   `branding/`.
+2. Change the colours in [`palette.json`](palette.json). All three recipes use it, so one edit recolours every
+   output. Each colour has a one-letter name, because the icon is drawn with those letters: `E` edge, `T` tile,
+   `L` tile light, `D` tile dark, `Y` bolt, `W` bolt light, `O` bolt shade, `N` background, `B` band, `I` title,
+   `S` tagline.
 3. Change `my-project` and `Your tagline here` in the `text` operations of
    [`share-card.pixel.json`](share-card.pixel.json) and [`banner.pixel.json`](banner.pixel.json). The font is about
-   6 pixels a letter at scale 1, so the card holds a title of about 10 letters at its scale 2.
-4. To draw another icon, change the frames in [`app-icon.pixel.json`](app-icon.pixel.json): each operation is a
-   rectangle in the 32 × 32 grid. The card and the banner draw the icon with the same rectangles (the card at twice
-   the size), so repeat a change to its shapes there.
+   6 pixels a letter at scale 1, so the title holds about 10 letters at scale 2. For a longer name, set the title's
+   `scale` to 1 or shorten it; `npx -y pixelbolt@0.23.0 validate share-card.pixel.json` lists anything drawn past the
+   canvas under `clipping`, which `build` does not report.
+4. To draw another icon, edit the two symbols in [`app-icon.pixel.json`](app-icon.pixel.json): `tile` (28 × 28) and
+   `bolt` (10 × 22), one letter a pixel and `.` for none. Each frame `stamp`s them at a position. The card and the
+   banner hold the same two symbols and stamp them too (the card at scale 2), so paste an edited symbol into both.
 5. Run `npx -y pixelbolt@0.23.0 build`, then commit the recipes, `pixelbolt.build.json`, the outputs and
    `pixelbolt.build.lock.json` (the record of what the build wrote).
 

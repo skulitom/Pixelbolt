@@ -1,0 +1,66 @@
+{
+  "note": "Written by pixelbolt build: what it wrote, so it never replaces a file changed by hand. Commit it beside pixelbolt.build.json; don't edit it.",
+  "entries": {
+    "app-icon": {
+      "outputs": {
+        "still public/favicon-32.png": {
+          "pixelbolt": "0.23.0",
+          "inputs": "sha256:e82dbac43885ad5917b0c10019b4d63b834526df53271e9623e33e58db09ee11",
+          "files": {
+            "public/favicon-32.png": "sha256:7cd4a325627a2619867e26241b1b3874e8658aefd33d0d5ceb3f150d283b14d2"
+          }
+        },
+        "still public/icon-192.png": {
+          "pixelbolt": "0.23.0",
+          "inputs": "sha256:42457c91ad0970138cba682af154fe5331a8ab21470d9a9403825ea400446b60",
+          "files": {
+            "public/icon-192.png": "sha256:ebd0086de5020f7bde61d04e8615fc0fc1ae6aa8364afef1b507a6dc44475efd"
+          }
+        },
+        "still public/icon-512.png": {
+          "pixelbolt": "0.23.0",
+          "inputs": "sha256:b3a6fb747e2339cd55fe61767dd76baae37befb19e840c0e538eb61d84c1b56c",
+          "files": {
+            "public/icon-512.png": "sha256:b3d8d8c482b78957b027a1985a54f314c2f11da093cf4f4cfa1ee3f6b20d3394"
+          }
+        },
+        "still public/maskable-192.png": {
+          "pixelbolt": "0.23.0",
+          "inputs": "sha256:cede8ed694846e988aa043afe6c810343dc206c0c6c82fb7cacd4688c0f41417",
+          "files": {
+            "public/maskable-192.png": "sha256:6d95b7c9dcbbc1e1b2b9b4e221c0d6cfc8badee0cb3c1b30c58dabae6a7347d2"
+          }
+        },
+        "still public/maskable-512.png": {
+          "pixelbolt": "0.23.0",
+          "inputs": "sha256:36a7bf0f85861bd7cd02ca083ed459e848d7cf6e8bafd3b36f6f999dff96123c",
+          "files": {
+            "public/maskable-512.png": "sha256:e964be45c0a6465aa407999a4d9c0226f1feb85b4987b94b1fa0c64337614838"
+          }
+        }
+      }
+    },
+    "share-card": {
+      "outputs": {
+        "still public/share-card.png": {
+          "pixelbolt": "0.23.0",
+          "inputs": "sha256:193de9285bd409d5f40c360c23ac007c8b046c9e63484fc0d0b1006f686771e2",
+          "files": {
+            "public/share-card.png": "sha256:b29ac5bcb4fa3071b088a0cbc169043fd8b2f8cffbcc0e1af0f2f626ea5dac04"
+          }
+        }
+      }
+    },
+    "banner": {
+      "outputs": {
+        "gif docs/banner.gif": {
+          "pixelbolt": "0.23.0",
+          "inputs": "sha256:e2d4a6e3e63973cf2a8512f104fb48da3208c0e649b5727137056aec61f56d35",
+          "files": {
+            "docs/banner.gif": "sha256:8fb02c1dcddcd6f1872d1017684988126f565889c7a70945ab94b3dc3846e07c"
+          }
+        }
+      }
+    }
+  }
+}
