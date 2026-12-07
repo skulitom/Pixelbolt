@@ -78,8 +78,8 @@
       "duration": 100,
       "ops": [
         {"op": "stamp", "symbol": "bolt", "x": 13, "y": 9, "remap": {"Y": "W", "O": "W"}},
-        {"op": "rect", "x": 172, "y": 7, "w": 1, "h": 3, "color": "W"},
-        {"op": "rect", "x": 171, "y": 8, "w": 3, "h": 1, "color": "W"}
+        {"op": "rect", "x": 169, "y": 7, "w": 1, "h": 3, "color": "W"},
+        {"op": "rect", "x": 168, "y": 8, "w": 3, "h": 1, "color": "W"}
       ]
     },
     {
@@ -87,8 +87,8 @@
       "from": "rest",
       "duration": 100,
       "ops": [
-        {"op": "rect", "x": 172, "y": 7, "w": 1, "h": 3, "color": "Y"},
-        {"op": "rect", "x": 171, "y": 8, "w": 3, "h": 1, "color": "Y"}
+        {"op": "rect", "x": 169, "y": 7, "w": 1, "h": 3, "color": "Y"},
+        {"op": "rect", "x": 168, "y": 8, "w": 3, "h": 1, "color": "Y"}
       ]
     },
     {

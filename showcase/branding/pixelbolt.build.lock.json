@@ -55,9 +55,9 @@
       "outputs": {
         "gif docs/banner.gif": {
           "pixelbolt": "0.23.0",
-          "inputs": "sha256:e2d4a6e3e63973cf2a8512f104fb48da3208c0e649b5727137056aec61f56d35",
+          "inputs": "sha256:3d2aa9bffad0889fb257f28356d0d909a57f0e2af0ba45aba95bdc96a53d1bd8",
           "files": {
-            "docs/banner.gif": "sha256:8fb02c1dcddcd6f1872d1017684988126f565889c7a70945ab94b3dc3846e07c"
+            "docs/banner.gif": "sha256:1ba68ca8d9a134f6268fd93d1e083f49e28a8ff1f8a4d3dcf2c51538c788ac6d"
           }
         }
       }

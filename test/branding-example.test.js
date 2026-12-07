@@ -107,6 +107,13 @@ test('branding: each command in the README writes the same bytes as pixelbolt bu
   assert.deepEqual(covered.sort(), [...outputs].sort(), 'the README gives one command for every output');
 });
 
+test('branding: the card and the banner stamp the same tile and bolt as the app icon', async () => {
+  const symbols = async file => JSON.parse(await readFile(path.join(folder, file), 'utf8')).symbols;
+  const icon = await symbols('app-icon.pixel.json');
+  assert.deepEqual(Object.keys(icon).sort(), ['bolt', 'tile']);
+  for (const file of ['share-card.pixel.json', 'banner.pixel.json']) assert.deepEqual(await symbols(file), icon, `${file}: paste the edited symbols from app-icon.pixel.json`);
+});
+
 test('branding: the committed record matches the committed files and the release the README names', async () => {
   const record = JSON.parse(await readFile(path.join(folder, 'pixelbolt.build.lock.json'), 'utf8'));
   const readme = await readFile(path.join(folder, 'README.md'), 'utf8');
