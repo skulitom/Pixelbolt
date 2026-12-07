@@ -1,0 +1,16 @@
+{
+  "entries": [
+    { "name": "app-icon", "file": "app-icon.pixel.json",
+      "outputs": [
+        { "still": "public/favicon-32.png", "frame": "icon" },
+        { "still": "public/icon-192.png", "frame": "icon", "scale": 6 },
+        { "still": "public/icon-512.png", "frame": "icon", "scale": 16 },
+        { "still": "public/maskable-192.png", "frame": "maskable", "scale": 6 },
+        { "still": "public/maskable-512.png", "frame": "maskable", "scale": 16 }
+      ] },
+    { "name": "share-card", "file": "share-card.pixel.json",
+      "outputs": [ { "still": "public/share-card.png", "scale": 6 } ] },
+    { "name": "banner", "file": "banner.pixel.json",
+      "outputs": [ { "gif": "docs/banner.gif", "scale": 4 } ] }
+  ]
+}

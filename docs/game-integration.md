@@ -275,6 +275,8 @@ A project with more than one recipe lists them, and what each one makes, in one 
 - **One part of it.** `--only hero,torch` builds those entries, and `--keep <folder>` (inside the manifest's folder) also writes there each entry's recipe, a source compiled (with its shared palette inlined) even when its outputs are current.
 - **The version.** The optional `pixelbolt` field pins the version the art was made with: another version refuses to build and `--check` fails with reason `version`. `--check` also fails when the record says another version built an output, since a new version may draw differently: run `pixelbolt build` with the new version, look at what changed and commit it.
 
+A whole project to copy is in [examples/branding](../examples/branding/): a favicon, app and maskable icons, a 1200 × 630 share image and an animated README banner, from three recipes, one shared palette and one manifest.
+
 The CI step, with the version the manifest pins:
 
 ```yaml

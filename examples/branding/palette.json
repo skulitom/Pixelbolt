@@ -1,0 +1,15 @@
+{
+  "palette": {
+    "edge": "#0d1126",
+    "tile": "#25315f",
+    "tileLight": "#34468a",
+    "tileDark": "#19214a",
+    "bolt": "#ffd23f",
+    "boltLight": "#fff4b8",
+    "boltShade": "#e8912d",
+    "night": "#141a33",
+    "band": "#10152b",
+    "ink": "#f4f1e6",
+    "soft": "#9fb0e0"
+  }
+}
