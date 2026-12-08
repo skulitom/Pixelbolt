@@ -86,6 +86,9 @@ test('a falling-sand clip stepped for video frames shows the frames its recipe d
   const [name, summary] = Object.entries(compiled.clips)[0];
   assert.deepEqual([info.source, info.powder, info.clip, info.loop.plays, info.loop.loops], ['powder', source.name, name, 'once', 1]);
   assert.deepEqual(info.ended, { step: summary.steps, counts: summary.counts, settled: summary.settled });
+  // Which clip frame each video frame shows (P-102), as a match's matchFrames: here every one, in order, then the last.
+  assert.equal(info.clipFrames.length, info.frames);
+  assert.deepEqual(info.clipFrames, Array.from({ length: info.frames }, (_, k) => Math.min(summary.frames - 1, Math.floor(k * 1000 / (30 * summary.duration)))));
 });
 
 test('a clip longer than a recipe holds is written as video frames; compile says so', async () => {
@@ -186,6 +189,8 @@ test('pixelbolt sequence writes a long falling-sand clip from its source, a fram
   assert.deepEqual([reply.ok, reply.source, reply.powder, reply.clip, reply.frames, reply.differentFrames, reply.width, reply.files, reply.ended.step], [true, 'powder', 'pour', 'fall', 300, 300, 48, 302, 299]);
   assert.equal(names.filter(name => /^pour-fall_\d{4}\.png$/.test(name)).length, 300);
   assert.deepEqual(JSON.parse(await readFile(path.join(out, 'sequence.json'), 'utf8')).ended, reply.ended);
+  // The frame map is in sequence.json, one entry a video frame, and stays out of the reply, which it would grow.
+  assert.deepEqual([JSON.parse(await readFile(path.join(out, 'sequence.json'), 'utf8')).clipFrames.length, 'clipFrames' in reply], [300, false]);
   // The same clip as a recipe is refused, naming this command.
   const compiled = spawnSync(process.execPath, [path.join(root, 'bin', 'pixelbolt.js'), 'compile', file, '--out', path.join(dir, 'pour.json')], { encoding: 'utf8' });
   assert.equal(compiled.status, 1);

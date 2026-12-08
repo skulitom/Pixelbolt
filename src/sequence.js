@@ -236,7 +236,7 @@ and mpv, play it, but QuickTime, Safari and Windows' own players may not):\n\n  
 every pixel's edge:\n\n  ${info.commands.h264Compatible}\n` : ''}
 In a Windows batch file, write %% for each % in the file pattern.
 ${info.notes.length ? `\nNotes\n${info.notes.map(note => `- ${note}`).join('\n')}\n` : ''}
-sequence.json holds the same facts for programs, with the timing of every pose.
+sequence.json holds the same facts for programs${info.timing ? ', with the timing of every pose' : info.matchFrames ? ', with the match frame each video frame shows (matchFrames)' : info.clipFrames ? ', with the clip frame each video frame shows (clipFrames)' : ''}.
 `;
 // How many times finer than its own pixels a match is drawn for a placement: the whole enlargement where a frame that
 // size is within a still's limits, else the largest part of it that is (the rest enlarges the drawn frame).
@@ -379,6 +379,9 @@ function bodiesSequence(source, options, { budget = Infinity, stream = false, co
   const reach = plan.count < Math.ceil(plan.exactFrames / loops) ? plan.poses[plan.poses.length - 1] + 1 : match.frames, missed = reach - different;
   if (missed > 0) notes.push(`${missed} of the match's ${reach < match.frames ? `first ${reach}` : match.frames} frames (${match.duration} ms each) ${missed === 1 ? 'falls' : 'fall'} between video frames at ${rate.label} frames per second and ${missed === 1 ? 'is' : 'are'} not shown; give the effect a duration of at least one video frame (${Math.ceil(1000 * rate.denominator / rate.numerator)} ms at this rate).`);
   built.info.loop = { loops, plays: match.loop ? 'loops' : 'once', passFrames: Math.round(plan.exactFrames / loops * 1e6) / 1e6, seamless: match.loop && plan.seamless && options.seconds === undefined };
+  // Which match frame (from 0) each video frame shows, so a sound or caption timed to a match frame finds its video
+  // frame: a frame rate that doesn't divide the match's frame length skips or repeats some, as the notes say.
+  built.info.matchFrames = plan.poses;
   return finish(built, notes, () => { built.info.figures = match.figures(); });
 }
 
@@ -410,6 +413,8 @@ export function createPowderSequence(source, options = {}, { budget = Infinity, 
   const reach = plan.count < Math.ceil(plan.exactFrames / loops) ? plan.poses[plan.poses.length - 1] + 1 : clip.frames, missed = reach - different;
   if (missed > 0) notes.push(`${missed} of the clip's ${reach < clip.frames ? `first ${reach}` : clip.frames} frames (${clip.duration} ms each) ${missed === 1 ? 'falls' : 'fall'} between video frames at ${rate.label} frames per second${step > 1 ? ` on ${step}s` : ''} and ${missed === 1 ? 'is' : 'are'} not shown; give the clip a duration of at least ${step > 1 ? `${step} video frames` : 'one video frame'} (${Math.ceil(step * 1000 * rate.denominator / rate.numerator)} ms at this rate).`);
   built.info.loop = { loops, plays: 'once', passFrames: Math.round(plan.exactFrames / loops * 1e6) / 1e6, seamless: false };
+  // Which clip frame (from 0) each video frame shows, as a match's matchFrames.
+  built.info.clipFrames = plan.poses;
   return finish(built, notes, () => { built.info.ended = clip.ended(); });
 }
 

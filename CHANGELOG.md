@@ -97,6 +97,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Fixes
 
+- A rigid-body match or a falling-sand clip written as video frames now says which of its frames each video frame shows: `sequence.json` has `matchFrames` (or `clipFrames` for a clip), the frame counted from 0 for each video frame in order, so a sound or caption timed to a match frame finds its video frame when the frame rate skips or repeats some. The folder's `README.txt` no longer says such a sequence holds "the timing of every pose", which only a recipe's has, and the command line's reply leaves the list out.
+
 - The live powder guide (`help workflow "Live powder"`) now says a paint shows in `render()` only after the next `step()`, and that material that must show before the first step (frame 0) goes in the source's `scene`.
 
 ### Poke the pixels: a live fluid toy

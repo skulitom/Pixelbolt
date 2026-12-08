@@ -165,6 +165,8 @@ test('a long match goes out as numbered video frames, and a short one matches it
   const cli = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), 'sequence', file, '--out', path.join(dir, 'frames'), '--fps', '25'], { encoding: 'utf8' });
   assert.equal(cli.status, 0, cli.stderr);
   assert.equal((await readdir(path.join(dir, 'frames'))).filter(name => name.endsWith('.png')).length, 300);
+  // The match frame each video frame shows is in sequence.json, not in the reply, which it would grow.
+  assert.deepEqual([JSON.parse(await readFile(path.join(dir, 'frames', 'sequence.json'), 'utf8')).matchFrames.length, 'matchFrames' in JSON.parse(cli.stdout)], [300, false]);
   const input = new PassThrough(), output = new PassThrough(), waiting = new Map();
   let id = 0, buffered = '';
   output.on('data', chunk => { buffered += chunk; let at; while ((at = buffered.indexOf('\n')) >= 0) { const line = buffered.slice(0, at); buffered = buffered.slice(at + 1); if (line.trim()) { const message = JSON.parse(line); waiting.get(message.id)?.(message); } } });
