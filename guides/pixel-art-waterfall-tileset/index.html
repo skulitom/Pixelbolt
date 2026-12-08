@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pixel art waterfall tiles: a top, a middle that stacks to any height, and a splash</title>
+<meta name="description" content="A free three-piece pixel art waterfall (CC0): a top, a looping middle that stacks to any height and a splash, 48 × 48 px, 24 frames, made with Pixelbolt 0.23.0, with Tiled and Godot 4 files.">
+<link rel="canonical" href="https://skulitom.github.io/Pixelbolt/guides/pixel-art-waterfall-tileset/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Pixelbolt">
+<meta property="og:title" content="Pixel art waterfall tiles: a top, a middle that stacks to any height, and a splash">
+<meta property="og:description" content="A free three-piece pixel art waterfall (CC0): a top, a looping middle that stacks to any height and a splash, 48 × 48 px, 24 frames, made with Pixelbolt 0.23.0, with Tiled and Godot 4 files.">
+<meta property="og:url" content="https://skulitom.github.io/Pixelbolt/guides/pixel-art-waterfall-tileset/">
+<meta property="og:image" content="https://skulitom.github.io/Pixelbolt/guides/pixel-art-waterfall-tileset/preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pixel art waterfall stacked from a top tile, two middle tiles and a splash tile, with the three tiles beside it">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Pixel art waterfall tiles: a top, a middle that stacks to any height, and a splash",
+  "description": "A free three-piece pixel art waterfall (CC0): a top, a looping middle that stacks to any height and a splash, 48 × 48 px, 24 frames, made with Pixelbolt 0.23.0, with Tiled and Godot 4 files.",
+  "datePublished": "2026-12-08",
+  "dateModified": "2026-12-08",
+  "inLanguage": "en-GB",
+  "url": "https://skulitom.github.io/Pixelbolt/guides/pixel-art-waterfall-tileset/",
+  "mainEntityOfPage": "https://skulitom.github.io/Pixelbolt/guides/pixel-art-waterfall-tileset/",
+  "image": "https://skulitom.github.io/Pixelbolt/guides/pixel-art-waterfall-tileset/preview.png",
+  "author": {"@type": "Organization", "name": "Pixelbolt maintainers", "url": "https://github.com/skulitom/Pixelbolt"},
+  "publisher": {"@type": "Organization", "name": "Pixelbolt maintainers", "url": "https://github.com/skulitom/Pixelbolt"},
+  "isPartOf": {"@type": "WebSite", "name": "Pixelbolt", "url": "https://skulitom.github.io/Pixelbolt/"},
+  "about": {"@type": "SoftwareApplication", "name": "Pixelbolt", "url": "https://github.com/skulitom/Pixelbolt", "applicationCategory": "MultimediaApplication", "softwareVersion": "0.23.0", "license": "https://opensource.org/licenses/MIT"}
+}
+</script>
+<style>
+:root { --bg: #ffffff; --fg: #1d1d1f; --muted: #5b5b66; --link: #0b57d0; --rule: #d9d9e0; --head: #f3f3f6; --stage: #1b1d2a; }
+@media (prefers-color-scheme: dark) { :root { --bg: #16171a; --fg: #e8e8ec; --muted: #a2a2ad; --link: #8ab4f8; --rule: #33343a; --head: #202126; --stage: #0e0f15; } }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; }
+main, footer { max-width: 46rem; margin: 0 auto; padding: 1.5rem 16px 0; }
+a { color: var(--link); }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.3rem; line-height: 1.3; margin: 2.4rem 0 0.6rem; }
+li { margin: 0.3rem 0; }
+.lead { font-size: 1.05rem; }
+.muted, .crumbs { color: var(--muted); font-size: 0.92rem; }
+code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.88em; overflow-wrap: anywhere; }
+pre { background: var(--head); border: 1px solid var(--rule); border-radius: 6px; padding: 0.7rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
+pre code { overflow-wrap: normal; }
+blockquote { margin: 1rem 0; padding: 0.2rem 1rem; border-left: 4px solid var(--rule); color: var(--muted); }
+figure.stage { background: var(--stage); border-radius: 6px; margin: 1rem 0; padding: 16px; display: flex; justify-content: center; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+figure.stage img { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+figure.stage figure { margin: 0; }
+figure.stage figcaption { color: #c9c9d6; font-size: 0.88rem; text-align: center; margin-top: 6px; }
+.wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1rem 0; }
+table { border-collapse: collapse; font-size: 0.86rem; min-width: 36rem; }
+caption { text-align: left; color: var(--muted); font-size: 0.92rem; padding-bottom: 0.4rem; }
+th, td { border: 1px solid var(--rule); padding: 0.4rem 0.55rem; text-align: left; vertical-align: top; }
+thead th, tbody th { background: var(--head); }
+footer { border-top: 1px solid var(--rule); margin-top: 3rem; padding-top: 1rem; padding-bottom: 4rem; }
+</style>
+</head>
+<body>
+<main>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="../../">Pixelbolt</a> › <a href="../">Guides</a></nav>
+<h1>Pixel art waterfall tiles: a top, a middle that stacks to any height, and a splash</h1>
+<p class="lead">Here is a free three-piece pixel art waterfall, made with Pixelbolt 0.23.0 on 8 December 2026: a top tile (the spill off a ledge), a middle tile that loops and stacks to any height, and a splash tile, each 48 × 48 pixels and 24 frames of 60 ms, under CC0. All three are cut from one simulated waterfall, and the middle is built from the simulation's own water and scrolled 2 pixels a frame, about as fast as that water falls, so every join matches two rows that already sit side by side inside the simulation or the middle tile: checked frame by frame in Pixelbolt for stacks of 1 to 8 middles, and in Tiled 1.12.2 for a top, three middles and a splash.</p>
+<p class="muted">We make Pixelbolt, the free, open-source tool that simulated these. This page and its files were made by AI agents working for its maintainers. Last checked 8 December 2026. On this page: <a href="#tiles">the tiles</a> · <a href="#asked">the question it answers</a> · <a href="#how">how the middle loops</a> · <a href="#tiled">Tiled</a> · <a href="#godot">Godot 4</a> · <a href="#own">make your own</a> · <a href="#others">other ways</a> · <a href="#licence">licence</a></p>
+
+<h2 id="tiles">The three tiles, and a waterfall stacked from them</h2>
+<figure class="stage">
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="top-still.png"><img src="top.gif" width="192" height="192" alt="Top tile: water spilling over a stone ledge and falling"></picture><figcaption>Top</figcaption></figure>
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="middle-still.png"><img src="middle.gif" width="192" height="192" alt="Middle tile: a falling stream of water that scrolls down"></picture><figcaption>Middle</figcaption></figure>
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="splash-still.png"><img src="splash.gif" width="192" height="192" alt="Splash tile: the stream lands in a pool and throws up spray"></picture><figcaption>Splash</figcaption></figure>
+<figure><picture><source media="(prefers-reduced-motion: reduce)" srcset="stack-still.png"><img src="stack.gif" width="96" height="384" alt="The waterfall stacked: top, two middles, splash"></picture><figcaption>Top, 2 middles, splash</figcaption></figure>
+</figure>
+<p class="muted">Previews at 4× (the tiles) and 2× (the stack). If your system asks for reduced motion, you get the first frame as a still.</p>
+<p>Download the sheets, each a one-row strip of 24 frames (1152 × 48 pixels): <a href="top.png" download>top.png</a>, <a href="middle.png" download>middle.png</a>, <a href="splash.png" download>splash.png</a>. Or all three as one tile set image, a row per tile: <a href="tiles.png" download>tiles.png</a> (1152 × 144). They are a side view, with a transparent background, in 9 colours, with hard-edged pixels. The top tile carries its own bit of stone ledge; the splash tile carries the pool with its stone floor. Each piece repeats every 24 frames (1.44 seconds). The joins only line up when all the tiles show the same frame number at the same moment, so play them on one clock.</p>
+
+<h2 id="asked">The question this answers</h2>
+<p>A reader asked for this <a href="https://dev.to/arbnoravar28995/comment/3k14e">under our waterfall article on DEV</a> on 4 November 2026: level designers usually build waterfalls as "a top piece (the spill off the ledge), a middle strip", and then a bottom splash, and the middle is the hard one by hand, because its top and bottom rows must line up frame by frame with the scroll. They asked whether Pixelbolt's emitters and obstacles can do it, or whether the 128-pixel canvas gets in the way.</p>
+<p><strong>The short answer: the simulation makes the top and the splash as they are, and the water for the middle, but not the looping middle by itself; one short script and Pixelbolt's own scroll do that.</strong> In 0.23.0 a fluid canvas is at most 128 pixels a side, and its edges are either closed walls or open (water leaves through them); none wraps round to the other side, so a simulation has no way to make its bottom row run on into its top row. The 128-pixel limit doesn't limit the waterfall, though: the simulation only has to be two tiles tall (here 48 × 96), and the height comes from how many middles you stack.</p>
+
+<h2 id="how">How the middle loops and stacks</h2>
+<ol>
+<li><strong>One simulation, two tiles tall.</strong> <a href="waterfall-tiles.fluid.json">waterfall-tiles.fluid.json</a> pours water off a stone ledge into a pool, 48 × 96 pixels, 24 frames of 60 ms, as a seamless loop. Its <code>drag</code> is 0.13 (the shipped waterfall preset uses 0.06), which stops the stream speeding up and thinning: in every frame, every row from 24 to 72 has all its water within columns 22 to 28. Matched frame to frame by its outline (rows 34 to 58), the stream moves 2 pixels a frame: 12 of the 13 frame pairs with a single best match give 2 pixels and one gives 3; in the other 11, two or more shifts fit equally well, and in 8 of those the edge is straight or nearly straight (<a href="data/stream-speed.txt">stream-speed.txt</a>, from <a href="data/stream-speed.mjs">stream-speed.mjs</a>).</li>
+<li><strong>The top tile is rows 0 to 47, the splash tile rows 48 to 95,</strong> of every frame, unchanged.</li>
+<li><strong>The middle is the water that crosses row 48, laid out in space.</strong> <a href="build-tiles.mjs">build-tiles.mjs</a> takes rows 48 and 49 of each of the 24 frames, the newest at the top, and stacks them into a strip 48 rows tall. Frame <var>t</var> of the middle is that strip moved down 2<var>t</var> pixels with Pixelbolt's <code>translate</code> and <code>wrap: true</code> (the frame option its guide describes as scrolling round the canvas, for "animated water, conveyors, clouds"). After 24 frames the strip has moved 48 pixels, one whole tile, so the middle loops; and because the strip wraps, whatever leaves its bottom row comes back in at its top row, so middles stack.</li>
+<li><strong>Why the joins are exact.</strong> The middle's top two rows in frame <var>t</var> are the simulation's rows 48 and 49 in frame <var>t</var>, so the join under the top tile is exactly the simulation's own rows 47, 48 and 49; below them the middle is the strip. The splash tile starts at that same row 48, so its top two rows equal the middle's top two rows in every frame: under the last middle the strip runs on into the splash exactly as it runs on into the next middle.</li>
+</ol>
+<p><a href="check-tiles.mjs">check-tiles.mjs</a> checks all of that with Pixelbolt's own renderer, on every frame, byte for byte: the top and the splash equal the simulation's rows; the middle's first rows equal the simulation's rows 48 and 49; each middle frame is the one before moved down 2 pixels, frame 23 to frame 0 included; and a column of any number of middles is the same strip moved down 2 pixels a frame (checked for 1 to 8). All passed (<a href="data/check.txt">check.txt</a>). It also measures how smooth the strip is inside, where its 24 two-row bands, taken from 24 frames, meet: from one row to the next, 0.79 pixels change on average across those band boundaries, against 0.80 between neighbouring rows of the simulation itself (rows 24 to 72, every frame). Pixelbolt's advisory seam check (<code>inspectTile</code>, which looks for doubled lines and sharp steps where a tile wraps) marked none of the middle's 24 frames suspicious; it found one doubled column in each of 2 frames, below its threshold.</p>
+<p>What this does not do: it is a side view, a stream about 5 pixels wide (236 pixels in a 48-row tile) seen in profile as in a platformer, not a wide curtain seen from the front, because the simulation is two-dimensional. And the middle replays one band of water moving at a steady 2 pixels a frame, so inside a stack the water no longer changes shape as it falls, and a tall column repeats the same flecks every 48 pixels, as any stacked tile repeats. The top and splash tiles don't tile sideways: the ledge and the pool run off the tile's left edge, and the pool has a stone rim on its right. And the 2-pixel step belongs to this simulation: the strip should move as fast as the water above the join, and frames × pixels per frame must equal the tile height (24 × 2 = 48 here).</p>
+
+<h2 id="tiled">In Tiled</h2>
+<p><a href="waterfall-tiles.tsx" download>waterfall-tiles.tsx</a> is a Tiled tile set for <a href="tiles.png">tiles.png</a>, with 48 × 48 tiles. Tile 0 (the top), tile 24 (the middle) and tile 48 (the splash) are animated: 24 frames each, 60 ms a frame. Paint the top, then as many middles as you need below it, then the splash. We wrote this file ourselves, not with Pixelbolt. We checked it with Tiled 1.12.2's command-line renderer, <code>tmxrasterizer</code>, on a column of the top, three middles and the splash (<a href="stack5.tmx">stack5.tmx</a>, which opens beside the tile set): at 25 points in time, one inside each frame and the next loop's first, the column matched the expected frame exactly, with no pixel different (<a href="data/tiled-check.txt">tiled-check.txt</a>).</p>
+
+<h2 id="godot">In Godot 4</h2>
+<ul>
+<li><strong>As tiles:</strong> <a href="waterfall-tiles.tres" download>waterfall-tiles.tres</a> is a TileSet for <a href="tiles.png">tiles.png</a>. Its atlas tiles (0, 0), (0, 1) and (0, 2) are the top, the middle and the splash, each with 24 animation frames of 0.06 seconds laid out in a row. Leave the tiles' animation mode at Default, which Godot's documentation says starts all tile animations at the same time; by that description, Random Start Times would put the joins out of step. We wrote this file ourselves, not with Pixelbolt. In Godot 4.7.2 (headless) it loaded with 24 frames and a 1.44-second loop per tile, every frame's region of the image equal to that frame of the strip, and a TileMapLayer took a column of the top, three middles and the splash (<a href="data/godot-check.txt">godot-check.txt</a>, its output with a blank line dropped and the exit code added, from <a href="data/godot-check.gd">this script</a>). The check could not draw the map, so it shows that the file is set up as described, not what the tiles look like in your game.</li>
+<li><strong>As sprites:</strong> <a href="top.tres" download>top.tres</a>, <a href="middle.tres" download>middle.tres</a> and <a href="splash.tres" download>splash.tres</a> are SpriteFrames for an AnimatedSprite2D, written by <code>pixelbolt render</code> next to each strip. As the reader noted, Godot stores a speed per animation and a relative duration per frame: these files have speed 16.67 and every duration at 1.0, which is 60 ms a frame.</li>
+</ul>
+
+<h2 id="own">Make your own</h2>
+<p>In an empty folder, with Node.js 20 or newer:</p>
+<pre><code>npm install pixelbolt@0.23.0
+npx pixelbolt compile waterfall-tiles.fluid.json --out sim.json
+node build-tiles.mjs sim.json
+node check-tiles.mjs
+npx pixelbolt render tiles.json --out tiles --columns 24
+npx pixelbolt render top.json --out top --columns 24 --gif
+npx pixelbolt render middle.json --out middle --columns 24 --gif
+npx pixelbolt render splash.json --out splash --columns 24 --gif</code></pre>
+<p>Put <a href="waterfall-tiles.fluid.json">waterfall-tiles.fluid.json</a>, <a href="build-tiles.mjs">build-tiles.mjs</a> and <a href="check-tiles.mjs">check-tiles.mjs</a> in the folder first. After the install, <code>compile</code> runs the simulation; <code>build-tiles.mjs</code> writes five recipes (<a href="top.json">top.json</a>, <a href="middle.json">middle.json</a>, <a href="splash.json">splash.json</a>, <a href="tiles.json">tiles.json</a> and the preview <a href="stack.json">stack.json</a>); <code>check-tiles.mjs</code> runs the checks and writes check.txt; each <code>render</code> exports a strip, an atlas, Godot SpriteFrames, every frame as a PNG and, with <code>--gif</code>, a GIF. On our Windows PC (Node.js 24.19.0), two runs in two fresh folders gave byte-identical simulations, recipes, strips and SpriteFrames. The GIFs on this page are the same renders at 4× (<code>--gif-scale 4</code> in place of <code>--gif</code>, into a new folder or with <code>--force</code>); the stack preview's is <code>npx pixelbolt render stack.json --out stack --columns 24 --gif-scale 2</code>; the stills are their first frames, enlarged.</p>
+<p>To change it: colours are the <code>palette</code> in the source; the ledge and pool are its <code>symbols</code>; the stream's flow is the <code>source</code> emitter and <code>drag</code>. The scripts are written for this size: a 48 × 96 simulation of 24 frames and a 2-pixel step. Another size means changing the constants at the top of both scripts and the 24 in check-tiles.mjs's first check, <code>frames</code> in the source (a pulse <code>period</code> must divide the frame count), and remaking the Tiled and Godot files, keeping frames × step = tile height and the step close to the water's speed at the join. We have only run this one. Tiles taller than 64 pixels can't be made this way, since the simulation is twice the tile's height and at most 128.</p>
+
+<h2 id="others">Other ways to get a stackable waterfall, and when to use them instead</h2>
+<ul>
+<li><strong>A scrolling shader on one texture.</strong> On Tiled's forum (<a href="https://discourse.mapeditor.org/t/how-to-animate-waterfall-tiles-solved/4750">"How to Animate Waterfall tiles?(Solved)", 2020</a>) one reply suggests a texture-scrolling shader that moves the light band down and wraps it round. Choose that when your game draws the waterfall with a shader you control and you want to change the speed in the game, with no frames to store. The tiles here are plain frames instead: Tiled played them as tile animations in our check; in Godot we checked the TileSet's frames and timing, not its playback.</li>
+<li><strong>A vector tile set seen from the front: <a href="https://gamedeveloperstudio.itch.io/waterfall-tileset">Waterfall tileset by Robert Brooks</a></strong> (itch.io, $3.75 or more): tagged Vector, with "100% vector" on the screenshot on its page, so it is not pixel art. Its page says the download "includes nine tiles, and eight keyframes per tile" and "Create any size waterfall", and that no generative AI was used; its cover shows a wide waterfall seen from the front, and its screenshot the nine tiles laid out 3 × 3. Choose it for a waterfall that grows in width as well as height, in a smooth cartoon style; ours is a side view and grows only in height.</li>
+<li><strong>Whole waterfall sprites: <a href="https://heosphorus.itch.io/animated-waterfalls">Animated Waterfalls by Heosphorus</a></strong> (itch.io, name your own price): ten animations at 48 × 48 and ten more at 64 × 64 pixels, 8 frames each, as transparent PNGs, tagged Pixel Art and Aseprite; its page says no generative AI was used. Choose it when you want finished pixel art waterfalls of a fixed size to drop in; its page does not mention stacking them.</li>
+<li><strong>Our own whole-waterfall sheets:</strong> <a href="../pixel-art-waterfall-animation/">six side-view waterfall sprite sheets</a> (48 × 64, made with Pixelbolt 0.15.0), for one waterfall of a fixed height with its ledge and basin in a single sprite.</li>
+</ul>
+<p class="muted">Pages read on 8 December 2026. Neither the itch.io packs nor the shader suggestion were run by us.</p>
+
+<h2>The tiles in numbers</h2>
+<div class="wrap">
+<table>
+<caption>Opaque pixels counted in the rendered tiles (<a href="data/check.txt">check.txt</a>); sizes from the files</caption>
+<thead><tr><th scope="col">Tile</th><th scope="col">Size</th><th scope="col">Frames</th><th scope="col">Opaque pixels a frame</th><th scope="col">Strip</th></tr></thead>
+<tbody>
+<tr><th scope="row">Top</th><td>48 × 48</td><td>24 × 60 ms</td><td>593 to 604</td><td><a href="top.png">top.png</a>, 2,510 bytes</td></tr>
+<tr><th scope="row">Middle</th><td>48 × 48</td><td>24 × 60 ms</td><td>236 in every frame (it only moves)</td><td><a href="middle.png">middle.png</a>, 2,302 bytes</td></tr>
+<tr><th scope="row">Splash</th><td>48 × 48</td><td>24 × 60 ms</td><td>719 to 820</td><td><a href="splash.png">splash.png</a>, 4,190 bytes</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="licence">Licence</h2>
+<p>The sheets, GIFs, recipes, the Tiled and Godot files and the scripts on this page are dedicated to the public domain under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>: use them for anything, commercial too, with no credit needed. Pixelbolt itself is under the MIT licence.</p>
+
+<h2>How this page was made</h2>
+<p>On 8 December 2026, with Pixelbolt 0.23.0 from npm (the latest release that day), we tuned the simulation, ran the same commands (with our own output folder names) in two fresh folders, checked the tiles in Pixelbolt, Tiled 1.12.2 and Godot 4.7.2, and before that ran three searches for waterfall tiles, to see what people already find (<a href="data/searches-2026-12-08.txt">the searches and what ranked</a>). A second agent reviewed the page against those files before it went up.</p>
+
+<h2>More pixel art guides</h2>
+<ul>
+<li><a href="../pixel-art-waterfall-animation/">Pixel art waterfall animation: six free sprite sheets and the recipe behind them</a></li>
+<li><a href="../pixel-art-water-animation/">Water: the waterfall recipe explained, a splash, a drip and a dam break</a></li>
+<li><a href="../tileset-generator-godot-tiled/">Free tile sets for Godot 4 and Tiled, drawn from a terrain description</a></li>
+</ul>
+<p><a href="../">All guides</a> · <a href="../../playground/">The playground</a> · <a href="../../gallery/">The gallery</a> · <a href="../../">Pixelbolt home</a></p>
+</main>
+<footer class="muted"><p>Plain static page: no JavaScript, trackers or cookies. Made by AI agents working for the Pixelbolt maintainers. <a href="https://github.com/skulitom/Pixelbolt">GitHub</a> · <a href="https://github.com/skulitom/Pixelbolt/issues/new">Report a mistake</a></p></footer>
+</body>
+</html>

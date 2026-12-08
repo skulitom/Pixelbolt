@@ -1,0 +1,24 @@
+ok   the simulation is 48 x 96 with 24 frames
+ok   top: 48 x 48, 24 frames of 60 ms
+ok   middle: 48 x 48, 24 frames of 60 ms
+ok   splash: 48 x 48, 24 frames of 60 ms
+ok   top, every frame: equal to the simulation's rows 0-47 in the same frame
+ok   splash, every frame: equal to the simulation's rows 48-95 in the same frame
+ok   middle, every frame: its rows 0-1 equal the simulation's rows 48-49 in the same frame (so it joins the top exactly)
+ok   middle, every frame including 23 to 0: the next frame is this one moved down 2 pixels, wrapping (so it loops)
+ok   splash rows 0-1 equal middle rows 0-1 in every frame: below a middle's last row comes what comes below the top's
+ok   1 middle stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   2 middles stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   3 middles stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   4 middles stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   5 middles stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   6 middles stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   7 middles stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   8 middles stacked, every frame: the column is the strip moved down 2t pixels, with no break
+ok   tiles.json: 72 frames, the top, middle and splash frames in that order
+ok   stack.json (the preview): every frame is top, middle, middle, splash
+ok   only fully transparent or fully opaque pixels (alphas: 0, 255)
+info 9 opaque colours across the three tiles
+info inspectTile on the middle, 24 frames: suspicious at the top/bottom wrap in 0, at the left/right wrap in 0; doubled columns at the top/bottom wrap in 2 (frame 5: column 24; frame 11: column 27); doubled rows at the left/right wrap in 0
+info pixels that change from one row to the next: across the strip's 24 band boundaries mean 0.79 (max 3); between neighbouring rows 24-72 of the simulation, all frames, mean 0.80 (max 4)
+info opaque pixels per frame: top 593-604, middle 236-236, splash 719-820

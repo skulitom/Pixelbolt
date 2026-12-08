@@ -1,0 +1,27 @@
+Tiled 1.12.2 tmxrasterizer --no-smoothing --advance-animations <ms> on stack5.tmx (top, 3 middles, splash from waterfall-tiles.tsx), 2026-12-08:
+advance 30 ms: expected frame 0, largest channel difference 0
+advance 90 ms: expected frame 1, largest channel difference 0
+advance 150 ms: expected frame 2, largest channel difference 0
+advance 210 ms: expected frame 3, largest channel difference 0
+advance 270 ms: expected frame 4, largest channel difference 0
+advance 330 ms: expected frame 5, largest channel difference 0
+advance 390 ms: expected frame 6, largest channel difference 0
+advance 450 ms: expected frame 7, largest channel difference 0
+advance 510 ms: expected frame 8, largest channel difference 0
+advance 570 ms: expected frame 9, largest channel difference 0
+advance 630 ms: expected frame 10, largest channel difference 0
+advance 690 ms: expected frame 11, largest channel difference 0
+advance 750 ms: expected frame 12, largest channel difference 0
+advance 810 ms: expected frame 13, largest channel difference 0
+advance 870 ms: expected frame 14, largest channel difference 0
+advance 930 ms: expected frame 15, largest channel difference 0
+advance 990 ms: expected frame 16, largest channel difference 0
+advance 1050 ms: expected frame 17, largest channel difference 0
+advance 1110 ms: expected frame 18, largest channel difference 0
+advance 1170 ms: expected frame 19, largest channel difference 0
+advance 1230 ms: expected frame 20, largest channel difference 0
+advance 1290 ms: expected frame 21, largest channel difference 0
+advance 1350 ms: expected frame 22, largest channel difference 0
+advance 1410 ms: expected frame 23, largest channel difference 0
+advance 1470 ms: expected frame 0, largest channel difference 0
+ALL EXACT: every frame of the five-tile column, and 1470 ms wraps to frame 0

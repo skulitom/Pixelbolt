@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="1" height="5" tilewidth="48" tileheight="48" infinite="0" nextlayerid="2" nextobjectid="1">
+ <tileset firstgid="1" source="waterfall-tiles.tsx"/>
+ <layer id="1" name="waterfall" width="1" height="5">
+  <data encoding="csv">
+1,
+25,
+25,
+25,
+49
+</data>
+ </layer>
+</map>
