@@ -91,6 +91,8 @@ test('a recipe becomes numbered PNG frames with exact pixels, straight alpha, a 
   assert.deepEqual([info.format, info.frames, info.fps, info.seconds, info.width, info.height, info.pattern, info.first, info.alpha], ['pixelforge-sequence', 4, { label: '20', numerator: 20, denominator: 1 }, 0.2, 8, 4, 'probe-cycle_%04d.png', 1, 'straight (unpremultiplied)']);
   assert.deepEqual([info.placement, info.loop, info.notes], [{ scale: 2, x: 4, y: 2, width: 4, height: 2, source: [2, 1] }, { loops: 1, plays: 'loops', passFrames: 4, seamless: true }, []]);
   assert.deepEqual(info.timing, [{ pose: 'red', frames: 2, wanted: 100, got: 100 }, { pose: 'half', frames: 1, wanted: 50, got: 50 }, { pose: 'blue', frames: 1, wanted: 50, got: 50 }]);
+  // Only a recipe's sequence.json has pose timing, and its README says so (P-102).
+  assert.match(files.get('README.txt').toString(), /sequence\.json holds the same facts for programs, with the timing of every pose\.\n$/);
   assert.equal(info.commands.prores4444, 'ffmpeg -framerate 20 -start_number 1 -i "probe-cycle_%04d.png" -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le -vf "scale=out_color_matrix=bt709:flags=neighbor" -colorspace bt709 -color_primaries bt709 -color_trc bt709 "probe-cycle.mov"');
   assert.equal(info.commands.h264, undefined);
   const readme = files.get('README.txt').toString();
@@ -147,6 +149,8 @@ test('a scene becomes a shot: each frame is the scene at that moment, and still 
   const { info, files } = createSceneSequence(scene, source.name, { fps: 12, size: '768x288' });
   // 3000 ms at 12 fps is 36 frames; a 192 × 72 scene fills 768 × 288 at scale 4.
   assert.deepEqual([info.source, info.frames, info.seconds, info.placement.scale, info.loop, info.sceneDuration], ['scene', 36, 3, 4, { loops: 1, plays: 'loops', passFrames: 36, seamless: true }, 3000]);
+  // A scene has no poses and no frame map, so its README claims neither (P-102).
+  assert.match(files.get('README.txt').toString(), /sequence\.json holds the same facts for programs\.\n$/);
   for (const number of [1, 7, 36]) {
     const png = decodePNG(files.get(`skink-stride-study_${String(number).padStart(4, '0')}.png`)), expected = renderScene(scene, { time: (number - 1) * 1000 / 12 });
     for (const [x, y] of [[0, 0], [20, 30], [60, 40], [100, 50], [191, 71]]) assert.deepEqual(pixel(png, x * 4 + 3, y * 4 + 1), [...expected.data.subarray((y * 192 + x) * 4, (y * 192 + x) * 4 + 4)], `frame ${number} at ${x},${y}`);

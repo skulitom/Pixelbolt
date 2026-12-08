@@ -850,8 +850,8 @@ try {
       const measurements = await import('../src/pixel-faults.js');
       const sequence = sequenceAction(input.document, settings, { stream: true, measurements, animationPath: '--animation', sourceWarnings: input.resolution.warnings });
       const files = await writeBundle(sequence, options.out, { force: options.force, inputs: inputsOf(input) }), { timing, figures, matchFrames, clipFrames, ...info } = sequence.info;
-      // A match's every-frame figures and frame map stay in sequence.json; the reply carries the figures' summary, after
-      // where the files went.
+      // A match's every-frame figures and a match's or clip's frame map stay in sequence.json; the reply carries the
+      // figures' summary, after where the files went.
       const { figuresSummary } = await import('../src/sequence.js');
       print({ ok: true, ...info, directory: shown(path.resolve(options.out)), files: files.length, ...(files.removed && { removed: files.removed }), ...referenced(input), ...(figures && { figures: figuresSummary(figures) }) });
     } else if (command === 'gif' && options.preset === undefined && await holdsScene(positional[0])) {

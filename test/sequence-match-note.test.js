@@ -76,7 +76,7 @@ test('frames that seconds cuts off are not counted as skipped', () => {
 test('sequence.json maps every video frame to the match frame it shows', () => {
   // P-102: a sound timed to a match frame needs its video frame, and a 33 ms match at 30 frames a second skips one
   // match frame in about a hundred; a 34 ms one shows one twice in about fifty. The map is checked against the same
-  // model as the note, and the files themselves: video frame k is the PNG numbered k + 1.
+  // model as the note; video frame k is the PNG numbered k + 1, drawn from the same list (build keys it on the pose).
   const model = (frames, duration, fps, count) => Array.from({ length: count }, (_, k) => Math.min(frames - 1, Math.floor(k * 1000 / (fps * duration))));
   for (const [frames, duration, options] of [[120, 33, { fps: 30 }], [120, 34, { fps: 30 }], [30, 20, { fps: 30, seconds: 2 }], [30, 20, { fps: 30, seconds: 0.3 }], [61, 10, { fps: 24 }], [40, 25, { fps: '30000/1001' }]]) {
     const rate = typeof options.fps === 'number' ? options.fps : 30000 / 1001;

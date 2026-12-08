@@ -86,8 +86,9 @@ test('a falling-sand clip stepped for video frames shows the frames its recipe d
   const [name, summary] = Object.entries(compiled.clips)[0];
   assert.deepEqual([info.source, info.powder, info.clip, info.loop.plays, info.loop.loops], ['powder', source.name, name, 'once', 1]);
   assert.deepEqual(info.ended, { step: summary.steps, counts: summary.counts, settled: summary.settled });
-  // Which clip frame each video frame shows (P-102), as a match's matchFrames: here every one, in order, then the last.
+  // Which clip frame each video frame shows (P-102), as a match's matchFrames: here every frame in order, some twice.
   assert.equal(info.clipFrames.length, info.frames);
+  assert.match(String(createPowderSequence(source, { fps: 30 }).files.get('README.txt')), /sequence\.json holds the same facts for programs, with the clip frame each video frame shows \(clipFrames\)\.\n$/);
   assert.deepEqual(info.clipFrames, Array.from({ length: info.frames }, (_, k) => Math.min(summary.frames - 1, Math.floor(k * 1000 / (30 * summary.duration)))));
 });
 

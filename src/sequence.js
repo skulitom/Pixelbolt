@@ -380,7 +380,7 @@ function bodiesSequence(source, options, { budget = Infinity, stream = false, co
   if (missed > 0) notes.push(`${missed} of the match's ${reach < match.frames ? `first ${reach}` : match.frames} frames (${match.duration} ms each) ${missed === 1 ? 'falls' : 'fall'} between video frames at ${rate.label} frames per second and ${missed === 1 ? 'is' : 'are'} not shown; give the effect a duration of at least one video frame (${Math.ceil(1000 * rate.denominator / rate.numerator)} ms at this rate).`);
   built.info.loop = { loops, plays: match.loop ? 'loops' : 'once', passFrames: Math.round(plan.exactFrames / loops * 1e6) / 1e6, seamless: match.loop && plan.seamless && options.seconds === undefined };
   // Which match frame (from 0) each video frame shows, so a sound or caption timed to a match frame finds its video
-  // frame: a frame rate that doesn't divide the match's frame length skips or repeats some, as the notes say.
+  // frame: a frame rate that doesn't divide the match's frame length skips some (the notes count them) or repeats some.
   built.info.matchFrames = plan.poses;
   return finish(built, notes, () => { built.info.figures = match.figures(); });
 }
