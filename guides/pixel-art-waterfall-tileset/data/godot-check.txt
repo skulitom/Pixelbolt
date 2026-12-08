@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Godot 4.7.2-stable (official)
+top tile (0, 0): 24 frames, columns 0, speed 1.00, loop 1.44 s
+  frames whose atlas region equals frame f of top.png: 24 of 24
+middle tile (0, 1): 24 frames, columns 0, speed 1.00, loop 1.44 s
+  frames whose atlas region equals frame f of middle.png: 24 of 24
+splash tile (0, 2): 24 frames, columns 0, speed 1.00, loop 1.44 s
+  frames whose atlas region equals frame f of splash.png: 24 of 24
+TileMapLayer column (top, 3 middles, splash): (0, 0), (0, 1), (0, 1), (0, 1), (0, 2)
+ALL OK
+exit 0

@@ -1,0 +1,27 @@
+Searches run by compass-compare on 2026-12-08 (Claude's web search tool, standard mode, US index), before the page existed.
+Our pages (skulitom.github.io) appear in none of the three.
+
+1. "pixel art waterfall tileset top middle splash looping tile"
+   opengameart.org/content/animated-water-tiles-0; itch.io/post/4347793; gamedeveloperstudio.itch.io/waterfall-tileset;
+   opengameart.org/comment/96631; heosphorus.itch.io/animated-waterfalls; lpc.opengameart.org/node/25071;
+   kekaiyo.itch.io/waterfall; opengameart.org/comment/96649; desixstudios.itch.io/grassy-tiles-pixel; opengameart.org/comment/96621;
+   opengameart.org/content/water-falls; itch.io/post/7324465; opengameart.org/comment/90080; itch.io/game-assets/free/tag-pixel-art/tag-water;
+   opengameart.org/node/25071; opengameart.org/node/137363
+   Summary said: found no tileset that explicitly includes a "top middle splash" looping tile.
+2. "seamless vertically tileable animated waterfall tile pixel art stack any height"
+   itch.io/post/6924432; kekaiyo.itch.io/waterfall; heosphorus.itch.io/animated-waterfalls; opengameart.org/content/animated-water-texture-128px;
+   opengameart.org/content/animated-water-tiles-0; opengameart.org/node/133870; opengameart.org/comment/96621; opengameart.org/comment/96631;
+   opengameart.org/node/137363; opengameart.org/comment/96627; opengameart.org/content/waterfall-0; opengameart.org/node/25071;
+   opengameart.org/comment/91205; lpc.opengameart.org/node/25071; opengameart.org/content/16x16-animated-tiles; itch.io/post/7053207;
+   opengameart.org/content/top-down-water-tiles
+   Summary said: none clearly confirms a waterfall that loops vertically and stacks to any height.
+3. "animated waterfall tiles Godot 4 TileMap Tiled three piece waterfall"
+   forum.godotengine.org/t/how-to-add-animated-tiles-to-a-tilemap/17577; ask.godotengine.org/69424; lpc.opengameart.org/node/25071;
+   discourse.mapeditor.org/t/how-to-animate-waterfall-tiles-solved/4750; opengameart.org/comment/91628;
+   forum.godotengine.org/t/animatedtexture-created-in-code-wont-animate-in-tilemap/42332; opengameart.org/comment/91205;
+   opengameart.org/node/25071; forum.godotengine.org/t/animable-tliesmap-usign-animatedtexture-wont-work/75799; itch.io/post/9450138;
+   itch.io/post/9449720; opengameart.org/content/animated-water-tiles-0; kidscancode.org/godot_recipes/3.x/2d/tilemap_animation/;
+   lpc.opengameart.org/node/98201; notapixel.itch.io/deadbox/devlog/729920/animated-tiles-more-or-less; itch.io/post/10954927;
+   itch.io/devlog/729920/animated-tiles-more-or-less.amp; opengameart.org/node/98201
+   Summary said: no complete Godot 4 + Tiled guide for a three-piece waterfall; the closest, a Tiled forum thread, suggests a
+   scrolling shader that wraps around.
