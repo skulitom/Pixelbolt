@@ -577,7 +577,7 @@ async function checkClaims(entries, directory, inputs, locate, keep) {
   if (same) fail(targets.get(same), `${path.relative(directory, same)} would replace an input or the build record`);
 }
 async function examine(entry, out, version, locate) {
-  const inputs = fingerprint(entry, out, version), old = out.old, problems = [];
+  const inputs = fingerprint(entry, out, version), old = out.old, problems = [], unrecorded = [];
   const report = (reason, message, file) => problems.push({ entry: entry.name, ...(file ? { file } : { output: out.key }), reason, message });
   // A pin update leaves intact deliveries from 0.23.0 in place. Recompute with the
   // recorded version to distinguish that single edit from a changed recipe or option.
@@ -596,17 +596,22 @@ async function examine(entry, out, version, locate) {
     if (spelt?.folder) report('case', caseMessage(file, spelt.spelt), file);
     // A renamed entry or an output whose kind changed finds its files recorded under the old name: still the build's.
     else if (!recorded && out.owned.get(fileKey(file))?.has(hash)) report('stale', `${file} is recorded under another entry or output; run pixelbolt build`, file);
-    else if (!recorded) problems.push({ entry: entry.name, ...refusal(file, 'unrecorded') });
+    else if (!recorded) {
+      const problem = { entry: entry.name, ...refusal(file, 'unrecorded') };
+      problems.push(problem);
+      // What build itself would compare before refusing it (deliver): no record anywhere, no new spelling.
+      if (!spelt && !out.owned.has(fileKey(file))) unrecorded.push({ problem, before: bytes });
+    }
     else if (hashes.get(fileKey(file)) !== hash) {
       if (out.owned.get(fileKey(file))?.has(hash)) report('stale', `${file} holds what another record of it names; run pixelbolt build`, file);
       else problems.push({ entry: entry.name, ...refusal(file, 'edited') });
     }
     else if (spelt) report('stale', `${file} is named ${spelt.spelt} on disk; run pixelbolt build to rename it`, file);
   }
-  return { inputs, problems, files };
+  return { inputs, problems, files, unrecorded };
 }
 async function planOutput(entry, out, locate, version, options, result) {
-  const { inputs, problems, files } = await examine(entry, out, version, locate);
+  const { inputs, problems, files, unrecorded } = await examine(entry, out, version, locate);
   if (out.kind === 'aseprite' && problems.some(p => p.reason === 'edited' || p.reason === 'unrecorded')) {
     // A hand-finished source belongs to the artist, even with --force. Leave its original
     // record alone so subsequent checks continue to distinguish it from a generated file.
@@ -616,7 +621,12 @@ async function planOutput(entry, out, locate, version, options, result) {
   if (options.check) {
     result.problems.push(...problems);
     if (!problems.length) outputReport(result, 'skipped', out, [...files]);
-    return;
+    // Render only an output with unrecorded files, to say what build would do with each (P-253): a check whose
+    // record covers every file stays a read of hashes.
+    if (!unrecorded.length) return;
+    out.inputs = inputs;
+    out.unrecorded = unrecorded;
+    return true;
   }
   if (!problems.length) { outputReport(result, 'skipped', out, [...files]); return; }
   // With identical inputs/version the recorded hash already tells us the bytes a render would make.
@@ -702,6 +712,36 @@ async function applyChanges(changes, groups) {
     throw error;
   }
 }
+// Say how an unrecorded image differs from the render, in build's refusal and in --check alike. True when its pixels
+// and playback match, so --adopt may keep its bytes; an unreadable file keeps the plain refusal.
+async function comparePixels(problem, before, after, rendered) {
+  const { compareOutput } = await import('./build-compare.js');
+  const diff = compareOutput(problem.file, before, after, rendered);
+  if (!diff || diff.unreadable) return false;
+  Object.assign(problem, diff);
+  if (diff.differentPixels === 0 && !diff.timingChanged) {
+    problem.message = problem.file + ' has identical pixels. Use pixelbolt build --adopt to keep these bytes.';
+    return true;
+  }
+  const at = diff.firstFrame === undefined ? '' : ' starting at frame ' + diff.firstFrame;
+  problem.message = problem.file + ' differs by ' + diff.differentPixels + ' pixels' + at +
+    (diff.timingChanged ? ' and has different timing' : '') + '. Move it aside or pass --force to replace it.';
+  return false;
+}
+// Unrecorded files --check found with the build's own bytes: build records them without a refusal, so the
+// adoption count leaves them out, as build's own does.
+const recordOnly = new WeakSet();
+// --check's half of adoption: each unrecorded file of a rendered output, against what build would write there.
+async function checkUnrecorded(out) {
+  for (const { problem, before } of out.unrecorded) {
+    const after = out.bytes.get(problem.file);
+    if (after === undefined) continue;
+    if (fileHash(problem.file, after) === fileHash(problem.file, before)) {
+      recordOnly.add(problem);
+      problem.message = problem.file + ' has the bytes the build writes. Run pixelbolt build to record it.';
+    } else if (canCompare(problem.file)) await comparePixels(problem, before, after, out.bytes);
+  }
+}
 async function deliver(out, locate, { force, adopt }, result, version, groups, planned) {
   const changes = [], skipped = [], adopted = [], removed = [], files = Object.create(null), refused = [];
   const hashes = recordedHashes(out), listings = new Map();
@@ -730,19 +770,10 @@ async function deliver(out, locate, { force, adopt }, result, version, groups, p
       }
       else if (hash !== previous && before && !force && !ownedBy(out, key, previous)) {
         const problem = refusal(file, known ? 'edited' : 'unrecorded');
-        if (!known && !respell && canCompare(file)) {
-          const { compareOutput } = await import('./build-compare.js');
-          const diff = compareOutput(file, before, after, out.bytes);
-          if (diff?.differentPixels === 0 && !diff.timingChanged) {
-            if (adopt) { files[file] = previous; adopted.push(file); continue; }
-            Object.assign(problem, diff);
-            problem.message = file + ' has identical pixels. Use pixelbolt build --adopt to keep these bytes.';
-          } else if (diff && !diff.unreadable) {
-            Object.assign(problem, diff);
-            const at = diff.firstFrame === undefined ? '' : ' starting at frame ' + diff.firstFrame;
-            problem.message = file + ' differs by ' + diff.differentPixels + ' pixels' + at +
-              (diff.timingChanged ? ' and has different timing' : '') + '. Move it aside or pass --force to replace it.';
-          }
+        if (!known && !respell && canCompare(file) && await comparePixels(problem, before, after, out.bytes) && adopt) {
+          files[file] = previous;
+          adopted.push(file);
+          continue;
         }
         refused.push(problem);
       }
@@ -821,8 +852,10 @@ function orphans(entries, oldEntries, only) {
   return found;
 }
 function finish(result) {
-  const unowned = result.refused.filter(r => r.reason === 'unrecorded');
-  if (unowned.length && !result.adopted.length && unowned.some(r => canCompare(r.file))) {
+  // build refuses unrecorded files and --check reports them as problems; --check counts only images it compared.
+  const unowned = [...result.refused, ...result.problems].filter(r => r.reason === 'unrecorded' && !recordOnly.has(r));
+  const compared = result.refused.length ? unowned.some(r => canCompare(r.file)) : unowned.some(r => r.differentPixels !== undefined);
+  if (unowned.length && !result.adopted.length && compared) {
     const same = unowned.filter(r => r.differentPixels === 0 && !r.timingChanged).length;
     result.adoption = `${same} of ${unowned.length} unrecorded files have matching pixels and playback. Use pixelbolt build --adopt to keep matching images.`;
   }
@@ -942,6 +975,9 @@ export async function build(target = '.', options = {}, version = options.versio
   }
   const orphaned = orphans(entries, oldEntries, options.only);
   if (options.check) {
+    for (const entry of entries) for (const out of entry.outputs) if (out.unrecorded && out.bytes) await checkUnrecorded(out);
+    // What --check rendered was only to compare with: it wrote nothing, so the reply lists nothing as rendered.
+    result.rendered.length = 0;
     for (const { entry, output } of orphaned) result.problems.push({ entry, output, reason: 'orphaned', message: 'recorded by an earlier build but no longer in the manifest; pixelbolt build drops it from the record and leaves its files' });
     return finish(result);
   }
