@@ -599,8 +599,9 @@ async function examine(entry, out, version, locate) {
     else if (!recorded) {
       const problem = { entry: entry.name, ...refusal(file, 'unrecorded') };
       problems.push(problem);
-      // What build itself would compare before refusing it (deliver): no record anywhere, no new spelling.
-      if (!spelt && !out.owned.has(fileKey(file))) unrecorded.push({ problem, before: bytes });
+      // build calls a file another record names "edited" (deliver), so --check's adoption count leaves it out.
+      if (out.owned.has(fileKey(file))) uncounted.add(problem);
+      else unrecorded.push({ problem, before: bytes, spelt });
     }
     else if (hashes.get(fileKey(file)) !== hash) {
       if (out.owned.get(fileKey(file))?.has(hash)) report('stale', `${file} holds what another record of it names; run pixelbolt build`, file);
@@ -728,18 +729,45 @@ async function comparePixels(problem, before, after, rendered) {
     (diff.timingChanged ? ' and has different timing' : '') + '. Move it aside or pass --force to replace it.';
   return false;
 }
-// Unrecorded files --check found with the build's own bytes: build records them without a refusal, so the
-// adoption count leaves them out, as build's own does.
-const recordOnly = new WeakSet();
-// --check's half of adoption: each unrecorded file of a rendered output, against what build would write there.
-async function checkUnrecorded(out) {
-  for (const { problem, before } of out.unrecorded) {
+// --check's `unrecorded` problems that build would not refuse as unrecorded (it records or renames a file with its
+// own bytes, and calls one another record names edited): its adoption count leaves them out, as build's does.
+const uncounted = new WeakSet();
+// The images --check compared with a render, readable or not: only these make it give the count.
+const judged = new WeakSet();
+const recordOnly = file => file + ' has the bytes the build writes. Run pixelbolt build to record it.';
+// --check's half of adoption (P-253): an output with unrecorded files is rendered, and each file on disk is judged
+// against what build would write there, in build's own words.
+async function checkUnrecorded(entry, out, locate, result) {
+  for (const { problem, before, spelt } of out.unrecorded) {
     const after = out.bytes.get(problem.file);
     if (after === undefined) continue;
     if (fileHash(problem.file, after) === fileHash(problem.file, before)) {
-      recordOnly.add(problem);
-      problem.message = problem.file + ' has the bytes the build writes. Run pixelbolt build to record it.';
-    } else if (canCompare(problem.file)) await comparePixels(problem, before, after, out.bytes);
+      uncounted.add(problem);
+      problem.message = recordOnly(problem.file);
+    } else if (!spelt && canCompare(problem.file)) {
+      judged.add(problem);
+      await comparePixels(problem, before, after, out.bytes);
+    }
+  }
+  // A bundle's frames and animations are named only by the render, so examine never saw them: build would.
+  const examined = new Set([...withLeftovers(out.known, out.old?.files)].map(fileKey));
+  const hashes = recordedHashes(out), listings = new Map();
+  for (const [file, after] of out.bytes) {
+    const key = fileKey(file);
+    if (examined.has(key)) continue;
+    const before = await readBytes((await locate(file, out.where)).disk);
+    const previous = before && fileHash(file, before);
+    if (!before || ownedBy(out, key, previous)) continue;
+    const known = hashes.has(key) || out.owned.has(key), spelt = await respelling(out.root, file, listings);
+    const problem = { entry: entry.name, ...refusal(file, known ? 'edited' : 'unrecorded') };
+    if (fileHash(file, after) === previous) {
+      uncounted.add(problem);
+      problem.message = recordOnly(file);
+    } else if (!known && !spelt && canCompare(file)) {
+      judged.add(problem);
+      await comparePixels(problem, before, after, out.bytes);
+    }
+    result.problems.push(problem);
   }
 }
 async function deliver(out, locate, { force, adopt }, result, version, groups, planned) {
@@ -852,9 +880,9 @@ function orphans(entries, oldEntries, only) {
   return found;
 }
 function finish(result) {
-  // build refuses unrecorded files and --check reports them as problems; --check counts only images it compared.
-  const unowned = [...result.refused, ...result.problems].filter(r => r.reason === 'unrecorded' && !recordOnly.has(r));
-  const compared = result.refused.length ? unowned.some(r => canCompare(r.file)) : unowned.some(r => r.differentPixels !== undefined);
+  // build refuses unrecorded files; --check reports what build would refuse, and counts once it compared an image.
+  const unowned = [...result.refused, ...result.problems].filter(r => r.reason === 'unrecorded' && !uncounted.has(r));
+  const compared = result.refused.length ? unowned.some(r => canCompare(r.file)) : unowned.some(r => judged.has(r));
   if (unowned.length && !result.adopted.length && compared) {
     const same = unowned.filter(r => r.differentPixels === 0 && !r.timingChanged).length;
     result.adoption = `${same} of ${unowned.length} unrecorded files have matching pixels and playback. Use pixelbolt build --adopt to keep matching images.`;
@@ -975,7 +1003,7 @@ export async function build(target = '.', options = {}, version = options.versio
   }
   const orphaned = orphans(entries, oldEntries, options.only);
   if (options.check) {
-    for (const entry of entries) for (const out of entry.outputs) if (out.unrecorded && out.bytes) await checkUnrecorded(out);
+    for (const entry of entries) for (const out of entry.outputs) if (out.unrecorded && out.bytes) await checkUnrecorded(entry, out, locate, result);
     // What --check rendered was only to compare with: it wrote nothing, so the reply lists nothing as rendered.
     result.rendered.length = 0;
     for (const { entry, output } of orphaned) result.problems.push({ entry, output, reason: 'orphaned', message: 'recorded by an earlier build but no longer in the manifest; pixelbolt build drops it from the record and leaves its files' });

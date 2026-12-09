@@ -830,6 +830,23 @@ test('check compares unrecorded files with what build would write and counts the
   assert.deepEqual(recorded.problems.map(p => [p.file, p.reason]).sort(), [['icon.png', 'edited'], ['walk.gif', 'edited']]);
 });
 
+test('check judges a bundle\'s files that only the render names, as build then refuses them (P-253)', async t => {
+  const f = await fixture(t);
+  await f.put('actor.json', poses);
+  await f.put('colors.json', palette);
+  await f.manifest([{ name: 'actor', file: 'actor.json', outputs: [{ bundle: 'out' }] }]);
+  assert.ok((await f.build()).ok);
+  await rm(f.at(lock));
+  const [rest, walk] = await Promise.all(['out/animations/rest.png', 'out/animations/walk.png'].map(f.read));
+  await f.put('out/animations/rest.png', walk);
+  await f.put('out/animations/walk.png', rest);
+  const checked = f.command(1, 'build', '--check'), built = f.command(1, 'build');
+  const differing = list => list.filter(p => p.reason === 'unrecorded' && /differs by/.test(p.message)).map(p => [p.file, p.message]).sort();
+  assert.equal(differing(built.refused).length, 2);
+  assert.deepEqual(differing(checked.problems), differing(built.refused));
+  assert.equal(checked.adoption, built.adoption);
+});
+
 test('animated adoption decodes every frame and distinguishes timing, loops and malformed streams', async () => {
   const { compareOutput } = await import('../src/build-compare.js');
   const { encodeAPNG, chunk } = await import('../src/png.js');
