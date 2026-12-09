@@ -14,7 +14,7 @@ export function nameList(value, where) {
   return value;
 }
 
-function requireNames(names, available, where) {
+export function requireNames(names, available, where) {
   for (const name of names) if (!available.has(name))
     fail(where, `unknown ${JSON.stringify(name)}; choose from ${[...available].slice(0, 24).join(', ') || '(none)'}`);
 }
