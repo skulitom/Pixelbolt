@@ -1017,5 +1017,12 @@ test('build errors name the manifest field the user wrote, once (P-261)', async 
     await f.manifest([entry([{ sheet: 'out', [key]: value }])]);
     await assert.rejects(f.build(), error => error.path === at + key && !error.message.includes('--'));
   }
+  // A source's own field is no shared option: it stays named, and a compile key the user didn't write takes no blame.
+  const tiles = JSON.parse(await readFile(new URL('../examples/ground.autotile.json', import.meta.url)));
+  await f.put('tiles.json', { ...tiles, animation: 'bad' });
+  await f.manifest([{ name: 'hero', file: 'tiles.json', compile: { size: '16x16' }, outputs: [{ sheet: 'out' }] }]);
+  const source = (await f.build()).failed[0];
+  assert.equal(source.path, 'entries.hero.compile');
+  assert.match(source.error, /^entries\.hero\.compile: autotile\.animation: /);
   assert.equal(f.exists('out'), false);
 });
