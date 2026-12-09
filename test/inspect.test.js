@@ -145,3 +145,19 @@ test('diagnostics give a loop its boundary and leave it out of a one-shot, which
   assert.equal(made.status, 0, made.stderr);
   assert.equal(JSON.parse(made.stdout).diagnostics.animations[0].boundary, undefined);
 });
+
+test('diagnostics say from which entry a one-shot comes to rest, and nothing when its last step still changes', () => {
+  // Five entries: a bar grows over three frames, then holds (a pile settling); the same frames looped never rest.
+  const widths = [2, 4, 6, 6, 6];
+  const recipe = loop => ({ version: 1, name: 'settle', width: 8, height: 2, palette: { k: '#000' },
+    frames: widths.map((w, i) => ({ name: `f${i}`, ops: [{ op: 'rect', x: 0, y: 0, w, h: 2, color: 'k' }] })),
+    animations: { pour: { frames: widths.map((_, i) => `f${i}`), loop }, grow: { frames: ['f0', 'f1', 'f2'], loop } } });
+  const [pour, grow] = analyzeProject(renderProject(recipe(false))).animations;
+  assert.deepEqual([pour.restsFrom, pour.restingEntries], ['f2', 3]);
+  assert.equal('restsFrom' in grow, false);
+  for (const row of analyzeProject(renderProject(recipe(true))).animations) assert.equal('restsFrom' in row, false);
+  // The CLI's diagnostics carry it as the library gives it.
+  const made = spawnSync(process.execPath, ['bin/pixelbolt.js', 'inspect', '-', '--diagnostics'], { cwd: new URL('../', import.meta.url), input: JSON.stringify(recipe(false)), encoding: 'utf8' });
+  assert.equal(made.status, 0, made.stderr);
+  assert.equal(JSON.parse(made.stdout).diagnostics.animations[0].restsFrom, 'f2');
+});

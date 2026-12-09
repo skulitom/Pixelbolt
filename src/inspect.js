@@ -986,8 +986,13 @@ export function analyzeProject(project, pixelFaults) {
     const nonzero = deltas.filter(n => n).sort((a, b) => a - b), median = nonzero[Math.floor(nonzero.length / 2)] ?? 0;
     const boundary = difference(frames[a.frames.at(-1)].data, frames[a.frames[0]].data);
     if (a.loop && boundary.pixels > Math.max(4, median * 3)) findings.push({ code: 'loop-jump', animation: name, from: frames[a.frames.at(-1)].name, to: frames[a.frames[0]].name, ...boundary, note: 'Loop boundary changes over three times the median nonzero adjacent change. Intentional cuts are exempt.' });
-    // A one-shot never plays its last frame into its first, so it has no boundary to read as a seam.
-    return { animation: name, duration: a.duration, entries: a.frames.length, repeatedAdjacent: deltas.filter(n => !n).length, ...(a.loop && { boundary }) };
+    // A one-shot never plays its last frame into its first, so it has no boundary to read as a seam. One that stops
+    // changing before its end (a pile or a pool coming to rest) says from which entry: the first of the identical
+    // frames it ends on. Without `restsFrom` its last step still changes pixels.
+    let still = deltas.length;
+    while (still > 0 && !deltas[still - 1]) still--;
+    const rests = !a.loop && still < deltas.length && { restsFrom: frames[a.frames[still]].name, restingEntries: deltas.length - still + 1 };
+    return { animation: name, duration: a.duration, entries: a.frames.length, repeatedAdjacent: deltas.filter(n => !n).length, ...(a.loop && { boundary }), ...rests };
   });
   return { advisory: true, frames: stats, ...(!project.stills && { animations }), findings };
 }
