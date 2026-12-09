@@ -732,7 +732,7 @@ async function comparePixels(problem, before, after, rendered) {
 // --check's `unrecorded` problems that build would not refuse as unrecorded (it records or renames a file with its
 // own bytes, and calls one another record names edited): its adoption count leaves them out, as build's does.
 const uncounted = new WeakSet();
-// The images --check compared with a render, readable or not: only these make it give the count.
+// The images --check judged against a render (compared, unreadable or respelled): only these make it give the count.
 const judged = new WeakSet();
 const recordOnly = file => file + ' has the bytes the build writes. Run pixelbolt build to record it.';
 // --check's half of adoption (P-253): an output with unrecorded files is rendered, and each file on disk is judged
@@ -744,9 +744,9 @@ async function checkUnrecorded(entry, out, locate, result) {
     if (fileHash(problem.file, after) === fileHash(problem.file, before)) {
       uncounted.add(problem);
       problem.message = recordOnly(problem.file);
-    } else if (!spelt && canCompare(problem.file)) {
+    } else if (canCompare(problem.file)) {
       judged.add(problem);
-      await comparePixels(problem, before, after, out.bytes);
+      if (!spelt) await comparePixels(problem, before, after, out.bytes);
     }
   }
   // A bundle's frames and animations are named only by the render, so examine never saw them: build would.
@@ -755,17 +755,20 @@ async function checkUnrecorded(entry, out, locate, result) {
   for (const [file, after] of out.bytes) {
     const key = fileKey(file);
     if (examined.has(key)) continue;
+    // A folder is never renamed for an output (deliver), so a folder spelt otherwise is refused whatever it holds.
+    const spelt = await respelling(out.root, file, listings);
+    if (spelt?.folder) { result.problems.push({ entry: entry.name, file, reason: 'case', message: caseMessage(file, spelt.spelt) }); continue; }
     const before = await readBytes((await locate(file, out.where)).disk);
     const previous = before && fileHash(file, before);
     if (!before || ownedBy(out, key, previous)) continue;
-    const known = hashes.has(key) || out.owned.has(key), spelt = await respelling(out.root, file, listings);
+    const known = hashes.has(key) || out.owned.has(key);
     const problem = { entry: entry.name, ...refusal(file, known ? 'edited' : 'unrecorded') };
     if (fileHash(file, after) === previous) {
       uncounted.add(problem);
       problem.message = recordOnly(file);
-    } else if (!known && !spelt && canCompare(file)) {
+    } else if (!known && canCompare(file)) {
       judged.add(problem);
-      await comparePixels(problem, before, after, out.bytes);
+      if (!spelt) await comparePixels(problem, before, after, out.bytes);
     }
     result.problems.push(problem);
   }
@@ -1003,6 +1006,8 @@ export async function build(target = '.', options = {}, version = options.versio
   }
   const orphaned = orphans(entries, oldEntries, options.only);
   if (options.check) {
+    // What the render names is claimed as build claims it, so a folder where a frame goes fails here as it does there.
+    if (result.rendered.length) await checkClaims(entries, directory, inputs, locate, keep);
     for (const entry of entries) for (const out of entry.outputs) if (out.unrecorded && out.bytes) await checkUnrecorded(entry, out, locate, result);
     // What --check rendered was only to compare with: it wrote nothing, so the reply lists nothing as rendered.
     result.rendered.length = 0;
