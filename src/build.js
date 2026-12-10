@@ -16,7 +16,7 @@ import { assertInside, linkPalette, resolveReferences } from './resolve.js';
 import { readSize } from './resize.js';
 import { parseFrameRate } from './frame-rate.js';
 import { point } from './recipe.js';
-import { buildView, frameOf, layerMap, nameList, selectRecipe, withMetadata } from './build-views.js';
+import { buildView, frameOf, layerMap, nameList, requireNames, selectRecipe, withMetadata } from './build-views.js';
 import { INPUTS, OUTPUT_OPTIONS as OPTIONS, VERSION, selectors } from './build-options.js';
 
 const MANIFEST = 'pixelbolt.build.json', RECORD = 'pixelbolt.build.lock.json';
@@ -139,9 +139,9 @@ function outputSpec(value, where) {
       if (typeof val !== 'boolean') fail(where + '.godot', 'expected true or false for a SpriteFrames file');
     } else if (selectors.includes(key) || key === 'order' || key === 'blink') nameList(val, where + '.' + key);
     else if (key === 'scale') {
-      if (!Number.isInteger(val) || val < 1 || val > 16) fail(`${where}.scale`, '--scale expects a whole number from 1 to 16');
+      if (!Number.isInteger(val) || val < 1 || val > 16) fail(`${where}.scale`, 'expected a whole number from 1 to 16');
     } else if (key === 'columns') {
-      if (!Number.isInteger(val) || val < 1 || val > 999) fail(`${where}.columns`, '--columns expects a whole number from 1 to the frame count');
+      if (!Number.isInteger(val) || val < 1 || val > 999) fail(`${where}.columns`, 'expected a whole number from 1 to the frame count');
     } else if (typeof val !== 'string' || !val.trim()) fail(`${where}.${key}`, `expected a ${key === 'background' ? 'colour' : 'name'}`);
   }
   if (options.keepColors && options.omitColors) fail(where + '.omitColors', 'choose keepColors or omitColors, not both');
@@ -425,6 +425,8 @@ async function renderOutput(recipe, out, cache, stats, map, directory) {
       const first = frameOf(project, options.frame, where + '.frame');
       let alt;
       if (options.blink) {
+        // Named as the manifest has them: selectRecipe would call the list omitColors (P-261).
+        requireNames(options.blink, new Set(Object.keys(recipe.palette ?? {})), where + '.blink');
         const masked = selectRecipe(recipe, { omitColors: options.blink }, where + '.blink');
         stats.rendered++;
         alt = frameOf(renderProject(masked), options.frame, where + '.frame');
@@ -503,8 +505,15 @@ function selectEntries(only, entries) {
 function fieldError(error, where, options = {}) {
   if (!(error instanceof Error)) error = new Error(String(error));
   if (error instanceof PixelError && (error.path.startsWith('entries.') || error.errors)) return error;
-  const key = Object.keys(options).find(key => error.path === `--${key}` || error.path?.endsWith(`.${key}`) || error.message.startsWith(`--${key} `));
-  return new PixelError(key ? `${where}.${key}` : where, error.message);
+  // Only a field the user wrote can take the blame: compile options carry every key, written or not (P-261).
+  const key = Object.keys(options).find(key => options[key] !== undefined &&
+    (error.path === `--${key}` || error.path?.endsWith(`.${key}`) || error.message.startsWith(`--${key} `)));
+  if (!key) return new PixelError(where, error.message);
+  // The field the user wrote takes the place of a shared command's own name for the same option (gif.background on a
+  // sheet, --scale), so the reply names one field, once (P-261). A source's own field (autotile.animation) and a
+  // recipe path (project.frames, project.sheet.scale) stay in the message as context.
+  const option = error instanceof PixelError && /^(?:--|(?:gif|render)\.)[A-Za-z]+$/.test(error.path) && error.message.startsWith(error.path + ': ');
+  return new PixelError(`${where}.${key}`, option ? error.message.slice(error.path.length + 2) : error.message);
 }
 function outputReport(result, list, out, files) {
   if (!files.length) return;

@@ -1070,3 +1070,36 @@ test('icon adoption reads directory members and passive SVG runs without evaluat
   assert.equal((await f.build({ adopt: true })).refused[0].file, 'mark.svg');
   assert.equal(String(await f.read('mark.svg')), untrusted);
 });
+
+test('build errors name the manifest field the user wrote, once (P-261)', async t => {
+  const f = await fixture(t), at = 'entries.hero.outputs[0].';
+  const failure = async output => {
+    await f.manifest([entry([output])]);
+    const result = await f.build();
+    assert.equal(result.ok, false);
+    return result.failed[0];
+  };
+  // An SVG's blink list is checked under blink, not under the omitColors it becomes.
+  const blink = await failure({ svg: 'a.svg', blink: ['zz'] });
+  assert.equal(blink.path, at + 'blink');
+  assert.equal(blink.error, at + 'blink: unknown "zz"; choose from k');
+  // A sheet's, a still's and a GIF's background say background once, never the gif command's gif.background.
+  for (const output of [{ sheet: 'out' }, { still: 'a.png' }, { gif: 'a.gif' }]) {
+    const { path, error } = await failure({ ...output, background: 'zz' });
+    assert.equal(path, at + 'background');
+    assert.equal(error, at + 'background: unknown color "zz"; use a palette name or #RGB, #RGBA, #RRGGBB, #RRGGBBAA');
+  }
+  // A manifest's scale and columns are fields, not the CLI's --scale and --columns.
+  for (const [key, value] of [['scale', 99], ['columns', 0]]) {
+    await f.manifest([entry([{ sheet: 'out', [key]: value }])]);
+    await assert.rejects(f.build(), error => error.path === at + key && !error.message.includes('--'));
+  }
+  // A source's own field is no shared option: it stays named, and a compile key the user didn't write takes no blame.
+  const tiles = JSON.parse(await readFile(new URL('../examples/ground.autotile.json', import.meta.url)));
+  await f.put('tiles.json', { ...tiles, animation: 'bad' });
+  await f.manifest([{ name: 'hero', file: 'tiles.json', compile: { size: '16x16' }, outputs: [{ sheet: 'out' }] }]);
+  const source = (await f.build()).failed[0];
+  assert.equal(source.path, 'entries.hero.compile');
+  assert.match(source.error, /^entries\.hero\.compile: autotile\.animation: /);
+  assert.equal(f.exists('out'), false);
+});
