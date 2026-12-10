@@ -4,9 +4,44 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+### Playground fixes
+
+- Returning to the playground resumes an interrupted render or file load. Switching a replay to the pinned engine updates the version in its address.
+- Character Studio keeps the last usable character and its controls after a preset fails to compile. Choosing the corrected preset loads it again.
+- The Character Studio turntable uses the displayed walk or stance for playback, stepping and its frame counter.
+- The playground pauses individual stills and tiles and keeps them available for manual stepping. Named animations enable playback and GIF export again.
+- Playground GIF downloads now point to Frame PNG for partial transparency. Download names omit a repeated project name when the shorter name is available.
+
+### Poke the pixels: a live fluid toy
+
+- The playground gains **Poke the pixels** (`playground/fluids/`): a campfire, honey, slime, a waterfall, a potion, a magic swirl and steam run live in the browser with the released engine's `createLiveFluid`. Drag to push the fluid with the pointer's speed; hold to pour a liquid or add heat and smoke to a gas; arrow keys and Space do the same from the keyboard. **Save GIF** saves the last four seconds at about 320 pixels on the long side, blended onto the stage colour. **Copy link** makes a link (#v, p and i, all in the fragment) that replays what was done on the same frames, so the person who opens it sees the same pixels; a two-minute busy session fits in about 7,000 characters, and a longer one is cut at a poke to fit. Touching the effect during a replay takes over, and a new link carries both. **Edit the recipe** opens the preset in the playground. The page has a 1200 × 630 link card, drawn by `scripts/fluid-toy-preview.mjs`, and the deploy script lists it in the sitemap and links it from the home page.
+- The playground and the toy load 0.23.0 by default, and the playground lists 0.9.2's slash hit, fire explosion, lightning strike, healing circle and cel-shaded water effects. Links that name an earlier version still open on it.
+- The playground's Examples menu goes back to "Choose an example…" when a share link or an opened file replaces the recipe. It kept naming the example it had replaced, so the page showed two recipes as current (the explosion generator, built from the same page, did it after a preset link).
+
+### Character & Walk-Cycle Studio
+
+- The playground gains a **Character & Walk-Cycle Studio** (`playground/characters/`): pick the four-direction knight, mage or ranger, the sword hero, the fox or the slime, recolour it from a palette theme or one colour at a time, and watch it stand and walk in each direction, or in all four at once with **4-Way**, at four speeds over four backgrounds; arrow keys turn it and Space pauses. **Save GIF**, **Sprite Sheet PNG** (with the editable recipe inside it), **Atlas JSON**, **Godot 4 .tres** and **Editable JSON** download the recoloured character; **Copy Share Link** keeps the character, animation, speed and colours in the link's fragment, and **Edit in Playground** opens the recoloured source in the playground. The playground links to it, and the deploy script lists it in the sitemap and on the home page. `node scripts/build-itch-characters.mjs` packs it as an offline HTML5 ZIP for itch.io that makes no request to a CDN.
+
+## 0.24.0 (2026-12-11)
+
 ### Pixel art from an image model
 
 - `pixelbolt import <image.png> --pixelize --out <recipe.json>` (MCP `pixel_import` with `pixelize: true`) imports pixel art that is not at its own size, such as a sheet from an image model or an enlarged export. It finds the pixel grid (whole or not: 3.5 and 5.25 screen pixels to an art pixel are common), takes one colour per art pixel, gathers the thousands of near-equal colours into at most `--colors` (16), makes alpha fully on or off, and cuts the sprites apart into equal frames that keep their heights against each other. The reply's `notes` say what it found. A picture with no pixel grid is refused; `--pitch` shrinks it to a size you choose, `--frames` sets how many sprites the sheet holds, and `--align ground` or `--align center` stands every sprite on one line or centres it in its frame. `--colors` also takes the colours a game already has (`--colors 1f5fa8,4aa3df,ffffff` or a palette file; MCP `colors` as a list) and every pixel takes the nearest of them, and `--names` (MCP `names`) names the frames in reading order, for `--frame` sheets too. Outlines stay whole: each sprite is read on the pixel grid it was drawn on, since a model draws the things on one sheet at slightly different pixel sizes and places, and a cell on a sprite's edge is read from its outer side, where an outline thinner than an art pixel is. A small palette now gives up a shade of a ramp before a small detail's hue: a green leaf on a red apple stays green at 16 colours. A plain import stays lossless. See `help guide "Enlarged or generated pixel art"`.
+
+### Project builds
+
+- A manifest makes three more kinds of file: `ico` (one PNG per size, each a whole 1–16× enlargement of a square frame, or another entry's frame for a size drawn on its own), `svg` (one frame as crisp rectangles; `blink` hides the listed palette keys every other exposure) and `aseprite` (an editable drawing with the recipe's layers, frame durations, animation tags and palette; `swatches` sets the palette's order, and `layers` makes custom layers, one of which can be another entry as a hidden reference). A hand-edited `.aseprite` file is kept, even with `--force`, and passes `--check`. [Sheets, icons and editable drawings](docs/game-integration.md#sheets-icons-and-editable-drawings)
+- A sheet takes `filename` (its PNG's name in the folder; the atlas and `.tres` share the stem), `godot: true` (also a Godot 4 SpriteFrames `.tres`), `order` (the named clips packed in playback order, holds included, up to 256 frames) and `background` (flattens the result onto an opaque colour or palette key). Sheets and stills take `layers` (named layers, or groups defined in the entry's `layerGroups`) and `keepColors` or `omitColors`, to draw one part of a recipe; a still also takes `background`.
+- An entry's `palette` replaces palette keys' colours before drawing or compiling, inline or from a JSON file (`{"$ref": "colors.json"}`), and its `metadata` sets a default `anchor`, named `points` and `animations` (`pingpong` included) after compiling. The manifest's schema ships as `pixelbolt.build.schema.json` for an editor's `$schema`; build never follows that hint.
+- A scene file or trusted module can be an entry, with a scene `bundle` folder and a `gif` whose `fps` sets the rate (above 0 and up to 240, fractions such as `"30000/1001"` allowed). 0.23.0 refused scenes in a manifest.
+- `pixelbolt build --adopt` records unrecorded PNG, GIF, ICO and rectangle SVG outputs whose pixels and playback match what the build would write, and keeps their bytes. A picture that differs stays on disk, reported with its differing pixel count and first frame. Without the flag the refusal counts the matching ones. [Adopting existing art](docs/game-integration.md#adopting-existing-art)
+- `pixelbolt build --check` judges an unrecorded file as `build` does: the build's own bytes, identical pixels that `--adopt` would keep, or a count of differing pixels from a first frame. It called every such file unrecorded.
+- A build error names the manifest field that was written, once: a bad `blink` name on an `svg` was reported under `blink.omitColors`, a bad `background` on a sheet or still under `gif.background`, and a manifest's `scale` or `columns` as a command-line flag.
+- Check before upgrading: the command line's build reply gives `skipped` as a count, not a list of paths, and lists at most 20 names in `written`, `removed`, `adopted`, `kept`, `rendered` and `orphaned`, with the whole number in `<key>Count`, so a CI step that reads `skipped` as a list breaks. A manifest without a `pixelbolt` pin fails `--check` with `version` until one `pixelbolt build` on 0.24.0 rewrites the lock, which changes no output; a manifest pinned to 0.23.0 is refused until its pin moves.
+
+### One frame as a PNG
+
+- `pixelbolt still <recipe.json> --out <new.png> [--frame name] [--scale 1-16]` writes one frame straight to a PNG: the bytes `render` writes to `frames/<frame>.png`, the first frame unless `--frame` names one, at the recipe's `sheet.scale` unless `--scale` sets it.
 
 ### Performance
 
@@ -91,33 +126,11 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - The fluid baker fills pinholes where color bands meet. Explosion and Dust wave now match the JavaScript renderer in every frame.
 - The dialog's line under the preset is short again ("Gas, loop, simulated live"). For Torch and Campfire it showed the Fluid lab's long note, which points to wall-torch and campfire-stones, presets the extension doesn't have.
 
-### Playground fixes
-
-- Returning to the playground resumes an interrupted render or file load. Switching a replay to the pinned engine updates the version in its address.
-- Character Studio keeps the last usable character and its controls after a preset fails to compile. Choosing the corrected preset loads it again.
-- The Character Studio turntable uses the displayed walk or stance for playback, stepping and its frame counter.
-- The playground pauses individual stills and tiles and keeps them available for manual stepping. Named animations enable playback and GIF export again.
-- Playground GIF downloads now point to Frame PNG for partial transparency. Download names omit a repeated project name when the shorter name is available.
-
 ### Fixes
 
 - A rigid-body match or a falling-sand clip written as video frames now says which of its frames each video frame shows: `sequence.json` has `matchFrames` (or `clipFrames` for a clip), the frame counted from 0 for each video frame in order, so a sound or caption timed to a match frame finds its video frame when the frame rate skips or repeats some. The folder's `README.txt` no longer says such a sequence, or a scene's, holds "the timing of every pose", which only a recipe's has, and the command line's reply leaves the list out.
 
 - The live powder guide (`help workflow "Live powder"`) now says a paint shows in `render()` only after the next `step()`, and that material that must show before the first step (frame 0) goes in the source's `scene`.
-
-### Poke the pixels: a live fluid toy
-
-- The playground gains **Poke the pixels** (`playground/fluids/`): a campfire, honey, slime, a waterfall, a potion, a magic swirl and steam run live in the browser with the released engine's `createLiveFluid`. Drag to push the fluid with the pointer's speed; hold to pour a liquid or add heat and smoke to a gas; arrow keys and Space do the same from the keyboard. **Save GIF** saves the last four seconds at about 320 pixels on the long side, blended onto the stage colour. **Copy link** makes a link (#v, p and i, all in the fragment) that replays what was done on the same frames, so the person who opens it sees the same pixels; a two-minute busy session fits in about 7,000 characters, and a longer one is cut at a poke to fit. Touching the effect during a replay takes over, and a new link carries both. **Edit the recipe** opens the preset in the playground. The page has a 1200 × 630 link card, drawn by `scripts/fluid-toy-preview.mjs`, and the deploy script lists it in the sitemap and links it from the home page.
-- The playground and the toy load 0.23.0 by default, and the playground lists 0.9.2's slash hit, fire explosion, lightning strike, healing circle and cel-shaded water effects. Links that name an earlier version still open on it.
-- The playground's Examples menu goes back to "Choose an example…" when a share link or an opened file replaces the recipe. It kept naming the example it had replaced, so the page showed two recipes as current (the explosion generator, built from the same page, did it after a preset link).
-
-### Character & Walk-Cycle Studio
-
-- The playground gains a **Character & Walk-Cycle Studio** (`playground/characters/`): pick the four-direction knight, mage or ranger, the sword hero, the fox or the slime, recolour it from a palette theme or one colour at a time, and watch it stand and walk in each direction, or in all four at once with **4-Way**, at four speeds over four backgrounds; arrow keys turn it and Space pauses. **Save GIF**, **Sprite Sheet PNG** (with the editable recipe inside it), **Atlas JSON**, **Godot 4 .tres** and **Editable JSON** download the recoloured character; **Copy Share Link** keeps the character, animation, speed and colours in the link's fragment, and **Edit in Playground** opens the recoloured source in the playground. The playground links to it, and the deploy script lists it in the sitemap and on the home page. `node scripts/build-itch-characters.mjs` packs it as an offline HTML5 ZIP for itch.io that makes no request to a CDN.
-
-### One frame as a PNG
-
-- `pixelbolt still <recipe.json> --out <new.png> [--frame name] [--scale 1-16]` writes one frame straight to a PNG: the bytes `render` writes to `frames/<frame>.png`, the first frame unless `--frame` names one, at the recipe's `sheet.scale` unless `--scale` sets it.
 
 ## 0.23.0 (2026-12-01)
 

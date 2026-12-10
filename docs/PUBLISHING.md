@@ -82,7 +82,7 @@ The first release with the extension manifest was 0.15.0. The repository carries
 node scripts/build-mcpb.mjs --check
 node scripts/verify-mcpb.mjs dist/mcpb/pixelbolt.mcpb
 npx --yes @anthropic-ai/mcpb@2.1.2 validate dist/mcpb/manifest.json
-node scripts/build-mcpb.mjs --registry-entry --tag v0.23.0 --bundle dist/mcpb/pixelbolt.mcpb  # v + package.json's version
+node scripts/build-mcpb.mjs --registry-entry --tag v0.24.0 --bundle dist/mcpb/pixelbolt.mcpb  # v + package.json's version
 ```
 
 The dependency-free builder reads an explicit set of runtime inputs from disk, normalizes UTF-8 text from CRLF to LF, sorts ZIP entries and uses a fixed date. Use a clean checkout and the same Node/zlib version to reproduce bytes. `--check` builds twice and compares; differing existing artifacts require a fresh `--out` folder. No version agreement with `server.json` is required for ordinary tests or builds; release and registry entry creation enforce it.
