@@ -153,8 +153,12 @@ test('diagnostics say from which entry a one-shot comes to rest, and nothing whe
     frames: widths.map((w, i) => ({ name: `f${i}`, ops: [{ op: 'rect', x: 0, y: 0, w, h: 2, color: 'k' }] })),
     animations: { pour: { frames: widths.map((_, i) => `f${i}`), loop }, grow: { frames: ['f0', 'f1', 'f2'], loop } } });
   const [pour, grow] = analyzeProject(renderProject(recipe(false))).animations;
-  assert.deepEqual([pour.restsFrom, pour.restingEntries], ['f2', 3]);
+  assert.deepEqual([pour.restsFrom, pour.restingEntries, pour.longestPause], ['f2', 3, undefined]);
   assert.equal('restsFrom' in grow, false);
+  // A pause before the end is given beside the rest: a final hold no longer than it may be one more pause.
+  const paused = { ...recipe(false), animations: { trickle: { frames: ['f0', 'f1', 'f1', 'f1', 'f2', 'f3'], loop: false } } };
+  const [trickle] = analyzeProject(renderProject(paused)).animations;
+  assert.deepEqual([trickle.restsFrom, trickle.restingEntries, trickle.longestPause], ['f2', 2, 3]);
   for (const row of analyzeProject(renderProject(recipe(true))).animations) assert.equal('restsFrom' in row, false);
   // The CLI's diagnostics carry it as the library gives it.
   const made = spawnSync(process.execPath, ['bin/pixelbolt.js', 'inspect', '-', '--diagnostics'], { cwd: new URL('../', import.meta.url), input: JSON.stringify(recipe(false)), encoding: 'utf8' });
