@@ -473,7 +473,11 @@ test('a partial record identifies a missing hash and a bundle adopts the identic
   await f.put(lock, record);
   const checked = await f.build({ check: true });
   assert.deepEqual(checked.problems.map(p => [p.file, p.reason]), [[file, 'unrecorded']]);
-  assert.deepEqual(checked.stats, noWork);
+  // An unrecorded image is compared with a render of its output, so --check says the build would only record it.
+  assert.deepEqual(checked.stats, { compiled: 0, rendered: 1 });
+  assert.equal(checked.rendered, undefined);
+  assert.equal(checked.adoption, undefined);
+  assert.match(checked.problems[0].message, /has the bytes the build writes\. Run pixelbolt build to record it/);
   const rebuilt = await f.build();
   assert.equal(rebuilt.ok, true);
   assert.equal(rebuilt.written, undefined);
@@ -768,6 +772,79 @@ test('adoption counts changed pixels and locates the first affected scaled atlas
   assert.equal(reply.refused[0].frameName, 'second');
   assert.equal(f.exists(lock), false);
   assert.deepEqual(await f.read(file), original);
+});
+
+test('check compares unrecorded files with what build would write and counts the matching images (P-253)', async t => {
+  const f = await fixture(t), sheet = 'out/sprite.png', atlas = 'out/sprite.atlas.json';
+  const { chunk } = await import('../src/png.js');
+  const outputs = [{ sheet: 'out', columns: 2 }, { still: 'icon.png', scale: 2 }, { gif: 'walk.gif', animation: 'walk' }];
+  await f.manifest([entry(outputs)]);
+  // An icon from an older recipe: its first frame's pixel sits one column further.
+  const older = structuredClone(recipe);
+  older.frames[0].ops[0].x++;
+  await f.put('art.json', older);
+  assert.ok((await f.build()).ok);
+  const oldIcon = await f.read('icon.png');
+  await f.put('art.json', recipe);
+  assert.ok((await f.build()).ok);
+  // With every file recorded the check reads hashes and renders nothing.
+  assert.deepEqual((await f.build({ check: true })).stats, noWork);
+  const png = await f.read(sheet), record = await f.read(lock);
+  await rm(f.at(lock));
+  // An earlier script's files: the sheet in other bytes, the old icon, a GIF that is no image, the atlas as it is.
+  const local = Buffer.concat([png.subarray(0, 33), chunk('tEXt', Buffer.from('made\0earlier')), png.subarray(33)]);
+  await f.put(sheet, local);
+  await f.put('icon.png', oldIcon);
+  await f.put('walk.gif', 'not a GIF');
+  const reply = f.command(1, 'build', '--check');
+  const byFile = Object.fromEntries(reply.problems.map(p => [p.file, p]));
+  assert.deepEqual(reply.problems.map(p => p.reason), ['unrecorded', 'unrecorded', 'unrecorded', 'unrecorded']);
+  assert.equal(byFile[sheet].differentPixels, 0);
+  assert.match(byFile[sheet].message, /has identical pixels\. Use pixelbolt build --adopt/);
+  assert.equal(byFile[atlas].differentPixels, undefined);
+  assert.match(byFile[atlas].message, /has the bytes the build writes\. Run pixelbolt build to record it/);
+  assert.equal(byFile['icon.png'].differentPixels, 8);
+  assert.equal(byFile['icon.png'].firstFrame, 0);
+  assert.match(byFile['icon.png'].message, /differs by 8 pixels starting at frame 0\. Move it aside or pass --force/);
+  assert.match(byFile['walk.gif'].message, /already exists without a matching build record/);
+  assert.equal(byFile['walk.gif'].differentPixels, undefined);
+  // The atlas has the build's bytes, so build records it without a refusal and neither count includes it.
+  assert.match(reply.adoption, /^1 of 3 unrecorded files have matching pixels and playback/);
+  assert.equal(reply.rendered, undefined);
+  // The check wrote nothing, and build then refuses the same three files with the same words and count.
+  assert.equal(f.exists(lock), false);
+  assert.deepEqual(await f.read(sheet), local);
+  assert.deepEqual(await f.read('icon.png'), oldIcon);
+  const built = f.command(1, 'build');
+  assert.deepEqual(built.refused.map(r => r.file).sort(), [sheet, 'icon.png', 'walk.gif'].sort());
+  for (const refused of built.refused) {
+    assert.equal(refused.message, byFile[refused.file].message);
+    assert.equal(refused.differentPixels, byFile[refused.file].differentPixels);
+  }
+  assert.equal(built.adoption, reply.adoption);
+  // Once the record is back, a check is again a read of hashes: files changed since the build are named, not rendered.
+  await f.put(lock, record);
+  await f.put(sheet, png);
+  const recorded = await f.build({ check: true });
+  assert.deepEqual(recorded.stats, noWork);
+  assert.deepEqual(recorded.problems.map(p => [p.file, p.reason]).sort(), [['icon.png', 'edited'], ['walk.gif', 'edited']]);
+});
+
+test('check judges a bundle\'s files that only the render names, as build then refuses them (P-253)', async t => {
+  const f = await fixture(t);
+  await f.put('actor.json', poses);
+  await f.put('colors.json', palette);
+  await f.manifest([{ name: 'actor', file: 'actor.json', outputs: [{ bundle: 'out' }] }]);
+  assert.ok((await f.build()).ok);
+  await rm(f.at(lock));
+  const [rest, walk] = await Promise.all(['out/animations/rest.png', 'out/animations/walk.png'].map(f.read));
+  await f.put('out/animations/rest.png', walk);
+  await f.put('out/animations/walk.png', rest);
+  const checked = f.command(1, 'build', '--check'), built = f.command(1, 'build');
+  const differing = list => list.filter(p => p.reason === 'unrecorded' && /differs by/.test(p.message)).map(p => [p.file, p.message]).sort();
+  assert.equal(differing(built.refused).length, 2);
+  assert.deepEqual(differing(checked.problems), differing(built.refused));
+  assert.equal(checked.adoption, built.adoption);
 });
 
 test('animated adoption decodes every frame and distinguishes timing, loops and malformed streams', async () => {

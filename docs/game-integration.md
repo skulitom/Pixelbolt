@@ -344,6 +344,8 @@ This project uses an 8 × 8 sign with two frames (`up` and `down`), two layers (
 
 Run `pixelbolt build --adopt` to keep matching image bytes and record ownership. Without the flag a refusal counts how many unrecorded images have the same pixels. Adoption decodes supported PNG, GIF, ICO and rectangle SVG outputs. For a mismatch it leaves the file alone and reports the differing pixel count and first affected frame. Other files still need matching bytes or explicit replacement. Review the differences before using `--force`. A clean reply gives counts. Changed paths include bundle files, up to twenty names per list.
 
+`pixelbolt build --check` says the same before anything is written, so CI on a branch that adopts a manifest shows which files would change. For an output with unrecorded files it renders that output without writing it, and judges each file on disk as the build would: it has the bytes the build writes (the build records it), or an image has identical pixels (`--adopt` keeps it) or differs by a number of pixels from a first frame, with the build's `adoption` count. Other files keep the plain `unrecorded` message. A check whose record covers every file renders nothing.
+
 ## Atlas contract
 
 The forest spirit's atlas, with the first of its six frames:
