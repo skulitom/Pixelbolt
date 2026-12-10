@@ -299,7 +299,7 @@ Each text-grid character selects a palette color; `.` and space leave pixels unt
 | `name.pixel.json` | Editable source recipe |
 | `preview.html` | Standalone preview you can open directly in a browser (the sheet, for stills and a still tile set) |
 
-For an icon or README image, `pixelbolt still` writes one frame of any recipe straight to a PNG, with the bytes `render` writes to `frames/<frame>.png`. It uses the first frame unless `--frame` names one exactly, and the recipe's `sheet.scale` unless `--scale` (1 to 16) sets that frame's scale, within the 16,777,216 pixels one PNG holds. An existing output needs `--force`. A favicon's sizes or a set of app icons from several recipes fit a `pixelbolt build` manifest, whose `still` output writes the same bytes as `pixelbolt still` for that frame and scale, as long as the recipe renders at its own `sheet.scale` (`still --scale` checks it at scale 1 instead).
+For an icon or README image, `pixelbolt still` writes one frame of any recipe straight to a PNG, with the bytes `render` writes to `frames/<frame>.png`. It uses the first frame unless `--frame` names one exactly, and the recipe's `sheet.scale` unless `--scale` (1 to 16) sets that frame's scale, within the 16,777,216 pixels one PNG holds. An existing output needs `--force`. A favicon's sizes or a set of app icons from several recipes fit a `pixelbolt build` manifest, whose `still` output writes the same bytes as `pixelbolt still` for that frame and scale, as long as the recipe renders at its own `sheet.scale` (given `--scale`, the command checks it at scale 1 instead).
 
 ```sh
 node bin/pixelbolt.js still examples/coin.json --frame turn-0 --scale 4 --out coin-icon.png

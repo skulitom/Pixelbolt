@@ -10,8 +10,9 @@ Turn an image model's pixel art into true pixels, build a project's icons, SVGs 
 
 Changed since 0.23.0, check before upgrading:
 - Every shipped example's golden hash is what 0.23.0 had (a `pixelize` set is added), so no recipe, preset or scene draws differently.
-- The command line's build reply gives `skipped` as a count, not a list of paths, and lists at most 20 names in `written`, `removed`, `adopted`, `kept`, `rendered` and `orphaned`, with the whole number in `<key>Count`. A CI step that reads `skipped` as a list breaks.
-- A manifest without a `pixelbolt` pin fails `build --check` with `version` until one `pixelbolt build` on 0.24.0 rewrites the lock, which changes no output. A manifest pinned to 0.23.0 is refused until its pin moves; moving only the pin keeps its outputs and lock.
+- The command line's reply to `build` and `build --check` gives `skipped` as a count, not a list of paths, and lists at most 20 names in `written`, `removed`, `adopted`, `kept`, `rendered` and `orphaned`, with the whole number in `<key>Count`. A CI step that reads `skipped` as a list breaks.
+- An atlas JSON's `frameTags` carry each animation's `loop` (and `import` reads it), and the `player.js` a render or bundle writes has changed, so re-exported atlases and players show as changed in version control; PNG, GIF and still bytes don't change.
+- A manifest without a `pixelbolt` pin fails `build --check` with `version` until one `pixelbolt build` on 0.24.0 rewrites the lock and each sheet's atlas JSON. A manifest pinned to 0.23.0 is refused until its pin moves; moving only the pin keeps its outputs and lock.
 - A build's `still` output renders the recipe at its own `sheet.scale` and then enlarges the one frame, so a big atlas no longer stops it; a recipe that validates only below its own `sheet.scale` is refused there, where `pixelbolt still --scale` checks it at scale 1.
 
 Known issues:
