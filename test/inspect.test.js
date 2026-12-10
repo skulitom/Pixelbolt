@@ -159,6 +159,10 @@ test('diagnostics say from which entry a one-shot comes to rest, and nothing whe
   const paused = { ...recipe(false), animations: { trickle: { frames: ['f0', 'f1', 'f1', 'f1', 'f2', 'f3'], loop: false } } };
   const [trickle] = analyzeProject(renderProject(paused)).animations;
   assert.deepEqual([trickle.restsFrom, trickle.restingEntries, trickle.longestPause], ['f2', 2, 3]);
+  // A still opening before anything moves is no pause.
+  const opening = { ...recipe(false), animations: { gate: { frames: ['f0', 'f0', 'f0', 'f0', 'f1', 'f2', 'f3'], loop: false } } };
+  const [gate] = analyzeProject(renderProject(opening)).animations;
+  assert.deepEqual([gate.restsFrom, gate.restingEntries, gate.longestPause], ['f2', 2, undefined]);
   for (const row of analyzeProject(renderProject(recipe(true))).animations) assert.equal('restsFrom' in row, false);
   // The CLI's diagnostics carry it as the library gives it.
   const made = spawnSync(process.execPath, ['bin/pixelbolt.js', 'inspect', '-', '--diagnostics'], { cwd: new URL('../', import.meta.url), input: JSON.stringify(recipe(false)), encoding: 'utf8' });

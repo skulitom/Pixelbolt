@@ -992,7 +992,8 @@ export function analyzeProject(project, pixelFaults) {
     // a rest no longer than a pause may be one more pause. Without `restsFrom` its last step still changes pixels.
     let still = deltas.length, pause = 0;
     while (still > 0 && !deltas[still - 1]) still--;
-    for (let i = 0, run = 0; i < still; i++) pause = Math.max(pause, run = deltas[i] ? 0 : run + 1);
+    // Counted from the first change: a still opening (a gate not yet lifted) is no pause in the motion.
+    for (let i = deltas.findIndex(n => n), run = 0; i >= 0 && i < still; i++) pause = Math.max(pause, run = deltas[i] ? 0 : run + 1);
     const rests = !a.loop && still < deltas.length && { restsFrom: frames[a.frames[still]].name,
       restingEntries: deltas.length - still + 1, ...(pause && { longestPause: pause + 1 }) };
     return { animation: name, duration: a.duration, entries: a.frames.length, repeatedAdjacent: deltas.filter(n => !n).length, ...(a.loop && { boundary }), ...rests };
