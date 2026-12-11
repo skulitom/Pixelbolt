@@ -1,6 +1,7 @@
-// Reviewed pixelforge-fx effects built from shape layers: fifteen spells (the fireball a seamless loop in eight directions)
-// and a set of cel-shaded water effects, written to examples/<name>.fx.json by scripts/generate-examples.js. Their
-// compiled pixels are pinned in test/shapes.test.js.
+// Reviewed pixelforge-fx effects built from shape layers: fifteen spells (the fireball a seamless loop in eight directions),
+// a set of cel-shaded water effects and five effects a game needs every day (a landing puff of dust, a bubble of lava
+// that pops, a block of ice that shatters, a bubbling pool and a level-up), written to examples/<name>.fx.json by
+// scripts/generate-examples.js. Their compiled pixels are pinned in test/shapes.test.js.
 export const spellPresets = {
   'slash-hit': {
     "format": "pixelforge-fx",
@@ -4203,6 +4204,4966 @@ export const spellPresets = {
             "life": [9, 13],
             "turbulence": { "strength": 0.07, "scale": 7 },
             "blob": { "look": "mist", "radius": [2.5, 4.5, 5.5], "size": [0.7, 1.3], "power": [1, 0.85, 0.55, 0.28] }
+          }
+        ]
+      }
+    }
+  },
+  'dust-puff': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "dust-puff",
+    "width": 64,
+    "height": 24,
+    "palette": { "k": "#26150f", "d": "#80593f", "m": "#b8916a", "l": "#e0c69a", "w": "#f9f0d9" },
+    "effects": {
+      "dust-puff": {
+        "frames": 12,
+        "duration": 65,
+        "seed": 5,
+        "edges": ["bottom"],
+        "looks": {
+          "dust": {
+            "colors": ["m", "l"],
+            "thresholds": [0.15, 0.4],
+            "lit": { "colors": ["w"], "thresholds": [0.7] },
+            "shade": { "colors": ["d"], "thresholds": [0.7] },
+            "reach": 2,
+            "outline": "k"
+          }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          {
+            "kind": "burst",
+            "at": [31.5, 21.5],
+            "frames": [0, 3],
+            "ease": "linear",
+            "radius": [6, 5.4, 4.4, 3.4],
+            "power": [1, 1, 0.85, 0.7],
+            "squash": [1.6, 0.75],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [29, 20],
+            "frames": [0, 10],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [-10.82, -1.19],
+              [-15.78, -1.74],
+              [-18.06, -1.99],
+              [-19.11, -2.1],
+              [-19.59, -2.16],
+              [-19.81, -2.18],
+              [-19.91, -2.19]
+            ],
+            "radius": [3.29, 5.92, 7.09, 7.38, 7.05, 6.11, 4.67, 4.22],
+            "power": [1, 1, 1, 1, 0.93, 0.73, 0.56, 0.52],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [29.5, 20.3],
+            "frames": [0, 10],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [-4.95, -0.71],
+              [-7.57, -1.08],
+              [-8.95, -1.28],
+              [-9.68, -1.38],
+              [-10.07, -1.44],
+              [-10.27, -1.47],
+              [-10.38, -1.48]
+            ],
+            "radius": [3.06, 5.34, 6.18, 6.17, 5.69, 4.97, 4.12, 3.86],
+            "power": [1, 1, 1, 0.97, 0.81, 0.65, 0.53, 0.5],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [30, 20.8],
+            "frames": [0, 6],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [-1.27, -0.25],
+              [-2.14, -0.43],
+              [-2.73, -0.55],
+              [-3.13, -0.63],
+              [-3.41, -0.68],
+              [-3.6, -0.72],
+              [-3.73, -0.75]
+            ],
+            "radius": [2.82, 3.73, 4.28, 4.47, 4.37, 4.06, 3.65, 3.65],
+            "power": [1, 1, 0.93, 0.81, 0.69, 0.59, 0.52, 0.52],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [18, 15],
+            "frames": [2, 11],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [-2.77, -1.49],
+              [-4.14, -2.64],
+              [-4.83, -3.61],
+              [-5.17, -4.48],
+              [-5.33, -5.3],
+              [-5.42, -6.1],
+              [-5.46, -6.88]
+            ],
+            "radius": [2.59, 4.27, 5.21, 5.41, 5.23, 4.71, 3.99, 3.82],
+            "power": [1, 1, 1, 1, 0.88, 0.73, 0.59, 0.56],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [34, 20],
+            "frames": [0, 10],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [10.54, -1.19],
+              [15.39, -1.74],
+              [17.61, -1.99],
+              [18.63, -2.1],
+              [19.1, -2.16],
+              [19.32, -2.18],
+              [19.42, -2.19]
+            ],
+            "radius": [3.39, 6.09, 7.31, 7.6, 7.27, 6.29, 4.81, 4.34],
+            "power": [1, 1, 1, 1, 0.93, 0.73, 0.56, 0.52],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [33.5, 20.3],
+            "frames": [0, 10],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [5.28, -0.71],
+              [8.07, -1.08],
+              [9.55, -1.28],
+              [10.33, -1.38],
+              [10.74, -1.44],
+              [10.96, -1.47],
+              [11.07, -1.48]
+            ],
+            "radius": [2.94, 5.13, 5.94, 5.92, 5.46, 4.77, 3.96, 3.7],
+            "power": [1, 1, 1, 0.97, 0.81, 0.65, 0.53, 0.5],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [33, 20.8],
+            "frames": [0, 6],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [1.4, -0.25],
+              [2.35, -0.43],
+              [3, -0.55],
+              [3.45, -0.63],
+              [3.75, -0.68],
+              [3.96, -0.72],
+              [4.1, -0.75]
+            ],
+            "radius": [2.74, 3.62, 4.15, 4.33, 4.24, 3.94, 3.54, 3.54],
+            "power": [1, 1, 0.93, 0.81, 0.69, 0.59, 0.52, 0.52],
+            "noise": 0,
+            "floor": 22
+          },
+          {
+            "kind": "burst",
+            "at": [45, 15],
+            "frames": [2, 11],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [2.77, -1.49],
+              [4.14, -2.64],
+              [4.83, -3.61],
+              [5.17, -4.48],
+              [5.33, -5.3],
+              [5.42, -6.1],
+              [5.46, -6.88]
+            ],
+            "radius": [2.54, 4.18, 5.11, 5.3, 5.13, 4.62, 3.91, 3.75],
+            "power": [1, 1, 1, 1, 0.88, 0.73, 0.59, 0.56],
+            "noise": 0,
+            "floor": 22
+          }
+        ]
+      }
+    }
+  },
+  'lava-bubble': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "lava-bubble",
+    "width": 48,
+    "height": 40,
+    "palette": { "k": "#4a0f14", "r": "#a3241b", "o": "#e2531c", "a": "#fa9422", "y": "#ffd447", "w": "#fff6c2" },
+    "symbols": {
+      "ballL": [
+        "..kkk..",
+        ".kaaok.",
+        "kawaook",
+        "kaaoork",
+        "kooorrk",
+        ".korrk.",
+        "..kkk.."
+      ],
+      "tearL1": [
+        "...k...",
+        "..kak..",
+        ".kaaok.",
+        "kawaook",
+        "kaaoork",
+        "kooorrk",
+        ".korrk.",
+        "..kkk.."
+      ],
+      "tearL2": [
+        "...k...",
+        "..kak..",
+        "..kak..",
+        ".kaaok.",
+        "kawaook",
+        "kaaoork",
+        "kooorrk",
+        ".korrk.",
+        "..kkk.."
+      ],
+      "ballM": [
+        "..kk..",
+        ".kayk.",
+        "kaaook",
+        "kooork",
+        ".kork.",
+        "..kk.."
+      ],
+      "tearM": [
+        "..kk..",
+        ".kaok.",
+        ".kayk.",
+        "kaaook",
+        "kooork",
+        ".kork.",
+        "..kk.."
+      ],
+      "ballS": [
+        ".kkk.",
+        "kayok",
+        "kaook",
+        "koork",
+        ".kkk."
+      ],
+      "tearS": [
+        "..k..",
+        ".kak.",
+        ".kak.",
+        "kayok",
+        "kaook",
+        "koork",
+        ".kkk."
+      ],
+      "ballT": [
+        ".kk.",
+        "kyok",
+        "kork",
+        ".kk."
+      ],
+      "plopL": [
+        ".y.....y.",
+        "...kkk...",
+        "..kaaok..",
+        ".ykoorky.",
+        "..yyyyy.."
+      ],
+      "plopS": [
+        "y.....y",
+        "..kkk..",
+        ".ykoky.",
+        "..yyy.."
+      ],
+      "rip1": [
+        "..aaaaaaa..",
+        "a.........a",
+        "..aaaaaaa.."
+      ],
+      "rip0": [
+        "..aaa..",
+        "a.....a",
+        "..aaa.."
+      ],
+      "rip0b": [
+        "..oo.oo..",
+        "o.......o",
+        "...ooo..."
+      ]
+    },
+    "effects": {
+      "lava-bubble": {
+        "frames": 16,
+        "duration": [130, 120, 110, 100, 100, 170, 100, 80, 50, 60, 70, 70, 60, 80, 100, 100],
+        "seed": 5,
+        "looks": {
+          "ripple": { "colors": ["r", "o", "y"], "thresholds": [0.25, 0.45, 0.65] },
+          "lava": {
+            "colors": ["o"],
+            "thresholds": [0.1],
+            "light": [-1, -1],
+            "reach": 2,
+            "shade": { "colors": ["r"], "thresholds": [0.5] },
+            "outline": "k"
+          },
+          "glow": { "colors": ["a", "y", "w"], "thresholds": [0.25, 0.6, 0.9] }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          {
+            "kind": "burst",
+            "look": "lava",
+            "at": [23.5, 31],
+            "frames": [0, 5],
+            "ease": "linear",
+            "radius": [6.7, 8.7, 10, 10.9, 11.8, 11.8],
+            "squash": [[1, 0.4], [1, 0.6], [1, 0.8], [1, 1], [1, 1], [1, 1]],
+            "drift": [[0, 0], [0, 0], [0, 0], [0, -1.2], [0, -3.5], [0, -3.5]],
+            "noise": 0,
+            "boil": 0,
+            "floor": 31
+          },
+          {
+            "kind": "burst",
+            "look": "lava",
+            "at": [23.5, 27.3],
+            "frames": [5, 8],
+            "ease": "linear",
+            "radius": [11.6, 11.8, 12.2, 12.2],
+            "squash": [[1, 1], [1, 1], [0.97, 1.05], [0.97, 1.05]],
+            "drift": [[0, 0], [0, -0.3], [0, -0.8], [0, -0.8]],
+            "noise": 0,
+            "boil": 0,
+            "floor": 31
+          },
+          {
+            "kind": "burst",
+            "look": "lava",
+            "at": [23.5, 31],
+            "frames": [0, 8],
+            "ease": "linear",
+            "radius": [6.7, 9, 10.3, 10.9, 10.9, 10.8, 10.7, 10.7],
+            "squash": [[1, 0.16], [1, 0.2], [1, 0.24], [1, 0.28], [1, 0.28], [1, 0.28], [1, 0.28], [1, 0.28]],
+            "noise": 0,
+            "boil": 0
+          },
+          {
+            "kind": "burst",
+            "look": "glow",
+            "at": [20.6, 26.5],
+            "frames": [3, 8],
+            "ease": "linear",
+            "radius": [4.05, 5.2, 6.05, 6.94, 8.71, 8.71],
+            "drift": [[0, 0], [-0.1, -2.4], [-0.2, -2.7], [0.4, -2.6], [1.1, -2.4], [1.1, -2.4]],
+            "power": [0.45, 0.5, 0.55, 0.81, 0.984, 0.984],
+            "noise": 0,
+            "boil": 0
+          },
+          {
+            "kind": "stream",
+            "look": "glow",
+            "at": [16.7, 26.6],
+            "through": [[18.4, 24.3], [20.9, 22.8]],
+            "frames": [3, 8],
+            "ease": "linear",
+            "width": [1.4, 2, 2.4, 2.4, 2.4, 2.4],
+            "taper": [0.4, 1, 0.4],
+            "drift": [[0, 0], [0, -2.3], [0, -2.5], [0, -2.8], [-0.3, -3.4], [-0.3, -3.4]],
+            "power": 1.3
+          },
+          {
+            "kind": "star",
+            "look": "glow",
+            "at": [23.5, 26.5],
+            "frames": [8, 10],
+            "ease": "linear",
+            "radius": [15, 7, 7],
+            "points": 8,
+            "ratio": 0.8,
+            "angle": 22.5,
+            "width": [1.8, 1, 1],
+            "core": [3.5, 1.5, 1.5],
+            "power": [1.4, 0.7, 0.7],
+            "floor": 31
+          },
+          {
+            "kind": "slash",
+            "look": "lava",
+            "at": [23.5, 26.5],
+            "frames": [8, 9],
+            "radius": 12.5,
+            "width": 4,
+            "arc": [252, 288],
+            "reveal": 0.3
+          },
+          {
+            "kind": "slash",
+            "look": "lava",
+            "at": [23.5, 26.5],
+            "frames": [8, 9],
+            "radius": 12.5,
+            "width": 4,
+            "arc": [206, 240],
+            "reveal": 0.3
+          },
+          {
+            "kind": "slash",
+            "look": "lava",
+            "at": [23.5, 26.5],
+            "frames": [8, 9],
+            "radius": 12.5,
+            "width": 4,
+            "arc": [334, 300],
+            "reveal": 0.3
+          },
+          {
+            "kind": "slash",
+            "look": "lava",
+            "at": [23.5, 26.5],
+            "frames": [8, 10],
+            "ease": "linear",
+            "radius": [12.5, 14, 14],
+            "width": [4, 3, 3],
+            "arc": [194, 160],
+            "reveal": 0.3,
+            "floor": 31
+          },
+          {
+            "kind": "slash",
+            "look": "lava",
+            "at": [23.5, 26.5],
+            "frames": [8, 10],
+            "ease": "linear",
+            "radius": [12.5, 14, 14],
+            "width": [4, 3, 3],
+            "arc": [346, 380],
+            "reveal": 0.3,
+            "floor": 31
+          },
+          {
+            "kind": "ring",
+            "look": "ripple",
+            "at": [23.5, 31],
+            "frames": [8, 15],
+            "ease": "linear",
+            "radius": [10.5, 12.5, 14.3, 16, 17.5, 18.8, 19.8, 19.8],
+            "width": 5,
+            "squash": [1, 0.3],
+            "noise": [0, 0, 0.15, 0.4, 0.7, 0.9, 1, 1],
+            "scale": 5,
+            "power": [1.6, 1.6, 1.5, 1.3, 1.05, 0.8, 0.55, 0.55]
+          }
+        ],
+        "emitters": [
+          {
+            "name": "drop-left",
+            "at": [14.4, 14],
+            "burst": 1,
+            "start": 9,
+            "angle": 252.3,
+            "speed": 5.25,
+            "gravity": [0, 4],
+            "floor": 33,
+            "rest": true,
+            "life": 6,
+            "shapes": ["ballL", "ballL", "tearL1", "tearL2", "plopL", "rip1"]
+          },
+          {
+            "name": "drop-top",
+            "at": [23.9, 10.8],
+            "burst": 1,
+            "start": 9,
+            "angle": 275.4,
+            "speed": 4.22,
+            "gravity": [0, 4],
+            "floor": 30,
+            "rest": true,
+            "life": 6,
+            "shapes": ["ballS", "ballS", "tearS", "tearS", "plopS", "rip0"]
+          },
+          {
+            "name": "drop-right",
+            "at": [33, 14.4],
+            "burst": 1,
+            "start": 9,
+            "angle": 288.1,
+            "speed": 4.84,
+            "gravity": [0, 4],
+            "floor": 32,
+            "rest": true,
+            "life": 6,
+            "shapes": ["ballM", "ballM", "tearM", "tearM", "plopL", "rip1"]
+          },
+          {
+            "name": "drop-small",
+            "at": [19.5, 19],
+            "burst": 1,
+            "start": 9,
+            "angle": 259.7,
+            "speed": 2.24,
+            "gravity": [0, 4],
+            "floor": 34,
+            "rest": true,
+            "life": 6,
+            "shapes": ["ballT", "ballT", "ballT", "plopS", "rip0", "rip0b"]
+          }
+        ]
+      }
+    }
+  },
+  'ice-shatter': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "ice-shatter",
+    "width": 64,
+    "height": 64,
+    "anchor": [32, 46],
+    "palette": { "n": "#1d2f6b", "B": "#2f5fb3", "b": "#4aa8e8", "c": "#8fe0ff", "p": "#d8f6ff", "W": "#ffffff" },
+    "symbols": {
+      "block": [
+        ".....nnnnnnnnnnnnnnn",
+        "....nWWWWpppppppppnn",
+        "...nWWpppppppppppnbn",
+        "..nppppppppWWpppnbbn",
+        ".npppppppWWpppcnbbbn",
+        "nWWWWWWWWWWWWWWbbbbn",
+        "ncccccWWccpcccpbbbbn",
+        "nccccWWccpccccpbbbbn",
+        "ncccWWccpcccccpbbbbn",
+        "nccWWccpcccccbpbbBBn",
+        "ncWWccpcccccbbpbBBBn",
+        "nWWccpcccccbbbcBBBBn",
+        "nWccpcccccbbbbcBBBBn",
+        "nccpcccccbbbbbcBBBBn",
+        "ncpcccccbbbbbBcBBBBn",
+        "npcccccbbbbbBBcBBBn.",
+        "nccccbbbbbBBBBcBBn..",
+        "ncccbbbbbBBBBBcBn...",
+        "nccbbbbbBBBBBBbn....",
+        "nnnnnnnnnnnnnnn....."
+      ],
+      "block-cracked": [
+        ".....nnnnnnnnnnnnnnn",
+        "....nWWWWpnWppppppnn",
+        "...nWWpppnpppppppnbn",
+        "..nppppppnWWWpppnbbn",
+        ".nppppppnWWpppcnbbbn",
+        "nWWWWWWWnWWWWWWbbbbn",
+        "ncccccWWnWpcccpbbbbn",
+        "nccccWWnWpccccpbbbbn",
+        "ncccWWcnpcccccpbbnnn",
+        "nccWWccpnWcnnbpnnBBn",
+        "ncWWccpccnncWnnbWBBn",
+        "nWWccpccncWbbbcBBBBn",
+        "nWnnpcnnWcbbbbcBBBBn",
+        "nnWpnncnWbbbbbcBBBBn",
+        "ncpcWcccnbbbbBcBBBBn",
+        "npcccccbnWbbBBcBBBn.",
+        "nccccbbnbbBBBBcBBn..",
+        "ncccbbnWbBBBBBcBn...",
+        "nccbbbnbBBBBBBbn....",
+        "nnnnnnnnnnnnnnn....."
+      ],
+      "shard-0": [
+        "..n.........",
+        ".npnnnn.....",
+        "npppWWpnnn..",
+        "nccccWppppn.",
+        "nbccccccccWn",
+        ".nbbbbbnnnn.",
+        "..nnnnn....."
+      ],
+      "shard-22h": [
+        "..nn........",
+        ".nppn.......",
+        ".ncppnn.....",
+        "nbccpWpn....",
+        "nbccccppn...",
+        ".nbbccccpn..",
+        "..nnbbbbccn.",
+        "....nnnnnnWn",
+        "..........n."
+      ],
+      "shard-45": [
+        "...n......",
+        ".nnpn.....",
+        "nccppn....",
+        "nbcppn....",
+        "nbccWWn...",
+        "nbbccppn..",
+        ".nbbccpn..",
+        "..nnbccpn.",
+        "....nnbcn.",
+        "......nbWn",
+        ".......nn."
+      ],
+      "shard-67h": [
+        "..nnn..",
+        ".nccbn.",
+        "npccbn.",
+        "npccbn.",
+        "nppcbn.",
+        "nWWccbn",
+        ".nppcbn",
+        "..npcbn",
+        "...npbn",
+        "...npcn",
+        "....nWn",
+        ".....n."
+      ],
+      "shard-90": [
+        "..nnn..",
+        ".npccn.",
+        "npccbbn",
+        "npccbn.",
+        "nWccbn.",
+        "nWccbn.",
+        "npccbn.",
+        ".npcn..",
+        ".npbn..",
+        ".npbn..",
+        ".nWn...",
+        "..n...."
+      ],
+      "shard-112h": [
+        "....nn...",
+        "...nppnn.",
+        "..nppccbn",
+        "..npccbbn",
+        ".nWWccbn.",
+        ".npWcbn..",
+        ".npccbn..",
+        ".npcbn...",
+        ".npbn....",
+        ".ncn.....",
+        "nWn......",
+        ".n......."
+      ],
+      "shard-135": [
+        ".....nnnn..",
+        "....npppcn.",
+        "...nWpcccn.",
+        "...nWWccbbn",
+        "..nppccbbn.",
+        "..npccbnn..",
+        ".npcbbn....",
+        "npcbnn.....",
+        "nWnn.......",
+        ".n........."
+      ],
+      "shard-157h": [
+        "......nnnn..",
+        ".....nWpppn.",
+        "....npWpcccn",
+        "..nnppcccccn",
+        ".nppcccbbbbn",
+        "nWcbbbbnnnn.",
+        ".nnnnnn....."
+      ],
+      "shard-180": [
+        ".....nnnnn..",
+        ".nnnnpWWppn.",
+        "nWpppcccccpn",
+        ".nbbcccccccn",
+        "..nnnbbbbbcn",
+        ".....nnnnbn.",
+        ".........n.."
+      ],
+      "shard-202h": [
+        ".n..........",
+        "nWnnnnnn....",
+        ".ncppppWnn..",
+        "..nbccWWppn.",
+        "...nbccccppn",
+        "....nbbcccpn",
+        ".....nnbbcn.",
+        ".......nbbn.",
+        "........nn.."
+      ],
+      "shard-225": [
+        ".nn.......",
+        "nWpn......",
+        ".ncpnn....",
+        ".nbcppnn..",
+        "..nbcpWWn.",
+        "..nbccWppn",
+        "...nbcccpn",
+        "....nbccpn",
+        "....nbbccn",
+        ".....nbnn.",
+        "......n..."
+      ],
+      "shard-247h": [
+        ".n.....",
+        "nWn....",
+        "npbn...",
+        "npcn...",
+        "npcbn..",
+        "npccbn.",
+        "npWcbbn",
+        ".nWccbn",
+        ".npccbn",
+        ".nppcbn",
+        ".npccn.",
+        "..nnn.."
+      ],
+      "shard-270": [
+        "....n..",
+        "...nWn.",
+        "..npcn.",
+        "..npcn.",
+        "..npcn.",
+        ".nppcbn",
+        ".nWWcbn",
+        ".nWccbn",
+        ".npccbn",
+        "nppccbn",
+        ".npcbn.",
+        "..nnn.."
+      ],
+      "shard-292h": [
+        ".......n.",
+        "......nWn",
+        ".....ncn.",
+        "....npcn.",
+        "...npcbn.",
+        "..nppcbn.",
+        "..nWccbn.",
+        ".nppccbn.",
+        "nppccbn..",
+        "npcccbn..",
+        ".nnbbn...",
+        "...nn...."
+      ],
+      "shard-315": [
+        ".........n.",
+        ".......nnWn",
+        ".....nnpcbn",
+        "....nppcbn.",
+        "..nnWpccn..",
+        ".nppWccbn..",
+        "npppccbn...",
+        ".ncccbbn...",
+        ".ncbbbn....",
+        "..nnnn....."
+      ],
+      "shard-337h": [
+        ".....nnnnnn.",
+        ".nnnnpppppWn",
+        "npppWWcccbn.",
+        "ncpccccbnn..",
+        "nccccbbn....",
+        ".nbbbbn.....",
+        "..nnnn......"
+      ],
+      "mid-0": [
+        ".nn.....",
+        "nppnnn..",
+        "ncppppn.",
+        "nccccbWn",
+        ".nbnnnn.",
+        "..n....."
+      ],
+      "mid-22h": [
+        "..n.....",
+        ".npn....",
+        "ncppn...",
+        "ncccpn..",
+        "nbbbccn.",
+        ".nnnnbWn",
+        ".....nn."
+      ],
+      "mid-45": [
+        "..nn....",
+        ".ncpn...",
+        "nbcpn...",
+        "nbccpn..",
+        ".nbbcpn.",
+        "..nnbcn.",
+        "....nnWn",
+        "......n."
+      ],
+      "mid-67h": [
+        ".nnn.",
+        "npcbn",
+        "npcbn",
+        "npcbn",
+        ".npcn",
+        "..ncn",
+        "..nWn",
+        "...n."
+      ],
+      "mid-90": [
+        "..nnn.",
+        ".npcbn",
+        "nppcbn",
+        ".npcn.",
+        ".npbn.",
+        ".npbn.",
+        ".nWn..",
+        "..n..."
+      ],
+      "mid-112h": [
+        "..nnn..",
+        ".nppcn.",
+        ".npcbbn",
+        ".npcbn.",
+        ".ncbn..",
+        "npcn...",
+        "nWn....",
+        ".n....."
+      ],
+      "mid-135": [
+        "....nn..",
+        "...nppn.",
+        "..nppccn",
+        "..npcbbn",
+        ".npcbnn.",
+        ".ncbn...",
+        "nWnn....",
+        ".n......"
+      ],
+      "mid-157h": [
+        "....nnn.",
+        "...npppn",
+        ".nnpcccn",
+        "nWccbbbn",
+        ".nnnnnn."
+      ],
+      "mid-180": [
+        ".....n..",
+        ".nnnnpn.",
+        "nWpppppn",
+        ".nbbcccn",
+        "..nnnbbn",
+        ".....nn."
+      ],
+      "mid-202h": [
+        ".nn.....",
+        "nWpnnnn.",
+        ".nccpppn",
+        "..nbccpn",
+        "...nbbcn",
+        "....nbn.",
+        ".....n.."
+      ],
+      "mid-225": [
+        ".n......",
+        "nWnn....",
+        ".ncpnn..",
+        ".nbcppn.",
+        "..nbcppn",
+        "...nbcpn",
+        "...nbcn.",
+        "....nn.."
+      ],
+      "mid-247h": [
+        ".n...",
+        "nWn..",
+        "ncn..",
+        "npbn.",
+        "npcbn",
+        "npccn",
+        "npcbn",
+        ".nnn."
+      ],
+      "mid-270": [
+        "...n..",
+        "..nWn.",
+        ".npbn.",
+        ".npcn.",
+        ".npcn.",
+        "nppcbn",
+        "npccn.",
+        ".nnn.."
+      ],
+      "mid-292h": [
+        ".....n.",
+        "....nWn",
+        "...ncbn",
+        "..npcn.",
+        ".npcbn.",
+        "nppcbn.",
+        ".nccbn.",
+        "..nnn.."
+      ],
+      "mid-315": [
+        "......n.",
+        "....nnWn",
+        "...npcn.",
+        ".nnpcbn.",
+        "nppcbn..",
+        "ncccbn..",
+        ".nbbn...",
+        "..nn...."
+      ],
+      "mid-337h": [
+        ".nnnnnn.",
+        "nppppcWn",
+        "ncccbnn.",
+        "nbcbn...",
+        ".nnn...."
+      ],
+      "chip-0": [
+        "ppp",
+        "ccW"
+      ],
+      "chip-22h": [
+        "p...",
+        "cpp.",
+        "cccW"
+      ],
+      "chip-45": [
+        "cp.",
+        "cpp",
+        ".cW"
+      ],
+      "chip-67h": [
+        "cc",
+        "pc",
+        "pc",
+        ".W"
+      ],
+      "chip-90": [
+        "pc",
+        "pc",
+        "Wc"
+      ],
+      "chip-112h": [
+        "ppc",
+        "pc.",
+        "pc.",
+        "W.."
+      ],
+      "chip-135": [
+        ".pp",
+        "pcc",
+        "Wc."
+      ],
+      "chip-157h": [
+        ".ppc",
+        "Wccc"
+      ],
+      "chip-180": [
+        "Wpp",
+        "ccc"
+      ],
+      "chip-202h": [
+        "Wppp",
+        ".ccp",
+        "...c"
+      ],
+      "chip-225": [
+        "Wp.",
+        "ccp",
+        ".cp"
+      ],
+      "chip-247h": [
+        "W.",
+        "pc",
+        "pc",
+        "pp"
+      ],
+      "chip-270": [
+        "pW",
+        "pc",
+        "pc"
+      ],
+      "chip-292h": [
+        "..W",
+        ".pc",
+        ".pc",
+        "pcc"
+      ],
+      "chip-315": [
+        ".pW",
+        "ppc",
+        "cc."
+      ],
+      "chip-337h": [
+        "pppW",
+        "pcc."
+      ],
+      "sliver-0": [
+        ".nnnnnnnnnn.",
+        "nppppcppppWn",
+        ".ncccbbbbbbn",
+        "..nnnnnnnnn."
+      ],
+      "sliver-22h": [
+        ".nn.........",
+        "nppnnn......",
+        "nccpppn.....",
+        ".nbcccpnn...",
+        "..nnbbccpnn.",
+        "....nnnnbcWn",
+        "........nnn."
+      ],
+      "sliver-45": [
+        ".nn.......",
+        "ncpnn.....",
+        "nbcppn....",
+        ".nbcpn....",
+        "..nbcpn...",
+        "...nbcpn..",
+        "....nbcpn.",
+        ".....nncn.",
+        ".......nWn",
+        "........n."
+      ],
+      "sliver-67h": [
+        ".nn....",
+        "npcn...",
+        "npcbn..",
+        "nppcbn.",
+        ".npcbn.",
+        "..npcn.",
+        "..npcn.",
+        "...ncbn",
+        "...npbn",
+        "....nWn",
+        ".....n."
+      ],
+      "sliver-90": [
+        "..n.",
+        ".nbn",
+        "npbn",
+        "npbn",
+        "npcn",
+        "npcn",
+        "npcn",
+        "npcn",
+        "npbn",
+        "npbn",
+        "nWbn",
+        ".nn."
+      ],
+      "sliver-112h": [
+        "....nn.",
+        "...npbn",
+        "..npcbn",
+        "..npcn.",
+        ".npcbn.",
+        ".npcbn.",
+        ".npbn..",
+        ".ncn...",
+        "npbn...",
+        "ncn....",
+        "nWn....",
+        ".n....."
+      ],
+      "sliver-135": [
+        ".......nn.",
+        "......npcn",
+        ".....npcbn",
+        "....npcbn.",
+        "...npccbn.",
+        "..npcbnn..",
+        "..ncbn....",
+        ".ncbn.....",
+        "nWnn......",
+        ".n........"
+      ],
+      "sliver-157h": [
+        ".......nnn.",
+        "......npppn",
+        "....nnppccn",
+        "..nnppccbn.",
+        ".npcccbbn..",
+        "nWbbnnnn...",
+        ".nnn......."
+      ],
+      "sliver-180": [
+        ".nnnnnnnnn..",
+        "nWppppppppn.",
+        "nbbbccccbbbn",
+        ".nnnnnnnnnn."
+      ],
+      "sliver-202h": [
+        ".nnn........",
+        "nWcpnnnn....",
+        ".nnbcpppnn..",
+        "...nnbccppn.",
+        ".....nbbccpn",
+        "......nnnbbn",
+        ".........nn."
+      ],
+      "sliver-225": [
+        ".n........",
+        "nWn.......",
+        ".ncnn.....",
+        ".nbcpn....",
+        "..nbcpn...",
+        "...nbcpn..",
+        "....nccpn.",
+        "....nbbcpn",
+        ".....nnbcn",
+        ".......nn."
+      ],
+      "sliver-247h": [
+        ".n.....",
+        "nWn....",
+        "npbn...",
+        "npcn...",
+        ".ncbn..",
+        ".npcn..",
+        ".npcbn.",
+        ".nppcbn",
+        "..npcbn",
+        "...npbn",
+        "....nn."
+      ],
+      "sliver-270": [
+        ".nn.",
+        "nWbn",
+        "npbn",
+        "npbn",
+        "npbn",
+        "npbn",
+        "ncbn",
+        "npcn",
+        "npcn",
+        "npcn",
+        "npn.",
+        ".n.."
+      ],
+      "sliver-292h": [
+        ".....n.",
+        "....nWn",
+        "....ncn",
+        "...npbn",
+        "...ncn.",
+        "..npcn.",
+        ".npcbn.",
+        ".npcbn.",
+        ".npcn..",
+        "npcbn..",
+        "npcn...",
+        ".nn...."
+      ],
+      "sliver-315": [
+        "........n.",
+        "......nnWn",
+        ".....npcn.",
+        "....npcn..",
+        "..nnpcbn..",
+        ".nppcbn...",
+        ".npcbn....",
+        "npcbn.....",
+        "ncbn......",
+        ".nn......."
+      ],
+      "sliver-337h": [
+        ".......nnn.",
+        "...nnnnppWn",
+        "..npppccbn.",
+        ".nppccbnn..",
+        "npccbnn....",
+        "nbbbn......",
+        ".nnn......."
+      ],
+      "bit-0": ["cp"],
+      "bit-45": [
+        "c.",
+        ".p"
+      ],
+      "bit-90": [
+        "c",
+        "p"
+      ],
+      "bit-135": [
+        ".c",
+        "p."
+      ],
+      "bit-180": ["pc"],
+      "bit-225": [
+        "p.",
+        ".c"
+      ],
+      "bit-270": [
+        "p",
+        "c"
+      ],
+      "bit-315": [
+        ".p",
+        "c."
+      ],
+      "chunk-0": [
+        "....nn....",
+        ".nnnppnn..",
+        "npppppppn.",
+        "nppccccppn",
+        "ncccccccn.",
+        "nbbbbbbbn.",
+        ".nbbbbbn..",
+        "..nnnnn..."
+      ],
+      "chunk-45": [
+        "...n.....",
+        "..npnn...",
+        ".ncpppn..",
+        "nbccpppn.",
+        "nbbcccppn",
+        ".nbbccppn",
+        "..nbbccpn",
+        "...nbbbbn",
+        "....nnnn."
+      ],
+      "chunk-90": [
+        "..nnnn..",
+        ".npccbn.",
+        "nppccbn.",
+        "nppccbn.",
+        "nppccbbn",
+        "nppcccbn",
+        "nppccbn.",
+        ".npccbn.",
+        "..nncn..",
+        "....n..."
+      ],
+      "chunk-135": [
+        "....nn...",
+        "...nppn..",
+        "..nppccn.",
+        ".nppcccbn",
+        "npppccbn.",
+        "npcccbbn.",
+        "npcccbn..",
+        "npbbbn...",
+        ".nnnn...."
+      ],
+      "chunk-180": [
+        "...nnnnn..",
+        "..npppppn.",
+        ".npppppppn",
+        ".ncccccccn",
+        "nccccccccn",
+        ".nbbcbbbbn",
+        "..nnbbnnn.",
+        "....nn...."
+      ],
+      "chunk-225": [
+        ".nnnn....",
+        "nppppn...",
+        "nbccppn..",
+        "nbccpppn.",
+        "nbccccppn",
+        ".nbbcccpn",
+        "..nbbccn.",
+        "...nnbn..",
+        ".....n..."
+      ],
+      "chunk-270": [
+        "...n....",
+        "..npnn..",
+        ".nppcbn.",
+        ".npccbbn",
+        "nppccbbn",
+        "nppccbbn",
+        ".npccbbn",
+        ".nppcbbn",
+        ".nppcbn.",
+        "..nnnn.."
+      ],
+      "chunk-315": [
+        "....nnnn.",
+        "...npppbn",
+        "..npppcbn",
+        ".nppcccbn",
+        ".nppccbbn",
+        "nppccbbn.",
+        ".nccbbn..",
+        "..nbbn...",
+        "...nn...."
+      ],
+      "chunk-mid": [
+        ".nnn.",
+        "nppcn",
+        "npcbn",
+        ".nnn."
+      ],
+      "chunk-small": [
+        "pc",
+        "cb"
+      ],
+      "glint-1": ["p"],
+      "glint-3": [
+        ".c.",
+        "cWc",
+        ".c."
+      ],
+      "glint-5": [
+        "..c..",
+        "..p..",
+        "cpWpc",
+        "..p..",
+        "..c.."
+      ],
+      "glint-7": [
+        "...c...",
+        "...p...",
+        "..cWc..",
+        "cpWWWpc",
+        "..cWc..",
+        "...p...",
+        "...c..."
+      ]
+    },
+    "effects": {
+      "ice-shatter": {
+        "frames": 16,
+        "duration": [100, 100, 80, 60, 40, 40, 45, 50, 60, 70, 80, 90, 90, 90, 90, 90],
+        "seed": 7,
+        "looks": {
+          "rays": { "colors": ["c", "p", "W"], "thresholds": [0.3, 0.55, 0.8] },
+          "flash": { "colors": ["c", "p", "W"], "thresholds": [0.3, 0.55, 0.8], "front": true }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          {
+            "kind": "star",
+            "look": "flash",
+            "at": [31, 36],
+            "frames": [3, 4],
+            "points": 4,
+            "ratio": 1,
+            "radius": 5,
+            "width": 1,
+            "core": 1.5,
+            "power": 1.2
+          },
+          {
+            "kind": "star",
+            "look": "rays",
+            "at": [32, 36],
+            "frames": [4, 8],
+            "points": 8,
+            "ratio": 0.55,
+            "angle": 0,
+            "ease": "linear",
+            "radius": [16, 25, 17, 9, 4],
+            "width": [1.6, 1.8, 1.4, 1, 0.8],
+            "core": 0,
+            "power": [1.3, 1.5, 1.1, 0.8, 0.5]
+          },
+          {
+            "kind": "star",
+            "look": "flash",
+            "at": [32, 36],
+            "frames": [4, 8],
+            "points": 8,
+            "ratio": 0.6,
+            "angle": 22.5,
+            "ease": "linear",
+            "radius": [9, 13, 9, 5, 3],
+            "width": [3.5, 4.5, 3, 2, 1],
+            "core": [4, 7.5, 5, 2.5, 1],
+            "power": [1.4, 1.6, 1.2, 0.9, 0.6]
+          }
+        ],
+        "emitters": [
+          {
+            "name": "gleam",
+            "at": [26, 28],
+            "burst": 1,
+            "start": 0,
+            "life": 2,
+            "play": "once",
+            "shapes": ["glint-3", "glint-5"]
+          },
+          {
+            "name": "block",
+            "at": [32, 36],
+            "burst": 1,
+            "start": 0,
+            "life": 3,
+            "play": "once",
+            "shapes": ["block", "block", "block-cracked"]
+          },
+          { "name": "jolt", "at": [33, 36], "burst": 1, "start": 3, "life": 1, "shapes": ["block-cracked"] },
+          {
+            "name": "slivers",
+            "at": [32, 36],
+            "ring": { "radius": 5, "arc": [250, 290], "even": true, "outward": true },
+            "burst": 3,
+            "start": 4,
+            "cue": "break",
+            "angle": [-6, 6],
+            "speed": [9, 12],
+            "gravity": [0, 1.3],
+            "drag": 0.22,
+            "floor": 45,
+            "bounce": 0.25,
+            "rest": true,
+            "life": [8, 9],
+            "face": true,
+            "shapes": [
+              ["sliver-0", "sliver-0", "sliver-0", "sliver-0", "sliver-0", "sliver-0", "sliver-0", "mid-0", "chip-0"],
+              [
+                "sliver-22h",
+                "sliver-22h",
+                "sliver-22h",
+                "sliver-22h",
+                "sliver-22h",
+                "sliver-22h",
+                "sliver-22h",
+                "mid-22h",
+                "chip-22h"
+              ],
+              [
+                "sliver-45",
+                "sliver-45",
+                "sliver-45",
+                "sliver-45",
+                "sliver-45",
+                "sliver-45",
+                "sliver-45",
+                "mid-45",
+                "chip-45"
+              ],
+              [
+                "sliver-67h",
+                "sliver-67h",
+                "sliver-67h",
+                "sliver-67h",
+                "sliver-67h",
+                "sliver-67h",
+                "sliver-67h",
+                "mid-67h",
+                "chip-67h"
+              ],
+              [
+                "sliver-90",
+                "sliver-90",
+                "sliver-90",
+                "sliver-90",
+                "sliver-90",
+                "sliver-90",
+                "sliver-90",
+                "mid-90",
+                "chip-90"
+              ],
+              [
+                "sliver-112h",
+                "sliver-112h",
+                "sliver-112h",
+                "sliver-112h",
+                "sliver-112h",
+                "sliver-112h",
+                "sliver-112h",
+                "mid-112h",
+                "chip-112h"
+              ],
+              [
+                "sliver-135",
+                "sliver-135",
+                "sliver-135",
+                "sliver-135",
+                "sliver-135",
+                "sliver-135",
+                "sliver-135",
+                "mid-135",
+                "chip-135"
+              ],
+              [
+                "sliver-157h",
+                "sliver-157h",
+                "sliver-157h",
+                "sliver-157h",
+                "sliver-157h",
+                "sliver-157h",
+                "sliver-157h",
+                "mid-157h",
+                "chip-157h"
+              ],
+              [
+                "sliver-180",
+                "sliver-180",
+                "sliver-180",
+                "sliver-180",
+                "sliver-180",
+                "sliver-180",
+                "sliver-180",
+                "mid-180",
+                "chip-180"
+              ],
+              [
+                "sliver-202h",
+                "sliver-202h",
+                "sliver-202h",
+                "sliver-202h",
+                "sliver-202h",
+                "sliver-202h",
+                "sliver-202h",
+                "mid-202h",
+                "chip-202h"
+              ],
+              [
+                "sliver-225",
+                "sliver-225",
+                "sliver-225",
+                "sliver-225",
+                "sliver-225",
+                "sliver-225",
+                "sliver-225",
+                "mid-225",
+                "chip-225"
+              ],
+              [
+                "sliver-247h",
+                "sliver-247h",
+                "sliver-247h",
+                "sliver-247h",
+                "sliver-247h",
+                "sliver-247h",
+                "sliver-247h",
+                "mid-247h",
+                "chip-247h"
+              ],
+              [
+                "sliver-270",
+                "sliver-270",
+                "sliver-270",
+                "sliver-270",
+                "sliver-270",
+                "sliver-270",
+                "sliver-270",
+                "mid-270",
+                "chip-270"
+              ],
+              [
+                "sliver-292h",
+                "sliver-292h",
+                "sliver-292h",
+                "sliver-292h",
+                "sliver-292h",
+                "sliver-292h",
+                "sliver-292h",
+                "mid-292h",
+                "chip-292h"
+              ],
+              [
+                "sliver-315",
+                "sliver-315",
+                "sliver-315",
+                "sliver-315",
+                "sliver-315",
+                "sliver-315",
+                "sliver-315",
+                "mid-315",
+                "chip-315"
+              ],
+              [
+                "sliver-337h",
+                "sliver-337h",
+                "sliver-337h",
+                "sliver-337h",
+                "sliver-337h",
+                "sliver-337h",
+                "sliver-337h",
+                "mid-337h",
+                "chip-337h"
+              ]
+            ]
+          },
+          {
+            "name": "shards-left",
+            "at": [32, 36],
+            "ring": { "radius": 5, "arc": [206, 238], "even": true, "outward": true },
+            "burst": 2,
+            "start": 4,
+            "angle": [-8, 8],
+            "speed": [5, 6.6],
+            "kick": [0, -2],
+            "gravity": [-0.3, 1.3],
+            "drag": 0.22,
+            "floor": 45,
+            "bounce": 0.25,
+            "rest": true,
+            "life": [9, 10],
+            "face": true,
+            "shapes": [
+              ["shard-0", "shard-0", "shard-0", "shard-0", "shard-0", "shard-0", "shard-0", "mid-0", "mid-0", "chip-0"],
+              [
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "mid-22h",
+                "mid-22h",
+                "chip-22h"
+              ],
+              [
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "mid-45",
+                "mid-45",
+                "chip-45"
+              ],
+              [
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "mid-67h",
+                "mid-67h",
+                "chip-67h"
+              ],
+              [
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "mid-90",
+                "mid-90",
+                "chip-90"
+              ],
+              [
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "mid-112h",
+                "mid-112h",
+                "chip-112h"
+              ],
+              [
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "mid-135",
+                "mid-135",
+                "chip-135"
+              ],
+              [
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "mid-157h",
+                "mid-157h",
+                "chip-157h"
+              ],
+              [
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "mid-180",
+                "mid-180",
+                "chip-180"
+              ],
+              [
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "mid-202h",
+                "mid-202h",
+                "chip-202h"
+              ],
+              [
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "mid-225",
+                "mid-225",
+                "chip-225"
+              ],
+              [
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "mid-247h",
+                "mid-247h",
+                "chip-247h"
+              ],
+              [
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "mid-270",
+                "mid-270",
+                "chip-270"
+              ],
+              [
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "mid-292h",
+                "mid-292h",
+                "chip-292h"
+              ],
+              [
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "mid-315",
+                "mid-315",
+                "chip-315"
+              ],
+              [
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "mid-337h",
+                "mid-337h",
+                "chip-337h"
+              ]
+            ]
+          },
+          {
+            "name": "shards-right",
+            "at": [32, 36],
+            "ring": { "radius": 5, "arc": [302, 334], "even": true, "outward": true },
+            "burst": 2,
+            "start": 4,
+            "angle": [-8, 8],
+            "speed": [5, 6.6],
+            "kick": [0, -2],
+            "gravity": [0.3, 1.3],
+            "drag": 0.22,
+            "floor": 45,
+            "bounce": 0.25,
+            "rest": true,
+            "life": [9, 10],
+            "face": true,
+            "shapes": [
+              ["shard-0", "shard-0", "shard-0", "shard-0", "shard-0", "shard-0", "shard-0", "mid-0", "mid-0", "chip-0"],
+              [
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "shard-22h",
+                "mid-22h",
+                "mid-22h",
+                "chip-22h"
+              ],
+              [
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "shard-45",
+                "mid-45",
+                "mid-45",
+                "chip-45"
+              ],
+              [
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "shard-67h",
+                "mid-67h",
+                "mid-67h",
+                "chip-67h"
+              ],
+              [
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "shard-90",
+                "mid-90",
+                "mid-90",
+                "chip-90"
+              ],
+              [
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "shard-112h",
+                "mid-112h",
+                "mid-112h",
+                "chip-112h"
+              ],
+              [
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "shard-135",
+                "mid-135",
+                "mid-135",
+                "chip-135"
+              ],
+              [
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "shard-157h",
+                "mid-157h",
+                "mid-157h",
+                "chip-157h"
+              ],
+              [
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "shard-180",
+                "mid-180",
+                "mid-180",
+                "chip-180"
+              ],
+              [
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "shard-202h",
+                "mid-202h",
+                "mid-202h",
+                "chip-202h"
+              ],
+              [
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "shard-225",
+                "mid-225",
+                "mid-225",
+                "chip-225"
+              ],
+              [
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "shard-247h",
+                "mid-247h",
+                "mid-247h",
+                "chip-247h"
+              ],
+              [
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "shard-270",
+                "mid-270",
+                "mid-270",
+                "chip-270"
+              ],
+              [
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "shard-292h",
+                "mid-292h",
+                "mid-292h",
+                "chip-292h"
+              ],
+              [
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "shard-315",
+                "mid-315",
+                "mid-315",
+                "chip-315"
+              ],
+              [
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "shard-337h",
+                "mid-337h",
+                "mid-337h",
+                "chip-337h"
+              ]
+            ]
+          },
+          {
+            "name": "shards-side",
+            "at": [32, 36],
+            "ring": { "radius": 5, "arc": [188, 352], "even": true, "outward": true },
+            "burst": 2,
+            "start": 4,
+            "angle": [-5, 5],
+            "speed": [4.2, 4.8],
+            "kick": [0, -1],
+            "gravity": [0, 1.3],
+            "drag": 0.22,
+            "floor": 45,
+            "bounce": 0.25,
+            "rest": true,
+            "life": [8, 9],
+            "face": true,
+            "shapes": [
+              ["mid-0", "mid-0", "mid-0", "mid-0", "mid-0", "mid-0", "mid-0", "chip-0", "chip-0"],
+              ["mid-22h", "mid-22h", "mid-22h", "mid-22h", "mid-22h", "mid-22h", "mid-22h", "chip-22h", "chip-22h"],
+              ["mid-45", "mid-45", "mid-45", "mid-45", "mid-45", "mid-45", "mid-45", "chip-45", "chip-45"],
+              ["mid-67h", "mid-67h", "mid-67h", "mid-67h", "mid-67h", "mid-67h", "mid-67h", "chip-67h", "chip-67h"],
+              ["mid-90", "mid-90", "mid-90", "mid-90", "mid-90", "mid-90", "mid-90", "chip-90", "chip-90"],
+              [
+                "mid-112h",
+                "mid-112h",
+                "mid-112h",
+                "mid-112h",
+                "mid-112h",
+                "mid-112h",
+                "mid-112h",
+                "chip-112h",
+                "chip-112h"
+              ],
+              ["mid-135", "mid-135", "mid-135", "mid-135", "mid-135", "mid-135", "mid-135", "chip-135", "chip-135"],
+              [
+                "mid-157h",
+                "mid-157h",
+                "mid-157h",
+                "mid-157h",
+                "mid-157h",
+                "mid-157h",
+                "mid-157h",
+                "chip-157h",
+                "chip-157h"
+              ],
+              ["mid-180", "mid-180", "mid-180", "mid-180", "mid-180", "mid-180", "mid-180", "chip-180", "chip-180"],
+              [
+                "mid-202h",
+                "mid-202h",
+                "mid-202h",
+                "mid-202h",
+                "mid-202h",
+                "mid-202h",
+                "mid-202h",
+                "chip-202h",
+                "chip-202h"
+              ],
+              ["mid-225", "mid-225", "mid-225", "mid-225", "mid-225", "mid-225", "mid-225", "chip-225", "chip-225"],
+              [
+                "mid-247h",
+                "mid-247h",
+                "mid-247h",
+                "mid-247h",
+                "mid-247h",
+                "mid-247h",
+                "mid-247h",
+                "chip-247h",
+                "chip-247h"
+              ],
+              ["mid-270", "mid-270", "mid-270", "mid-270", "mid-270", "mid-270", "mid-270", "chip-270", "chip-270"],
+              [
+                "mid-292h",
+                "mid-292h",
+                "mid-292h",
+                "mid-292h",
+                "mid-292h",
+                "mid-292h",
+                "mid-292h",
+                "chip-292h",
+                "chip-292h"
+              ],
+              ["mid-315", "mid-315", "mid-315", "mid-315", "mid-315", "mid-315", "mid-315", "chip-315", "chip-315"],
+              [
+                "mid-337h",
+                "mid-337h",
+                "mid-337h",
+                "mid-337h",
+                "mid-337h",
+                "mid-337h",
+                "mid-337h",
+                "chip-337h",
+                "chip-337h"
+              ]
+            ]
+          },
+          {
+            "name": "chunks",
+            "at": [32, 38],
+            "ring": { "radius": 3, "arc": [225, 315], "even": true, "outward": true },
+            "burst": 3,
+            "start": 4,
+            "angle": [-12, 12],
+            "speed": [4.5, 7],
+            "gravity": [0, 1.3],
+            "drag": 0.22,
+            "floor": 45,
+            "bounce": 0.35,
+            "rest": true,
+            "life": [7, 9],
+            "play": "loop",
+            "shapes": [
+              ["chunk-0", "chunk-45", "chunk-90", "chunk-135", "chunk-180", "chunk-225", "chunk-270", "chunk-315"],
+              ["chunk-315", "chunk-270", "chunk-225", "chunk-180", "chunk-135", "chunk-90", "chunk-45", "chunk-0"]
+            ]
+          },
+          {
+            "name": "white",
+            "at": [31, 36],
+            "burst": 1,
+            "start": 4,
+            "life": 1,
+            "shapes": ["block-cracked"],
+            "tint": [{ "n": "b", "B": "c", "b": "p", "c": "W", "p": "W" }]
+          },
+          {
+            "name": "bits",
+            "at": [32, 36],
+            "ring": { "radius": 6, "arc": [195, 345], "even": true, "outward": true },
+            "burst": 8,
+            "start": 5,
+            "angle": [-10, 10],
+            "speed": [5, 9],
+            "gravity": [0, 0.6],
+            "drag": 0.22,
+            "life": [2, 4],
+            "face": true,
+            "shapes": [
+              ["bit-0"],
+              ["bit-45"],
+              ["bit-45"],
+              ["bit-90"],
+              ["bit-90"],
+              ["bit-135"],
+              ["bit-135"],
+              ["bit-180"],
+              ["bit-180"],
+              ["bit-225"],
+              ["bit-225"],
+              ["bit-270"],
+              ["bit-270"],
+              ["bit-315"],
+              ["bit-315"],
+              ["bit-0"]
+            ],
+            "trail": { "color": "b", "length": 1 }
+          },
+          {
+            "name": "frost",
+            "at": [32, 32],
+            "area": [32, 24],
+            "rate": [0, 0.8, 0.8, 0.5],
+            "start": 6,
+            "end": 11,
+            "life": [3, 4],
+            "shapes": [["glint-1", "glint-3", "glint-5", "glint-3", "glint-1"], ["glint-1", "glint-3", "glint-1"]]
+          },
+          {
+            "name": "heart",
+            "at": [32, 36],
+            "burst": 1,
+            "start": 8,
+            "life": 4,
+            "play": "once",
+            "shapes": ["glint-5", "glint-7", "glint-5", "glint-3"]
+          },
+          {
+            "name": "sliver-glints",
+            "from": "slivers",
+            "when": "death",
+            "burst": 1,
+            "life": 2,
+            "play": "once",
+            "shapes": ["glint-5", "glint-3"]
+          },
+          {
+            "name": "crumbs",
+            "from": "chunks",
+            "when": "death",
+            "burst": 1,
+            "life": 2,
+            "floor": 45,
+            "play": "once",
+            "shapes": ["chunk-mid", "chunk-small"]
+          }
+        ]
+      }
+    }
+  },
+  'toxic-pool': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "toxic-pool",
+    "width": 64,
+    "height": 48,
+    "anchor": [32, 34],
+    "palette": {
+      "k": "#0f2227",
+      "G": "#16584a",
+      "g": "#30a84c",
+      "l": "#a4e84c",
+      "L": "#f2ffb4",
+      "f": "#b9e87a80",
+      "F": "#e6ffb0d9"
+    },
+    "symbols": {
+      "dome": [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....L.....",
+        "....GlG....",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "b3": [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        ".....G.....",
+        "....GLG....",
+        ".....G.....",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "b4": [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "....GG.....",
+        "...GLlG....",
+        "...GlgG....",
+        "....GG.....",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "b5": [
+        "...........",
+        "...........",
+        "...........",
+        "....GGG....",
+        "...GLLlG...",
+        "...GLlgG...",
+        "...GlggG...",
+        "....GGG....",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "b6": [
+        "...........",
+        "...........",
+        "....GG.....",
+        "...GllG....",
+        "..GlLlgG...",
+        "..GlllgG...",
+        "...GlgG....",
+        "....GG.....",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "b7": [
+        "...........",
+        "....GGG....",
+        "...GlllG...",
+        "..GlLLlgG..",
+        "..GlLllgG..",
+        "..GlllggG..",
+        "...GlggG...",
+        "....GGG....",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "pop7": [
+        "....GGG....",
+        "..L.....L..",
+        "...........",
+        ".G.......G.",
+        ".G.......G.",
+        ".G.......G.",
+        "...........",
+        "..L.....L..",
+        "....GGG....",
+        "...........",
+        "..........."
+      ],
+      "burst7": [
+        "L.........L",
+        "...........",
+        ".....L.....",
+        "...........",
+        "...........",
+        "...GGGGG...",
+        "..G.....G..",
+        "...GGGGG...",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "ring7": [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "..GG...GG..",
+        "G.........G",
+        "..GG...GG..",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "pop5": [
+        "...........",
+        "...........",
+        "....GGG....",
+        "...L...L...",
+        "..G.....G..",
+        "..G.....G..",
+        "..G.....G..",
+        "...L...L...",
+        "....GGG....",
+        "...........",
+        "..........."
+      ],
+      "burst5": [
+        "...........",
+        ".L.......L.",
+        "...........",
+        ".....L.....",
+        "...........",
+        "....GGG....",
+        "...G...G...",
+        "....GGG....",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "ring5": [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...GG.GG...",
+        ".G.......G.",
+        "...GG.GG...",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "pop3": [
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...L...L...",
+        "...........",
+        "...........",
+        "...........",
+        "...L...L...",
+        "...........",
+        "..........."
+      ]
+    },
+    "effects": {
+      "toxic-pool": {
+        "frames": 16,
+        "duration": 95,
+        "loop": true,
+        "seed": 7,
+        "looks": {
+          "rim": { "colors": ["G"], "thresholds": [0.5], "outline": "k" },
+          "body": { "colors": ["g"], "thresholds": [0.5] },
+          "light": { "colors": ["l"], "thresholds": [0.3] },
+          "glint": { "colors": ["L"], "thresholds": [0.6] },
+          "fume": { "colors": ["f", "F"], "thresholds": [0.42, 0.58], "front": true }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          { "kind": "burst", "look": "rim", "at": [31.5, 33.5], "radius": 38.4, "squash": [1, 0.372], "noise": 0 },
+          { "kind": "burst", "look": "body", "at": [31.5, 33], "radius": 33.4, "squash": [1, 0.35], "noise": 0 },
+          {
+            "kind": "beam",
+            "look": "light",
+            "at": [22, 32],
+            "to": [35, 32],
+            "squash": [2.2, 1],
+            "waves": 1,
+            "width": 6,
+            "wobble": 0.35,
+            "wavelength": 11
+          },
+          {
+            "kind": "beam",
+            "look": "light",
+            "at": [39, 33.5],
+            "to": [27, 33.5],
+            "squash": [2.2, 1],
+            "waves": 1,
+            "width": 6,
+            "wobble": 0.35,
+            "wavelength": 16
+          },
+          {
+            "kind": "slash",
+            "look": "glint",
+            "at": [31.5, 33],
+            "radius": 14.5,
+            "width": 2.4,
+            "arc": [208, 262],
+            "squash": [1, 0.35]
+          },
+          {
+            "kind": "stream",
+            "look": "fume",
+            "at": [26, 57],
+            "through": [[25, 6]],
+            "frames": [0, 12],
+            "width": [2.8, 4, 4, 4, 4, 4],
+            "taper": [0.1, 1, 0.8, 0.3],
+            "head": [0.51, 0.608, 0.706, 0.804, 0.902, 1],
+            "tail": [0.47, 0.47, 0.49, 0.588, 0.686, 0.784],
+            "sway": 2.4,
+            "wavelength": 12,
+            "waves": 1.5,
+            "fade": 0.3,
+            "power": [1, 1, 1, 1, 0.69, 0.38],
+            "ease": "linear"
+          },
+          {
+            "kind": "stream",
+            "look": "fume",
+            "at": [17, 54],
+            "through": [[19, 10]],
+            "frames": [4, 14],
+            "width": [2.52, 3.6, 3.6, 3.6, 3.6, 3.6],
+            "taper": [0.1, 1, 0.8, 0.3],
+            "head": [0.59, 0.672, 0.754, 0.836, 0.918, 1],
+            "tail": [0.545, 0.545, 0.545, 0.586, 0.668, 0.75],
+            "sway": 2,
+            "wavelength": 11,
+            "waves": 1.25,
+            "fade": 0.3,
+            "power": [1, 1, 1, 1, 0.69, 0.38],
+            "ease": "linear"
+          },
+          {
+            "kind": "stream",
+            "look": "fume",
+            "at": [37, 57],
+            "through": [[38.5, 5]],
+            "frames": [8, 16],
+            "width": [2.8, 3.6, 4, 4, 4, 4],
+            "taper": [0.1, 1, 0.8, 0.3],
+            "head": [0.5, 0.566, 0.633, 0.7, 0.767, 0.833],
+            "tail": [0.461, 0.461, 0.461, 0.488, 0.555, 0.622],
+            "sway": 2.6,
+            "wavelength": 13,
+            "waves": 1,
+            "fade": 0.3,
+            "power": [1, 1, 1, 1, 1, 0.897],
+            "ease": "linear"
+          },
+          {
+            "kind": "stream",
+            "look": "fume",
+            "at": [37, 57],
+            "through": [[38.5, 5]],
+            "frames": [0, 4],
+            "width": [4, 4, 4, 4, 4, 4],
+            "taper": [0.1, 1, 0.8, 0.3],
+            "head": [0.833, 0.867, 0.9, 0.933, 0.967, 1],
+            "tail": [0.622, 0.655, 0.689, 0.722, 0.755, 0.789],
+            "sway": 2.6,
+            "wavelength": 13,
+            "waves": 0.5,
+            "fade": 0.3,
+            "power": [0.897, 0.793, 0.69, 0.587, 0.483, 0.38],
+            "ease": "linear"
+          },
+          {
+            "kind": "stream",
+            "look": "fume",
+            "at": [46, 54],
+            "through": [[44, 9]],
+            "frames": [12, 16],
+            "width": [2.52, 2.952, 3.384, 3.6, 3.6, 3.6],
+            "taper": [0.1, 1, 0.8, 0.3],
+            "head": [0.577, 0.611, 0.645, 0.679, 0.713, 0.746],
+            "tail": [0.533, 0.533, 0.533, 0.533, 0.533, 0.533],
+            "sway": 2,
+            "wavelength": 11,
+            "waves": 0.5,
+            "fade": 0.3,
+            "power": [1, 1, 1, 1, 1, 1],
+            "ease": "linear"
+          },
+          {
+            "kind": "stream",
+            "look": "fume",
+            "at": [46, 54],
+            "through": [[44, 9]],
+            "frames": [0, 6],
+            "width": [3.6, 3.6, 3.6, 3.6, 3.6, 3.6],
+            "taper": [0.1, 1, 0.8, 0.3],
+            "head": [0.746, 0.797, 0.848, 0.899, 0.949, 1],
+            "tail": [0.533, 0.553, 0.604, 0.654, 0.705, 0.756],
+            "sway": -2,
+            "wavelength": 11,
+            "waves": 0.75,
+            "fade": 0.3,
+            "power": [1, 1, 0.938, 0.752, 0.566, 0.38],
+            "ease": "linear"
+          }
+        ],
+        "emitters": [
+          {
+            "name": "bubble-a",
+            "at": [26, 35],
+            "burst": 1,
+            "start": 9,
+            "speed": 0,
+            "life": [10, 10],
+            "play": "once",
+            "shapes": [["dome", "b4", "b5", "b6", "b7", "b7", "b7", "pop7", "burst7", "ring7"]]
+          },
+          {
+            "name": "bubble-b",
+            "at": [17, 31],
+            "burst": 1,
+            "start": 15,
+            "speed": 0,
+            "life": [8, 8],
+            "play": "once",
+            "shapes": [["dome", "b4", "b5", "b5", "b5", "pop5", "burst5", "ring5"]]
+          },
+          {
+            "name": "bubble-c",
+            "at": [37, 35],
+            "burst": 1,
+            "start": 1,
+            "speed": 0,
+            "life": [10, 10],
+            "play": "once",
+            "shapes": [["dome", "b4", "b5", "b6", "b7", "b7", "b7", "pop7", "burst7", "ring7"]]
+          },
+          {
+            "name": "bubble-d",
+            "at": [46, 31],
+            "burst": 1,
+            "start": 7,
+            "speed": 0,
+            "life": [8, 8],
+            "play": "once",
+            "shapes": [["dome", "b4", "b5", "b5", "b5", "pop5", "burst5", "ring5"]]
+          },
+          {
+            "name": "bubble-e",
+            "at": [31, 29],
+            "burst": 1,
+            "start": 3,
+            "speed": 0,
+            "life": [4, 4],
+            "play": "once",
+            "shapes": [["dome", "b3", "b3", "pop3"]]
+          },
+          {
+            "name": "bubble-f",
+            "at": [42, 34],
+            "burst": 1,
+            "start": 11,
+            "speed": 0,
+            "life": [4, 4],
+            "play": "once",
+            "shapes": [["dome", "b3", "b3", "pop3"]]
+          },
+          {
+            "name": "bubble-g",
+            "at": [21, 36],
+            "burst": 1,
+            "start": 7,
+            "speed": 0,
+            "life": [4, 4],
+            "play": "once",
+            "shapes": [["dome", "b3", "b3", "pop3"]]
+          },
+          {
+            "name": "bubble-h",
+            "at": [38, 28],
+            "burst": 1,
+            "start": 15,
+            "speed": 0,
+            "life": [4, 4],
+            "play": "once",
+            "shapes": [["dome", "b3", "b3", "pop3"]]
+          }
+        ]
+      }
+    }
+  },
+  'level-up': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "level-up",
+    "width": 64,
+    "height": 96,
+    "anchor": [32, 80],
+    "palette": {
+      "d": "#7c4a1e",
+      "o": "#b8742a",
+      "g": "#e0a83a",
+      "y": "#ffd84d",
+      "Y": "#fff3b0",
+      "W": "#fffef0",
+      "s": "#4a4e63"
+    },
+    "symbols": {
+      "stand-in": [
+        "....ssssssss....",
+        "...ssssssssss...",
+        "...ssssssssss...",
+        "...ssssssssss...",
+        "...ssssssssss...",
+        "...ssssssssss...",
+        "...ssssssssss...",
+        "....ssssssss....",
+        "......ssss......",
+        "...ssssssssss...",
+        "..ssssssssssss..",
+        ".sss.ssssss.sss.",
+        ".sss.ssssss.sss.",
+        ".sss.ssssss.sss.",
+        ".sss.ssssss.sss.",
+        ".ss..ssssss..ss.",
+        ".....ssssss.....",
+        ".....ssssss.....",
+        "....sss..sss....",
+        "....sss..sss....",
+        "....sss..sss....",
+        "....sss..sss....",
+        "....sss..sss....",
+        "...ssss..ssss..."
+      ],
+      "chevron-13": [
+        "......W......",
+        ".....WWW.....",
+        "....WWYWW....",
+        "...WWY.YWW...",
+        "..WWY...YWW..",
+        ".WWY.....YWW.",
+        "WWY.......YWW",
+        "yy.........yy"
+      ],
+      "chevron-11": [
+        ".....W.....",
+        "....WWW....",
+        "...WWYWW...",
+        "..WWY.YWW..",
+        ".WWY...YWW.",
+        "WWY.....YWW",
+        "yy.......yy"
+      ],
+      "chevron-9": [
+        "....W....",
+        "...WWW...",
+        "..WWyWW..",
+        ".WWy.yWW.",
+        "WWy...yWW",
+        "yy.....yy"
+      ],
+      "chevron-7": [
+        "...W...",
+        "..WWW..",
+        ".WWyWW.",
+        "WWy.yWW",
+        "yy...yy"
+      ],
+      "chevron-5": [
+        "..W..",
+        ".WYW.",
+        "WY.YW",
+        "y...y"
+      ],
+      "star-11": [
+        ".....g.....",
+        ".....y.....",
+        ".....y.....",
+        ".....Y.....",
+        "....yWy....",
+        "gyyYWWWYyyg",
+        "....yWy....",
+        ".....Y.....",
+        ".....y.....",
+        ".....y.....",
+        ".....g....."
+      ],
+      "star-9": [
+        "....g....",
+        "....y....",
+        "....Y....",
+        "...yWy...",
+        "gyYWWWYyg",
+        "...yWy...",
+        "....Y....",
+        "....y....",
+        "....g...."
+      ],
+      "star-7": [
+        "...y...",
+        "...Y...",
+        "..yYy..",
+        "yYYWYYy",
+        "..yYy..",
+        "...Y...",
+        "...y..."
+      ],
+      "star-5": [
+        "..y..",
+        "..Y..",
+        "yYWYy",
+        "..Y..",
+        "..y.."
+      ],
+      "star-3": [
+        ".Y.",
+        "YWY",
+        ".Y."
+      ],
+      "star-3y": [
+        ".y.",
+        "yYy",
+        ".y."
+      ],
+      "streak-9": [
+        "W",
+        "W",
+        "Y",
+        "Y",
+        "y",
+        "y",
+        "g",
+        "o",
+        "d"
+      ],
+      "streak-6": [
+        "W",
+        "Y",
+        "y",
+        "g",
+        "o",
+        "d"
+      ],
+      "streak-4": [
+        "Y",
+        "y",
+        "g",
+        "o"
+      ],
+      "streak-2": [
+        "g",
+        "o"
+      ],
+      "mote": ["Y"],
+      "mote-g": ["g"]
+    },
+    "effects": {
+      "level-up": {
+        "frames": 20,
+        "duration": { "from": 45, "to": 95, "ease": "in" },
+        "seed": 1,
+        "edges": ["top"],
+        "looks": {
+          "floor": { "colors": ["d", "o", "g", "y", "Y", "W"], "thresholds": [0.1, 0.2, 0.34, 0.52, 0.7, 0.9] },
+          "glow": { "colors": ["o", "g", "y"], "thresholds": [0.07, 0.18, 0.36] },
+          "core": { "colors": ["Y", "W"], "thresholds": [0.15, 0.55] }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          {
+            "kind": "star",
+            "look": "floor",
+            "at": [32, 80],
+            "frames": [0, 3],
+            "points": 4,
+            "ratio": 1,
+            "radius": [22, 29],
+            "width": [2.5, 1],
+            "core": 0,
+            "squash": [1, 0.4],
+            "power": [1.5, 0.5],
+            "depth": "split"
+          },
+          {
+            "kind": "burst",
+            "look": "floor",
+            "at": [32, 80],
+            "frames": [0, 4],
+            "radius": [13, 15, 13],
+            "squash": [1, 0.4],
+            "noise": 0.25,
+            "scale": 4,
+            "power": [2.2, 1.4, 0.5],
+            "ease": "linear",
+            "depth": "split"
+          },
+          {
+            "kind": "ring",
+            "look": "floor",
+            "at": [32, 80],
+            "frames": [1, 12],
+            "radius": [8, 29],
+            "width": [6, 5, 3.5],
+            "squash": [1, 0.4],
+            "noise": [0.1, 0.3, 0.6, 0.95],
+            "scale": 5,
+            "power": [1.8, 1.5, 1.2, 0.9, 0.55, 0.3],
+            "depth": "split"
+          },
+          {
+            "kind": "ring",
+            "look": "floor",
+            "at": [32, 80],
+            "frames": [5, 13],
+            "radius": [5, 19],
+            "width": [3, 2.5, 2],
+            "squash": [1, 0.4],
+            "noise": [0.1, 0.4, 0.95],
+            "scale": 5,
+            "power": [1.3, 1, 0.6, 0.3],
+            "depth": "split"
+          },
+          {
+            "kind": "beam",
+            "look": "glow",
+            "at": [32, 80],
+            "to": [32, -24],
+            "frames": [1, 11],
+            "width": [10, 24, 22, 22, 15, 8, 3, 0],
+            "reveal": 0.4,
+            "wobble": 0,
+            "squash": [1, 0.4],
+            "ease": "linear",
+            "depth": "split",
+            "cue": "rise"
+          },
+          {
+            "kind": "beam",
+            "look": "core",
+            "at": [32, 80],
+            "to": [32, -24],
+            "frames": [1, 11],
+            "width": [5, 12, 11, 11, 7.5, 4, 1.5, 0],
+            "reveal": 0.4,
+            "wobble": 0.18,
+            "wavelength": 16,
+            "waves": 4,
+            "squash": [1, 0.4],
+            "ease": "linear",
+            "depth": "split"
+          }
+        ],
+        "emitters": [
+          {
+            "name": "streaks-left",
+            "at": [15, 78],
+            "area": [10, 10],
+            "rate": [0.8, 1, 0.9, 0.4, 0],
+            "start": 1,
+            "end": 9,
+            "angle": [270, 270],
+            "speed": [4.5, 7],
+            "drag": 0.05,
+            "life": [5, 7],
+            "depth": "split",
+            "shapes": [
+              ["streak-9", "streak-9", "streak-6", "streak-6", "streak-4", "streak-2"],
+              ["streak-6", "streak-6", "streak-4", "streak-2"]
+            ]
+          },
+          {
+            "name": "streaks-right",
+            "at": [49, 78],
+            "area": [10, 10],
+            "rate": [0.8, 1, 0.9, 0.4, 0],
+            "start": 1,
+            "end": 9,
+            "angle": [270, 270],
+            "speed": [4.5, 7],
+            "drag": 0.05,
+            "life": [5, 7],
+            "depth": "split",
+            "shapes": [
+              ["streak-9", "streak-9", "streak-6", "streak-6", "streak-4", "streak-2"],
+              ["streak-6", "streak-6", "streak-4", "streak-2"]
+            ]
+          },
+          {
+            "name": "arrows",
+            "at": [32, 51],
+            "rate": 0.5,
+            "start": 7,
+            "end": 13,
+            "angle": [270, 270],
+            "speed": [7, 7],
+            "drag": 0.03,
+            "life": [7, 7],
+            "shapes": [["chevron-13", "chevron-13", "chevron-13", "chevron-11", "chevron-9", "chevron-7", "chevron-5"]],
+            "tint": [{}, {}, {}, {}, {}, { "W": "Y" }, { "W": "Y", "Y": "y", "y": "g" }]
+          },
+          {
+            "name": "stars-left",
+            "path": [[15, 70], [8, 62], [17, 55], [9, 47], [18, 40], [10, 32], [17, 24], [10, 16]],
+            "area": [2, 2],
+            "rate": 1,
+            "start": 6,
+            "end": 13,
+            "angle": [268, 272],
+            "speed": [0.5, 1.5],
+            "drag": 0.03,
+            "life": [6, 7],
+            "depth": "split",
+            "shapes": [
+              ["star-3", "star-7", "star-11", "star-11", "star-9", "star-7", "star-5", "star-3y"],
+              ["star-3", "star-5", "star-9", "star-9", "star-7", "star-5", "star-3y"],
+              ["star-3", "star-5", "star-7", "star-7", "star-5", "star-3y"],
+              ["mote", "star-3", "star-5", "star-5", "star-3y", "mote-g"]
+            ]
+          },
+          {
+            "name": "stars-right",
+            "path": [[55, 66], [46, 59], [54, 51], [45, 44], [53, 36], [46, 28], [54, 21], [47, 13]],
+            "area": [2, 2],
+            "rate": 1,
+            "start": 6,
+            "end": 13,
+            "angle": [268, 272],
+            "speed": [0.5, 1.5],
+            "drag": 0.03,
+            "life": [6, 7],
+            "depth": "split",
+            "shapes": [
+              ["star-3", "star-7", "star-11", "star-11", "star-9", "star-7", "star-5", "star-3y"],
+              ["star-3", "star-5", "star-9", "star-9", "star-7", "star-5", "star-3y"],
+              ["star-3", "star-5", "star-7", "star-7", "star-5", "star-3y"],
+              ["mote", "star-3", "star-5", "star-5", "star-3y", "mote-g"]
+            ]
+          },
+          { "name": "stand-in", "sprite": { "symbol": "stand-in", "draw": true }, "at": [24, 56], "depth": "between" }
+        ]
+      }
+    }
+  },
+  'stun-stars': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "stun-stars",
+    "width": 48,
+    "height": 32,
+    "anchor": [24, 15],
+    "palette": { "k": "#2a1405", "d": "#8a3a0e", "o": "#e07e18", "g": "#f2b22c", "y": "#ffe45a", "W": "#fffbe2" },
+    "symbols": {
+      "star-big": [
+        ".....k.....",
+        "....kWk....",
+        "...kyWgk...",
+        ".kkkyWgkkk.",
+        "kyyyyWgggok",
+        ".kyyyWggok.",
+        "..kyyygok..",
+        "..kyyggok..",
+        ".kyygkgook.",
+        ".kyok.kook.",
+        "..kk...kk.."
+      ],
+      "star-mid": [
+        "....k....",
+        "...kWk...",
+        ".kkyWgkk.",
+        "kyyyWggok",
+        ".kyyygok.",
+        "..kyyok..",
+        ".kyyogok.",
+        ".kyokook.",
+        "..kk.kk.."
+      ],
+      "star-small": [
+        "...k...",
+        "..kyk..",
+        ".kkykk.",
+        "kggyook",
+        ".kgyok.",
+        ".kgkdk.",
+        "..k.k.."
+      ],
+      "glint-11": [
+        ".....g.....",
+        ".....y.....",
+        ".....y.....",
+        ".....W.....",
+        "....yWy....",
+        "gyyWWWWWyyg",
+        "....yWy....",
+        ".....W.....",
+        ".....y.....",
+        ".....y.....",
+        ".....g....."
+      ],
+      "glint-9": [
+        "....g....",
+        "....y....",
+        "....W....",
+        "...yWy...",
+        "gyWWWWWyg",
+        "...yWy...",
+        "....W....",
+        "....y....",
+        "....g...."
+      ],
+      "glint-5": [
+        "..y..",
+        "..y..",
+        "yyWyy",
+        "..y..",
+        "..y.."
+      ],
+      "glint-3": [
+        ".y.",
+        "yWy",
+        ".y."
+      ]
+    },
+    "effects": {
+      "stun-stars": {
+        "frames": 12,
+        "duration": 80,
+        "loop": true,
+        "seed": 7,
+        "cleanup": { "corners": true, "strays": true },
+        "looks": { "ring-trail": { "colors": ["d", "o", "g", "y"], "thresholds": [0.1, 0.3, 0.55, 0.82] } },
+        "layers": [
+          {
+            "kind": "trail",
+            "look": "ring-trail",
+            "at": [0, 0],
+            "points": [
+              [7, 15],
+              [9.28, 18.25],
+              [15.5, 20.63],
+              [24, 21.5],
+              [32.5, 20.63],
+              [38.72, 18.25],
+              [41, 15],
+              [38.72, 11.75],
+              [32.5, 9.37],
+              [24, 8.5],
+              [15.5, 9.37],
+              [9.28, 11.75]
+            ],
+            "length": 4,
+            "width": [3, 4.17, 4.46, 3.65, 2.35, 1.54, 1.83, 3],
+            "power": [1.1, 1.33, 1.39, 1.23, 0.97, 0.81, 0.87, 1.1],
+            "taper": [0, 1],
+            "fade": 0.9
+          },
+          {
+            "kind": "trail",
+            "look": "ring-trail",
+            "at": [0, 0],
+            "points": [
+              [32.5, 20.63],
+              [38.72, 18.25],
+              [41, 15],
+              [38.72, 11.75],
+              [32.5, 9.37],
+              [24, 8.5],
+              [15.5, 9.37],
+              [9.28, 11.75],
+              [7, 15],
+              [9.28, 18.25],
+              [15.5, 20.63],
+              [24, 21.5]
+            ],
+            "length": 4,
+            "width": [4.3, 3.22, 1.98, 1.5, 2.16, 3.44, 4.4, 4.3],
+            "power": [1.36, 1.14, 0.9, 0.8, 0.93, 1.19, 1.38, 1.36],
+            "taper": [0, 1],
+            "fade": 0.9
+          },
+          {
+            "kind": "trail",
+            "look": "ring-trail",
+            "at": [0, 0],
+            "points": [
+              [32.5, 9.37],
+              [24, 8.5],
+              [15.5, 9.37],
+              [9.28, 11.75],
+              [7, 15],
+              [9.28, 18.25],
+              [15.5, 20.63],
+              [24, 21.5],
+              [32.5, 20.63],
+              [38.72, 18.25],
+              [41, 15],
+              [38.72, 11.75]
+            ],
+            "length": 4,
+            "width": [1.7, 1.6, 2.56, 3.84, 4.5, 4.02, 2.78, 1.7],
+            "power": [0.84, 0.82, 1.01, 1.27, 1.4, 1.3, 1.06, 0.84],
+            "taper": [0, 1],
+            "fade": 0.9
+          }
+        ],
+        "emitters": [
+          {
+            "name": "star1-back",
+            "path": [[32.5, 9.37], [24, 8.5], [15.5, 9.37], [11.43, 8.06], [9.28, 11.75]],
+            "rate": 1,
+            "start": 8,
+            "end": 11,
+            "life": 1,
+            "shapes": ["star-small"]
+          },
+          {
+            "name": "star2-back",
+            "path": [[32.5, 9.37], [24, 8.5], [15.5, 9.37], [11.43, 8.06], [9.28, 11.75]],
+            "rate": 1,
+            "start": 4,
+            "end": 7,
+            "life": 1,
+            "shapes": ["star-small"]
+          },
+          {
+            "name": "star3-back",
+            "path": [[32.5, 9.37], [24, 8.5], [15.5, 9.37], [11.43, 8.06], [9.28, 11.75]],
+            "rate": 1,
+            "start": 0,
+            "end": 3,
+            "life": 1,
+            "shapes": ["star-small"]
+          },
+          {
+            "name": "star1-left-first",
+            "path": [[7, 15], [5.95, 18.16], [9.28, 18.25], [15.5, 20.63]],
+            "rate": 1,
+            "start": 0,
+            "end": 2,
+            "life": 1,
+            "shapes": ["star-mid"]
+          },
+          {
+            "name": "star1-right",
+            "path": [[38.72, 18.25], [42.05, 18.16], [41, 15], [42.05, 11.84], [38.72, 11.75], [32.5, 9.37]],
+            "rate": 1,
+            "start": 5,
+            "end": 8,
+            "life": 1,
+            "shapes": ["star-mid"]
+          },
+          {
+            "name": "star1-left-last",
+            "path": [[9.28, 11.75], [7, 15]],
+            "rate": 1,
+            "start": 11,
+            "end": 12,
+            "life": 1,
+            "shapes": ["star-mid"]
+          },
+          {
+            "name": "star2-right",
+            "path": [[38.72, 18.25], [42.05, 18.16], [41, 15], [42.05, 11.84], [38.72, 11.75], [32.5, 9.37]],
+            "rate": 1,
+            "start": 1,
+            "end": 4,
+            "life": 1,
+            "shapes": ["star-mid"]
+          },
+          {
+            "name": "star2-left",
+            "path": [[9.28, 11.75], [5.95, 11.84], [7, 15], [5.95, 18.16], [9.28, 18.25], [15.5, 20.63]],
+            "rate": 1,
+            "start": 7,
+            "end": 10,
+            "life": 1,
+            "shapes": ["star-mid"]
+          },
+          {
+            "name": "star3-left",
+            "path": [[9.28, 11.75], [5.95, 11.84], [7, 15], [5.95, 18.16], [9.28, 18.25], [15.5, 20.63]],
+            "rate": 1,
+            "start": 3,
+            "end": 6,
+            "life": 1,
+            "shapes": ["star-mid"]
+          },
+          {
+            "name": "star3-right",
+            "path": [[38.72, 18.25], [42.05, 18.16], [41, 15], [42.05, 11.84], [38.72, 11.75], [32.5, 9.37]],
+            "rate": 1,
+            "start": 9,
+            "end": 12,
+            "life": 1,
+            "shapes": ["star-mid"]
+          },
+          {
+            "name": "star1-front",
+            "path": [[15.5, 20.63], [24, 21.5], [32.5, 20.63], [36.57, 21.94], [38.72, 18.25]],
+            "rate": 1,
+            "start": 2,
+            "end": 5,
+            "life": 1,
+            "shapes": ["star-big"]
+          },
+          {
+            "name": "star2-front-first",
+            "path": [[32.5, 20.63], [38.72, 18.25]],
+            "rate": 1,
+            "start": 0,
+            "end": 1,
+            "life": 1,
+            "shapes": ["star-big"]
+          },
+          {
+            "name": "star2-front-last",
+            "path": [[15.5, 20.63], [24, 21.5], [32.5, 20.63]],
+            "rate": 1,
+            "start": 10,
+            "end": 12,
+            "life": 1,
+            "shapes": ["star-big"]
+          },
+          {
+            "name": "star3-front",
+            "path": [[15.5, 20.63], [24, 21.5], [32.5, 20.63], [36.57, 21.94], [38.72, 18.25]],
+            "rate": 1,
+            "start": 6,
+            "end": 9,
+            "life": 1,
+            "shapes": ["star-big"]
+          },
+          {
+            "name": "twinkle-back",
+            "path": [[30.5, 7.37], [24, 3.63], [17.5, 7.37], [24, 3.63], [30.5, 7.37]],
+            "rate": [1, 0, 1, 0],
+            "start": 0,
+            "end": 4,
+            "life": 2,
+            "shapes": [["glint-9", "glint-3"]]
+          },
+          {
+            "name": "twinkle-front",
+            "path": [
+              [29.5, 17.63],
+              [25.96, 3.05],
+              [38, 12],
+              [24, 6.61],
+              [10, 12],
+              [22.04, 3.05],
+              [18.5, 17.63],
+              [24, 3.67],
+              [29.5, 17.63]
+            ],
+            "rate": [1, 0, 1, 0, 1, 0, 1, 0],
+            "start": 4,
+            "end": 12,
+            "life": 2,
+            "shapes": [["glint-11", "glint-5"]]
+          }
+        ]
+      }
+    }
+  },
+  'ground-slam': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "ground-slam",
+    "width": 96,
+    "height": 56,
+    "palette": { "k": "#22141a", "r": "#4c3129", "d": "#7d5641", "m": "#b0865f", "l": "#dcbd8f", "w": "#fffbea" },
+    "symbols": {
+      "rock-big-0": [
+        "..kkkkkk...",
+        ".kllllddk..",
+        ".klllddddk.",
+        ".klldrddddk",
+        "klldrrrrrrk",
+        "kdddrrrrrrk",
+        ".kddrrrrrk.",
+        "..kdrrrrrk.",
+        "...kkkkkk.."
+      ],
+      "rock-big-45": [
+        ".....kk...",
+        "...kkldk..",
+        ".kklllddk.",
+        "kmmllldddk",
+        "kmmmmdrrrk",
+        ".kmmddrrrk",
+        ".kddddrrrk",
+        ".kddddrrrk",
+        "..kdddrrrk",
+        "...kkdrkk.",
+        ".....kk..."
+      ],
+      "rock-big-90": [
+        "...kk....",
+        "..klmkkk.",
+        ".kllmmmmk",
+        "kllllmmrk",
+        "kmmmmlrrk",
+        "kmmmmdrrk",
+        "kmmmdrrrk",
+        "kmmddrrrk",
+        "kmdddrrk.",
+        ".kkddrk..",
+        "...kkk..."
+      ],
+      "rock-big-135": [
+        "......kk...",
+        "...kkkllk..",
+        "..klllllk..",
+        ".klllllddk.",
+        ".klllllddk.",
+        "klllllldddk",
+        "kmmmmmrrrrk",
+        ".kmmmrrrrk.",
+        ".kmrrrrrk..",
+        "..kkkkkk..."
+      ],
+      "rock-big-180": [
+        "..kkkkkk...",
+        ".kllllldk..",
+        ".klllllddk.",
+        "klllllldddk",
+        "klllllldrrk",
+        "kddddldrrk.",
+        ".kddddrrrk.",
+        "..kddrrrrk.",
+        "...kkkkkk.."
+      ],
+      "rock-big-225": [
+        "...kk.....",
+        ".kkldkk...",
+        "kllldddk..",
+        "kmllddddk.",
+        "kmllddddk.",
+        "kmmlddrrk.",
+        "kmmmdrrrrk",
+        "kdddrrrrrk",
+        ".kddrrrkk.",
+        "..kdrkk...",
+        "...kk....."
+      ],
+      "rock-big-270": [
+        "...kkk...",
+        "..klmmkk.",
+        ".kllmmmdk",
+        "klllmmddk",
+        "klllmdddk",
+        "kmlmddddk",
+        "kmmrddddk",
+        "kmrrrrrrk",
+        "krrrrrrk.",
+        ".kkkrrk..",
+        "....kk..."
+      ],
+      "rock-big-315": [
+        "...kkkkkk..",
+        "..klmmmmdk.",
+        ".kllmmdddk.",
+        "klllmdddddk",
+        "kdddrrrrrrk",
+        ".kddrrrrrk.",
+        ".kddrrrrrk.",
+        "..krrrrrk..",
+        "..krrkkk...",
+        "...kk......"
+      ],
+      "rock-0": [
+        "...kk....",
+        "..kmmkk..",
+        ".kllmmmk.",
+        ".kllmrrrk",
+        "klddrrrrk",
+        "kddrrrrrk",
+        ".kdrrrrrk",
+        "..kkkkkk."
+      ],
+      "rock-45": [
+        "..kkkkk..",
+        ".klllddk.",
+        "kmmmmddk.",
+        "kmmddrddk",
+        "kddddrrrk",
+        ".kkddrrk.",
+        "...kdrk..",
+        "....kk..."
+      ],
+      "rock-90": [
+        "..kk....",
+        ".kldkk..",
+        "klllddk.",
+        "kmmlddrk",
+        "kmmmrrrk",
+        "kmmrrrk.",
+        "kmrrrrk.",
+        "krrrrk..",
+        ".kkkk..."
+      ],
+      "rock-135": [
+        "...kkk..",
+        "..klmmk.",
+        "..klmmrk",
+        ".klllmrk",
+        "kllllmrk",
+        "kddddrrk",
+        ".kddrrrk",
+        "..kdrkk.",
+        "...kk..."
+      ],
+      "rock-180": [
+        ".kkkkkk..",
+        "kmlllldk.",
+        "kmmlllddk",
+        "kmmmlddrk",
+        "kmmmrrrk.",
+        ".krrrrrk.",
+        "..kkrrk..",
+        "....kk..."
+      ],
+      "rock-225": [
+        "...kk....",
+        "..klmk...",
+        ".kllmmkk.",
+        "klllmmmmk",
+        "kddlmmrrk",
+        ".kddrrrrk",
+        ".kddrrrk.",
+        "..kkkkk.."
+      ],
+      "rock-270": [
+        "...kkkk.",
+        "..kmmmmk",
+        ".klmmmdk",
+        ".klmmddk",
+        "kllldddk",
+        "klddrddk",
+        ".kddrrrk",
+        "..kkdrk.",
+        "....kk.."
+      ],
+      "rock-315": [
+        "...kk...",
+        ".kkldk..",
+        "klllddk.",
+        "kllddddk",
+        "kmrrrrrk",
+        "kmrrrrk.",
+        "kmrrrk..",
+        ".krrrk..",
+        "..kkk..."
+      ],
+      "rock-small-0": [
+        "..kkk..",
+        ".klldk.",
+        "kllddk.",
+        "kddrrdk",
+        ".kdrrrk",
+        "..kdrk.",
+        "...kk.."
+      ],
+      "rock-small-45": [
+        ".kkk..",
+        "kmmmk.",
+        "kmmrrk",
+        "kmrrrk",
+        "kmrrrk",
+        "krrrk.",
+        ".kkk.."
+      ],
+      "rock-small-90": [
+        "...kk..",
+        "..kldk.",
+        ".kllddk",
+        "klddrdk",
+        "kdddrrk",
+        ".kdrkk.",
+        "..kk..."
+      ],
+      "rock-small-135": [
+        ".kkkkk.",
+        "kmmmmrk",
+        "kmmmrrk",
+        "kmmrrrk",
+        ".krrrk.",
+        "..kkk.."
+      ],
+      "rock-small-180": [
+        "..kk...",
+        ".kldk..",
+        "kllldk.",
+        "kdllddk",
+        ".kddrrk",
+        ".kdrrk.",
+        "..kkk.."
+      ],
+      "rock-small-225": [
+        "..kkk.",
+        ".kmmmk",
+        "kmmmrk",
+        "kmmmrk",
+        "kmmrrk",
+        ".krrrk",
+        "..kkk."
+      ],
+      "rock-small-270": [
+        "...kk..",
+        ".kkldk.",
+        "klldddk",
+        "kdlddrk",
+        "kddrrk.",
+        ".kdrk..",
+        "..kk..."
+      ],
+      "rock-small-315": [
+        "..kkk..",
+        ".kmmmk.",
+        "kmmmrrk",
+        "kmmrrrk",
+        "kmrrrrk",
+        ".kkkkk."
+      ],
+      "crack-left-1": [
+        "............................ddd......",
+        "..........................ddrrrdd..dd",
+        "........................ddrrkkkrrddrr",
+        "......................ddrrkkkkkkkrrkk",
+        "......................rrkkkkkkkkkkkkk",
+        "......................kkkkkklllkkkkkk",
+        "......................kkllll...llkkll",
+        "......................ll.........ll..",
+        ".....................................",
+        ".....................................",
+        ".....................................",
+        "....................................."
+      ],
+      "crack-left-2": [
+        "............................ddd......",
+        "..........................ddrrrdd..dd",
+        "..................dddd..ddrrkkkrrddrr",
+        "...............dddrrrrddrrkkkkkkkrrkk",
+        "...............rrrkkkkrrkkkkkkkkkkkkk",
+        ".........d...ddkkkkkkkkkkkkklllkkkkkk",
+        ".........rdddrrkkklllkkkllll...llkkll",
+        ".........krrrkklll..rkll.........ll..",
+        ".........lkkkll...krkl...............",
+        "..........lll...kklkl................",
+        "................ll.l.................",
+        "....................................."
+      ],
+      "crack-left-3": [
+        "............................ddd......",
+        "..........................ddrrrdd..dd",
+        "..................dddd..ddrrkkkrrddrr",
+        "...............dddrrrrddrrkkkkkkkrrkk",
+        "...............rrrkkkkrrkkkkkkkkkkkkk",
+        ".......ddd...ddkkkkkkkkkkkkklllkkkkkk",
+        "dddddddrrrdddrrkkklllkkkllll...llkkll",
+        "kkkkkrrkkkrrrkklll..rkll.........ll..",
+        "lllllkklllkkkll...krkl...............",
+        ".....ll...lll...kklkl................",
+        "................ll.l.................",
+        "....................................."
+      ],
+      "crack-left-4": [
+        "............................ddd......",
+        "..........................ddrrrdd..dd",
+        "..........................rrkkkrrddrr",
+        "..................dddd..ddkkkkkkkrrkk",
+        "...............dddrrrrddrrkklllkkkkkk",
+        "........dd...ddrrrkkkkrrkkll...llkkll",
+        "........kkdddkkkkklllkkkll.......ll..",
+        "........llkkklllll..klll.............",
+        "..........lll.....kkl................",
+        "................kkll.................",
+        "................ll...................",
+        "....................................."
+      ],
+      "crack-left-5": [
+        "............................ddd......",
+        "..........................ddrrrdd..dd",
+        "..........................rrkkkrrddrr",
+        "..................dddd..ddkkkkkkkrrkk",
+        "..................rrrrddrrkklllkkkkkk",
+        "..................kkkkrrkkll...llkkll",
+        "..................llllkkll.......ll..",
+        "......................ll.............",
+        ".....................................",
+        ".....................................",
+        ".....................................",
+        "....................................."
+      ],
+      "crack-right-1": [
+        ".....................................",
+        "..ddd................................",
+        "ddrrrd..ddd..........................",
+        "rrkkkrddrrrdd........................",
+        "kkkkkkrrkkkrrdd......................",
+        "kkkkkkkkkkkkkrr......................",
+        "kklllkkkkkkkkkk......................",
+        "ll...lkklllllkk......................",
+        "......ll.....ll......................",
+        ".....................................",
+        "....................................."
+      ],
+      "crack-right-2": [
+        ".....................................",
+        "..ddd................................",
+        "ddrrrd..ddd..........rkkk............",
+        "rrkkkrddrrrdd...ddd.rklll............",
+        "kkkkkkrrkkkrrdddrrrrkl...............",
+        "kkkkkkkkkkkkkrrrkkkkl................",
+        "kklllkkkkkkkkkkkkkkkrdddddd..........",
+        "ll...lkklllllkkklllkkrrrrrrd.........",
+        "......ll.....lll...lkkkkkkkr.........",
+        "....................lllllllk.........",
+        "...........................l........."
+      ],
+      "crack-right-3": [
+        ".....................................",
+        "..ddd................................",
+        "ddrrrd..ddd..........rkkk............",
+        "rrkkkrddrrrdd...ddd.rklll............",
+        "kkkkkkrrkkkrrdddrrrrkl...............",
+        "kkkkkkkkkkkkkrrrkkkkl................",
+        "kklllkkkkkkkkkkkkkkkrdddddd....dddd..",
+        "ll...lkklllllkkklllkkrrrrrrddddrrrkdd",
+        "......ll.....lll...lkkkkkkkrrrrkkklkk",
+        "....................lllllllkkkklll.ll",
+        "...........................llll......"
+      ],
+      "crack-right-4": [
+        ".....................................",
+        "..ddd................................",
+        "ddrrrd..ddd..........kkkk............",
+        "rrkkkrddrrr.........kllll............",
+        "kkkkkkrrkkkdd...dddkl................",
+        "kklllkkkkkkrrdddrrrl.................",
+        "ll...lkklllkkrrrkkkrddddddd..........",
+        "......ll...llkkklllkrkkkkkkdd........",
+        ".............lll...lkllllllkk........",
+        "....................l......ll........",
+        "....................................."
+      ],
+      "crack-right-5": [
+        ".....................................",
+        "..ddd................................",
+        "ddrrrd..ddd..........................",
+        "rrkkkrddrrr..........................",
+        "kkkkkkrrkkkdd...ddd..................",
+        "kklllkkkkkkrrdddrrr..................",
+        "ll...lkklllkkrrrkkk..................",
+        "......ll...llkkklll..................",
+        ".............lll.....................",
+        ".....................................",
+        "....................................."
+      ]
+    },
+    "effects": {
+      "ground-slam": {
+        "frames": 15,
+        "duration": [40, 40, 50, 60, 65, 70, 75, 80, 85, 90, 95, 100, 110, 120, 120],
+        "seed": 7,
+        "looks": {
+          "dust": {
+            "colors": ["m", "l"],
+            "thresholds": [0.15, 0.4],
+            "lit": { "colors": ["w"], "thresholds": [0.55] },
+            "shade": { "colors": ["d"], "thresholds": [0.5] },
+            "reach": 2,
+            "outline": "k",
+            "front": true
+          },
+          "flash": {
+            "colors": ["l", "w"],
+            "thresholds": [0.15, 0.4],
+            "shade": { "colors": ["m"], "thresholds": [0.6] },
+            "reach": 2,
+            "outline": "d",
+            "front": true
+          }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          {
+            "kind": "burst",
+            "look": "dust",
+            "at": [48, 45],
+            "frames": [1, 8],
+            "ease": "linear",
+            "drift": [[0, 0], [0, -2], [0, -5], [0, -7]],
+            "radius": [10, 11.5, 9.5, 7, 5, 3.5],
+            "power": [1, 1, 0.95, 0.85, 0.7, 0.6],
+            "squash": [[1.8, 0.8], [1.1, 1]],
+            "noise": 0.2,
+            "scale": 4,
+            "floor": 47
+          },
+          {
+            "kind": "burst",
+            "look": "dust",
+            "at": [45, 44],
+            "frames": [2, 14],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [-16.86, -1.19],
+              [-24.62, -1.74],
+              [-28.18, -1.99],
+              [-29.81, -2.1],
+              [-30.56, -2.16],
+              [-30.91, -2.18],
+              [-31.07, -2.19]
+            ],
+            "radius": [4, 8.4, 10, 10.2, 9.6, 8.2, 6.4, 4.6],
+            "power": [1, 1, 1, 1, 0.9, 0.75, 0.6, 0.5],
+            "noise": 0.2,
+            "scale": 4,
+            "floor": 47
+          },
+          {
+            "kind": "burst",
+            "look": "dust",
+            "at": [45.5, 44],
+            "frames": [2, 12],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [-11.07, -0.95],
+              [-16.16, -1.39],
+              [-18.49, -1.59],
+              [-19.56, -1.68],
+              [-20.06, -1.73],
+              [-20.29, -1.74],
+              [-20.39, -1.75]
+            ],
+            "radius": [3.6, 7, 8.2, 8.2, 7.4, 6, 4.6, 3.4],
+            "power": [1, 1, 1, 1, 0.9, 0.75, 0.6, 0.5],
+            "noise": 0.2,
+            "scale": 4,
+            "floor": 47
+          },
+          {
+            "kind": "burst",
+            "look": "dust",
+            "at": [37, 42],
+            "frames": [3, 11],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [-4.16, -1.34],
+              [-6.21, -2.38],
+              [-7.25, -3.25],
+              [-7.75, -4.03],
+              [-8, -4.77],
+              [-8.13, -5.49],
+              [-8.19, -6.19]
+            ],
+            "radius": [2.8, 4.6, 5.4, 5.4, 5, 4.2, 3.4, 2.8],
+            "power": [1, 1, 1, 1, 0.9, 0.75, 0.6, 0.5],
+            "noise": 0.2,
+            "scale": 4,
+            "floor": 47
+          },
+          {
+            "kind": "burst",
+            "look": "dust",
+            "at": [51, 44],
+            "frames": [2, 14],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [16.86, -1.19],
+              [24.62, -1.74],
+              [28.18, -1.99],
+              [29.81, -2.1],
+              [30.56, -2.16],
+              [30.91, -2.18],
+              [31.07, -2.19]
+            ],
+            "radius": [4, 8.4, 10, 10.2, 9.6, 8.2, 6.4, 4.6],
+            "power": [1, 1, 1, 1, 0.9, 0.75, 0.6, 0.5],
+            "noise": 0.2,
+            "scale": 4,
+            "floor": 47
+          },
+          {
+            "kind": "burst",
+            "look": "dust",
+            "at": [50.5, 44],
+            "frames": [2, 12],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [11.07, -0.95],
+              [16.16, -1.39],
+              [18.49, -1.59],
+              [19.56, -1.68],
+              [20.06, -1.73],
+              [20.29, -1.74],
+              [20.39, -1.75]
+            ],
+            "radius": [3.6, 7, 8.2, 8.2, 7.4, 6, 4.6, 3.4],
+            "power": [1, 1, 1, 1, 0.9, 0.75, 0.6, 0.5],
+            "noise": 0.2,
+            "scale": 4,
+            "floor": 47
+          },
+          {
+            "kind": "burst",
+            "look": "dust",
+            "at": [59, 42],
+            "frames": [3, 11],
+            "ease": "linear",
+            "curve": true,
+            "drift": [
+              [0, 0],
+              [4.16, -1.34],
+              [6.21, -2.38],
+              [7.25, -3.25],
+              [7.75, -4.03],
+              [8, -4.77],
+              [8.13, -5.49],
+              [8.19, -6.19]
+            ],
+            "radius": [2.8, 4.6, 5.4, 5.4, 5, 4.2, 3.4, 2.8],
+            "power": [1, 1, 1, 1, 0.9, 0.75, 0.6, 0.5],
+            "noise": 0.2,
+            "scale": 4,
+            "floor": 47
+          },
+          {
+            "kind": "burst",
+            "look": "flash",
+            "at": [48, 46],
+            "frames": [0, 3],
+            "ease": "linear",
+            "radius": [12, 11, 6],
+            "power": [1.6, 1.2, 0.7],
+            "squash": [1.4, 1],
+            "noise": 0.15,
+            "floor": 47
+          },
+          {
+            "kind": "star",
+            "look": "flash",
+            "at": [48, 43],
+            "frames": [0, 3],
+            "points": 8,
+            "ratio": 0.45,
+            "radius": [28, 22, 12],
+            "width": [5, 4, 2],
+            "core": [7, 5, 2],
+            "power": [1.5, 1.3, 0.8],
+            "floor": 47,
+            "cue": "impact"
+          }
+        ],
+        "emitters": [
+          {
+            "name": "crack-left",
+            "at": [29, 50],
+            "burst": 1,
+            "start": 1,
+            "life": 12,
+            "play": "life",
+            "shapes": [
+              [
+                "crack-left-1",
+                "crack-left-2",
+                "crack-left-3",
+                "crack-left-3",
+                "crack-left-3",
+                "crack-left-3",
+                "crack-left-3",
+                "crack-left-3",
+                "crack-left-3",
+                "crack-left-4",
+                "crack-left-4",
+                "crack-left-5"
+              ]
+            ]
+          },
+          {
+            "name": "crack-right",
+            "at": [67, 48],
+            "burst": 1,
+            "start": 1,
+            "life": 12,
+            "play": "life",
+            "shapes": [
+              [
+                "crack-right-1",
+                "crack-right-2",
+                "crack-right-3",
+                "crack-right-3",
+                "crack-right-3",
+                "crack-right-3",
+                "crack-right-3",
+                "crack-right-3",
+                "crack-right-3",
+                "crack-right-4",
+                "crack-right-4",
+                "crack-right-5"
+              ]
+            ]
+          },
+          {
+            "name": "rocks-big",
+            "at": [48, 42],
+            "ring": { "radius": 7, "arc": [252, 288], "even": true, "outward": true, "squash": [1.3, 0.7] },
+            "burst": 2,
+            "start": 1,
+            "angle": [-5, 5],
+            "speed": [11, 11.5],
+            "gravity": [0, 2.2],
+            "drag": 0.06,
+            "floor": 41,
+            "bounce": 0.3,
+            "rest": true,
+            "life": 10,
+            "play": "loop",
+            "shapes": [
+              [
+                "rock-big-0",
+                "rock-big-45",
+                "rock-big-90",
+                "rock-big-135",
+                "rock-big-180",
+                "rock-big-225",
+                "rock-big-270",
+                "rock-big-315"
+              ],
+              [
+                "rock-big-0",
+                "rock-big-315",
+                "rock-big-270",
+                "rock-big-225",
+                "rock-big-180",
+                "rock-big-135",
+                "rock-big-90",
+                "rock-big-45"
+              ]
+            ]
+          },
+          {
+            "name": "rocks",
+            "at": [48, 42],
+            "ring": { "radius": 7, "arc": [234, 306], "even": true, "outward": true, "squash": [1.3, 0.7] },
+            "burst": 2,
+            "start": 1,
+            "angle": [-5, 5],
+            "speed": [7.2, 7.6],
+            "gravity": [0, 1.7],
+            "drag": 0.06,
+            "floor": 42,
+            "bounce": 0.3,
+            "rest": true,
+            "life": 10,
+            "play": "loop",
+            "shapes": [
+              ["rock-0", "rock-45", "rock-90", "rock-135", "rock-180", "rock-225", "rock-270", "rock-315"],
+              ["rock-0", "rock-315", "rock-270", "rock-225", "rock-180", "rock-135", "rock-90", "rock-45"]
+            ]
+          },
+          {
+            "name": "rocks-small",
+            "at": [48, 42],
+            "ring": { "radius": 7, "arc": [222, 318], "even": true, "outward": true, "squash": [1.3, 0.7] },
+            "burst": 2,
+            "start": 1,
+            "angle": [-5, 5],
+            "speed": [6, 7],
+            "gravity": [0, 2],
+            "drag": 0.06,
+            "floor": 43,
+            "bounce": 0.3,
+            "rest": true,
+            "life": 9,
+            "play": "loop",
+            "shapes": [
+              [
+                "rock-small-0",
+                "rock-small-45",
+                "rock-small-90",
+                "rock-small-135",
+                "rock-small-180",
+                "rock-small-225",
+                "rock-small-270",
+                "rock-small-315"
+              ],
+              [
+                "rock-small-0",
+                "rock-small-315",
+                "rock-small-270",
+                "rock-small-225",
+                "rock-small-180",
+                "rock-small-135",
+                "rock-small-90",
+                "rock-small-45"
+              ]
+            ]
+          },
+          {
+            "name": "rocks-big-puff",
+            "from": "rocks-big",
+            "when": "death",
+            "burst": 1,
+            "life": 3,
+            "blob": { "look": "dust", "radius": [5.5, 5, 4], "power": [1.3, 1, 0.7] }
+          },
+          {
+            "name": "rocks-puff",
+            "from": "rocks",
+            "when": "death",
+            "burst": 1,
+            "life": 3,
+            "blob": { "look": "dust", "radius": [4.6, 4.2, 3.4], "power": [1.3, 1, 0.7] }
+          },
+          {
+            "name": "rocks-small-puff",
+            "from": "rocks-small",
+            "when": "death",
+            "burst": 1,
+            "life": 3,
+            "blob": { "look": "dust", "radius": [4, 3.4, 2.8], "power": [1.3, 1, 0.7] }
+          }
+        ]
+      }
+    }
+  },
+  'rain-splash': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "rain-splash",
+    "width": 64,
+    "height": 32,
+    "palette": { "o": "#121436", "d": "#1f3878", "e": "#2b66ad", "m": "#3fa6d6", "b": "#94e6ee", "h": "#f2fffb" },
+    "symbols": {
+      "drop-big": [
+        "..o..",
+        ".obo.",
+        ".obo.",
+        ".oho.",
+        ".oho.",
+        "ohhbo",
+        "ohbmo",
+        "ohbmo",
+        "obmeo",
+        ".oeo.",
+        "..o.."
+      ],
+      "drop-mid": [
+        "..o..",
+        ".obo.",
+        ".oho.",
+        ".oho.",
+        "ohbmo",
+        "obmeo",
+        ".oeo.",
+        "..o.."
+      ],
+      "drop-small": [
+        ".o.",
+        "obo",
+        "oho",
+        "oho",
+        "obo",
+        "oeo",
+        ".o."
+      ],
+      "crown-big": [
+        ".o.......o.",
+        "ohbo...obmo",
+        "ohbo...obmo",
+        ".ohbo.obmo.",
+        ".ohbbobbmo.",
+        "ohbbbhbbmmo",
+        "oebbbbbmmeo",
+        "oeemmmmmeeo",
+        ".ooeeeeeoo.",
+        "...ooooo...",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "crown-big-low": [
+        "...........",
+        "...........",
+        "...........",
+        ".o.......o.",
+        "ohbo...obmo",
+        ".ohbooobmo.",
+        "oebbhhhbmeo",
+        "oeembbbmeeo",
+        ".ooeeeeeoo.",
+        "...ooooo...",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "...........",
+        "..........."
+      ],
+      "crown-mid": [
+        ".o.....o.",
+        "ohbo.obmo",
+        ".ohbobmo.",
+        ".ohbhbmo.",
+        "ohbbbbmmo",
+        "oebbbbmeo",
+        ".ooeeeoo.",
+        "...ooo...",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        "........."
+      ],
+      "crown-mid-low": [
+        ".........",
+        ".........",
+        ".o.....o.",
+        "ohbo.obmo",
+        "oebbhbbeo",
+        "oeembmmeo",
+        ".ooeeeoo.",
+        "...ooo...",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        ".........",
+        "........."
+      ],
+      "crown-small": [
+        "h.....h",
+        "bo...ob",
+        "ohb.bmo",
+        ".obhbo.",
+        "oebbbeo",
+        ".oeeeo.",
+        "..ooo..",
+        ".......",
+        ".......",
+        ".......",
+        ".......",
+        ".......",
+        "......."
+      ],
+      "droplet": [
+        "..o..",
+        ".oho.",
+        "ohbmo",
+        "obmeo",
+        ".ooo."
+      ],
+      "droplet-big": [
+        "..oo..",
+        ".ohbo.",
+        "ohbbmo",
+        "obbmeo",
+        ".omeo.",
+        "..oo.."
+      ],
+      "none": ["."],
+      "ripple-mid-0": [
+        "....ooooo....",
+        "..oohhhhboo..",
+        ".ohhbooobbbo.",
+        "obboo...ooeeo",
+        ".oeeeoooeeeo.",
+        "..ooeeeeeoo..",
+        "....ooooo...."
+      ],
+      "ripple-mid-1": [
+        ".................",
+        "....ooooooooo....",
+        "..oohhhhhhhbboo..",
+        ".ohhbbooooobbbbo.",
+        "obbooo.....oooeeo",
+        ".oeeeeoooooeeeeo.",
+        "..ooeeeeeeeeeoo..",
+        "....ooooooooo....",
+        "................."
+      ],
+      "ripple-mid-2": [
+        "......ooooooo......",
+        "...ooobbbbbbbooo...",
+        ".oobbbbbbbbbbmmmoo.",
+        "obbbooooooooooommmo",
+        "obbo...........oeeo",
+        "oeeeoooooooooooeeeo",
+        ".ooeeeeeeeeeeeeeoo.",
+        "...oooeeeeeeeooo...",
+        "......ooooooo......"
+      ],
+      "ripple-mid-3": [
+        ".....................",
+        ".....ddddddddddd.....",
+        "...ddbbbbbmmmmmmdd...",
+        ".ddbbmmmmmdmmmmmmmdd.",
+        "dbbmdddddd.ddddddmmmd",
+        "dmmd.............deed",
+        "deeedddddd.ddddddeeed",
+        ".ddeeeeeeedeeeeeeedd.",
+        "...ddeeeeeeeeeeedd...",
+        ".....ddddddddddd.....",
+        "....................."
+      ],
+      "ripple-mid-4": [
+        ".......................",
+        ".......................",
+        "......eeeeeeeeeee......",
+        "...eeeeee.....eeeeee...",
+        "..ee...............ee..",
+        ".ee.................ee.",
+        "..ee...............ee..",
+        "...eeeeee.....eeeeee...",
+        "......eeeeeeeeeee......",
+        ".......................",
+        "......................."
+      ],
+      "ripple-small-0": [
+        "....ooo....",
+        "..oohhhoo..",
+        ".ohhooobbo.",
+        "obbo...oeeo",
+        ".oeeoooeeo.",
+        "..ooeeeoo..",
+        "....ooo...."
+      ],
+      "ripple-small-1": [
+        "...............",
+        "...ooooooooo...",
+        ".oohhhhhhhbboo.",
+        "ohhbbbooobbbbbo",
+        "obbooo...oooeeo",
+        "oeeeeeoooeeeeeo",
+        ".ooeeeeeeeeeoo.",
+        "...ooooooooo...",
+        "..............."
+      ],
+      "ripple-small-2": [
+        ".......ooooo.......",
+        "...oooobbbbboooo...",
+        "..obbbbbbbbbbmmmo..",
+        ".obbbooooooooommmo.",
+        "obboo.........ooeeo",
+        ".oeeeoooooooooeeeo.",
+        "..oeeeeeeeeeeeeeo..",
+        "...ooooeeeeeoooo...",
+        ".......ooooo......."
+      ],
+      "ripple-small-3": [
+        "......ddddddddd......",
+        "...dddbbbbmmmmmddd...",
+        "..dbbbmmmmmmmmmmmmd..",
+        ".dbmmdddddddddddmmmd.",
+        "dmmdd...........ddeed",
+        ".deeedddddddddddeeed.",
+        "..deeeeeeeeeeeeeeed..",
+        "...dddeeeeeeeeeddd...",
+        "......ddddddddd......"
+      ],
+      "ripple-small-4": [
+        ".....................",
+        "......eeeeeeeee......",
+        "...eeeeeeeeeeeeeee...",
+        ".eee.............eee.",
+        ".ee...............ee.",
+        ".eee.............eee.",
+        "...eeeeeeeeeeeeeee...",
+        "......eeeeeeeee......",
+        "....................."
+      ],
+      "splash-jet-rise": [
+        ".....ooo.....",
+        "....ohbmo....",
+        "....ohbmo....",
+        ".....obo.....",
+        "...ooobooo...",
+        ".oohohbmoboo.",
+        "ohhbohbmobbbo",
+        "obbooebeooeeo",
+        "oeeeeoooeeeeo",
+        ".ooeeeeeeeoo.",
+        "...ooooooo...",
+        ".............",
+        ".............",
+        ".............",
+        "............."
+      ],
+      "splash-jet-pinch": [
+        "........ooo........",
+        ".......ohbmo.......",
+        ".......obmeo.......",
+        "........ooo........",
+        "...................",
+        ".......ooooo.......",
+        "...oooohobohoooo...",
+        "..ohhhhbobobbbbbo..",
+        ".ohbbooohbmooobbbo.",
+        "obboo..oebeo..ooeeo",
+        ".oeeeoooooooooeeeo.",
+        "..oeeeeeeeeeeeeeo..",
+        "...ooooeeeeeoooo...",
+        ".......ooooo.......",
+        "...................",
+        "...................",
+        "...................",
+        "...................",
+        "..................."
+      ],
+      "ripple-big-0": [
+        ".......................",
+        "......ooooooooooo......",
+        "...ooohhhhhhhhhbbooo...",
+        "..ohhhbbbooooobbbbbbo..",
+        ".ohbooooo.....ooooobbo.",
+        "obbo...............oeeo",
+        ".oeeooooo.....oooooeeo.",
+        "..oeeeeeeoooooeeeeeeo..",
+        "...oooeeeeeeeeeeeooo...",
+        "......ooooooooooo......",
+        "......................."
+      ],
+      "ripple-big-1": [
+        "............o............",
+        ".....ooooooobooooooo.....",
+        "...oobbbbbbbbbbbbbmmoo...",
+        "..obbbbbooooooooobmmmmo..",
+        ".obboooo.........oooommo.",
+        "obbo.................oeeo",
+        ".oeeoooo.........ooooeeo.",
+        "..oeeeeeoooooooooeeeeeo..",
+        "...ooeeeeeeeeeeeeeeeoo...",
+        ".....oooooooeooooooo.....",
+        "............o............"
+      ],
+      "ripple-big-2": [
+        ".........ddddddddd.........",
+        ".....ddddbbbbmmmmmdddd.....",
+        "...ddbbbbmmmmmmmmmmmmmdd...",
+        "..dbbmmdddddddddddddmmmmd..",
+        ".dbmddd.............dddmmd.",
+        "dmmd...................deed",
+        ".deeddd.............dddeed.",
+        "..deeeedddddddddddddeeeed..",
+        "...ddeeeeeeeeeeeeeeeeedd...",
+        ".....ddddeeeeeeeeedddd.....",
+        ".........ddddddddd........."
+      ],
+      "ripple-big-3": [
+        "...........................",
+        "........eeeeeeeeeee........",
+        "....eeeeeeeeeeeeeeeeeee....",
+        "..eeee...............eeee..",
+        ".eee...................eee.",
+        ".ee.....................ee.",
+        ".eee...................eee.",
+        "..eeee...............eeee..",
+        "....eeeeeeeeeeeeeeeeeee....",
+        "........eeeeeeeeeee........",
+        "..........................."
+      ]
+    },
+    "effects": {
+      "rain-splash": {
+        "frames": 20,
+        "duration": [60, 60, 70, 110, 100, 90, 90, 90, 80, 80, 80, 80, 70, 70, 70, 80, 70, 70, 70, 70],
+        "loop": true,
+        "seed": 11,
+        "looks": {
+          "puddle": { "colors": ["d", "e"], "thresholds": [0.08, 0.22], "outline": "o" },
+          "puddle-shine": { "colors": ["m"], "thresholds": [0.1] },
+          "puddle-glint": { "colors": ["b"], "thresholds": [0.4] }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          { "kind": "burst", "look": "puddle", "at": [32, 22.5], "radius": 31, "squash": [1, 0.25], "noise": 0 },
+          { "kind": "burst", "look": "puddle-shine", "at": [30, 23.6], "radius": 22, "squash": [1, 0.2], "noise": 0 },
+          {
+            "kind": "slash",
+            "look": "puddle-glint",
+            "at": [32, 22.5],
+            "radius": 26.5,
+            "width": 2.4,
+            "arc": [196, 236],
+            "squash": [1, 0.25]
+          },
+          { "kind": "beam", "look": "puddle-glint", "at": [40, 26], "to": [48, 26], "width": 1.2, "squash": [2, 1] }
+        ],
+        "emitters": [
+          {
+            "name": "drop-a",
+            "at": [31, 6],
+            "burst": 1,
+            "start": 0,
+            "angle": 90,
+            "speed": 6.5,
+            "life": 3,
+            "shapes": ["drop-big"]
+          },
+          {
+            "name": "splash-a",
+            "from": "drop-a",
+            "when": "death",
+            "burst": 1,
+            "at": [0, 5],
+            "speed": 0,
+            "life": 9,
+            "play": "once",
+            "shapes": [
+              [
+                "crown-mid",
+                "crown-big",
+                "crown-big-low",
+                "splash-jet-rise",
+                "splash-jet-pinch",
+                "ripple-big-0",
+                "ripple-big-1",
+                "ripple-big-2",
+                "ripple-big-3"
+              ]
+            ]
+          },
+          {
+            "name": "spray-a",
+            "from": "drop-a",
+            "when": "death",
+            "burst": 3,
+            "at": [0, -3],
+            "ring": { "radius": 5, "arc": [210, 330], "even": true, "outward": true },
+            "angle": [-10, 10],
+            "speed": [1.6, 1.8],
+            "kick": [0, -0.6],
+            "gravity": [0, 1],
+            "rest": true,
+            "ground": 8,
+            "life": 6,
+            "shapes": [["none", "none", "droplet-big", "droplet-big", "droplet-big", "droplet-big"]]
+          },
+          {
+            "name": "drop-b",
+            "at": [51, 4],
+            "burst": 1,
+            "start": 4,
+            "angle": 90,
+            "speed": 7.5,
+            "life": 3,
+            "shapes": ["drop-small"]
+          },
+          {
+            "name": "splash-b",
+            "from": "drop-b",
+            "when": "death",
+            "burst": 1,
+            "at": [0, 3],
+            "speed": 0,
+            "life": 7,
+            "play": "once",
+            "shapes": [
+              [
+                "crown-small",
+                "crown-small",
+                "ripple-small-0",
+                "ripple-small-1",
+                "ripple-small-2",
+                "ripple-small-3",
+                "ripple-small-4"
+              ]
+            ]
+          },
+          {
+            "name": "spray-b",
+            "from": "drop-b",
+            "when": "death",
+            "burst": 2,
+            "at": [0, -2],
+            "ring": { "radius": 3, "arc": [210, 330], "even": true, "outward": true },
+            "angle": [-10, 10],
+            "speed": [1.3, 1.5],
+            "kick": [0, -0.3],
+            "gravity": [0, 1],
+            "rest": true,
+            "ground": 5,
+            "life": 5,
+            "shapes": [["none", "droplet", "droplet", "droplet", "droplet"]]
+          },
+          {
+            "name": "drop-c",
+            "at": [15, 5],
+            "burst": 1,
+            "start": 8,
+            "angle": 90,
+            "speed": 6.5,
+            "life": 3,
+            "shapes": ["drop-mid"]
+          },
+          {
+            "name": "splash-c",
+            "from": "drop-c",
+            "when": "death",
+            "burst": 1,
+            "at": [0, 4],
+            "speed": 0,
+            "life": 8,
+            "play": "once",
+            "shapes": [
+              [
+                "crown-mid",
+                "crown-mid",
+                "crown-mid-low",
+                "ripple-mid-0",
+                "ripple-mid-1",
+                "ripple-mid-2",
+                "ripple-mid-3",
+                "ripple-mid-4"
+              ]
+            ]
+          },
+          {
+            "name": "spray-c",
+            "from": "drop-c",
+            "when": "death",
+            "burst": 2,
+            "at": [0, -2],
+            "ring": { "radius": 4, "arc": [210, 330], "even": true, "outward": true },
+            "angle": [-10, 10],
+            "speed": [1.3, 1.5],
+            "kick": [0, -0.3],
+            "gravity": [0, 1],
+            "rest": true,
+            "ground": 6,
+            "life": 5,
+            "shapes": [["none", "droplet", "droplet", "droplet", "droplet"]]
+          },
+          {
+            "name": "drop-d",
+            "at": [40, 4],
+            "burst": 1,
+            "start": 12,
+            "angle": 90,
+            "speed": 6,
+            "life": 3,
+            "shapes": ["drop-small"]
+          },
+          {
+            "name": "splash-d",
+            "from": "drop-d",
+            "when": "death",
+            "burst": 1,
+            "at": [0, 3],
+            "speed": 0,
+            "life": 7,
+            "play": "once",
+            "shapes": [
+              [
+                "crown-small",
+                "crown-small",
+                "ripple-small-0",
+                "ripple-small-1",
+                "ripple-small-2",
+                "ripple-small-3",
+                "ripple-small-4"
+              ]
+            ]
+          },
+          {
+            "name": "spray-d",
+            "from": "drop-d",
+            "when": "death",
+            "burst": 2,
+            "at": [0, -2],
+            "ring": { "radius": 3, "arc": [210, 330], "even": true, "outward": true },
+            "angle": [-10, 10],
+            "speed": [1.3, 1.5],
+            "kick": [0, -0.3],
+            "gravity": [0, 1],
+            "rest": true,
+            "ground": 5,
+            "life": 5,
+            "shapes": [["none", "droplet", "droplet", "droplet", "droplet"]]
+          },
+          {
+            "name": "drop-e",
+            "at": [24, 5],
+            "burst": 1,
+            "start": 16,
+            "angle": 90,
+            "speed": 5,
+            "life": 3,
+            "shapes": ["drop-mid"]
+          },
+          {
+            "name": "splash-e",
+            "from": "drop-e",
+            "when": "death",
+            "burst": 1,
+            "at": [0, 4],
+            "speed": 0,
+            "life": 8,
+            "play": "once",
+            "shapes": [
+              [
+                "crown-mid",
+                "crown-mid",
+                "crown-mid-low",
+                "ripple-mid-0",
+                "ripple-mid-1",
+                "ripple-mid-2",
+                "ripple-mid-3",
+                "ripple-mid-4"
+              ]
+            ]
+          },
+          {
+            "name": "spray-e",
+            "from": "drop-e",
+            "when": "death",
+            "burst": 2,
+            "at": [0, -2],
+            "ring": { "radius": 4, "arc": [210, 330], "even": true, "outward": true },
+            "angle": [-10, 10],
+            "speed": [1.3, 1.5],
+            "kick": [0, -0.3],
+            "gravity": [0, 1],
+            "rest": true,
+            "ground": 6,
+            "life": 5,
+            "shapes": [["none", "droplet", "droplet", "droplet", "droplet"]]
+          }
+        ]
+      }
+    }
+  },
+  'regen-aura': {
+    "format": "pixelforge-fx",
+    "version": 1,
+    "name": "regen-aura",
+    "width": 48,
+    "height": 58,
+    "anchor": [24, 46],
+    "palette": { "k": "#0c2418", "d": "#1b5e36", "g": "#2f9d4a", "m": "#6ccf52", "l": "#c0f07c", "W": "#f4ffdc" },
+    "symbols": {
+      "plus-9": [
+        "..kkkkk..",
+        "..kWWlk..",
+        "kkkWlmkkk",
+        "kWWlllWlk",
+        "kWlllllmk",
+        "klmlllmgk",
+        "kkkllmkkk",
+        "..klmgk..",
+        "..kkkkk.."
+      ],
+      "plus-8": [
+        "..kkkk..",
+        "..kWlk..",
+        "kkkWmkkk",
+        "kWWllWlk",
+        "klmllmgk",
+        "kkklmkkk",
+        "..kmgk..",
+        "..kkkk.."
+      ],
+      "plus-7": [
+        "..kkk..",
+        "..kWk..",
+        "kkklkkk",
+        "kWllmgk",
+        "kkkmkkk",
+        "..kgk..",
+        "..kkk.."
+      ],
+      "plus-5": [
+        "..k..",
+        ".kWk.",
+        "kWlmk",
+        ".kmk.",
+        "..k.."
+      ],
+      "plus-3": [
+        ".l.",
+        "lWm",
+        ".m."
+      ],
+      "mote-3": [
+        ".m.",
+        "mlg",
+        ".g."
+      ],
+      "mote-l": ["l"],
+      "mote-m": ["m"]
+    },
+    "effects": {
+      "regen-aura": {
+        "frames": 16,
+        "duration": [70, 70, 80, 90, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 90, 80],
+        "loop": true,
+        "seed": 5,
+        "looks": {
+          "ground-glow": { "colors": ["d", "g", "m", "l", "W"], "thresholds": [0.04, 0.27, 0.5, 0.74, 1.08], "hold": 0 }
+        },
+        "cleanup": { "corners": true, "strays": true },
+        "layers": [
+          {
+            "kind": "burst",
+            "look": "ground-glow",
+            "at": [24, 46],
+            "radius": [16.5, 20.5, 19.5, 18.5, 17.5, 17, 16.5, 16.5],
+            "power": [1, 1.6, 1.3, 1.02, 1, 0.98, 0.98, 1],
+            "noise": 0,
+            "squash": [1, 0.4],
+            "depth": "split"
+          }
+        ],
+        "emitters": [
+          {
+            "name": "plus-left",
+            "at": [8, 45],
+            "area": [2, 1],
+            "burst": 1,
+            "start": 1,
+            "angle": 270,
+            "speed": [3.25, 3.35],
+            "drag": 0.015,
+            "life": [12, 12],
+            "depth": "back",
+            "play": "life",
+            "shapes": [
+              [
+                "plus-3",
+                "plus-8",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-8",
+                "plus-7",
+                "plus-5"
+              ]
+            ]
+          },
+          {
+            "name": "plus-left-motes",
+            "from": "plus-left",
+            "when": "life",
+            "at": [0, 6],
+            "area": [5, 1],
+            "rate": 0.4,
+            "angle": 270,
+            "speed": [0.4, 0.7],
+            "life": [3, 3],
+            "play": "life",
+            "shapes": [["mote-3", "mote-l", "mote-m"], ["mote-l", "mote-l", "mote-m"]]
+          },
+          {
+            "name": "plus-right",
+            "at": [40, 45],
+            "area": [2, 1],
+            "burst": 1,
+            "start": 2,
+            "angle": 270,
+            "speed": [3.25, 3.35],
+            "drag": 0.015,
+            "life": [12, 12],
+            "depth": "front",
+            "play": "life",
+            "shapes": [
+              [
+                "plus-3",
+                "plus-8",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-8",
+                "plus-7",
+                "plus-5"
+              ]
+            ]
+          },
+          {
+            "name": "plus-right-motes",
+            "from": "plus-right",
+            "when": "life",
+            "at": [0, 6],
+            "area": [5, 1],
+            "rate": 0.4,
+            "angle": 270,
+            "speed": [0.4, 0.7],
+            "life": [3, 3],
+            "play": "life",
+            "shapes": [["mote-3", "mote-l", "mote-m"], ["mote-l", "mote-l", "mote-m"]]
+          },
+          {
+            "name": "plus-near-right",
+            "at": [35, 51],
+            "area": [2, 1],
+            "burst": 1,
+            "start": 4,
+            "angle": 270,
+            "speed": [3.3, 3.4],
+            "drag": 0.015,
+            "life": [10, 10],
+            "depth": "front",
+            "play": "life",
+            "shapes": [
+              ["plus-3", "plus-7", "plus-7", "plus-7", "plus-7", "plus-7", "plus-7", "plus-7", "plus-5", "plus-5"]
+            ]
+          },
+          {
+            "name": "plus-far-left",
+            "at": [19, 40],
+            "area": [2, 1],
+            "burst": 1,
+            "start": 6,
+            "angle": 270,
+            "speed": [3.25, 3.35],
+            "drag": 0.015,
+            "life": [12, 12],
+            "depth": "back",
+            "play": "life",
+            "shapes": [
+              [
+                "plus-3",
+                "plus-8",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-8",
+                "plus-7",
+                "plus-5"
+              ]
+            ]
+          },
+          {
+            "name": "plus-far-left-motes",
+            "from": "plus-far-left",
+            "when": "life",
+            "at": [0, 6],
+            "area": [5, 1],
+            "rate": 0.4,
+            "angle": 270,
+            "speed": [0.4, 0.7],
+            "life": [3, 3],
+            "play": "life",
+            "shapes": [["mote-3", "mote-l", "mote-m"], ["mote-l", "mote-l", "mote-m"]]
+          },
+          {
+            "name": "plus-near-left",
+            "at": [13, 51],
+            "area": [2, 1],
+            "burst": 1,
+            "start": 9,
+            "angle": 270,
+            "speed": [3.3, 3.4],
+            "drag": 0.015,
+            "life": [10, 10],
+            "depth": "front",
+            "play": "life",
+            "shapes": [
+              ["plus-3", "plus-7", "plus-7", "plus-7", "plus-7", "plus-7", "plus-7", "plus-7", "plus-5", "plus-5"]
+            ]
+          },
+          {
+            "name": "plus-far-right",
+            "at": [29, 40],
+            "area": [2, 1],
+            "burst": 1,
+            "start": 11,
+            "angle": 270,
+            "speed": [3.25, 3.35],
+            "drag": 0.015,
+            "life": [12, 12],
+            "depth": "back",
+            "play": "life",
+            "shapes": [
+              [
+                "plus-3",
+                "plus-8",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-9",
+                "plus-8",
+                "plus-7",
+                "plus-5"
+              ]
+            ]
+          },
+          {
+            "name": "plus-far-right-motes",
+            "from": "plus-far-right",
+            "when": "life",
+            "at": [0, 6],
+            "area": [5, 1],
+            "rate": 0.4,
+            "angle": 270,
+            "speed": [0.4, 0.7],
+            "life": [3, 3],
+            "play": "life",
+            "shapes": [["mote-3", "mote-l", "mote-m"], ["mote-l", "mote-l", "mote-m"]]
           }
         ]
       }

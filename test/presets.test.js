@@ -4,7 +4,12 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { skillFiles } from '../src/skill.js';
-import { presetEntries, listPresets, briefListing, findListing, namedLike, presetWords, PRESET_MEANINGS, FIND_NOTE } from '../src/presets.js';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import { presetEntries, listPresets, briefListing, findListing, findParts, namedLike, presetWords, findPreset, loadPreset, presetPart, effectSource, COMPILERS, PRESET_MEANINGS, FIND_NOTE, PARTS_NOTE } from '../src/presets.js';
+import { PARTS } from '../src/preset-parts.js';
+import { renderProject } from '../src/core.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -33,7 +38,7 @@ test('finding presets by words lists the names that hold the most of them, else 
   assert.deepEqual([names('Flames'), names('walls'), names('camp'), names('splashing'), names('the wheels')], [['torch'], ['torch'], ['campfire'], ['splash'], ['water-wheel']]);
   assert.deepEqual([names('heel'), names('ash'), names('lam')], [[], [], []]);
   assert.equal(findListing(listing, 'torch').presets.torch, briefListing(listing).presets.torch);
-  assert.deepEqual(findListing(listing, 'knight'), { guide: 'No preset matches "knight". Presets are effects, simulations, tile sets and character rigs; an icon, a prop or a piece of UI is drawn by hand (the quick start says how). Every preset by name:', names: 'campfire, torch, water-wheel, splash' });
+  assert.deepEqual(findListing(listing, 'knight'), { guide: 'No preset matches "knight". Presets are effects, simulations, tile sets and character rigs; an icon, a prop or a piece of UI is drawn by hand (the quick start says how). An effect no preset covers is built from pieces of the shipped ones (pixel_help {"topic": "craft", "name": "New effects"}, pixelbolt help craft "New effects"). Every preset by name:', names: 'campfire, torch, water-wheel, splash' });
   assert.equal(findListing({ ...listing, note: 'n' }, 'torch').note, 'n');
   assert.throws(() => findListing(listing, '--'), /find: expected words/);
 });
@@ -95,7 +100,7 @@ test('a search finds what its words mean, and a colour beside them is how to com
   // Made in that element already, those are the ones; said to be of it, they are found as they ship.
   assert.deepEqual([names('ice bolt'), find('ice bolt').recolor], [['ice-spells'], undefined]);
   assert.deepEqual([names('stone portal'), names('fire explosion'), names('frost shockwave')], [['stone-portal'], ['fire-explosion', 'fireball-explosion'], ['frost-nova']]);
-  assert.deepEqual([names('water splash'), find('water splash').recolor, find('blue splash').recolor], [['crate-splash', 'splash'], undefined, undefined]);
+  assert.deepEqual([names('water splash'), find('water splash').recolor, find('blue splash').recolor], [['crate-splash', 'rain-splash', 'splash'], undefined, undefined]);
   // With only such words the thing is the last that is in a name, else the last.
   assert.deepEqual([names('green fire'), names('holy light'), names('blue flame')], [names('fire'), ['holy-spells'], names('flame')]);
   assert.match(find('green fire').recolor, /^In green colours \(campfire, .*: a theme recolours effects\): pixel_compile \{"preset": "<name>", "recolor": "green"\}/);
@@ -103,7 +108,7 @@ test('a search finds what its words mean, and a colour beside them is how to com
   // One alone that is in a name is the thing, with nothing about colour.
   for (const word of ['fire', 'ice', 'smoke', 'poison', 'water', 'magic']) assert.deepEqual([names(word).length > 0, find(word).recolor], [true, undefined], word);
   // Otherwise a theme or a colour is one to compile in: what it means, any effect, or the presets of its element.
-  assert.deepEqual([names('blood'), find('blood').recolor], [['crate-splash', 'splash', 'slime-burst', 'drip'], `In blood colours: ${recolor('<name>', 'blood')}`]);
+  assert.deepEqual([names('blood'), find('blood').recolor], [['crate-splash', 'rain-splash', 'splash', 'slime-burst', 'drip'], `In blood colours: ${recolor('<name>', 'blood')}`]);
   assert.deepEqual([names('blue'), find('blue').recolor], [names('water'), `Any effect preset compiles in blue colours: ${recolor('<name>', 'blue')}`]);
   assert.deepEqual([names('acid'), find('acid').recolor], [['poison-spells'], `Any effect preset compiles in acid colours: ${recolor('<name>', 'acid')}`]);
   const purple = find('purple');
@@ -158,10 +163,111 @@ test('finding a character lists the rigs, never the liquids that say they are no
   assert.equal(miss.names, 'honey, pool, hero, fox, swing');
 });
 
+test('one effect of a preset that holds several is its own small source, which compiles as the effect does in the set', async t => {
+  assert.deepEqual([presetPart('ice-spells:impact'), presetPart('smoke-puff'), presetPart(undefined)], [{ name: 'ice-spells', effect: 'impact' }, { name: 'smoke-puff' }, { name: undefined }]);
+  for (const [name, effect] of [['ice-spells', 'impact'], ['effects', 'sparks'], ['water', 'geyser'], ['fire-spells', 'buff']]) {
+    const entry = await findPreset(name), { source } = await loadPreset(entry), cut = effectSource(entry, source, effect);
+    const alone = COMPILERS[source.format]({ ...source, effects: { [effect]: source.effects[effect] } }), made = COMPILERS[source.format](cut);
+    assert.deepEqual(Object.keys(cut.effects), [effect]);
+    assert.deepEqual([made.recipe.frames, made.recipe.animations], [alone.recipe.frames, alone.recipe.animations], `${name}:${effect}`);
+    // Only what the effect names is kept: fewer symbols than the set holds, and no colour that nothing kept uses.
+    if (source.symbols) {
+      assert.ok(Object.keys(cut.symbols).length < Object.keys(source.symbols).length, `${name}:${effect} keeps ${Object.keys(cut.symbols).length} of ${Object.keys(source.symbols).length} symbols`);
+      assert.ok(Object.keys(cut.palette).every(key => Object.hasOwn(source.palette, key)) && Object.keys(cut.palette).length <= Object.keys(source.palette).length);
+    } else assert.deepEqual(cut, { ...source, effects: { [effect]: source.effects[effect] } });
+    assert.deepEqual(source.effects[effect], cut.effects[effect]);
+  }
+  // A preset with one effect gives it whole; one with no effects, or without the one named, says what it holds.
+  const puff = await findPreset('smoke-puff'), puffSource = (await loadPreset(puff)).source;
+  assert.deepEqual(effectSource(puff, puffSource, 'smoke-puff'), puffSource);
+  const ice = await findPreset('ice-spells'), coin = await findPreset('coin'), coinSource = (await loadPreset(coin)).source;
+  assert.throws(() => effectSource(ice, { format: 'pixelforge-fx', effects: { a: {}, b: {} } }, 'c'), /name: ice-spells has no effect "c"; it holds a, b/);
+  assert.throws(() => effectSource(coin, coinSource, 'spin'), /coin is a plain recipe, which holds no effects to pick from; name it alone \("coin"\)/);
+  // The shell prints or saves it by the same address, and says how to compile it as it ships.
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-part-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { encoding: 'utf8', cwd: dir });
+  const printed = JSON.parse(cli('presets', 'ice-spells:impact').stdout);
+  assert.deepEqual([printed.name, printed.effect, printed.file, Object.keys(printed.source.effects)], ['ice-spells', 'impact', 'examples/ice-spells.fx.json', ['impact']]);
+  assert.match(printed.next, /^This is the impact effect alone, with the symbols and colours it uses\. Compile it as it ships with pixelbolt compile --preset ice-spells --animation impact --out <new\.json>, or save it to build on \(pixelbolt presets ice-spells:impact --out <new source\.json>\) and compile that\.$/);
+  const saved = JSON.parse(cli('presets', 'ice-spells:impact', '--out', 'impact.fx.json').stdout);
+  assert.deepEqual([saved.name, saved.effect], ['ice-spells', 'impact']);
+  assert.deepEqual(JSON.parse(await readFile(path.join(dir, 'impact.fx.json'), 'utf8')), printed.source);
+  const compiled = cli('compile', 'impact.fx.json', '--out', 'impact.json');
+  assert.equal(compiled.status, 0, compiled.stdout + compiled.stderr);
+  assert.deepEqual(JSON.parse(compiled.stdout).animations, { impact: { frames: 12, duration: 676, loop: false } });
+  const refused = cli('presets', 'ice-spells:nope');
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout + refused.stderr, /ice-spells has no effect \\"nope\\"; it holds projectile, impact, area, buff/);
+});
+
 test('the standalone skill reaches the presets through the command line and its copied examples', async () => {
   const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')), copies = await skillFiles(version), command = `npx -y pixelbolt@${version}`;
   const quick = copies.get('docs/agent-quick-start.md').toString('utf8'), skill = copies.get('SKILL.md').toString('utf8');
   assert.ok(quick.includes(`${command} compile --preset smoke-puff --out smoke.json`) && quick.includes(`${command} presets`));
   assert.ok(skill.includes('`compile --preset <name> --out <recipe.json>`') && skill.includes('`presets <name>`'));
   for (const entry of await presetEntries()) assert.ok(copies.has(`examples/${entry.file}`), entry.file);
+});
+
+// Every key and string in a JSON value: the names a source holds (fields, emitters, looks, symbols).
+const namesIn = (value, found = new Set()) => {
+  if (typeof value === 'string') found.add(value);
+  else if (Array.isArray(value)) for (const each of value) namesIn(each, found);
+  else if (value && typeof value === 'object') for (const [key, each] of Object.entries(value)) { found.add(key); namesIn(each, found); }
+  return found;
+};
+
+test('every part is a piece a shipped effect holds, named as its source names it, and a search finds it by what it draws', async () => {
+  assert.ok(PARTS.length >= 24);
+  assert.equal(new Set(PARTS.map(part => part.shows)).size, PARTS.length, 'each part is listed under its own words');
+  for (const part of PARTS) {
+    assert.deepEqual(Object.keys(part), ['shows', 'words', 'from', 'take'], part.shows);
+    const { name, effect } = presetPart(part.from), entry = await findPreset(name), { source } = await loadPreset(entry);
+    assert.equal(entry.name, name, `${part.from} names its preset in full`);
+    // A preset with several effects is named with the one that holds the piece.
+    const several = source.effects && Object.keys(source.effects).length > 1;
+    assert.equal(effect !== undefined, Boolean(several), `${part.from}: ${several ? 'name the effect too' : 'this preset is one effect'}`);
+    const held = namesIn(effect === undefined ? source : effectSource(entry, source, effect));
+    // What the note puts in backticks is in that source: a field, or the name of an emitter, a look or a symbol
+    // (shard-* for every symbol that starts so; dither: 0 for the field).
+    for (const [, span] of part.take.matchAll(/`([^`]+)`/g)) {
+      const word = span.split(/[:\s]/)[0];
+      assert.ok(word.endsWith('*') ? [...held].some(each => each.startsWith(word.slice(0, -1))) : held.has(word), `${part.from} holds nothing called ${span}`);
+    }
+    assert.ok(part.shows.length <= 48 && part.take.length <= 240, `${part.shows}: a line, not a paragraph`);
+    for (const word of part.words.split(' ')) assert.ok(findParts([word]).includes(part), `"${word}" finds ${part.shows}`);
+  }
+  // The pieces come with the presets a search finds, and alone when no preset is named for the thing.
+  const listing = await listPresets({ only: entry => ['effects', 'campfire', 'explosion'].includes(entry.name), budget: Infinity });
+  const shards = findListing(listing, 'shards');
+  assert.deepEqual(Object.keys(shards.parts), ['flying shards']);
+  assert.match(shards.parts['flying shards'], /^ice-spells:impact: emitters `shards`/);
+  assert.equal(shards.partsNote, PARTS_NOTE);
+  assert.ok('presets' in shards && 'effects' in shards.presets);
+  // A colour or an element beside the thing still finds the piece, which the reply's recolor says how to tint.
+  assert.deepEqual(Object.keys(findListing(listing, 'fire shards').parts), ['flying shards']);
+  // A search no piece draws carries no parts, so the common replies stay as short as they were.
+  for (const query of ['campfire', 'explosion', 'hero']) assert.equal(findListing(listing, query).parts, undefined, query);
+  assert.deepEqual(findParts(['the', 'effect']), []);
+  // The craft notes list the same pieces, a row each, in the same words.
+  const craft = await readFile(path.join(root, 'docs/agent-craft.md'), 'utf8'), section = /^## Effect parts\n([\s\S]*?)(?=^## )/m.exec(craft)[1];
+  assert.deepEqual(section.split('\n').filter(line => line.startsWith('| ')).slice(1), PARTS.map(part => `| ${part.shows} | \`${part.from}\` | ${part.take} |`));
+});
+
+test('a sprite that only draws appears at its start and is gone at its end, so another effect plays inside one from the frame it is due', () => {
+  const inner = { version: 1, name: 'inner', width: 4, height: 4, palette: { a: '#ff0000', b: '#00ff00' }, frames: ['a', 'b', 'a'].map((key, i) => ({ name: `in-${i}`, duration: 100, ops: [{ op: 'pixel', x: i, y: 0, color: key }] })), animations: { in: { frames: ['in-0', 'in-1', 'in-2'] } } };
+  const outer = emitter => ({ format: 'pixelforge-fx', version: 1, name: 'outer', width: 8, height: 8, palette: { w: '#ffffff' }, symbols: { part: { recipe: inner, animation: 'in' }, still: ['ww', 'ww'] },
+    effects: { outer: { frames: 8, residue: true, emitters: [emitter] } } });
+  const drawn = source => renderProject(COMPILERS['pixelforge-fx'](source).recipe).frames.map(frame => { const at = []; for (let i = 0; i < 64; i++) if (frame.data[i * 4 + 3]) at.push(`${i % 8},${Math.floor(i / 8)}`); return at.join(' '); });
+  // From frame 0 as before: frame i of the animation in frame i, the last one held.
+  assert.deepEqual(drawn(outer({ sprite: { symbol: 'part', draw: true }, at: [2, 3] })), ['2,3', '3,3', '4,3', '4,3', '4,3', '4,3', '4,3', '4,3']);
+  // From its start: nothing before it, then the animation from its first frame; gone at its end.
+  assert.deepEqual(drawn(outer({ sprite: { symbol: 'part', draw: true }, at: [2, 3], start: 3 })), ['', '', '', '2,3', '3,3', '4,3', '4,3', '4,3']);
+  assert.deepEqual(drawn(outer({ sprite: { symbol: 'part', draw: true }, at: [2, 3], start: 3, end: 5 })), ['', '', '', '2,3', '3,3', '', '', '']);
+  // A still drawing shown for the frames before something replaces it.
+  assert.deepEqual(drawn(outer({ sprite: { symbol: 'still', draw: true }, at: [0, 0], start: 1, end: 3 })).map(text => text.split(' ').filter(Boolean).length), [0, 4, 4, 0, 0, 0, 0, 0]);
+  // A loop draws its sprite on every frame, from that phase, and has no end to give it.
+  const loop = emitter => { const source = outer(emitter); source.effects.outer = { frames: 6, loop: true, emitters: [emitter] }; return source; };
+  assert.deepEqual(drawn(loop({ sprite: { symbol: 'part', draw: true }, at: [2, 3], start: 2 })), ['3,3', '4,3', '2,3', '3,3', '4,3', '2,3']);
+  assert.throws(() => COMPILERS['pixelforge-fx'](loop({ sprite: { symbol: 'part', draw: true }, at: [2, 3], end: 4 })), /emitters\[0\]\.end: a loop draws its sprite on every frame; end applies in a one-shot/);
+  assert.throws(() => COMPILERS['pixelforge-fx'](outer({ at: [2, 3], burst: 1, shapes: ['still'], end: 4 })), /emitters\[0\]\.end: end applies to rate emitters, releases and sprites that only draw/);
 });

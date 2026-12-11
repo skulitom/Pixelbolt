@@ -18,8 +18,9 @@ import { compilePoses, draftViews, fields } from './authoring.js';
 import { sceneImage } from './scene.js';
 import { createSceneBundle, sceneGIF } from './scene-export.js';
 import { resolveReferences, assertInside } from './resolve.js';
+import { RECOLOR_FORMATS } from './recolor.js';
 import { PNG_BYTES } from './import.js';
-import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, COMPILERS } from './presets.js';
+import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, COMPILERS } from './presets.js';
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
 import { validateAction, compileAction, patchAction, inspectCommand, renderAction, sceneViewAction, importAction, sequenceAction } from './actions.js';
@@ -387,8 +388,10 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
             ...(onCatalog && { onCatalog: listing => onCatalog(reply(listing)) }) }));
         }
         if (args.topic === 'preset') {
-          const entry = await findPreset(args.name, 'name', true), { source, inlined } = await loadPreset(entry);
-          return { content: [textContent({ name: entry.name, file: `examples/${entry.file}`, ...(inlined.length && { inlined }), next: presetNext(entry), source })] };
+          // ice-spells:impact is that one effect of the set, with the symbols and colours it uses.
+          const { name: whole, effect } = presetPart(args.name), entry = await findPreset(whole, 'name', effect === undefined), loaded = await loadPreset(entry), { inlined } = loaded;
+          const source = effect === undefined ? loaded.source : effectSource(entry, loaded.source, effect);
+          return { content: [textContent({ name: entry.name, ...(effect !== undefined && { effect }), file: `examples/${entry.file}`, ...(inlined.length && { inlined }), next: presetNext(entry, false, effect), source })] };
         }
         const text = await helpText(args.topic, args.name);
         // A schema's outline is text; the schema, a part of it and the example are JSON, sent without indentation.
@@ -441,13 +444,21 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         if (isMotion && (layers !== undefined || reference !== undefined || beside !== undefined)) throw new PixelError('arguments', 'motion review uses the complete animation; omit layers, reference and beside');
         if (!walks && poseSheet === undefined && !isMotion && (speed !== undefined || ground !== undefined || suppliedMetadata !== undefined || inspection.track !== undefined)) throw new PixelError('arguments', 'speed, ground and track require view: motion; metadata needs motion or walks');
         const { view: _mode, ...modeOptions } = inspection;
-        if (beside !== undefined && (!Array.isArray(beside) || !beside.length || beside.length > 8)) throw new PixelError('beside', 'expected an array of 1 to 8 revision ids');
+        if (beside !== undefined && (!Array.isArray(beside) || !beside.length || beside.length > 8)) throw new PixelError('beside', 'expected an array of 1 to 8 revision ids ("shipped" in it is the two shipped effects nearest this one)');
         const readRecipeRevision = async (id, where) => {
           const doc = await read(id);
           if (Object.hasOwn(COMPILERS, doc?.format ?? '')) throw new PixelError(where, `revision ${id} is a ${doc.format} sourceRevision; pass the compiled recipe revision instead`);
           return doc;
         };
-        const besideItems = beside === undefined ? [] : await Promise.all(beside.map(async (id, i) => ({ id, recipe: await readRecipeRevision(id, `beside[${i}]`) })));
+        // "shipped" in place of a revision: the two shipped effects nearest this recipe in colour, shape and how it
+        // plays, each compiled as it ships and shown with its own frames, as the CLI's --beside shipped names them.
+        const shipped = () => Promise.all(yardsticksOf(recipe, inspection.animation).map(async item => {
+          const [preset, animation] = item.split(':');
+          const made = compileAction((await loadPreset(await findPreset(preset))).source, { preset, ...(animation !== undefined && { animation: [animation] }), call: 'mcp' });
+          return { id: item.replace(':', ' '), recipe: made.recipe, animation: animation ?? null };
+        }));
+        const besideItems = beside === undefined ? [] : (await Promise.all(beside.map(async (id, i) => id !== 'shipped' ? [{ id, recipe: await readRecipeRevision(id, `beside[${i}]`) }] : beside.indexOf(id) === i ? shipped() : []))).flat();
+        if (besideItems.length > 8) throw new PixelError('beside', 'expected 1 to 8 recipes, and "shipped" is two of them');
         const referenceDoc = reference === undefined ? undefined : await readRecipeRevision(reference, 'reference');
         const inspected = await inspectCommand(recipe, {
           layers,
@@ -460,8 +471,8 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           beside: besideItems,
           palette: palette === true,
           call: 'mcp',
-          formatBesideName: (item, other) => `${other.name} ${item.id}`,
-          formatBesideError: (item, other, error) => new PixelError(error.path ?? 'beside', `revision ${item.id} (${other.name}): ${error.message}`)
+          formatBesideName: (item, other) => item.animation === undefined ? `${other.name} ${item.id}` : item.id,
+          formatBesideError: (item, other, error) => new PixelError(error.path ?? 'beside', `${item.animation === undefined ? `revision ${item.id} (${other.name})` : `the shipped effect ${item.id}`}: ${error.message}`)
         });
         const { project, drawn: view, comparison } = inspected;
         const content = [textContent(withResolved({ ok: true, revision: await keep(recipe, sources), ...(inspectionSource && { sourceRevision: revision ?? await keep(inspectionSource, sources) }), name: project.name, width: project.width, height: project.height, frames: project.frames.length, ...describeAnimations(project, recipe), ...viewSummary(view), ...(inspected.palette && { palette: inspected.palette }), warnings: [...poseWarnings, ...project.warnings] }, resolved)), imageContent(view.sheet)];
@@ -605,7 +616,10 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         });
         const view = inspectProject(project, { maxCells: 256 });
         const inputs = [...relativeToRoot(sourceFiles), ...(await Promise.all(referenced.map(sourcesOf))).flat()];
-        return { content: [textContent({ ok: true, revision: await keep(recipe, inputs), ...(((format === 'pixelforge-stack' && (document.sockets || document.paths || document.poses)) || (format === 'pixelforge-poses' && (document.walkCycles || document.walkReview))) && { sourceRevision: await keep(document, inputs) }), ...made, preview: viewSummary(view), ...(map && { testMap: 'the second image: every tile of the set over a test map', ...(tilemap && { tilemap }) }), ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), warnings: [...compiledWarnings, ...projectWarnings], ...(args.metadata === true && { metadata }) }), imageContent(view.sheet), ...(map ? [imageContent(map.sheet)] : [])], ...(preview && preview(project)) };
+        // An effect written or changed by hand is judged beside shipped ones: the reply names the call that is that
+        // look, as the CLI's does (its compile hint), with the two effects it draws under this one.
+        const judged = args.preset === undefined && RECOLOR_FORMATS.includes(format) && yardsticksOf(recipe);
+        return { content: [textContent({ ok: true, revision: await keep(recipe, inputs), ...(((format === 'pixelforge-stack' && (document.sockets || document.paths || document.poses)) || (format === 'pixelforge-poses' && (document.walkCycles || document.walkReview))) && { sourceRevision: await keep(document, inputs) }), ...made, preview: viewSummary(view), ...(map && { testMap: 'the second image: every tile of the set over a test map', ...(tilemap && { tilemap }) }), ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), warnings: [...compiledWarnings, ...projectWarnings], ...(judged && { hint: `Look at it with pixel_inspect: this revision and "beside": ["shipped"] draw its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject, at one scale, with what each draws in numbers. That is the look for an effect built or changed by hand, after every change: it is finished when it is not the weak one there. pixel_help with topic "craft" and name "New effects" (step 7) says what to look for.` }), ...(args.metadata === true && { metadata }) }), imageContent(view.sheet), ...(map ? [imageContent(map.sheet)] : [])], ...(preview && preview(project)) };
       } else if (name === 'pixel_scene') {
         const { document, files: sources, warnings: sourceWarnings } = await resolveReferences(args.scene, { baseDir: root, root, revisions: read, compilers: COMPILERS });
         const { scene, frame, image, summary: baseSummary } = sceneViewAction(document, { sourceWarnings, time: args.time ?? 0, lit: args.lit ?? true, density: args.density ?? false, view: args.view ?? 'color', scale: args.scale, guides: args.guides });

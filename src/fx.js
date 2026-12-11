@@ -20,7 +20,7 @@
 import { PixelError, parseColor, renderProject, CANVAS_SIDE, FRAME_AREA, frameFits, frameAreaProblem, frameTotalProblem, joinErrors, fail, isObject, sameWidth, sourceVersion } from './core.js';
 import { visitEffectFrames } from './recipe.js';
 import { fields, point, compilePoses, number, integer, range, pair, pick, pickWhole } from './authoring.js';
-import { patternProblem, ditherThreshold, traceLine, random, hash, sinDeg, cosDeg, ease, EASINGS, rotateRows } from './craft.js';
+import { patternProblem, ditherThreshold, traceLine, random, hash, sinDeg, cosDeg, ease, EASINGS, rotateRows, frameBody, bodyScratch, LOOSE_PIECE } from './craft.js';
 import { LAYER_DEPTHS, readShapes, renderShapes, holdBands, settleHolds, tween, sample, sequenceFrame, atan2Deg, pathWalker, paletteKey } from './shapes.js';
 import { createLight, spreadLight, readLight, meanOfFive, lightCodes, codeGrid, DRAWN, SURFACE, SHINING } from './light.js';
 import { compileFluid } from './fluid.js';
@@ -165,7 +165,9 @@ function readEmitter(emitter, path, context, earlier) {
     for (const key of ['when', 'inherit']) if (emitter[key] !== undefined && !(key === 'inherit' && emitter.path !== undefined)) fail(`${path}.${key}`, `${key} applies to a child emitter or one moving along a path; set from to the emitter it spawns from`);
   }
   const start = integer(emitter.start ?? 0, `${path}.start`, 0, frames - 1);
-  if (emitter.end !== undefined && emitter.rate === undefined && !release) fail(`${path}.end`, 'end applies to rate emitters and releases');
+  // A sprite that only draws is shown from start until end, an animation from its first frame: an effect that plays
+  // inside this one from the frame it is due. A loop draws it on every frame, from that phase.
+  if (emitter.end !== undefined && emitter.rate === undefined && !release && !(drawOnly && !loop)) fail(`${path}.end`, drawOnly ? 'a loop draws its sprite on every frame; end applies in a one-shot' : 'end applies to rate emitters, releases and sprites that only draw');
   const end = integer(emitter.end ?? frames, `${path}.end`, start + 1, frames);
   // A keyed rate, 2–8 values spread from start to end, ramps the emission (thick at first and tapering, say); what each
   // frame spawns is what the running total adds, so fractions carry over as with a steady rate.
@@ -597,7 +599,9 @@ function simulate(effect, context) {
   // What a sprite emitter draws of the sprite itself this frame (all of it, or what is left after a release), as
   // palette-key codes over the canvas; its pixel particles are added on top.
   const sheet = (e, index, t) => {
-    const chars = new Uint16Array(width * height), { rows, w, h } = e.sprite.frame(t % frames), { x, y, draw } = e.sprite, leaves = releases[index]?.leaves;
+    const chars = new Uint16Array(width * height), shown = !e.drawOnly ? t % frames : loop ? ((t - e.start) % frames + frames) % frames : t < e.start || t >= e.end ? -1 : t - e.start;
+    if (shown < 0) return { chars, any: false };
+    const { rows, w, h } = e.sprite.frame(shown), { x, y, draw } = e.sprite, leaves = releases[index]?.leaves;
     let any = false;
     if (draw) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const X = x + i, Y = y + j;
@@ -1567,16 +1571,20 @@ export function compileEffects(source, { stats = false, frames: keep, animation,
     noted.push(error);
     if (noted.length === 10) throw joinErrors(noted, true);
   };
+  const slight = new Set();
   try {
   effects: for (const [base, effect] of Object.entries(source.effects)) {
     const path = `fx.effects.${base}`;
     identifier(base, path);
-    fields(effect, ['frames', 'duration', 'loop', 'seed', 'emitters', 'layers', 'looks', 'cleanup', 'turn', 'light', 'edges', 'shine', 'residue'], path);
+    fields(effect, ['frames', 'duration', 'loop', 'seed', 'emitters', 'layers', 'looks', 'cleanup', 'turn', 'light', 'edges', 'shine', 'residue', 'specks'], path);
     // light: true writes the light track into the frames as a point named light, which scene lights can follow.
     const lightPoint = flag(effect.light, `${path}.light`), edges = readEdges(effect.edges, `${path}.edges`);
     // residue: true says a one-shot is meant to end with its last frame still drawn (debris at rest, a mark on the
     // ground), so the review below doesn't warn about it.
     const stays = flag(effect.residue, `${path}.residue`);
+    // specks: true says the effect is meant to be only small bits and thin lines (sparks or motes laid over other
+    // art), so the review below doesn't warn that nothing in it has a body.
+    if (flag(effect.specks, `${path}.specks`)) slight.add(base);
     // The recipe's limits on frames, checked once an effect, before anything is simulated or painted rather than after.
     // Each frame of an effect is one of the recipe's for each turned copy, and three for each when the effect draws
     // anything behind a character (its -back and -front parts too), of those the compile keeps. That is read from the
@@ -2028,14 +2036,18 @@ export function compileEffects(source, { stats = false, frames: keep, animation,
     for (let y = 0; y < height; y++) { if (drawn(0, y)) count.left++; if (drawn(width - 1, y)) count.right++; }
     return count;
   };
-  const leftover = new Set();
+  // How much body a frame's drawing has (frameBody in craft.js): its pixels, the largest square they fill, and how
+  // many of them are lines and dots one pixel wide or loose bits of a few pixels.
+  const scratch = bodyScratch(width, height);
+  const bodyOf = ({ bytes, start }) => frameBody(width, height, p => Boolean(bytes[(p - start) * 4 + 3]), scratch);
+  const leftover = new Set(), bodiless = new Map();
   for (const [name, animation, effect] of reviewed) {
     const of = effect.turn?.of ?? name, length = animation.frames.length;
     const end = ending.get(effect.part?.of ?? name);
     // What the review keeps of the frames as they go by: the first and the last, a loop's largest step from one frame
     // to the next, and for a whole effect (not a part) each frame's light and what it draws on the canvas's edges.
     let first = null, last = null, largest = 0;
-    const light = [], edges = {};
+    const light = [], edges = {}, mass = { square: 0, pixels: 0, thin: 0, loose: 0 };
     eachFrame(animation.frames, (frame, k) => {
       if (animation.loop === false) { let any = false; for (let i = 3; i < frame.bytes.length && !any; i += 4) any = frame.bytes[i] !== 0; draws.set(animation.frames[k], any); }
       if (last && animation.loop !== false) largest = Math.max(largest, differ(last, frame));
@@ -2045,6 +2057,8 @@ export function compileEffects(source, { stats = false, frames: keep, animation,
       light.push(lightOf(frame));
       const count = onEdges(frame);
       for (const side of EDGE_SIDES) if (count[side]) { const e = (edges[side] ??= { pixels: 0, frames: [k, k] }); e.pixels = Math.max(e.pixels, count[side]); e.frames[1] = k; }
+      const body = bodyOf(frame);
+      mass.square = Math.max(mass.square, body.square); mass.pixels += body.pixels; mass.thin += body.thin; mass.loose += body.loose;
     });
     const residue = () => {
       const ops = end?.sprites?.[effect.part?.side ?? 'whole'];
@@ -2080,6 +2094,20 @@ export function compileEffects(source, { stats = false, frames: keep, animation,
     if (cut.length) {
       const where = cut.map(side => `${side}: up to ${edges[side].pixels} pixel${edges[side].pixels === 1 ? '' : 's'} a frame, ${edges[side].frames[0] === edges[side].frames[1] ? `frame ${edges[side].frames[0]}` : `frames ${edges[side].frames[0]}–${edges[side].frames[1]}`}`).join('; ');
       warnings.push(`fx.effects.${of}: ${name} draws on the canvas's ${cut.length === 1 ? `${cut[0]} edge` : `${cut.slice(0, -1).join(', ')} and ${cut.at(-1)} edges`} (${where}), so whatever reaches past it is cut off: keep it further inside or grow the canvas, or, if the effect is meant to touch that side (a bolt from the sky, a figure standing on the bottom row), list it in edges`);
+    }
+    // An effect in which nothing is more than a few pixels thick, a quarter or more of it lines and dots one pixel
+    // wide, reads as specks beside one with a body: the effects agents built that blind judges marked lowest were
+    // these, and none of the reviewed presets is. Once per effect: its turned copies are drawn the same way. Said
+    // after what the frames themselves get wrong (an edge, an end, a seam), which is fixed first. Not said of a canvas
+    // the size of a screen (160 pixels or more on a side): rain, snow or ash over a scene is small bits by nature.
+    if (Math.max(width, height) < 160 && mass.pixels && mass.square <= 4 && mass.thin * 4 >= mass.pixels && !slight.has(of) && !bodiless.has(of)) {
+      bodiless.set(of, `fx.effects.${of}: nothing ${name} draws is more than ${mass.square} pixel${mass.square === 1 ? '' : 's'} thick, and ${Math.round(100 * mass.thin / mass.pixels)}% of it is lines and dots one pixel wide, so it reads as specks beside an effect with a body. Draw what it is about as filled shapes 8 pixels or more across with an outline (a burst, a ring with width, sprites of 7 to 11 pixels), or, only if it is small bits laid over art that has the body (rain across a scene, embers over a drawn fire), set specks: true`);
+    }
+    // An effect with a body can still be mostly loose bits (a flash for two frames, then forty chips of confetti): a
+    // sixth or more of all it draws in pieces of a few pixels. The same judges marked those lowest, and the reviewed
+    // presets keep that share near a tenth at most. The same opt-out and the same canvases as the warning above.
+    if (Math.max(width, height) < 160 && mass.pixels && mass.loose * 6 >= mass.pixels && !slight.has(of) && !bodiless.has(of)) {
+      bodiless.set(of, `fx.effects.${of}: ${Math.round(100 * mass.loose / mass.pixels)}% of what ${name} draws is loose bits of ${LOOSE_PIECE} pixels or fewer (the shipped effects keep that near a tenth at most), and scattered bits read as noise beside an effect with shapes. Draw fewer and bigger pieces (sprites of 7 to 11 pixels, filled, with a dark edge) and keep the small ones as a short trail behind those, or, only if it is small bits laid over art that has the body (rain across a scene, embers over a drawn fire), set specks: true`);
     }
     if (animation.loop === false) {
       effect.residue = residue();
@@ -2134,6 +2162,7 @@ export function compileEffects(source, { stats = false, frames: keep, animation,
       warnings.push(`fx.effects.${of}: frames ${keep} thins its ${F}-frame loop unevenly, so some kept frames last longer than others and the loop stutters; ${even.length ? `frames ${named} an even step` : `give the loop a multiple of ${keep} frames`}`);
     }
   }
+  warnings.push(...bodiless.values());
   if (delivered.total > LIMITS.operations) {
     const longest = Math.max(...lists.map(list => list.ops.length));
     let most = Math.min(keep ?? longest, longest) - 1;

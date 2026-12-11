@@ -608,6 +608,11 @@ export function compileFluid(source) {
     if (work > LIMITS.work) fail(context.path, `the simulations need about ${Math.round(work / 1e6)} million cell updates, more than ${LIMITS.work / 1e6} million; lower frames, warmup, substeps, iterations or the canvas size`);
     const run = simulate(effect, context), effectWarnings = [...effect.warnings, ...(run.notes ?? [])];
     if (effect.shine && run.peak[effect.shine.name] < effect.shine.from) effectWarnings.push(`${context.path}.shine.from is ${effect.shine.from}, above the most ${effect.shine.name} the gas reaches (${run.peak[effect.shine.name]}), so nothing shines: lower it`);
+    // A gas one-shot whose emitters have all stopped is meant to clear: what it still draws on its last frame is cut
+    // off where a game ends it, unless the source says it stays. (One still fed at the end, by an emitter, a hot
+    // obstacle or an arc, is a stream that the effect's length cuts on purpose.)
+    const left = run.output.at(-1).pixels, fed = effect.emitters.some(e => active(e, effect.frames - 1)) || effect.electric || effect.obstacles.some(o => o.props?.temperature != null || o.props?.voltage != null);
+    if (!effect.loop && !effect.liquid && left && !effect.stays && !fed) effectWarnings.push(`${context.path}: ${name} still draws ${left} pixel${left === 1 ? '' : 's'} on its last frame (frame ${effect.frames - 1}), so the gas is cut off where the effect ends. Clear it before then (a higher dissipation, emitters that end sooner) or give the effect more frames; if it is meant to hang there, set residue: true`);
     warnings.push(...effectWarnings);
     metadata.effects[name] = {
       kind: effect.kind, frames: effect.frames, loop: effect.loop, seed: effect.seed, steps: run.steps, ...(effect.loop && { warmup: effect.warmup, blend: effect.blend }),

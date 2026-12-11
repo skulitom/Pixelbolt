@@ -177,7 +177,10 @@ alongside standing openings and foreground crossings. Use the pose source, or it
 --palette lists each palette key with its colour, its pixels and the layers or pose parts it colours (ramps
 together, dark to light): which keys to change for a colour variant;
 --beside b.json,c.json draws the same view of up to eight more recipes under this one, in the one image, each
-under its file name, to compare variants (the reply's stack says where each starts); at the automatic scale the
+under its file name, to compare variants (the reply's stack says where each starts); a shipped preset goes by its
+name, whole or one animation of it (--beside smoke-puff,ice-spells:impact), and --beside shipped names the two
+nearest this one in colour, shape and how it plays: a new effect seen beside the shipped ones of its kind, every
+frame of it above a row of each of theirs at one scale; at the automatic scale the
 stack is kept within 8,000 px tall, by a lower scale or fewer cells, and an explicit --scale past it is refused;
 --native adds a 1x PNG (none when the sheet is 1x already); --diagnostics adds advisory evidence (past 8 frames,
 totals and the three frames with the most to clean up, their findings, and the rest of the findings counted; --full
@@ -413,6 +416,23 @@ async function readUnder(value) {
   if (!frame) throw new Error(`--under ${file} has no frame ${JSON.stringify(frameName)}; its frames: ${other.frames.slice(0, 12).map(f => f.name).join(', ')}${other.frames.length > 12 ? ` and ${other.frames.length - 12} more` : ''}`);
   return { width: other.width, height: other.height, data: frame.data };
 }
+// --beside item: a recipe or source file, or a shipped preset by its name, compiled as it ships (ice-spells:impact for
+// one animation of a preset that holds several): an effect seen beside the shipped ones of its kind. A file by that
+// name wins.
+async function readBeside(item) {
+  const [name, animation, ...more] = item.split(':');
+  if (item === '-' || /[\\/]|\.json$/i.test(item) || more.length || await stat(item).catch(() => null)) {
+    return { file: item, name: path.basename(item), recipe: recipeFrom(await readResolved(item, '--beside')) };
+  }
+  const { findPreset, PRESET_FOLDER } = await import('../src/presets.js'), { compileAction } = await import('../src/actions.js');
+  let entry;
+  try { entry = await findPreset(name, '--beside'); } catch (error) { throw new Error(`--beside ${item}: no file by that name in ${process.cwd()}, and ${error.message.replace(/^--beside: /, '')}`); }
+  const input = await readResolved(path.join(PRESET_FOLDER, entry.file), '--beside');
+  try {
+    const { recipe } = compileAction(input.document, { preset: entry.name, ...(animation !== undefined && { animation: [animation] }), call: 'cli' });
+    return { file: item, name: animation === undefined ? entry.name : `${entry.name} ${animation}`, recipe, animation: animation ?? null };
+  } catch (error) { throw new Error(`--beside ${item}: ${error.message.replace(/^--animation: /, '')}`); }
+}
 // Recipes and sources may be given a project-specific extension such as Godot's .pixelbolt.
 function sourceOutput(file) {
   if (/\.(?:png|apng|gif|jpe?g|webp|bmp|tiff?|ico|avif|svg)$/i.test(file)) {
@@ -518,7 +538,7 @@ async function holdsScene(file) {
   try { return JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, '')).format === 'pixelforge-scene'; } catch { return false; }
 }
 async function presetsText(name, full, find, out, force) {
-  const { listPresets, briefListing, findListing, namedLike, presetWords, presetEntries, findPreset, loadPreset, presetNext } = await import('../src/presets.js');
+  const { listPresets, briefListing, findListing, namedLike, presetWords, presetEntries, findPreset, loadPreset, presetNext, presetPart, effectSource } = await import('../src/presets.js');
   const listingOptions = { budget: Infinity, cache: path.resolve('output', '.presets') };
   if (out !== undefined && (name === undefined || find !== undefined)) throw new Error('--out saves one preset\'s source: pixelbolt presets <name> --out <new.json>');
   if (find !== undefined) {
@@ -529,14 +549,16 @@ async function presetsText(name, full, find, out, force) {
   }
   if (name === undefined) { const listing = await listPresets(listingOptions); return rowsJSON(full ? listing : briefListing(listing)); }
   if (full) throw new Error('--full goes with the listing (pixelbolt presets --full); pixelbolt presets <name> prints one preset\'s source');
-  const entry = await findPreset(name, 'name', true), { source, inlined } = await loadPreset(entry);
+  // ice-spells:impact is that one effect of the set, with the symbols and colours it uses: the piece to build on.
+  const { name: whole, effect } = presetPart(name), entry = await findPreset(whole, 'name', effect === undefined), loaded = await loadPreset(entry), { inlined } = loaded;
+  const source = effect === undefined ? loaded.source : effectSource(entry, loaded.source, effect);
   // Saved, the source is the file alone, ready to edit: printed, it sits inside this reply and takes a script to lift out.
   if (out !== undefined) {
     sourceOutput(out);
     const written = await writeOutputs({ source: [out, formatJSON(source), '--out'] }, force);
-    return rowsJSON({ name: entry.name, ...written, ...(inlined.length && { inlined }), next: entry.kind === 'scene' ? presetNext(entry, true) : entry.kind === 'recipe' ? `Edit ${shown(path.resolve(out))}, then validate, inspect or render it.` : `Edit ${shown(path.resolve(out))}, then pixelbolt compile ${shown(path.resolve(out))} --out <new recipe.json>.` });
+    return rowsJSON({ name: entry.name, ...(effect !== undefined && { effect }), ...written, ...(inlined.length && { inlined }), next: entry.kind === 'scene' ? presetNext(entry, true) : entry.kind === 'recipe' ? `Edit ${shown(path.resolve(out))}, then validate, inspect or render it.` : `Edit ${shown(path.resolve(out))}, then pixelbolt compile ${shown(path.resolve(out))} --out <new recipe.json>.` });
   }
-  return rowsJSON({ name: entry.name, file: `examples/${entry.file}`, ...(inlined.length && { inlined }), next: presetNext(entry, true), source });
+  return rowsJSON({ name: entry.name, ...(effect !== undefined && { effect }), file: `examples/${entry.file}`, ...(inlined.length && { inlined }), next: presetNext(entry, true, effect), source });
 }
 // `help <topic> [section]`: what MCP pixel_help returns for the topic, so a shell reads one section of a long guide
 // instead of the whole file. A section name may be quoted or not.
@@ -689,7 +711,7 @@ try {
       print({ ok: true, ...await writeOutputs({ recipe: [options.out, formatJSON(recipe), '--out'] }, options.force, filesRead(positional[0])), embedded: { version, kind } });
     } else if (['compile', 'autotile', 'overlay', 'import'].includes(command)) {
       if (!options.out || !/\.json$/i.test(options.out)) throw new Error(`${command} requires --out <new.json>`);
-      let value, metadata, input, warnings, preview, testMap, tilemap, margins, kept, recolored, made, notes;
+      let value, metadata, input, warnings, preview, testMap, tilemap, margins, kept, recolored, made, notes, compiledRecipe;
       if (command === 'compile' || command === 'autotile') {
         input = await readResolved(positional[0]);
         if (options.metadata && !/\.json$/i.test(options.metadata)) throw new Error('--metadata must name a .json file');
@@ -710,6 +732,7 @@ try {
         // A plain recipe preset compiles to itself and has no metadata to save.
         if (options.metadata && compiled.metadata === undefined) throw new Error(`${options.preset} is a plain recipe preset, which has no metadata; omit --metadata`);
         ({ metadata, warnings, preview, testMap, tilemap, margins, kept, recolored, made } = compiled);
+        compiledRecipe = compiled.recipe;
         value = linkPalette(compiled.recipe, input, options.out);
       } else if (command === 'overlay') {
         if (!options.changes) throw new Error('overlay requires --changes <edits.json>');
@@ -761,7 +784,13 @@ try {
       // The hint to save metadata is for what a next step reads from it; a tile set whose reply carries its tilemap has
       // said what a map needs.
       const unsaved = metadata && !options.metadata && reviewed && !tilemap;
-      print({ ok: true, ...written, ...made, ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...(tilemap && { tilemap }), ...(warnings && { warnings }), ...(notes && { notes }), ...((unsaved || (preview && !options.preview)) && { hint: [unsaved && `The metadata (what review tools read: pose contacts, joints, loop seams, tile masks) was not saved; pass --metadata <new.json> to keep it.`, preview && !options.preview && 'Pass --preview <new.png> to see every tile in a test map.'].filter(Boolean).join(' ') }), ...(input && referenced(input)) });
+      // An effect written or changed by hand is judged beside shipped ones, and an agent told so only in the craft
+      // notes skips it: five of six did, and six of six where it read as rounds on top of their own looks. The reply
+      // names the one command that is the look, and the two effects it draws under this one: those that play as it
+      // does, of its colours, whose canvas is nearest its own in shape (inspect --beside shipped names the same two).
+      const judged = command === 'compile' && options.preset === undefined && (await import('../src/recolor.js')).RECOLOR_FORMATS.includes(input.document?.format)
+        && (await import('../src/presets.js')).yardsticksOf(compiledRecipe);
+      print({ ok: true, ...written, ...made, ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...(tilemap && { tilemap }), ...(warnings && { warnings }), ...(notes && { notes }), ...((unsaved || (preview && !options.preview) || judged) && { hint: [judged && `Look at it with pixelbolt inspect ${shown(path.resolve(options.out))} --beside shipped --out ${shown(path.resolve(options.out)).replace(/\.json$/i, '')}.look.png${options.force ? ' --force' : ''}: its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject (--beside <name>,<name> for others), at one scale, with what each draws in numbers. That is the look for an effect built or changed by hand, after every change: it is finished when it is not the weak one there. pixelbolt help craft "New effects" (step 7) says what to look for.`, unsaved && `The metadata (what review tools read: pose contacts, joints, loop seams, tile masks) was not saved; pass --metadata <new.json> to keep it.`, preview && !options.preview && 'Pass --preview <new.png> to see every tile in a test map.'].filter(Boolean).join(' ') }), ...(input && referenced(input)) });
     } else if (command === 'scene' && options.image !== undefined) {
       // One image at one time, as MCP pixel_scene returns it: color, grayscale or depth, with optional guides.
       if (options['list-files']) throw new Error('--list-files lists a scene bundle; use --out for a bundle or omit --list-files with --image');
@@ -822,14 +851,17 @@ try {
       const recipe = compiled?.recipe ?? input.document;
       const besideFiles = options.beside === undefined ? [] : options.beside.split(',').filter(Boolean);
       if (options.beside !== undefined) {
-        if (options.native || options.grid) throw new Error('--beside draws several recipes in one sheet; --native and --grid read one recipe at a time');
         if (!besideFiles.length || besideFiles.length > 8) throw new Error('--beside takes one to eight recipe files, separated by commas');
       }
-      const beside = [];
-      for (const file of besideFiles) {
-        const besideInput = await readResolved(file, '--beside');
-        beside.push({ file, name: path.basename(file), recipe: recipeFrom(besideInput) });
+      // shipped: the two shipped effects nearest this one, in place of their names (a file called shipped is the file).
+      if (besideFiles.includes('shipped') && !await stat('shipped').catch(() => null)) {
+        const { yardsticksOf } = await import('../src/presets.js'), nearest = yardsticksOf(recipe, options.animation).filter(name => !besideFiles.includes(name));
+        besideFiles.splice(besideFiles.indexOf('shipped'), 1, ...nearest);
+        for (let again; (again = besideFiles.indexOf('shipped')) !== -1;) besideFiles.splice(again, 1);
+        if (besideFiles.length > 8) throw new Error('--beside takes one to eight recipes, and shipped is two of them');
       }
+      const beside = [];
+      for (const file of besideFiles) beside.push(await readBeside(file));
       const drawnWith = { ...(options.guides !== undefined && { guides: await readGuidesOption(options.guides) }), ...(options.under !== undefined && { under: await readUnder(options.under) }) };
       const metadata = compiled?.metadata ?? (options.metadata ? await readProject(options.metadata, '--metadata') : undefined);
       const reference = options.reference ? recipeFrom(await readResolved(options.reference, '--reference')) : undefined;

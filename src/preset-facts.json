@@ -1,6 +1,6 @@
 {
-  "engine": "7afd58c992fccd75cc7571d04671216043e1d671acd52134ac66a07f85e76003",
-  "checksum": "ba0b00826b7eee59342838830955c80f3646f5ca4af9a48c253ada1c5d403945",
+  "engine": "6e99eb03dde4c24a1ccbf337b4245b121a339e8b02410ee3af2859e1afafa551",
+  "checksum": "c93affd241d0660915a3f8d6616c06e8e08fafb4c5f1a902c8994a27a72cddb6",
   "facts": {
     "9e44c140dd2998cf729a6fa008908a2762882a20f8f82e62c2acb4f72f779ff2": {
       "for": "Aquarium bubbles: bubbles. A liquid, not a character.",
@@ -192,6 +192,16 @@
         "dry-ice": "64 frames, one-shot"
       }
     },
+    "f6fc92d57cfa7604e4b896aa81691d17c8be6913438d46bcaee20f42dabb30f6": {
+      "for": "Dust puff: two puffs kicked out along the ground.",
+      "size": "64x24",
+      "frames": 12,
+      "plays": "one-shot",
+      "colors": 5,
+      "animations": {
+        "dust-puff": "12 frames, one-shot"
+      }
+    },
     "590f62474ea86c312e79fe62c689693adea22f09a2f0ec64ef5a3fd8d8ef78ce": {
       "for": "Dust wave: carried gas.",
       "size": "64x32",
@@ -202,7 +212,7 @@
         "dust-wave": "26 frames, one-shot"
       }
     },
-    "1c1c6432d887f96069e8b852dc3ca715c37bf90bc6878409d6fd8c0a12b3408e": {
+    "5b87e6173910df8907397a5545dd0c735e43df681bc9df46764bffa64e411b3b": {
       "for": "Particles: sparks, embers, dust, leaves, shards.",
       "size": "48x40",
       "frames": 60,
@@ -452,6 +462,16 @@
         "default": "151 frames, loop"
       }
     },
+    "254f6b168ff1a324a6b9fac869501af4f6cd93882372d437cada9e57763675ad": {
+      "for": "Ground slam: cracks, flying rocks and rolling dust from a blow.",
+      "size": "96x56",
+      "frames": 15,
+      "plays": "one-shot",
+      "colors": 6,
+      "animations": {
+        "ground-slam": "15 frames, one-shot"
+      }
+    },
     "1f90602648b230bd299b2fe89fee36e829fae698a1c09cf9ddcfb2eeeefb0047": {
       "for": "Healing circle: magic circle and pillar.",
       "size": "96x72",
@@ -615,6 +635,16 @@
       "colors": 13,
       "animations": {
         "ice-melt": "72 frames, one-shot"
+      }
+    },
+    "cfb22a99b1a3a34f89e9fef8b4277c708f4015aa7a16adf365a30cffd64100ed": {
+      "for": "Ice shatter: a block that cracks and bursts into shards.",
+      "size": "64x64",
+      "frames": 16,
+      "plays": "one-shot",
+      "colors": 6,
+      "animations": {
+        "ice-shatter": "16 frames, one-shot"
       }
     },
     "f1aa5dea6b7fd77b8e6483441f016962c852a7becea17ccb828140b0a3936274": {
@@ -833,6 +863,16 @@
         "lantern": "76 frames, one-shot"
       }
     },
+    "e59cfa70cf0f622e27a960a6dcad71d6d791380a83242c0a53b11c5b4a15684b": {
+      "for": "Lava bubble: a dome that swells and pops.",
+      "size": "48x40",
+      "frames": 16,
+      "plays": "one-shot",
+      "colors": 6,
+      "animations": {
+        "lava-bubble": "16 frames, one-shot"
+      }
+    },
     "535bc3a13c958ff352261e07693c18c3fb5f1b63810c35a4e4c27a1d39cd9cd5": {
       "for": "Lava falls: lava, moss and steam. Falling sand of stone, lava, moss, water, sand.",
       "size": "128x96",
@@ -841,6 +881,18 @@
       "colors": 44,
       "animations": {
         "lava-falls": "120 frames, one-shot"
+      }
+    },
+    "854c3289fed92bb397470e443d18a890510d73c3a42c9522ad302efad532f03e": {
+      "for": "Level up: a column of light, a ring and rising stars.",
+      "size": "64x96",
+      "frames": 60,
+      "plays": "one-shot",
+      "colors": 7,
+      "animations": {
+        "level-up": "20 frames, one-shot",
+        "level-up-back": "20 frames, one-shot",
+        "level-up-front": "20 frames, one-shot"
       }
     },
     "69488366d9cc035fe6a257a13342abcb22623dcc85d050806325cc76d4a15bf7": {
@@ -1051,6 +1103,28 @@
       "colors": 45,
       "animations": {
         "rain-on-fire": "120 frames, one-shot"
+      }
+    },
+    "de51180e17b92a86ed7b867c5e95de48bdbcd468ac8a4700cb8c726e193d6b8f": {
+      "for": "Rain splash: drops landing in a puddle with crowns and ripples.",
+      "size": "64x32",
+      "frames": 20,
+      "plays": "loop",
+      "colors": 6,
+      "animations": {
+        "rain-splash": "20 frames, loop"
+      }
+    },
+    "bd312d3558365beb2c53b077846b492a4c794ed442fa07381242995ec8cd6a57": {
+      "for": "Regen aura: a pulsing glow on the ground and rising plus signs.",
+      "size": "48x58",
+      "frames": 48,
+      "plays": "loop",
+      "colors": 6,
+      "animations": {
+        "regen-aura": "16 frames, loop",
+        "regen-aura-back": "16 frames, loop",
+        "regen-aura-front": "16 frames, loop"
       }
     },
     "268e70c96ddec3dcb198d70927406f24981adec62473748c9a8b3e50df1be247": {
@@ -1287,6 +1361,16 @@
         "stone-portal": "24 frames, loop"
       }
     },
+    "aef43f9405741f2a85025b086c87c9b41ac867305ae1b36596a805398614d165": {
+      "for": "Stun stars: three stars circling a ring over a head.",
+      "size": "48x32",
+      "frames": 12,
+      "plays": "loop",
+      "colors": 6,
+      "animations": {
+        "stun-stars": "12 frames, loop"
+      }
+    },
     "ef92fbd44a4714829bf193353115fb4e2fb48c425bb1f91112fa3ba82aad4fdb": {
       "for": "Posed parts: swing.",
       "size": "40x40",
@@ -1335,6 +1419,16 @@
       "colors": 9,
       "animations": {
         "torch": "16 frames, loop"
+      }
+    },
+    "5b6f99aa77efad40e1077676293032748fa4fe41cd70b8f6d61c263193a07a93": {
+      "for": "Toxic pool: a bubbling pool with rising vapour.",
+      "size": "64x48",
+      "frames": 16,
+      "plays": "loop",
+      "colors": 17,
+      "animations": {
+        "toxic-pool": "16 frames, loop"
       }
     },
     "47ed169003f6c46a8811614f5777d06ec522bc6dfb5520d79099e28912fbf5ac": {

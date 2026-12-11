@@ -215,9 +215,30 @@ test('the committed fluid GIFs match the examples', async () => {
   for (const [file, bytes] of files) assert.ok(bytes.equals(await readFile(path.join(root, file))), `${file} is stale; run node showcase/fluid/build.mjs --force`);
 });
 
+test('a gas one-shot whose emitters have stopped is warned when its last frame still draws, unless residue says it stays', () => {
+  const puff = (extra = {}) => compileFluid(gas({ frames: 6, emitters: [{ at: [8, 8], radius: 2, burst: 1, density: 2 }], buoyancy: 0, look: smoke, ...extra }));
+  const cut = puff(), left = cut.metadata.effects.plume.residue;
+  assert.ok(left > 1, `${left}`);
+  assert.deepEqual(cut.warnings, [`fluid.effects.plume: plume still draws ${left} pixels on its last frame (frame 5), so the gas is cut off where the effect ends. Clear it before then (a higher dissipation, emitters that end sooner) or give the effect more frames; if it is meant to hang there, set residue: true`]);
+  assert.deepEqual(cut.metadata.effects.plume.warnings, cut.warnings);
+  // Said to stay, or cleared in time: nothing to warn of, and the same pixels either way.
+  assert.equal(puff({ residue: true }).warnings, undefined);
+  assert.deepEqual(puff({ residue: true }).recipe, cut.recipe);
+  const cleared = puff({ frames: 30, dissipation: 0.3 });
+  assert.deepEqual([cleared.warnings, cleared.metadata.effects.plume.residue], [undefined, 0]);
+  // A stream still fed on the last frame is cut by the effect's length on purpose; one whose emitter ended is not.
+  const stream = end => compileFluid(gas({ frames: 6, emitters: [{ at: [8, 12], radius: 2, rate: 1, density: 1, ...(end && { end }) }], buoyancy: 0, look: smoke }));
+  assert.equal(stream().warnings, undefined);
+  assert.match(stream(2).warnings[0], /^fluid\.effects\.plume: plume still draws \d+ pixels on its last frame \(frame 5\)/);
+  // A loop has no last frame, and a liquid rests where it ends.
+  assert.throws(() => puff({ frames: 8, loop: true, residue: true }), /plume\.residue: residue accepts what a one-shot still draws on its last frame; a loop has no last frame to leave/);
+  assert.throws(() => compileFluid(gas({ kind: 'liquid', frames: 3, residue: true, gravity: [0, 0], walls: FLUID_WALLS, emitters: [], look: smoke })), /plume\.residue: residue accepts the gas a one-shot still draws on its last frame; a liquid is meant to rest where its effect ends, so omit it/);
+  assert.throws(() => puff({ residue: 1 }), /plume\.residue/);
+});
+
 test('heat rises and curls, smoke thins, obstacles stay clear and a still pool stays still', () => {
   // A hot puff near the bottom rises: its centre of mass moves up frame by frame.
-  const { recipe, metadata } = compileFluid(gas({ frames: 10, emitters: [{ at: [8, 12], radius: 2, burst: 1, density: 2, temperature: 2 }], buoyancy: 0.3, look: smoke }));
+  const { recipe, metadata } = compileFluid(gas({ frames: 10, residue: true, emitters: [{ at: [8, 12], radius: 2, burst: 1, density: 2, temperature: 2 }], buoyancy: 0.3, look: smoke }));
   const project = renderProject(recipe), height = frame => { let sum = 0, n = 0; for (let i = 3; i < frame.data.length; i += 4) if (frame.data[i]) { sum += Math.floor((i - 3) / 4 / 16); n++; } return n ? sum / n : NaN; };
   const heights = project.frames.map(height);
   assert.ok(heights[6] < heights[0] - 2, `rose from ${heights[0]} to ${heights[6]}`);

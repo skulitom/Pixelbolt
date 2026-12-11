@@ -162,6 +162,10 @@ test('CLI help topics print what pixel_help returns, and one section of a long g
   // A part is also reached through its section: help workflow "Rigid bodies" "Shapes".
   assert.match(help('workflow', 'Rigid bodies', 'Shapes').stdout, /^# .*\n\n## Rigid bodies\n\n### Shapes, materials and walls\n/);
   assert.match(help('guide', 'gifScale').stdout, /> No section of guide starts with "gifScale"\. The \d+ paragraphs that mention it/);
+  // A word one document never uses may be another's (the guide is about recipes, the workflow about sources and their
+  // fields): the reply names the documents that have it and the call that reads the first.
+  assert.match(JSON.parse(help('guide', 'sway').stderr).error, /^name: topic guide has no section "sway" and no paragraph that mentions it; its sections are .+\. Topic workflow( and topic craft)? ha(s|ve) it: run pixelbolt help workflow sway$/);
+  assert.match(JSON.parse(help('craft', 'zzzzqq').stderr).error, /and no paragraph that mentions it; its sections are [^.]+$/);
   assert.ok(help('workflow', 'all').stdout.length > 200000);
   // JSON topics print their file, and presets read as the presets command does.
   // A schema prints its outline, one part by a path, or all of it.
@@ -169,6 +173,20 @@ test('CLI help topics print what pixel_help returns, and one section of a long g
   assert.match(help('fx').stdout, /^# Pixelbolt particle effects\n\n> A schema of \d+ KB, outlined\. To read one part as an outline, run pixelbolt help fx effects /);
   assert.ok(help('fx').stdout.length < 4096 && Object.hasOwn(JSON.parse(help('bodies', 'effects.bodies').stdout).items.properties, 'radius'));
   assert.match(JSON.parse(help('bodies', 'effects.pins').stderr).error, /the bodies schema has no "effects\.pins"; effects holds frames, duration/);
+  // A part printed as JSON names what its fields share by reference ("$ref": "#/$defs/layer-power"): that is a path too,
+  // written as the reference or as $defs.<name>, and it reads what the field itself does.
+  assert.match(help('fx', 'effects.layers.0').stdout, /"\$ref": "#\/\$defs\/layer-power"/);
+  assert.equal(help('fx', '$defs.layer-power').stdout, help('fx', 'effects.layers.0.power').stdout);
+  assert.equal(help('fx', '#/$defs/layer-power').stdout, help('fx', '$defs.layer-power').stdout);
+  assert.match(JSON.parse(help('fx', '$defs.layer-power').stdout).description, /^Multiplies the field/);
+  assert.match(JSON.parse(help('fx', '$defs.nope').stderr).error, /the fx schema has no "\$defs"/);
+  // A field asked by its name alone is not at the top: the reply says where it is and the call that reads it. And a
+  // path's parts may come as several words, as a shell passes them.
+  const lost = JSON.parse(help('fx', 'sway').stderr).error;
+  assert.match(lost, /the fx schema has no "sway"; it holds format, .+ A field of that name is at effects\.emitters\.sway, effects\.layers\.\d+\.sway: run pixelbolt help fx effects\.emitters\.sway$/);
+  assert.equal(help('fx', 'effects.emitters.sway').status, 0);
+  assert.doesNotMatch(JSON.parse(help('fx', 'nonsense').stderr).error, /A field of that name/);
+  assert.equal(help('fx', 'effects', 'emitters', 'sway').stdout, help('fx', 'effects.emitters.sway').stdout);
   assert.equal(JSON.parse(help('preset', 'smoke-puff').stdout).name, 'smoke-puff');
   // P-169: words that are another topic's part or its other name are taken as that topic: terrain is the autotile
   // schema's terrain part, tiles and tileset the autotile topic. They are not listed among the topics.

@@ -124,8 +124,9 @@ export function checkCompiledPresets(fluidExamples) {
     await mcp.close();
     // 72 presets were 21 KB in full; a line each, they are under half that. A cap on the whole reply and on each line
     // keeps a new preset from undoing it: 17 KB since the four moving isometric starters made 121, 17.5 KB since the
-    // bare torch and campfire say what they lack and name the finished preset (PIXELBOLT-BUGS P-224).
-    assert.ok(Buffer.byteLength(JSON.stringify(brief)) < 17920, `${Buffer.byteLength(JSON.stringify(brief))} bytes of preset listing`);
+    // bare torch and campfire say what they lack and name the finished preset (PIXELBOLT-BUGS P-224), 19 KB since
+    // the nine effects agents were asked for most and had to build made 133.
+    assert.ok(Buffer.byteLength(JSON.stringify(brief)) < 19456, `${Buffer.byteLength(JSON.stringify(brief))} bytes of preset listing`);
     assert.equal(brief.guide, `${guide} ${BRIEF_NOTE}`);
     assert.deepEqual(Object.keys(brief.presets), presets.map(entry => entry.name));
     for (const entry of presets) {
@@ -205,10 +206,12 @@ export function checkCompiledPresets(fluidExamples) {
       assert.notEqual(result.isError, true, `${entry.name}: ${result.content[0].text}`);
       assert.equal(reply(result).revision, revisionOf(compiled.get(entry.file).recipe), entry.name);
     }
-    // The whole reply, contact sheet included, equals sending the file as source: one source of each kind.
+    // The whole reply, contact sheet included, equals sending the file as source, but for the hint an effect sent as a
+    // source is given (what to look at it beside, which a preset as it ships has no need of): one source of each kind.
+    const unhinted = content => content.map(item => { if (item.type !== 'text') return item; const { hint, ...rest } = JSON.parse(item.text); return { ...item, text: JSON.stringify(rest) }; });
     for (const kind of ['fluid', 'fx', 'wave', 'poses']) {
       const entry = entries.find(item => item.kind === kind);
-      if (entry) assert.deepEqual((await mcp.call('pixel_compile', { preset: entry.name })).content, (await mcp.call('pixel_compile', { source: await readExample(entry.file) })).content, entry.name);
+      if (entry) assert.deepEqual((await mcp.call('pixel_compile', { preset: entry.name })).content, unhinted((await mcp.call('pixel_compile', { source: await readExample(entry.file) })).content), entry.name);
     }
     // Also by file name, as the listing gives it, and by kind, ignoring case.
     const smoke = entries.find(entry => entry.file === 'smoke-puff.fluid.json');

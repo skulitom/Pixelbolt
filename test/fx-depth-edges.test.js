@@ -148,7 +148,7 @@ test('parts compiled without their whole are warned of the whole effect\'s edges
 
   // Only the parts are charged, as before: 100 frames behind a character are 300 of the recipe's with the whole and
   // 200 as parts, which compile, and the whole's 100 are still reviewed.
-  const long = source({ long: { frames: 100, emitters: [{ at: [3, 16], rate: 0.25, speed: [0.3, 0.6], angle: [170, 190], life: [8, 12], shapes: ['dot'], depth: 'back' }, { at: [20, 20], rate: 0.25, speed: 0.2, life: [4, 6], shapes: ['warm'] }] } });
+  const long = source({ long: { frames: 100, specks: true, emitters: [{ at: [3, 16], rate: 0.25, speed: [0.3, 0.6], angle: [170, 190], life: [8, 12], shapes: ['dot'], depth: 'back' }, { at: [20, 20], rate: 0.25, speed: 0.2, life: [4, 6], shapes: ['warm'] }] } });
   assert.throws(() => compileEffects(long), /the effects make 300 frames; a recipe holds at most 256/);
   const halves = compileEffects(long, { animation: ['long-back', 'long-front'] });
   assert.equal(halves.recipe.frames.length, 200);
@@ -179,7 +179,7 @@ test('a loop is reviewed against the frame that should follow its last, so only 
   assert.ok(bolt(3).jump > 0);
   // Particles in a loop are periodic whatever the seed: embers that wander and sway never jump.
   for (const seed of [1, 2, 3, 7, 11]) {
-    const { metadata, warnings } = compileEffects(source({ e: { frames: 8, loop: true, seed, emitters: [{ at: [16, 26], area: [12, 2], rate: 1.5, angle: [260, 280], speed: [0.6, 1.2], life: [6, 11], drag: 0.05, turbulence: { strength: 0.2 }, sway: { amplitude: [1, 0], period: 4 }, shapes: ['dot', 'warm'], trail: { color: 'o', length: 1 } }] } }));
+    const { metadata, warnings } = compileEffects(source({ e: { frames: 8, loop: true, seed, specks: true, emitters: [{ at: [16, 26], area: [12, 2], rate: 1.5, angle: [260, 280], speed: [0.6, 1.2], life: [6, 11], drag: 0.05, turbulence: { strength: 0.2 }, sway: { amplitude: [1, 0], period: 4 }, shapes: ['dot', 'warm'], trail: { color: 'o', length: 1 } }] } }));
     assert.equal(metadata.effects.e.seam.jump, 0, `seed ${seed}`);
     assert.equal(warnings, undefined, `seed ${seed}`);
   }
@@ -188,7 +188,7 @@ test('a loop is reviewed against the frame that should follow its last, so only 
   assert.deepEqual(stream([1, 0.6, 1]), { jump: 0, warnings: [] });
   assert.match(stream([0.5, 1]).warnings[0], /^fx\.effects\.e\.layers\[0\]: this stream spans the loop, so its head keys must end where they start; otherwise the loop jumps/);
   // So must an emitter's keys and path when it spans the loop.
-  const emitter = more => compileEffects(source({ e: { frames: 8, loop: true, emitters: [{ rate: 1, life: 4, speed: 1, shapes: ['dot'], ...more }] } })).warnings ?? [];
+  const emitter = more => compileEffects(source({ e: { frames: 8, loop: true, specks: true, emitters: [{ rate: 1, life: 4, speed: 1, shapes: ['dot'], ...more }] } })).warnings ?? [];
   assert.deepEqual(emitter({ sweep: [-30, 30, -30], path: [[8, 16], [24, 16], [8, 16]] }), []);
   assert.match(emitter({ at: [16, 16], sweep: [-30, 30], rate: [1, 2] })[0], /^fx\.effects\.e\.emitters\[0\]: this emitter spans the loop, so its sweep and rate must end where they start/);
   assert.match(emitter({ path: [[8, 16], [24, 16]] })[0], /its path must end where it starts/);

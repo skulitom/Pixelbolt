@@ -444,7 +444,7 @@ function readVapour(value, path, context) {
 
 export function readEffect(effect, path, source) {
   const { width, height, palette, symbols } = source;
-  fields(effect, ['kind', 'frames', 'duration', 'loop', 'seed', 'warmup', 'blend', 'substeps', 'iterations', 'buoyancy', 'weight', 'vorticity', 'dissipation', 'cooling', 'drag', 'wind', 'advection', 'viscosity', 'yield', 'slip', 'gravity', 'flip', 'apic', 'tension', 'adhesion', 'fill', 'walls', 'obstacles', 'emitters', 'look', 'whitewater', 'air', 'light', 'outline', 'cleanup', 'keys', 'electric', 'heat', 'vapour', 'ice', 'granular', 'bodies', 'shine'], path);
+  fields(effect, ['kind', 'frames', 'duration', 'loop', 'seed', 'warmup', 'blend', 'substeps', 'iterations', 'buoyancy', 'weight', 'vorticity', 'dissipation', 'cooling', 'drag', 'wind', 'advection', 'viscosity', 'yield', 'slip', 'gravity', 'flip', 'apic', 'tension', 'adhesion', 'fill', 'walls', 'obstacles', 'emitters', 'look', 'whitewater', 'air', 'light', 'outline', 'cleanup', 'keys', 'electric', 'heat', 'vapour', 'ice', 'granular', 'bodies', 'shine', 'residue'], path);
   const kind = effect.kind ?? 'gas';
   if (!FLUID_KINDS.includes(kind)) fail(`${path}.kind`, 'expected gas (smoke, fire, steam, magic) or liquid (water, potions)');
   const liquid = kind === 'liquid';
@@ -474,6 +474,10 @@ export function readEffect(effect, path, source) {
     : Array(frames).fill(integer(effect.duration ?? 80, `${path}.duration`, 1, 60000));
   if (!loop) for (const key of ['warmup', 'blend']) if (effect[key] !== undefined) fail(`${path}.${key}`, `${key} shapes the seam of a looping effect; set loop: true`);
   if (loop && frames < 4) fail(`${path}.frames`, 'a looping effect needs at least 4 frames');
+  // residue: true says a gas one-shot is meant to end with its last frame still drawn (smoke left hanging), which the
+  // compile otherwise warns about. A liquid comes to rest where it ends and a loop has no last frame, so neither is warned.
+  const stays = effect.residue === undefined ? false : boolean(effect.residue, `${path}.residue`);
+  if (stays && (loop || kind === 'liquid')) fail(`${path}.residue`, loop ? 'residue accepts what a one-shot still draws on its last frame; a loop has no last frame to leave' : 'residue accepts the gas a one-shot still draws on its last frame; a liquid is meant to rest where its effect ends, so omit it');
   const seed = integer(effect.seed ?? 1, `${path}.seed`, 0, 2147483647);
   const context = { frames, loop, liquid, palette, seed, electric: false, heat };
   let iceLook = null;
@@ -598,7 +602,7 @@ export function readEffect(effect, path, source) {
   });
   return {
     warnings,
-    kind, liquid, frames, durations, light: [light[0] / reachLight, light[1] / reachLight], loop, seed, emitters, look, whitewater, obstacles, moving, layout, solid, front, smooth, see: layout.see, walls: Object.fromEntries(FLUID_WALLS.map(edge => [edge, walls.includes(edge)])), fills, cleanup,
+    kind, liquid, frames, durations, light: [light[0] / reachLight, light[1] / reachLight], loop, stays, seed, emitters, look, whitewater, obstacles, moving, layout, solid, front, smooth, see: layout.see, walls: Object.fromEntries(FLUID_WALLS.map(edge => [edge, walls.includes(edge)])), fills, cleanup,
     warmup: loop ? integer(effect.warmup ?? 2, `${path}.warmup`, 1, 8) : 0,
     blend: loop ? integer(effect.blend ?? Math.max(1, Math.min(8, Math.floor(frames / 3))), `${path}.blend`, 1, Math.floor(frames / 2)) : 0,
     substeps: integer(effect.substeps ?? 2, `${path}.substeps`, 1, 16), iterations: integer(effect.iterations ?? (liquid ? 40 : 30), `${path}.iterations`, 1, 200),

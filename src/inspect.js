@@ -622,7 +622,8 @@ function compositeSelection(frames, indices, stacks, under, width, height, diagn
 // beside's, how many sheets it draws in one image (1 to 9; stackViews refits the tallest when they pass it). `share`
 // is stackViews' own: the room a sheet stacked beside others is refitted to ({ maxHeight, maxWidth, stack, why }, and
 // `others`, the least each other sheet takes). `measure` is stackEvery's: the sheet laid out with no pixels drawn.
-export function inspectProject(project, options = {}, { sheets = 1, share, measure = false, pixelFaults } = {}) {
+// `row` is inspectAction's: the cells in a line of a comparison of different animations, each a row at one scale.
+export function inspectProject(project, options = {}, { sheets = 1, share, measure = false, pixelFaults, row = false } = {}) {
   object(options, 'inspect', ['frames', 'animation', 'region', 'grid', 'scale', 'background', 'view', 'native', 'diagnostics', 'maxCells', 'step', 'offset', 'every', 'guides', 'stack', 'under']);
   // The project as given: stack and under replace `project` with their composites, and a refit starts again from this.
   const source = project, { width, height } = project;
@@ -797,7 +798,7 @@ export function inspectProject(project, options = {}, { sheets = 1, share, measu
   } else {
     const parts = mode === 'parts' ? partColors(project, unique, region) : null;
     const sources = cells.map((i, n) => measure ? null : mode === 'onion' ? onionPixels(project, project.animations[options.animation], positions[n]) : parts ? parts.pixels.get(i) : reviewPixels(frames[i].data, mode));
-    view = { cells: cells.map(i => ({ frame: frames[i].name, duration: frames[i].duration })), region, sheet: drawSheet(sources, width, region, { scale, background, room, layoutOnly: measure }) };
+    view = { cells: cells.map(i => ({ frame: frames[i].name, duration: frames[i].duration })), region, sheet: drawSheet(sources, width, region, { scale, background, room, layoutOnly: measure, ...(row && scale !== undefined && { columns: Math.min(sources.length, row) }) }) };
     if (guides && !measure) {
       // Over every cell of the enlarged sheet; the native sheet keeps its exact pixels.
       const { sheet } = view, w = region.w * sheet.scale, h = region.h * sheet.scale;

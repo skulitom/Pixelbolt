@@ -26,5 +26,14 @@
   "example/electric-arc": "254d2530a95e297c4a6ac143dcaae35585c43a71c3a35cf9968d02e92812ac47",
   "example/ice-crystal": "6f1b0f68418f1ee46483fd6728b4280888b129bf0c49b771bf3dfd7fb93f05a4",
   "example/forest-waterfall": "089e3b4b21c56a1efb1c10e5579a6ca9373f8a55224b23f895719db5db9d9022",
+  "example/dust-puff": "f5ee9610f3862e02ba64254f928bdc22310de976f0386bf6e492e003c782058e",
+  "example/lava-bubble": "b4359152e892fc184a71a9eca159cea745a4dde46c5c292060b557ee70c21aa5",
+  "example/ice-shatter": "bcbdcd38f7da916ef28f80839c7b3883a603cd2ab34291bc6be4b89f3d853f7c",
+  "example/toxic-pool": "cf0d391f95267660af13b24cd251c07f804cab03fa1eb00103669108acb71abe",
+  "example/level-up": "1594fd7a460937a71654ee27e0af6a2b80a3f252e124b16827e7a97f6bb7eb4b",
+  "example/stun-stars": "e89229ab0375f7a4eff9abb143f2ca8110271bcf70da713ce870fcc8def4b5d0",
+  "example/ground-slam": "fe3bdf5ddd87c595aa9a6f22f96d99eedb2e9ee03472e5e244301959a25c14ae",
+  "example/rain-splash": "824e7d5c1d9ad39049741e48df785a699e29bde7439385e72d2705fce6516bf9",
+  "example/regen-aura": "5ad374c7eb0549569e9d0478227cb93a6a0e04ed2cc6a06d92341629a489a07a",
   "liquid": "fb94c94c577b419ad18df3d17e013d6985c9cb3ceb6c3f6a4655609851ba597f"
 }

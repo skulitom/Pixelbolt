@@ -668,15 +668,57 @@ test('a compile reviews each animation: the jump at a loop\'s seam, warned when 
   assert.equal(compileEffects(effects({ frames: 6, looks: { warm: { colors: ['y'], thresholds: [0.2] } }, layers: [{ kind: 'ring', at: [12, 12], radius: 6, power: [1, 0] }] })).metadata.effects.burst.residue, 0);
 });
 
+test('an effect that is only hairlines and dots is warned about, since it reads as specks beside one with a body, unless it is meant to be', () => {
+  const made = (effect, extra) => compileEffects(effects({ frames: 6, residue: true, ...effect }, extra)).warnings ?? [];
+  // Dots thrown from a point: nothing is thicker than a pixel, and all of it is thin.
+  const dots = { emitters: [{ at: [12, 12], burst: 6, speed: [0.5, 1], life: 6, shapes: ['dot'] }] };
+  const [said, ...more] = made(dots);
+  assert.equal(more.length, 0);
+  assert.match(said, /^fx\.effects\.burst: nothing burst draws is more than 1 pixel thick, and 100% of it is lines and dots one pixel wide, so it reads as specks beside an effect with a body\. Draw what it is about as filled shapes 8 pixels or more across with an outline \(a burst, a ring with width, sprites of 7 to 11 pixels\), or, only if it is small bits laid over art that has the body \(rain across a scene, embers over a drawn fire\), set specks: true$/);
+  // Said of what the effect is, a loop too, and silenced only by saying it is meant.
+  assert.match(made({ ...dots, residue: undefined, loop: true, emitters: [{ ...dots.emitters[0], burst: undefined, rate: 1, life: 3 }] })[0], /^fx\.effects\.burst: nothing burst draws is more than 1 pixel thick/);
+  assert.deepEqual(made({ ...dots, specks: true }), []);
+  assert.throws(() => made({ ...dots, specks: 'yes' }), /fx\.effects\.burst\.specks: expected true or false/);
+  // A one-pixel outline of a big shape is as thin as dots; the same shape filled has a body.
+  const hollow = ['.wwwwww.', 'w......w', 'w......w', 'w......w', 'w......w', 'w......w', 'w......w', '.wwwwww.'], solid = hollow.map((row, y) => y && y < 7 ? 'wwwwwwww' : row);
+  const sprite = rows => made({ emitters: [{ at: [12, 12], burst: 1, life: 6, shapes: ['shape'] }] }, { symbols: { dot: ['w'], shape: rows } });
+  assert.match(sprite(hollow)[0], /nothing burst draws is more than 1 pixel thick, and 100% of it/);
+  assert.deepEqual(sprite(solid), []);
+  // A canvas the size of a screen is an overlay (rain, snow, ash), which is small bits by nature: nothing is said.
+  assert.deepEqual(made(dots, { width: 160, height: 90 }), []);
+  assert.equal(made(dots, { width: 159, height: 90 }).length, 1);
+  // Thin things round a body are accents: a ring with width and its sparks are not warned about.
+  assert.deepEqual(made({ looks: { warm: { colors: ['y', 'w'], thresholds: [0.2, 0.6] } }, layers: [{ kind: 'ring', look: 'warm', at: [12, 12], radius: [3, 9], width: 6 }], emitters: dots.emitters }), []);
+});
+
+test('an effect with a body that is still a sixth or more loose bits is warned about, since scattered bits read as noise', () => {
+  const symbols = { dot: ['w'], shape: Array(8).fill('wwwwwwww'), chip: ['ww', 'ww'], plate: ['www', 'www', 'www'] };
+  const made = (effect, extra) => compileEffects(effects({ frames: 6, residue: true, ...effect }, { symbols, width: 48, height: 48, ...extra })).warnings ?? [];
+  // A square for three frames, and chips of four pixels thrown from it for six: six of them are a fifth or more of
+  // all that is drawn.
+  const thrown = (shape, burst) => ({ emitters: [{ at: [20, 20], burst: 1, speed: 0, life: 3, shapes: ['shape'] }, { at: [24, 24], burst, speed: [2, 3], life: 6, shapes: [shape] }] });
+  const [said, ...more] = made(thrown('chip', 6));
+  assert.equal(more.length, 0);
+  assert.match(said, /^fx\.effects\.burst: (1[7-9]|[2-4]\d)% of what burst draws is loose bits of 6 pixels or fewer \(the shipped effects keep that near a tenth at most\), and scattered bits read as noise beside an effect with shapes\. Draw fewer and bigger pieces \(sprites of 7 to 11 pixels, filled, with a dark edge\) and keep the small ones as a short trail behind those, or, only if it is small bits laid over art that has the body \(rain across a scene, embers over a drawn fire\), set specks: true$/);
+  // Two chips are an accent; pieces of nine pixels are things, not bits; and the effect may say it is meant.
+  assert.deepEqual(made(thrown('chip', 2)), []);
+  assert.deepEqual(made(thrown('plate', 6)), []);
+  assert.deepEqual(made({ ...thrown('chip', 6), specks: true }), []);
+  // As with hairlines and dots, a canvas the size of a screen is an overlay, and nothing is said.
+  assert.deepEqual(made(thrown('chip', 6), { width: 160, height: 90 }), []);
+  // An effect that is only dots gets the one warning about having no body, not this one as well.
+  assert.match(made({ emitters: [{ at: [24, 24], burst: 6, speed: [0.5, 1], life: 6, shapes: ['dot'] }] }).join('\n'), /^fx\.effects\.burst: nothing burst draws is more than 1 pixel thick[^\n]+$/);
+});
+
 test('a one-shot that still draws on its last frame is warned about, with what can reach it, unless its last frame is meant to stay', () => {
-  const sparks = extra => compileEffects(effects({ frames: 6, emitters: [{ name: 'sparks', at: [12, 12], burst: 4, start: 1, speed: [0.5, 1], life: 5, shapes: ['dot'] }], ...extra }));
+  const sparks = extra => compileEffects(effects({ frames: 6, specks: true, emitters: [{ name: 'sparks', at: [12, 12], burst: 4, start: 1, speed: [0.5, 1], life: 5, shapes: ['dot'] }], ...extra }));
   // Born in frame 1 with a life of 5: drawn through frame 5, the last of six, where the effect is cut off.
   const cut = sparks();
   assert.ok(cut.metadata.effects.burst.residue > 0);
   assert.equal(cut.warnings.length, 1);
   assert.match(cut.warnings[0], /^fx\.effects\.burst: burst still draws \d+ pixels? on its last frame \(frame 5\), so (it is|they are) cut off where the effect ends\. What can be there: emitters\[0\] \(sparks\), born in frame 1 and living up to 5 frames, so drawn through frame 5\. End it before the last frame \(a shorter life, an earlier start or end, frames on a layer that end sooner\) or give the effect more frames; if it is meant to stay on screen \(debris at rest, a mark on the ground\), set residue: true$/);
   // One more frame ends it empty, and so does a life one frame shorter.
-  for (const ended of [sparks({ frames: 7 }), compileEffects(effects({ frames: 6, emitters: [{ at: [12, 12], burst: 4, start: 1, speed: [0.5, 1], life: 4, shapes: ['dot'] }] }))]) {
+  for (const ended of [sparks({ frames: 7 }), compileEffects(effects({ frames: 6, specks: true, emitters: [{ at: [12, 12], burst: 4, start: 1, speed: [0.5, 1], life: 4, shapes: ['dot'] }] }))]) {
     assert.equal(ended.metadata.effects.burst.residue, 0);
     assert.equal(ended.warnings, undefined);
   }
@@ -689,7 +731,7 @@ test('a one-shot that still draws on its last frame is warned about, with what c
   // What can be there is named by how the effect is written: a rate emitter by its last spawn, a child by its parent's
   // particles, an emitter whose particles never end, and a layer whose frames run to the end.
   const warm = { warm: { colors: ['y'], thresholds: [0.2] } };
-  const named = effect => compileEffects(effects({ frames: 6, ...effect })).warnings?.[0] ?? 'no warning';
+  const named = effect => compileEffects(effects({ frames: 6, specks: true, ...effect })).warnings?.[0] ?? 'no warning';
   assert.match(named({ emitters: [{ at: [12, 12], rate: 1, end: 4, speed: 0, life: 3, shapes: ['dot'] }] }), /What can be there: emitters\[0\], born until frame 3 and living up to 3 frames, so drawn through frame 5\./);
   assert.match(named({ emitters: [{ name: 'shell', at: [12, 12], burst: 1, speed: 0, life: 2, shapes: ['dot'] }, { from: 'shell', burst: 2, speed: [0.5, 1], life: 4, shapes: ['warm'] }] }),
     /What can be there: emitters\[1\], born when its parent's particles end and living up to 4 frames, so drawn through frame 5\./);
@@ -705,7 +747,7 @@ test('a one-shot that still draws on its last frame is warned about, with what c
   const lastDrawn = (recipe, [r, g, b]) => renderProject(recipe).frames.reduce((last, { data }, k) => { for (let i = 0; i < data.length; i += 4) if (data[i + 3] && data[i] === r && data[i + 1] === g && data[i + 2] === b) return k; return last; }, -1);
   const lasting = { at: [20, 20], burst: 1, speed: 0, life: 6, shapes: ['cool'] }, other = 'emitters\\[2\\], born in frame 0 and living up to 6 frames, so drawn through frame 5';
   for (const [when, event, parent, child] of [['floor', 'land', { at: [12, 11.5], angle: 90, speed: 1, floor: 14 }, { burst: 1 }], ['life', 'live', { at: [12, 12], speed: 0 }, { rate: 1 }]]) {
-    const family = life => compileEffects(effects({ frames: 6, emitters: [{ name: 'shell', burst: 1, life: 4, shapes: ['dot'], ...parent }, { from: 'shell', when, at: [4, 0], speed: 0, life, shapes: ['warm'], ...child }, lasting] }));
+    const family = life => compileEffects(effects({ frames: 6, specks: true, emitters: [{ name: 'shell', burst: 1, life: 4, shapes: ['dot'], ...parent }, { from: 'shell', when, at: [4, 0], speed: 0, life, shapes: ['warm'], ...child }, lasting] }));
     const reaches = family(3), ends = family(2);
     assert.deepEqual([lastDrawn(reaches.recipe, [0xff, 0xff, 0xff]), lastDrawn(reaches.recipe, [0xff, 0xdd, 0x66]), lastDrawn(ends.recipe, [0xff, 0xdd, 0x66])], [3, 5, 4], when);
     assert.deepEqual([reaches.warnings.length, ends.warnings.length], [1, 1], when);
@@ -716,32 +758,32 @@ test('a one-shot that still draws on its last frame is warned about, with what c
   // A sprite the effect draws (a prop standing through it, a stand-in) is not something left over; a particle still
   // there beside it is.
   const prop = { sprite: { symbol: 'chip', draw: true }, at: [10, 10] };
-  const beside = compileEffects(effects({ frames: 6, emitters: [prop, { at: [12, 12], burst: 3, speed: [0.5, 1], life: 3, shapes: ['dot'] }] }));
+  const beside = compileEffects(effects({ frames: 6, specks: true, emitters: [prop, { at: [12, 12], burst: 3, speed: [0.5, 1], life: 3, shapes: ['dot'] }] }));
   assert.deepEqual([beside.metadata.effects.burst.residue, beside.warnings], [0, undefined]);
   assert.ok(renderProject(beside.recipe).frames.at(-1).data.some(value => value), 'the prop is still drawn on the last frame');
   const particle = { at: [10, 10], burst: 1, speed: 0, life: 6, shapes: ['dot'] };
   for (const [behind, residue] of [[false, 1], [true, 0]]) {
-    const result = compileEffects(effects({ frames: 6, emitters: [prop, { ...particle, behind }] }));
+    const result = compileEffects(effects({ frames: 6, specks: true, emitters: [prop, { ...particle, behind }] }));
     assert.equal(result.metadata.effects.burst.residue, residue, 'only a visible particle survives over the prop');
   }
   const stand = { ...prop, depth: 'between' };
-  const split = compileEffects(effects({ frames: 6, emitters: [stand, { ...particle, depth: 'back' }] }));
+  const split = compileEffects(effects({ frames: 6, specks: true, emitters: [stand, { ...particle, depth: 'back' }] }));
   assert.equal(split.metadata.effects.burst.residue, 0);
   assert.equal(split.metadata.effects['burst-back'].residue, 1, 'the back still draws its particle without the stand-in');
-  const late = compileEffects(effects({ frames: 6, emitters: [prop, { at: [4, 4], burst: 1, speed: 0, life: 6, shapes: ['dot'] }] }));
+  const late = compileEffects(effects({ frames: 6, specks: true, emitters: [prop, { at: [4, 4], burst: 1, speed: 0, life: 6, shapes: ['dot'] }] }));
   assert.equal(late.metadata.effects.burst.residue, 1);
   assert.match(late.warnings[0], /burst still draws 1 pixel on its last frame \(frame 5\), so it is cut off where the effect ends\. What can be there: emitters\[1\], born in frame 0 and living up to 6 frames, so drawn through frame 5\./);
 
   // Once for an effect: its turned copies and its back and front parts are written the same way.
-  const turned = compileEffects(effects({ frames: 6, turn: { angles: [0, 90, 180] }, emitters: [{ at: [12, 12], burst: 2, angle: [0, 0], speed: 1, life: 6, shapes: ['dot'] }] }));
+  const turned = compileEffects(effects({ frames: 6, specks: true, turn: { angles: [0, 90, 180] }, emitters: [{ at: [12, 12], burst: 2, angle: [0, 0], speed: 1, life: 6, shapes: ['dot'] }] }));
   assert.equal(turned.warnings.length, 1);
   assert.match(turned.warnings[0], /^fx\.effects\.burst: burst-0 still draws/);
-  const parted = compileEffects(effects({ frames: 6, emitters: [{ at: [12, 12], burst: 2, speed: 0, life: 6, shapes: ['dot'], depth: 'back' }] }));
+  const parted = compileEffects(effects({ frames: 6, specks: true, emitters: [{ at: [12, 12], burst: 2, speed: 0, life: 6, shapes: ['dot'], depth: 'back' }] }));
   assert.equal(parted.warnings.length, 1);
   assert.ok(parted.metadata.effects['burst-back'].residue > 0);
 
   // A loop has no last frame to leave, and the field is a boolean.
-  const looping = { frames: 6, loop: true, emitters: [{ at: [12, 12], rate: 1, speed: 0, life: 2, shapes: ['dot'] }] };
+  const looping = { frames: 6, loop: true, specks: true, emitters: [{ at: [12, 12], rate: 1, speed: 0, life: 2, shapes: ['dot'] }] };
   assert.match(compileEffectsError(() => compileEffects(effects({ ...looping, residue: true }))), /fx\.effects\.burst\.residue: residue accepts what a one-shot still draws on its last frame; a loop has no last frame to leave/);
   assert.equal(compileEffects(effects(looping)).warnings, undefined);
   assert.match(compileEffectsError(() => sparks({ residue: 'yes' })), /fx\.effects\.burst\.residue: expected true or false/);

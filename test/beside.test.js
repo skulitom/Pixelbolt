@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderProject, inspectProject, stackViews, paletteUse, decodePNG } from '../src/index.js';
 import { startMCP } from '../src/mcp.js';
+import { YARDSTICKS, yardsticks, tintOf } from '../src/presets.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sprite = (name, color, width = 4) => ({ version: 1, name, width, height: 4, palette: { a: color }, frames: [{ name: 'one', ops: [{ op: 'rect', x: 0, y: 0, w: width, h: 4, color: 'a' }] }, { name: 'two', ops: [{ op: 'pixel', x: 1, y: 1, color: 'a' }] }] });
@@ -35,6 +36,148 @@ test('stacked views keep every sheet whole, each under the one before and under 
   assert.deepEqual([stacked.cells, stacked.name], [views[0].cells, undefined]);
 });
 
+test('inspect --beside takes a shipped preset by its name, whole or one animation of it, with its own frames', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-beside-preset-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(path.join(dir, 'red.json'), JSON.stringify({ ...sprite('red', '#ff0000'), animations: { blink: { frames: ['one', 'two'] } } }));
+  const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { encoding: 'utf8', cwd: dir });
+  const done = (...args) => { const result = cli(...args); assert.equal(result.status, 0, result.stderr + result.stdout); return JSON.parse(result.stdout); };
+  // Each preset is named in the stack and drawn whole, though the first recipe is asked for one frame of its own.
+  const reply = done('inspect', 'red.json', '--frames', 'one', '--beside', 'smoke-puff,ice-spells:impact', '--out', 'beside.png');
+  assert.deepEqual(reply.stack.map(each => each.name), ['red.json', 'smoke-puff', 'ice-spells impact']);
+  // One animation of a preset is that animation compiled alone, as a file of it draws.
+  done('compile', '--preset', 'ice-spells', '--animation', 'impact', '--out', 'impact.json');
+  done('compile', '--preset', 'smoke-puff', '--out', 'puff.json');
+  const whole = done('inspect', 'red.json', '--beside', 'smoke-puff,ice-spells:impact', '--out', 'whole.png'), files = done('inspect', 'red.json', '--beside', 'puff.json,impact.json', '--out', 'files.png');
+  assert.deepEqual(files.stack.map(({ y, height }) => [y, height]), whole.stack.map(({ y, height }) => [y, height]));
+  const alone = file => done('inspect', file, '--out', `alone-${file.replace('.json', '.png')}`).sheet.height;
+  assert.deepEqual(reply.stack.slice(1).map(each => each.height), [alone('puff.json'), alone('impact.json')]);
+  assert.equal(reply.look, undefined);
+  // With nothing asked about frames or scale, different animations are each one row of the same number of frames at
+  // one scale (the widest canvas here is 64 pixels: eight cells at three times), and each row says what it amounts to.
+  assert.deepEqual([whole.sheet.rows, whole.sheet.scale, whole.stack.map(row => [row.canvas, row.height])], [1, 3, [['4x4', 18], ['32x32', 102], ['64x64', 198]]]);
+  assert.match(whole.look, /^Each row is up to 8 frames of what it plays, evenly spaced, every row at scale 3\. draws: .+ While the first is the weakest, change its worst difference and look again\.$/);
+  for (const row of whole.stack.slice(1)) { assert.ok(Number.isInteger(row.draws) && row.draws > 100, JSON.stringify(row)); assert.match(row.loose, /^\d+%$/); assert.ok(Number.isInteger(row.thickest) && row.thickest >= 8, JSON.stringify(row)); }
+  // The first is told in words when it is plainly the small or thin one: half or less of the least of the others.
+  assert.match(whole.weak, /^red\.json, before any marks are given: its fullest frame draws 16 pixels where theirs draw \d+ and \d+; nothing in it is more than 4 pixels thick where theirs are \d+ and \d+\. Change that first: draw it larger, .+; give its main shape a filled body .+ \(pixelbolt help craft "New effects", steps 5 and 6\)\.$/);
+  const named = decodePNG(await readFile(path.join(dir, 'whole.png'))), filed = decodePNG(await readFile(path.join(dir, 'files.png')));
+  assert.deepEqual([named.width, named.height], [filed.width, filed.height]);
+  // The impact's twelve frames are eight cells of 64 pixels at three times, with their gutters.
+  assert.equal(named.width, 8 * 64 * 3 + 9 * 3);
+  for (const { y, height } of whole.stack) assert.ok(Buffer.from(named.data.subarray(y * named.width * 4, (y + height) * named.width * 4)).equals(Buffer.from(filed.data.subarray(y * filed.width * 4, (y + height) * filed.width * 4))), `the sheet at ${y}`);
+  // A first recipe of more frames than a row holds is drawn whole above the others, every frame in lines of a row's
+  // cells: what is being worked on is seen frame by frame and beside the shipped ones in the one look.
+  done('compile', '--preset', 'ice-shatter', '--out', 'shatter.json');
+  const lines = done('inspect', 'shatter.json', '--beside', 'smoke-puff', '--out', 'lines.png');
+  assert.deepEqual([lines.sheet.columns, lines.sheet.rows, lines.sheet.scale, lines.stack.map(each => [each.canvas, each.height])], [8, 2, 3, [['64x64', 2 * 64 * 3 + 3 * 3], ['32x32', 32 * 3 + 2 * 3]]]);
+  assert.match(lines.look, /^The first is every frame it plays \(16\), 8 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 3\. draws: /);
+  assert.equal(decodePNG(await readFile(path.join(dir, 'lines.png'))).width, 8 * 64 * 3 + 9 * 3);
+  assert.equal(lines.weak, undefined);
+  // Its lines are as wide as a row, so a canvas narrower than the widest has more of its own cells to a line: forty
+  // frames of a sprite 4 pixels wide are one line above the puff's eight cells.
+  const forty = Array.from({ length: 40 }, (_, index) => `f${index}`);
+  await writeFile(path.join(dir, 'long.json'), JSON.stringify({ ...sprite('long', '#ff0000'), frames: forty.map((name, index) => ({ name, ops: [{ op: 'pixel', x: index % 4, y: (index >> 2) % 4, color: 'a' }] })), animations: { all: { frames: forty } } }));
+  const long = done('inspect', 'long.json', '--beside', 'smoke-puff', '--out', 'long.png');
+  assert.deepEqual([long.sheet.columns, long.sheet.rows, long.sheet.scale], [40, 1, 5]);
+  assert.match(long.look, /^The first is every frame it plays \(40\), in one line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 5\. /);
+  // More frames than the image holds at the rows' scale are drawn at a smaller one, down to 2, in six lines at most,
+  // evenly spaced past that; the reply says how many of them are shown.
+  const sixty = Array.from({ length: 60 }, (_, index) => `f${index}`), box = (x, name) => ({ name, ops: [{ op: 'rect', x, y: 8, w: 24, h: 24, color: 'a' }] });
+  await writeFile(path.join(dir, 'big.json'), JSON.stringify({ version: 1, name: 'big', width: 64, height: 64, palette: { a: '#ff0000' }, frames: sixty.map((name, index) => box(4 + index % 32, name)), animations: { all: { frames: sixty } } }));
+  const big = done('inspect', 'big.json', '--beside', 'shatter.json', '--out', 'big.png');
+  assert.deepEqual([big.sheet.columns, big.sheet.rows, big.sheet.scale, big.weak, big.edges], [8, 6, 2, undefined, undefined]);
+  assert.match(big.look, /^The first is 48 of the 60 frames it plays, evenly spaced, 8 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 2\. /);
+  // Where the first draws along the canvas's top, left or right edge the reply says so apart from `weak`: a recipe
+  // does not say which sides its effect is meant to leave by, so it is told and not called weak for it.
+  await writeFile(path.join(dir, 'edge.json'), JSON.stringify({ version: 1, name: 'edge', width: 64, height: 64, palette: { a: '#ff0000' }, frames: [box(40, 'one'), box(30, 'two')], animations: { all: { frames: ['one', 'two'] } } }));
+  const edge = done('inspect', 'edge.json', '--beside', 'shatter.json', '--out', 'edge.png');
+  assert.equal(edge.weak, undefined);
+  assert.match(edge.edges, /^edge\.json draws along 24 pixels of the canvas's right edge, and whatever reaches past an edge is cut off there: right where it is meant to come from or leave by that side \(.+\), and where it is not, keep it inside or grow the canvas that way\.$/);
+  // shipped stands for the two shipped effects nearest the recipe (here a loop in reds on a square canvas), once.
+  assert.deepEqual(done('inspect', 'long.json', '--beside', 'shipped', '--out', 'shipped.png').stack.map(each => each.name), ['long.json', 'fire-spells buff', 'wall-torch']);
+  assert.deepEqual(done('inspect', 'long.json', '--beside', 'wall-torch,shipped,shipped', '--out', 'named.png').stack.map(each => each.name), ['long.json', 'wall-torch', 'fire-spells buff']);
+  // Where the first recipe shows one animation, a preset shows the one named or its only one, paced the same way.
+  const paced = done('inspect', 'red.json', '--animation', 'blink', '--every', '100', '--beside', 'smoke-puff,ice-spells:impact', '--out', 'paced.png');
+  assert.deepEqual(paced.stack.map(each => each.name), ['red.json', 'smoke-puff', 'ice-spells impact']);
+  // A file by that name is the file; a name that is neither says so, and so does an animation the preset lacks.
+  await writeFile(path.join(dir, 'smoke-puff'), JSON.stringify(sprite('mine', '#00ff00')));
+  const own = done('inspect', 'red.json', '--beside', 'red.json', '--out', 'twice.png').stack[0].height;
+  assert.deepEqual(done('inspect', 'red.json', '--beside', 'smoke-puff', '--out', 'file.png').stack.map(({ name, height }) => [name, height]), [['red.json', own], ['smoke-puff', own]]);
+  const said = (...args) => { const result = cli(...args); assert.equal(result.status, 1); return JSON.parse(result.stdout || result.stderr).error; };
+  assert.match(said('inspect', 'red.json', '--beside', 'smoke'), /^--beside smoke: no file by that name in .+, and no preset named "smoke"; did you mean .*"smoke-puff"/);
+  assert.match(said('inspect', 'red.json', '--beside', 'ice-spells:nope'), /^--beside ice-spells:nope: no animation "nope"; this one has projectile-0, .*impact, area, buff/);
+});
+
+test('beside others an effect shows what plays, not the halves it is also compiled to for drawing round a character', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-beside-halves-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { encoding: 'utf8', cwd: dir });
+  const done = (...args) => { const result = cli(...args); assert.equal(result.status, 0, result.stderr + result.stdout); return JSON.parse(result.stdout); };
+  // A ring round a character's feet: the compile makes the whole, and the half behind and the half in front.
+  await writeFile(path.join(dir, 'halo.fx.json'), JSON.stringify({ format: 'pixelforge-fx', version: 1, name: 'halo', width: 32, height: 32, palette: { y: '#ffd166', w: '#ffffff' },
+    effects: { halo: { frames: 4, loop: true, looks: { warm: { colors: ['y', 'w'], thresholds: [0.2, 0.6] } }, layers: [{ kind: 'ring', look: 'warm', at: [16, 16], radius: 10, width: 6, depth: 'split' }] } } }));
+  await writeFile(path.join(dir, 'red.json'), JSON.stringify(sprite('red', '#ff0000')));
+  assert.deepEqual(Object.keys(done('compile', 'halo.fx.json', '--out', 'halo.json').animations), ['halo', 'halo-back', 'halo-front']);
+  const cells = reply => reply.cells.join(' ');
+  // Alone, every frame is there to look at; beside others, the four that play, as asking for that animation gives.
+  assert.match(cells(done('inspect', 'halo.json', '--out', 'alone.png')), /halo-back-0.*halo-front-0/);
+  const beside = done('inspect', 'halo.json', '--beside', 'smoke-puff', '--out', 'beside.png'), asked = done('inspect', 'halo.json', '--animation', 'halo', '--beside', 'smoke-puff', '--out', 'asked.png');
+  assert.doesNotMatch(cells(beside), /back|front/);
+  assert.match(cells(beside), /halo-0.*halo-3/);
+  assert.deepEqual(beside.stack, asked.stack);
+  assert.ok(Buffer.from(decodePNG(await readFile(path.join(dir, 'beside.png'))).data).equals(Buffer.from(decodePNG(await readFile(path.join(dir, 'asked.png'))).data)));
+  // A half is still shown when it is asked for, by its animation or its frames.
+  assert.match(cells(done('inspect', 'halo.json', '--animation', 'halo-back', '--beside', 'smoke-puff', '--out', 'back.png')), /halo-back-0/);
+  assert.match(cells(done('inspect', 'halo.json', '--frames', 'halo-front-*', '--beside', 'smoke-puff', '--out', 'front.png')), /halo-front-0/);
+  // And the effect is drawn the same way when it is the one beside: as tall as its four frames, not its twelve.
+  const under = done('inspect', 'red.json', '--beside', 'halo.json', '--out', 'under.png');
+  assert.equal(under.stack[1].height, beside.stack[0].height);
+  // Where a scale is asked for, each recipe is drawn whole at it, and the effect is still its four frames.
+  const whole = done('inspect', 'red.json', '--scale', '2', '--beside', 'halo.json', '--out', 'whole.png');
+  assert.deepEqual([whole.look, whole.stack[1].height], [undefined, done('inspect', 'halo.json', '--animation', 'halo', '--scale', '2', '--out', 'four.png').sheet.height]);
+});
+
+test('compiling an effect written by hand gives the command that draws it above the shipped effects nearest it in colour and shape', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-judged-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { encoding: 'utf8', cwd: dir });
+  const done = (...args) => { const result = cli(...args); assert.equal(result.status, 0, result.stderr + result.stdout); return JSON.parse(result.stdout); };
+  const effect = (loop, width, height, palette) => ({ format: 'pixelforge-fx', version: 1, name: 'mine', width, height, palette, symbols: { dot: ['ab', 'ca'] },
+    effects: { mine: { frames: 6, ...(loop && { loop: true }), emitters: [{ at: [8, 8], rate: 1, life: 2, speed: 1, shapes: ['dot'] }] } } });
+  // The colour family most of a palette is in; near blacks, near whites and what is mostly see-through say nothing.
+  const fire = { a: '#a3200c', b: '#e8590c', c: '#ffa94d' }, ice = { a: '#1d2f6b', b: '#4aa8e8', c: '#d8f6ff' }, plain = { a: '#ffffff', b: '#f4f4f4', c: '#101010' };
+  assert.deepEqual([fire, ice, plain, { a: '#7a5a3c', b: '#a8825a' }, { a: '#ffc93c', b: '#c98a00' }, { a: '#3fa34d' }, { a: '#8a4fd8' }, { a: '#8a8a92' }, { a: '#e8590c20', b: 'transparent' }, undefined].map(tintOf),
+    ['warm', 'blue', undefined, 'earth', 'gold', 'green', 'purple', 'grey', undefined, undefined]);
+  // An effect is put beside those of its colours first, and among them the ones whose canvas is nearest its own in
+  // shape: fire beside fire, a wide one beside the low one, a tall one beside the column. A family with one effect
+  // to go beside takes its second from the family next to it (gold from fire), and with no colour to go by, shape
+  // alone chooses.
+  let first = true;
+  for (const [loop, width, height, palette, beside] of [[false, 16, 16, fire, ['fire-spells:impact', 'fire-explosion']], [false, 96, 48, fire, ['lava-bubble', 'fire-spells:impact']], [true, 32, 48, fire, ['wall-torch', 'fire-spells:buff']],
+    [false, 64, 64, ice, ['ice-shatter', 'slash-hit']], [true, 64, 24, ice, ['rain-splash', 'ice-crystal']], [true, 80, 64, { a: '#c98a00', b: '#ffc93c', c: '#ffe58a' }, ['stun-stars', 'fire-spells:buff']], [false, 24, 48, plain, ['level-up', 'teleport-in']], [true, 16, 16, plain, ['fire-spells:buff', 'vortex']]]) {
+    assert.deepEqual(yardsticks(loop, width, height, palette), beside);
+    await writeFile(path.join(dir, 'mine.fx.json'), JSON.stringify(effect(loop, width, height, palette)));
+    // The look is named after the recipe, and written over an earlier one only where the compile was.
+    if (first) assert.match(done('compile', 'mine.fx.json', '--out', 'mine.json').hint, /^Look at it with pixelbolt inspect mine\.json --beside shipped --out mine\.look\.png: its frames in lines above /);
+    const { hint } = done('compile', 'mine.fx.json', '--out', 'mine.json', '--force');
+    const command = /^Look at it with pixelbolt (inspect mine\.json --beside shipped --out mine\.look\.png --force): its frames in lines above a row each of (\S+) and (\S+), shipped effects in its colours that it is held to for size, weight and finish whatever their subject \(--beside <name>,<name> for others\), at one scale/.exec(hint);
+    assert.ok(command, hint);
+    assert.deepEqual([command[2], command[3]], beside);
+    assert.match(hint, /it is finished when it is not the weak one there\. pixelbolt help craft "New effects" \(step 7\) says what to look for\./);
+    // The command runs as it is written, and draws this effect above those two.
+    assert.deepEqual(done(...command[1].split(' ')).stack.map(each => each.name), ['mine.json', ...beside.map(name => name.replace(':', ' '))]);
+    first = false;
+  }
+  // Each of the effects named is a preset that plays that way, on that canvas, in those colours; a preset compiled as
+  // it ships has nothing to be judged by.
+  for (const [kind, each] of Object.entries(YARDSTICKS)) for (const [name, width, height, tint] of each) {
+    const [preset, animation] = name.split(':'), file = `${name.replace(':', '-')}.json`;
+    const made = done('compile', '--preset', preset, ...(animation ? ['--animation', animation] : []), '--out', file);
+    assert.equal(made.hint, undefined);
+    assert.equal(Object.values(made.animations)[0].loop, kind === 'loop', name);
+    assert.deepEqual([made.width, made.height, tintOf(JSON.parse(await readFile(path.join(dir, file), 'utf8')).palette)], [width, height, tint], name);
+  }
+  // A character is not an effect: its hint is about its own review, never this one.
+  assert.doesNotMatch(done('compile', path.join(root, 'examples/hero.poses.json'), '--out', 'hero.json').hint ?? '', /beside/);
+});
+
 test('inspect --beside and pixel_inspect beside draw the variants in one image and say where each starts', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-beside-')); t.after(() => rm(dir, { recursive: true, force: true }));
   const files = {};
@@ -50,7 +193,11 @@ test('inspect --beside and pixel_inspect beside draw the variants in one image a
   assert.deepEqual([image.width, image.height, centre(0), centre(1), centre(2)], [reply.sheet.width, (band + alone.height) * 3, [255, 0, 0, 255], [0, 0, 255, 255], [0, 255, 0, 255]]);
   // What reads one recipe at a time is refused, and a file that is not there is named.
   const said = (...args) => { const result = cli(...args); assert.equal(result.status, 1); return result.stdout + result.stderr; };
-  assert.match(said('inspect', 'red.json', '--beside', 'blue.json', '--grid'), /--beside draws several recipes in one sheet/);
+  assert.match(said('inspect', 'red.json', '--beside', 'blue.json', '--grid'), /--beside draws several recipes in one image, and --grid writes one recipe's pixels as text: run inspect --grid on that recipe without --beside/);
+  // --native still gives the first recipe's own sheet at its true size, beside the stacked image. Variants of one
+  // drawing are compared whole, with no marks to give.
+  const native = JSON.parse(cli('inspect', 'red.json', '--beside', 'blue.json', '--native', '--out', 'native.png').stdout);
+  assert.deepEqual([native.ok, native.nativeSheet.scale, native.stack.length, native.look, decodePNG(await readFile(path.join(dir, 'native.native.png'))).width], [true, 1, 2, undefined, native.nativeSheet.width]);
   assert.match(said('inspect', 'red.json', '--beside', 'missing.json'), /missing\.json/);
   // A recipe that lacks the frame asked for is named, where the error named only the frame.
   await writeFile(path.join(dir, 'short.json'), JSON.stringify({ ...sprite('short', '#ffffff'), frames: sprite('short', '#ffffff').frames.slice(0, 1) }));
@@ -71,6 +218,23 @@ test('inspect --beside and pixel_inspect beside draw the variants in one image a
   assert.deepEqual(pixel(picture, alone.gap + 2, both.info.stack[2].y + alone.gap + 2), [0, 255, 0, 255]);
   const refused = await tool('pixel_inspect', { project: sprite('red', '#ff0000'), beside: ['nosuchrevision'] });
   assert.equal(refused.isError, true);
+  // Over MCP too, different animations are rows of the same number of frames at one scale, each with what it amounts
+  // to; the variants above, one drawing in three colours, had no marks to give.
+  assert.equal(both.info.look, undefined);
+  const puff = (await tool('pixel_compile', { preset: 'smoke-puff' })).info.revision, shatter = (await tool('pixel_compile', { preset: 'ice-shatter' })).info.revision;
+  const rows = await tool('pixel_inspect', { revision: puff, beside: [shatter] });
+  assert.match(rows.info.look, /^The first is every frame it plays \(19\), 15 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 3\./);
+  assert.deepEqual(rows.info.stack.map(row => [row.canvas, row.height, Object.keys(row).join()]), [['32x32', 2 * 32 * 3 + 3 * 3, 'name,y,height,canvas,draws,thickest,loose'], ['64x64', 198, 'name,y,height,canvas,draws,thickest,loose']]);
+  // "shipped" in place of a revision is the two shipped effects nearest the recipe, and compiling a source written by
+  // hand names that call; a preset compiled as it ships has nothing to be judged by.
+  const mine = await tool('pixel_compile', { source: JSON.parse(await readFile(path.join(root, 'examples/ice-shatter.fx.json'), 'utf8')) });
+  assert.match(mine.info.hint, /^Look at it with pixel_inspect: this revision and "beside": \["shipped"\] draw its frames in lines above a row each of ice-shatter and slash-hit, shipped effects in its colours that it is held to for size, weight and finish whatever their subject, /);
+  assert.equal((await tool('pixel_compile', { preset: 'ice-shatter' })).info.hint, undefined);
+  const nearest = (await tool('pixel_inspect', { revision: mine.info.revision, beside: ['shipped', 'shipped'] })).info;
+  assert.deepEqual([nearest.stack.map(row => row.name), nearest.weak], [['ice-shatter', 'ice-shatter', 'slash-hit'], undefined]);
+  // Over MCP the weak one is sent to the help tool, not to a shell command.
+  const small = (await tool('pixel_inspect', { project: { ...sprite('red', '#ff0000'), animations: { blink: { frames: ['one', 'two'] } } }, beside: ['shipped'] })).info;
+  assert.match(small.weak, /^red, before any marks are given: its fullest frame draws 16 pixels where theirs draw 516 and 2641; .+ \(pixel_help with topic "craft" and name "New effects", steps 5 and 6\)\.$/);
   // An option a tool lacks is named, with the options it has.
   const guessed = await call('tools/call', { name: 'pixel_inspect', arguments: { project: sprite('red', '#ff0000'), besides: [blue], colours: true } });
   assert.equal(guessed.error.code, -32602);

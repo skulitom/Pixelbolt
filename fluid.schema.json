@@ -119,6 +119,10 @@
             "type": "boolean",
             "description": "Seamless loop: emitter timing, pulses, orbits and noise repeat every cycle; the simulation warms up and its closing frames blend toward the frames before frame 0."
           },
+          "residue": {
+            "type": "boolean",
+            "description": "True when a gas one-shot is meant to end with its last frame still drawn (smoke left hanging). Without it the compile warns when the last frame still draws gas that nothing feeds any more, since that is cut off where a game ends the effect. Not for a loop or a liquid."
+          },
           "seed": {
             "type": "integer",
             "minimum": 0,

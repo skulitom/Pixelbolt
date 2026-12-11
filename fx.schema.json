@@ -95,7 +95,7 @@
               "animation": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Take every frame of this animation instead, in playing order: a sprite or aura then shows its frame i in the effect's frame i (holding the last; round again in a loop). Not a particle shape."
+                "description": "Take every frame of this animation instead, in playing order: a sprite or aura then shows its frame i in the effect's frame i (holding the last; round again in a loop), and a sprite that only draws counts from its emitter's start. Not a particle shape."
               }
             },
             "required": [
@@ -367,13 +367,13 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 255,
-                  "description": "Frame of the burst or first spawn; default 0."
+                  "description": "Frame of the burst or first spawn; default 0. A sprite that only draws appears on it, an animation playing from its first frame there: another effect, compiled to a recipe, plays inside this one from the frame it is due."
                 },
                 "end": {
                   "type": "integer",
                   "minimum": 1,
                   "maximum": 256,
-                  "description": "Frame where a rate emitter stops; default the last."
+                  "description": "Frame where a rate emitter stops; default the last. In a one-shot, a sprite that only draws is gone from it: a block shown for the frames before it breaks."
                 },
                 "life": {
                   "oneOf": [
@@ -821,7 +821,7 @@
                     "symbol": {
                       "type": "string",
                       "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
-                      "description": "The symbol whose pixels the particles spawn from: rows, or a frame or animation of a recipe or pose source (see symbols); an animation shows its frame i in frame i."
+                      "description": "The symbol whose pixels the particles spawn from: rows, or a frame or animation of a recipe or pose source (see symbols); an animation shows its frame i in frame i, or in frame start + i when the emitter only draws it."
                     },
                     "pixels": {
                       "enum": [
@@ -3014,6 +3014,10 @@
           "residue": {
             "type": "boolean",
             "description": "True when a one-shot is meant to end with its last frame still drawn (debris at rest, a mark on the ground, a smear that ends with the swing it follows). Without it the compile warns when the last frame still draws anything besides the sprites the effect draws, since that is cut off where a game ends the effect. Not for a loop."
+          },
+          "specks": {
+            "type": "boolean",
+            "description": "True when the effect is only small bits and thin lines laid over art that has the body (rain across a scene, embers over a drawn fire). Without it the compile warns when nothing the effect draws is more than 4 pixels thick and a quarter or more of it is lines and dots one pixel wide, since that reads as specks beside an effect with a body, and when a sixth or more of all it draws is loose bits of 6 pixels or fewer, since scattered bits read as noise; a canvas 160 pixels or more on a side, an overlay for a screen, is not warned about."
           },
           "light": {
             "type": "boolean",

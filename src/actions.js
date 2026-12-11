@@ -9,6 +9,7 @@ import { PixelError, isObject, portableName, renderProject, inspectProject, stac
 import { patchRecipe } from './patch.js';
 import { applyOverlay } from './overlays.js';
 import { compilePoses, compileAutotile } from './authoring.js';
+import { frameBody, bodyScratch, LOOSE_PIECE } from './craft.js';
 import { inspectMotion } from './motion.js';
 import { inspectWalks } from './walk-scan.js';
 import { inspectPoseSheet, compileStackSlices } from './stack.js';
@@ -126,6 +127,121 @@ export async function inspectCommand(recipe, options = {}) {
   return inspectAction(recipe, options, measure);
 }
 
+// What a recipe drawn beside another is asked to show: the same view, and of a shipped preset (an item with an
+// `animation`: its name, or null for none named) its own frames, since the first recipe's frame and animation names
+// are not its own. Where the first shows one animation, the preset shows the one named or its only one.
+function besideInspection(item, other, inspection) {
+  if (item.animation === undefined) return inspection;
+  const { animation, frames, stack, every, ...rest } = inspection, names = Object.keys(other.animations ?? {});
+  const own = item.animation ?? (names.length === 1 ? names[0] : undefined);
+  return animation === undefined || own === undefined ? rest : { ...rest, animation: own, ...(every !== undefined && { every }) };
+}
+
+// Beside other recipes an effect shows what plays: its whole animations, not the halves an effect round a character is
+// also compiled to (<name>-back and <name>-front), which would make its sheet three times as long and draw it smaller
+// than the ones it is compared with. Asking for an animation, frames or a stack still shows those.
+function wholes(project, inspection) {
+  if (inspection.animation !== undefined || inspection.frames !== undefined || inspection.stack !== undefined) return inspection;
+  const names = Object.keys(project.animations ?? {}), half = name => /-(?:back|front)$/.test(name) && names.includes(name.replace(/-(?:back|front)$/, ''));
+  if (!names.some(half)) return inspection;
+  return { ...inspection, frames: names.filter(name => !half(name)).flatMap(name => project.animations[name].frames.map(index => project.frames[index].name)) };
+}
+
+// Different animations compared (a new effect beside shipped ones: their frames are not the same frames, as a
+// drawing's colour variants are), with nothing asked about which frames or how large, are each one row of the same
+// number of frames, spread evenly over what each plays, all at one scale: what a reviewer sees of each is the same.
+// A sheet of every frame at its own best scale drew a long effect on a large canvas at a third the size of the
+// short one it was put beside to be judged by. A row is at most 1,568 pixels wide, the longest side a model reads
+// an image at without shrinking it, and its cells at most 512 tall: eight cells at the largest scale from 3 to 8
+// that holds them, or else the largest scale that holds five, with as many of five to eight as fit (four at scale 2
+// for a canvas too wide for five there, a beam's: at scale 1 no finish shows).
+// The first recipe, the one being worked on, is drawn whole above the others where that fits: its frames in lines as
+// wide as a row, each of as many of its own cells as that holds (a canvas narrower than the widest has more to a
+// line), six lines at most, at a scale from 2 to the rows' that keeps the image under 1.4 million pixels, which a
+// model still reads about as drawn. Of those it is the scale and lines that show the most of its frames (evenly
+// spaced where not all), and then the largest scale. One look then shows both what each frame does and how it
+// stands beside the shipped ones; agents given only the rows looked twice a round, once at the rows and once at
+// their own frames, or skipped the rows, and so did those shown 5 of 22 frames (a tall canvas beside a taller one).
+// `asked` is the inspection asked of each recipe, the first's first. Returns the options of every row, the frames
+// of the first and its cells to a line where it is drawn whole, and the animation each plays, or null where the
+// recipes are drawn as before: one drawing's variants, stills, a recipe with several animations and none chosen,
+// canvases too wide for those cells, or cells and a scale that were asked for.
+const STRIP_WIDTH = 1568, STRIP_HEIGHT = 512, STRIP_PIXELS = 1400000, STRIP_BAND = 16, STRIP_VIEWS = ['color', 'silhouette', 'grayscale'];
+function besideStrip(projects, asked) {
+  if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
+  // What each plays: the animation asked for, or the only one it has.
+  const plays = projects.map((project, index) => {
+    const names = Object.keys(project.animations ?? {}), whole = names.filter(name => !(/-(?:back|front)$/.test(name) && names.includes(name.replace(/-(?:back|front)$/, ''))));
+    const name = asked[index].animation ?? (whole.length === 1 ? whole[0] : undefined);
+    return name !== undefined && !project.stills && Object.hasOwn(project.animations, name) && project.animations[name].frames.length > 1 ? name : undefined;
+  });
+  if (plays.includes(undefined)) return null;
+  const frames = projects.map((project, index) => project.animations[plays[index]].frames.map(frame => project.frames[frame].name).join(' '));
+  if (frames.every(each => each === frames[0])) return null;
+  const wide = Math.max(...projects.map(project => project.width)), high = Math.max(...projects.map(project => project.height));
+  const fits = (count, scale) => count * wide * scale + (count + 1) * Math.max(2, scale) <= STRIP_WIDTH && (scale === 1 || high * scale <= STRIP_HEIGHT);
+  const across = scale => [8, 7, 6, 5, ...(scale === 2 ? [4] : [])].find(count => fits(count, scale));
+  const scales = [8, 7, 6, 5, 4, 3, 2, 1], scale = scales.find(each => each >= 3 && fits(8, each)) ?? scales.find(across);
+  if (!scale) return null;
+  const length = projects[0].animations[plays[0]].frames.length, gap = each => Math.max(2, each);
+  const tall = (project, each, lines = 1) => lines * project.height * each + (lines + 1) * gap(each) + STRIP_BAND;
+  const whole = scales.filter(each => each >= 2 && each <= scale).map(each => {
+    const cells = across(each), broad = cells * wide * each + (cells + 1) * gap(each), line = Math.min(length, Math.floor((broad - gap(each)) / (projects[0].width * each + gap(each))));
+    const rest = projects.slice(1).reduce((sum, project) => sum + tall(project, each), 0);
+    const lines = [6, 5, 4, 3, 2, 1].map(count => Math.min(count, Math.ceil(length / line))).find(count => broad * (tall(projects[0], each, count) + rest) <= STRIP_PIXELS);
+    return { scale: each, cells, line, first: lines ? Math.min(length, lines * line) : 0 };
+  }).reduce((best, each) => each.first > (best ? best.first : Math.min(length, across(scale))) ? each : best, undefined);
+  return whole ? { options: { maxCells: whole.cells, scale: whole.scale }, first: whole.first, line: whole.line, length, plays } : { options: { maxCells: across(scale), scale }, plays };
+}
+// What a row of that comparison amounts to in numbers, over every frame it plays (frameBody in craft.js): its canvas;
+// `draws`, the pixels its fullest frame draws; `thickest`, the side of the largest square it fills; and `loose`, the
+// share of all it draws that is bits of a few pixels. A new effect is small, thin or scattered beside a shipped one
+// in these before anyone says so. `draws` is a count and not a share of the canvas: rows are seen at one scale,
+// where a small drawing is small whatever its canvas, and agents shown the share cut the canvas down to raise it.
+function rowBody(project, name) {
+  const { width, height } = project, scratch = bodyScratch(width, height);
+  let most = 0, square = 0, pixels = 0, loose = 0;
+  for (const index of project.animations[name].frames) {
+    const { data } = project.frames[index], body = frameBody(width, height, p => data[p * 4 + 3] !== 0, scratch);
+    most = Math.max(most, body.pixels); square = Math.max(square, body.square); pixels += body.pixels; loose += body.loose;
+  }
+  return { canvas: `${width}x${height}`, draws: most, thickest: square, loose: `${pixels ? Math.round(100 * loose / pixels) : 0}%` };
+}
+// Where the first of those is plainly the small, thin or scattered one, the reply says so in words before any marks
+// are given (`weak`): its fullest frame draws half or less of what the least of the others draws, nothing in it is
+// more than half as thick as the thinnest of theirs, or a tenth or more of what it draws is loose bits and that is
+// twice the most of theirs. Agents given the numbers alone explained them away (a small subject, a slender one), and
+// judges shown the result called it the weakest row for its size.
+// Apart from that the reply says where the first draws along a canvas edge (`edges`): 8 pixels or more of one frame
+// on the top, left or right (rowCut; the bottom is the ground an effect stands on). It is no part of `weak`, which
+// every draft can clear: a recipe does not say which sides its effect is meant to leave by (an fx source's `edges`
+// does, and its compile honours them), so an agent whose beam left by the right side as declared could never clear
+// a `weak` that named it, and stopped believing the rest. A particle effect cut off where it should not be is
+// warned of when it compiles; gas, which reaches an edge in most shipped simulations on purpose, is not, so this is
+// where a jet that runs out of canvas is told.
+function rowCut(project, name) {
+  const { width, height } = project, most = { top: 0, left: 0, right: 0 };
+  for (const index of project.animations[name].frames) {
+    const { data } = project.frames[index], on = (x, y) => data[(y * width + x) * 4 + 3] !== 0;
+    let top = 0, left = 0, right = 0;
+    for (let x = 0; x < width; x++) if (on(x, 0)) top++;
+    for (let y = 0; y < height; y++) { if (on(0, y)) left++; if (on(width - 1, y)) right++; }
+    most.top = Math.max(most.top, top); most.left = Math.max(most.left, left); most.right = Math.max(most.right, right);
+  }
+  return Object.entries(most).filter(([, pixels]) => pixels >= 8);
+}
+const listed = values => values.length === 1 ? `${values[0]}` : `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
+const stripEdges = (name, cut) => cut.length ? `${name} draws along ${listed(cut.map(([side, pixels]) => `${pixels} pixels of the canvas's ${side} edge`))}, and whatever reaches past an edge is cut off there: right where it is meant to come from or leave by that side (a beam, a jet from a mouth at the edge), and where it is not, keep it inside or grow the canvas that way.` : undefined;
+function stripWeak([first, ...others], call) {
+  const loose = row => Number.parseInt(row.loose, 10);
+  const found = [];
+  if (first.draws * 2 <= Math.min(...others.map(row => row.draws))) found.push([`its fullest frame draws ${first.draws} pixel${first.draws === 1 ? '' : 's'} where theirs draw ${listed(others.map(row => row.draws))}`, 'draw it larger, its main shape filling more of the canvas, on a larger canvas where the request leaves the size open']);
+  if (first.thickest * 2 <= Math.min(...others.map(row => row.thickest))) found.push([`nothing in it is more than ${first.thickest} pixel${first.thickest === 1 ? '' : 's'} thick where theirs are ${listed(others.map(row => row.thickest))}`, 'give its main shape a filled body with a light side, a dark side and an outline']);
+  if (loose(first) >= 10 && loose(first) >= 2 * Math.max(...others.map(loose))) found.push([`${first.loose} of what it draws is bits of ${LOOSE_PIECE} pixels or fewer where theirs have ${listed(others.map(row => row.loose))}`, 'draw fewer, bigger things']);
+  return found.length ? `${first.name}, before any marks are given: ${found.map(each => each[0]).join('; ')}. Change that first: ${found.map(each => each[1]).join('; ')} (${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, steps 5 and 6).` : undefined;
+}
+const stripLook = ({ options: { maxCells, scale }, first, line, length }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`} draws: the pixels its fullest frame draws; thickest: the side in pixels of the largest square it fills; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer. Mark each out of 10 for shapes that read at this size, beats, colour and finish, as someone would who is not told which is new. While the first is the weakest, change its worst difference and look again.`;
+
 // Renders a recipe and runs one of the four inspection modes (walks, poseSheet, motion, or contact sheet),
 // with optional beside stacking, reference comparison, diagnostics briefing and palette usage report.
 export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, formatBesideName, formatBesideError } = {}, pixelFaults) {
@@ -133,25 +249,35 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   const owners = walks || inspection.view === 'parts' || Boolean(motion) || palette === true;
   const project = renderProject(recipe, { ...layerOptions, ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
   const comparison = reference === undefined ? null : compareProjects(renderProject(reference, layerOptions), project);
-  const share = beside.length ? { sheets: Math.min(9, beside.length + 1) } : undefined;
+  let share = beside.length ? { sheets: Math.min(9, beside.length + 1) } : undefined;
+  // native gives the first recipe's own cells at 1x beside the stacked image; a grid is one recipe's pixels as text.
+  if (beside.length && inspection.grid) {
+    refuse(call, 'beside', call === 'cli' ? '--beside draws several recipes in one image, and --grid writes one recipe\'s pixels as text: run inspect --grid on that recipe without --beside' : 'beside draws several recipes in one image, and grid writes one recipe\'s pixels as text: inspect that recipe with grid and no beside');
+  }
+  const peers = beside.map(item => { const other = renderProject(item.recipe, layerOptions); return { item, other, asked: besideInspection(item, other, inspection) }; });
+  const rows = beside.length && !walks && poseSheet === undefined && !motion ? besideStrip([project, ...peers.map(peer => peer.other)], [inspection, ...peers.map(peer => peer.asked)]) : null;
+  if (rows) share = { ...share, row: rows.options.maxCells };
+  // What a recipe beside others shows: its row of the comparison (the first its frames, in lines as wide as a row),
+  // or what it plays (wholes).
+  const shown = (candidate, asked, index) => rows ? { ...asked, animation: rows.plays[index], ...rows.options, ...(index === 0 && rows.first !== undefined && { maxCells: rows.first }) } : wholes(candidate, asked);
   let view;
   if (walks) view = inspectWalks(project, inspection, metadata, recipe);
   else if (poseSheet !== undefined) view = inspectPoseSheet(project, poseSheet, inspection);
   else if (motion) view = inspectMotion(project, { ...motion, metadata }, recipe);
-  else view = inspectProject(project, inspection, pixelFaults ? { ...share, pixelFaults: pixelFaults.pixelFaults } : share);
+  else { const lead = rows?.line ? { ...share, row: rows.line } : share; view = inspectProject(project, beside.length ? shown(project, inspection, 0) : inspection, pixelFaults ? { ...lead, pixelFaults: pixelFaults.pixelFaults } : lead); }
   let drawn = view;
   if (beside.length) {
-    if (inspection.native || inspection.grid) {
-      refuse(call, 'beside', call === 'cli' ? '--beside draws several recipes in one sheet; --native and --grid read one recipe at a time' : 'beside draws several recipes in one sheet; native and grid read one recipe at a time');
-    }
     const others = [];
-    for (const item of beside) {
-      const other = renderProject(item.recipe, layerOptions);
+    for (const [index, { item, other, asked }] of peers.entries()) {
       let peer;
-      try { peer = inspectProject(other, inspection, share); } catch (error) { throw formatBesideError ? formatBesideError(item, other, error) : error; }
+      try { peer = inspectProject(other, shown(other, asked, index + 1), share); } catch (error) { throw formatBesideError ? formatBesideError(item, other, error) : error; }
       others.push({ ...peer, name: formatBesideName ? formatBesideName(item, other) : (item.name ?? other.name) });
     }
     drawn = stackViews([{ ...view, name: label ?? project.name }, ...others]);
+    if (rows) {
+      const stack = drawn.stack.map((row, index) => ({ ...row, ...rowBody(index ? peers[index - 1].other : project, rows.plays[index]) })), weak = stripWeak(stack, call), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
+      drawn = { ...drawn, stack, ...(weak && { weak }), ...(edges && { edges }), look: stripLook(rows) };
+    }
   }
   if (drawn.diagnostics && !full) drawn.diagnostics = briefDiagnostics(drawn.diagnostics);
   if (view.guides && view.sheet.scale > 1 && !drawn.diagnostics?.findings.some(f => f.code === 'mixed-size')) {

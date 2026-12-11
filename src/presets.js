@@ -12,8 +12,10 @@ import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { measurePresets } from './preset-pool.js';
 import { PixelError, isObject, renderProject } from './core.js';
+import { parseColor } from './recipe.js';
 import { resolveReferences } from './resolve.js';
 import { RECOLOR_FORMATS, themeOf, namesColour } from './recolor.js';
+import { PARTS } from './preset-parts.js';
 import { compilePoses, compileAutotile, compileNormals } from './authoring.js';
 import { compileEffects } from './fx.js';
 import { compileFluid } from './fluid.js';
@@ -40,10 +42,12 @@ const TITLES = new Map([...FLUID_PRESETS.map(entry => [`fluid:${entry.file}`, en
 export const PRESET_GUIDE = 'Start fire, smoke, explosions, splashes, spells and other effects from one of these rather than drawing them: pixel_compile {"preset": "<name>"} compiles one as it ships (pixelbolt compile --preset <name> --out <new.json> from a shell), with "size": "32x32", "frames": 8 and, for an effect, "recolor": "frost" (--size, --frames, --recolor) for the canvas, frame count and colours asked for, and pixel_help {"topic": "preset", "name": "<name>"} returns its source to edit and compile (a recipe preset is already a recipe: edit it and send it as project). Fluid presets are simulations: a liquid preset (honey, slime, water) is liquid falling, pouring or splashing, not a character; for a character that squashes, stretches or breathes, compile a pixelforge-poses source with one mass body and motions.idle (example: slime-idle).';
 
 // What to do with a preset's source: a source compiles; a plain recipe already is one.
-export const presetNext = (entry, shell = false) => entry.kind === 'scene'
+export const presetNext = (entry, shell = false, effect) => entry.kind === 'scene'
   ? (shell ? `A scene: pixelbolt presets ${entry.name} --out <new.scene.json> saves it, and each file its assets name is a preset to save beside it under that name (pixelbolt presets <asset> --out <that file>); then pixelbolt scene <new.scene.json> --image <view.png>.` : 'A scene: send source as pixel_scene\'s scene, with each asset\'s file name replaced by its recipe (pixel_compile {"preset": "<asset>"} gives a revision to name as {"revision": id}).')
   : entry.kind === 'recipe'
   ? (shell ? `It is already a recipe: pixelbolt presets ${entry.name} --out <new.json> saves it to edit, then validate, inspect or render that file.` : `It is already a recipe: edit source and send it as project to pixel_validate, pixel_inspect or pixel_render, or use pixel_compile {"preset": "${entry.name}"} for a revision of it as it ships.`)
+  : effect !== undefined
+  ? (shell ? `This is the ${effect} effect alone, with the symbols and colours it uses. Compile it as it ships with pixelbolt compile --preset ${entry.name} --animation ${effect} --out <new.json>, or save it to build on (pixelbolt presets ${entry.name}:${effect} --out <new source.json>) and compile that.` : `This is the ${effect} effect alone, with the symbols and colours it uses. Compile it as it ships with pixel_compile {"preset": "${entry.name}", "animation": "${effect}"}, or edit source and send it as pixel_compile's source.`)
   : (shell ? `Compile it as it ships with pixelbolt compile --preset ${entry.name} --out <new.json>, or save its source to edit (pixelbolt presets ${entry.name} --out <new source.json>) and compile that.` : `Compile it as it ships with pixel_compile {"preset": "${entry.name}"}, or edit source and send it as pixel_compile's source.`);
 
 // The plain recipes are only known once read; each file is read once per call.
@@ -140,6 +144,30 @@ export async function loadPreset(entry) {
   if (entry.kind === 'scene') return { source: document, inlined: [] };
   const { document: resolved, files } = await resolveReferences(document, { baseDir: PRESET_FOLDER, root: PRESET_FOLDER });
   return { source: resolved, inlined: files.map(file => `examples/${path.relative(PRESET_FOLDER, file).split(path.sep).join('/')}`) };
+}
+
+// "ice-spells:impact" names one effect of a preset whose source holds several: the piece a new effect starts from.
+export function presetPart(name) {
+  const at = typeof name === 'string' ? name.indexOf(':') : -1;
+  return at < 0 ? { name } : { name: name.slice(0, at), effect: name.slice(at + 1) };
+}
+const strings = (value, found = new Set()) => {
+  if (typeof value === 'string') found.add(value);
+  else if (value && typeof value === 'object') for (const each of Object.values(value)) strings(each, found);
+  return found;
+};
+// A source cut down to one of its effects, with only the symbols that effect names and the colours it and they use,
+// so it is small enough to read and to change. What the cut would break (a symbol or colour named some other way)
+// keeps the whole symbols and palette instead.
+export function effectSource(entry, source, effect, where = 'name') {
+  if (!isObject(source.effects) || !COMPILERS[source.format]) throw new PixelError(where, `${entry.name} is ${entry.kind === 'recipe' ? 'a plain recipe' : `a ${entry.kind} preset`}, which holds no effects to pick from; name it alone ("${entry.name}")`);
+  if (!Object.hasOwn(source.effects, effect)) throw new PixelError(where, `${entry.name} has no effect "${effect}"; it holds ${Object.keys(source.effects).join(', ')}`);
+  const one = { ...source, effects: { [effect]: source.effects[effect] } }, named = strings(source.effects[effect]);
+  if (!isObject(source.symbols) || !isObject(source.palette)) return one;
+  const symbols = Object.fromEntries(Object.entries(source.symbols).filter(([key]) => named.has(key)));
+  const drawn = new Set([...strings(symbols)].flatMap(row => [...row]));
+  const cut = { ...one, palette: Object.fromEntries(Object.entries(source.palette).filter(([key]) => named.has(key) || drawn.has(key))), symbols };
+  try { COMPILERS[source.format](cut); return cut; } catch { return one; }
 }
 
 // A plain recipe compiles to itself. frames: how many frames of each animation the compile keeps (compile --frames,
@@ -479,11 +507,16 @@ const MEANS = [
   ['coin sparkle|sparks', 'spark glitter twinkle star confetti firework'],
   ['teleport|portal|healing circle', 'summon spawn warp'],
   ['portal', 'gate gateway rift'],
-  ['area|healing circle', 'zone aoe hazard'],
-  ['aura|buff|shield', 'aura'],
-  ['buff|aura|healing circle', 'charge level powerup'],
-  ['plasma globe|aura|buff', 'energy power'],
-  ['healing circle', 'heal cure regen'],
+  ['area|healing circle|toxic pool', 'zone aoe hazard'],
+  ['toxic pool|rain splash', 'puddle'],
+  ['toxic pool', 'sludge swamp'],
+  ['rain splash', 'raindrop raindrops drizzle shower downpour'],
+  ['stun stars', 'stunned dizzy dazed daze knockout confused'],
+  ['ground slam', 'stomp quake earthquake smash pound hammer'],
+  ['aura|hero magic|buff|shield', 'aura'],
+  ['buff|aura|hero magic|healing circle', 'charge level powerup'],
+  ['plasma globe|aura|hero magic|buff', 'energy power'],
+  ['healing circle|regen aura', 'heal cure regen regeneration recover'],
   ['slash|swing trail', 'cut swipe melee'],
   ['impact|slash', 'hit punch damage'],
   ['splash|slime burst|drip', 'blood gore bleed'],
@@ -503,6 +536,10 @@ const MEANS = [
   ['vortex|dust wave|leaves|flag', 'wind gust breeze'],
   ['leaves', 'leaf'],
   ['shards|crate smash|quarry blast', 'debris rubble shatter'],
+  ['ice shatter|crate smash', 'break crack crumble destroy'],
+  ['dust puff', 'landing land jump footstep skid'],
+  ['lava bubble', 'magma molten pop'],
+  ['level up', 'levelup upgrade rankup'],
   ['cannon', 'gun gunshot'],
   ['effects|dust wave|smoke puff', 'dust'],
   ['ember|effects|campfire stones', 'ember'],
@@ -586,12 +623,68 @@ function search(all, words, texts) {
   }
   return { found, hint, sought, settled };
 }
+// The pieces of shipped effects (preset-parts.js) the words name: those the most of the words name, four at most.
+// Shipped effects to put a new one beside, one-shots and loops, each with its canvas and the colour family it is in
+// (tintOf): bold shapes, clear beats and a clean end or seam. They are the ones blind judges marked highest among the
+// shipped effects of each colour, with the effects built since for what agents were asked for most.
+export const YARDSTICKS = {
+  once: [['fire-spells:impact', 64, 64, 'warm'], ['fire-explosion', 96, 96, 'warm'], ['lava-bubble', 48, 40, 'warm'], ['ground-slam', 96, 56, 'earth'], ['dust-puff', 64, 24, 'earth'],
+    ['coin-sparkle', 64, 64, 'gold'], ['holy-spells:impact', 64, 64, 'gold'], ['level-up', 64, 96, 'gold'], ['healing-circle', 96, 72, 'green'], ['poison-spells:impact', 64, 64, 'green'],
+    ['ice-shatter', 64, 64, 'blue'], ['teleport-in', 96, 128, 'blue'], ['slash-hit', 80, 64, 'blue'], ['frost-nova', 144, 96, 'blue'], ['shadow-spells:impact', 64, 64, 'purple'],
+    ['smoke-puff', 32, 32, 'grey'], ['cannon-smoke', 128, 64, 'grey']],
+  loop: [['fire-spells:buff', 64, 64, 'warm'], ['wall-torch', 64, 96, 'warm'], ['stun-stars', 48, 32, 'gold'], ['toxic-pool', 64, 48, 'green'], ['regen-aura', 48, 58, 'green'],
+    ['ice-crystal', 96, 80, 'blue'], ['rain-splash', 64, 32, 'blue'], ['vortex', 64, 64, 'purple'], ['magic-swirl', 48, 48, 'purple'], ['chimney-smoke', 64, 96, 'grey'], ['steam-vent', 32, 48, 'grey']]
+};
+// The colour family most of a palette's colours are in (warm reds and oranges; the dull browns of earth; gold; green;
+// blue; purple; grey), or none where it has only blacks and whites: what an effect looks like at a glance. Outline
+// darks, highlights near white and colours mostly see-through say nothing, and a colour counts for as much as it is
+// bright: the lights of an effect are its body and the darks its edges (gold stars edged in brown are gold).
+// (Whole numbers only, so every engine agrees.)
+export function tintOf(palette) {
+  const counts = { warm: 0, earth: 0, gold: 0, green: 0, blue: 0, purple: 0, grey: 0 };
+  for (const value of Object.values(isObject(palette) ? palette : {})) {
+    let color;
+    try { color = parseColor(value); } catch { continue; }
+    const [r, g, b, a] = color, max = Math.max(r, g, b), delta = max - Math.min(r, g, b);
+    if (a < 96 || max < 56) continue;
+    if (delta * 5 < max) { if (max < 236) counts.grey += max; continue; }
+    if (max === r) counts[g >= b ? (delta * 100 < 62 * max && max < 236 ? 'earth' : (g - b) * 60 < 36 * delta ? 'warm' : 'gold') : ((b - g) * 60 < 30 * delta ? 'warm' : 'purple')] += max;
+    else if (max === g) counts[r > b && (r - b) * 60 > 40 * delta ? 'gold' : 'green'] += max;
+    else counts[g > r || (r - g) * 60 < 15 * delta ? 'blue' : 'purple'] += max;
+  }
+  const top = Object.keys(counts).reduce((best, each) => counts[each] > counts[best] ? each : best);
+  return counts[top] ? top : undefined;
+}
+// The two of those playing as an effect does that are nearest it: of its colour family first, then of a family next
+// to it (TINT_NEAR), and among those the ones whose canvas is nearest its own in shape (a blow on the ground is wide,
+// a burst square, a column or a flame tall, so the shape goes with the kind). An effect of fire is put beside fire,
+// not beside rain because both are wide, and a gold one with one gold effect to go beside takes a fiery second.
+// (Divisions only, so every engine agrees.)
+const TINT_NEAR = { warm: ['gold', 'earth'], gold: ['warm'], earth: ['warm', 'grey'], grey: ['earth'], blue: ['purple'], purple: ['blue'], green: [] };
+export function yardsticks(loop, width, height, palette) {
+  const tint = tintOf(palette), far = ([, w, h]) => { const ratio = (width * h) / (height * w); return ratio < 1 ? 1 / ratio : ratio; };
+  const apart = each => each[3] === tint ? 0 : TINT_NEAR[tint]?.includes(each[3]) ? 1 : 2;
+  return YARDSTICKS[loop ? 'loop' : 'once'].map((each, order) => [apart(each), far(each), order, each[0]]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 2).map(each => each[3]);
+}
+// What a recipe is put beside where the shipped effects are asked for and not named: those of what it plays (the
+// animation asked for, or its first: a recipe's animation loops unless it says not), its canvas and its colours.
+export function yardsticksOf(recipe, animation) {
+  const animations = isObject(recipe?.animations) ? recipe.animations : {}, played = animations[animation] ?? Object.values(animations)[0];
+  return yardsticks(played?.loop !== false, recipe?.width, recipe?.height, recipe?.palette);
+}
+export const PARTS_NOTE = 'parts are pieces of shipped effects that draw this, to build an effect no preset covers: pixel_help {"topic": "preset", "name": "<name>:<effect>"} (pixelbolt presets <name>:<effect> --out <new source.json>) gives that one effect as a source; copy the piece into yours whole, then move it, time it and recolour it. pixel_help {"topic": "craft", "name": "New effects"} (pixelbolt help craft "New effects") has the steps, and "Effect parts" every piece.';
+export function findParts(words) {
+  const asked = words.filter(word => !STOP.has(word));
+  const scored = PARTS.map(part => [part, asked.filter(word => holds(part.words.split(' '), word)).length]), top = Math.max(0, ...scored.map(([, score]) => score));
+  return top ? scored.filter(([, score]) => score === top).map(([part]) => part).slice(0, 4) : [];
+}
 // The presets to measure for a search that names alone settle; none when lines are needed, or nothing is found.
 export const namedLike = (entries, words) => { const { found, settled } = search(entries, words); return settled ? found : []; };
 
 // `all` is every preset by name and kind, where the listing holds only those measured for this search.
 export function findListing(listing, query, where = 'find', all = listing.presets) {
-  const words = presetWords(query, where), lines = briefListing(listing).presets;
+  const words = presetWords(query, where), lines = briefListing(listing).presets, pieces = findParts(words);
+  const parts = pieces.length ? { parts: Object.fromEntries(pieces.map(part => [part.shows, `${part.from}: ${part.take}`])), partsNote: PARTS_NOTE } : undefined;
   // A liquid's line says it is not a character, which is no reason to list it for "character"; an animation is found
   // by its name as a preset is by its line.
   const texts = new Map(listing.presets.map(entry => [entry.name, `${lines[entry.name].replace(NOT_A_CHARACTER, '')} ${Object.keys(entry.animations ?? {}).join(' ')}`]));
@@ -613,15 +706,17 @@ export function findListing(listing, query, where = 'find', all = listing.preset
   const kinds = new Set(found.map(entry => entry.kind));
   const also = Object.entries(KIND_WORDS).filter(([kind, text]) => !kinds.has(kind) && words.some(word => text.split(' ').includes(word)))
     .map(([kind]) => [kind, all.filter(entry => entry.kind === kind).map(entry => entry.name)]).filter(([, names]) => names.length).map(([kind, names]) => `${kind}: ${names.join(', ')}`).join('; ');
-  if (!found.length && also) return { guide: `No preset is named or described by "${query}". Kinds of preset those words name: ${also}. pixel_help {"topic": "presets", "find": "<a name>"} (pixelbolt presets --find <a name>) says what one is.`, ...(recolor && { recolor }) };
+  if (!found.length && also) return { guide: `No preset is named or described by "${query}". Kinds of preset those words name: ${also}. pixel_help {"topic": "presets", "find": "<a name>"} (pixelbolt presets --find <a name>) says what one is.`, ...(recolor && { recolor }), ...parts };
   // A colour alone, which no preset is named for or described by: any effect is compiled in it.
-  if (!found.length && recolor) return { guide: `No preset is named or described by "${query}", a colour to compile an effect in. Find the effect by what it shows (pixel_help {"topic": "presets", "find": "explosion"}, pixelbolt presets --find explosion), or list them all (pixel_help {"topic": "presets"}, pixelbolt presets).`, recolor };
+  if (!found.length && recolor) return { guide: `No preset is named or described by "${query}", a colour to compile an effect in. Find the effect by what it shows (pixel_help {"topic": "presets", "find": "explosion"}, pixelbolt presets --find explosion), or list them all (pixel_help {"topic": "presets"}, pixelbolt presets).`, recolor, ...parts };
+  // No preset, but pieces of shipped effects draw it: those are what to build it from.
+  if (!found.length && parts) return { guide: `No preset is named or described by "${query}", but parts of shipped effects draw it.`, ...parts };
   if (!found.length) {
     // Nothing ships for most characters, and the way to one is a rig redrawn, so the reply names the rigs.
     const rigs = listing.presets.filter(entry => entry.kind === 'poses' && /rig whose/.test(entry.for ?? '')).map(entry => entry.name);
-    return { guide: `No preset matches "${query}". Presets are effects, simulations, tile sets and character rigs; an icon, a prop or a piece of UI is drawn by hand (the quick start says how).${rigs.length ? ` For a character or creature, start from a rig and redraw it (${rigs.join(', ')}; pixel_help {"topic": "craft", "name": "Characters"}, pixelbolt help craft "Characters").` : ''} Every preset by name:`, names: listing.presets.map(entry => entry.name).join(', ') };
+    return { guide: `No preset matches "${query}". Presets are effects, simulations, tile sets and character rigs; an icon, a prop or a piece of UI is drawn by hand (the quick start says how). An effect no preset covers is built from pieces of the shipped ones (pixel_help {"topic": "craft", "name": "New effects"}, pixelbolt help craft "New effects").${rigs.length ? ` For a character or creature, start from a rig and redraw it (${rigs.join(', ')}; pixel_help {"topic": "craft", "name": "Characters"}, pixelbolt help craft "Characters").` : ''} Every preset by name:`, names: listing.presets.map(entry => entry.name).join(', ') };
   }
-  return { guide: FIND_NOTE, presets: Object.fromEntries(found.map(entry => [entry.name, lines[entry.name]])), ...(recolor && { recolor }), ...(animations && { animations }), ...(also && { also: `Kinds of preset those words also name: ${also}.` }), ...(listing.note && { note: listing.note }) };
+  return { guide: FIND_NOTE, presets: Object.fromEntries(found.map(entry => [entry.name, lines[entry.name]])), ...(recolor && { recolor }), ...(animations && { animations }), ...parts, ...(also && { also: `Kinds of preset those words also name: ${also}.` }), ...(listing.note && { note: listing.note }) };
 }
 
 async function parallelSummaries(entries, store, deadline, concurrency, onCatalog, shipped) {
