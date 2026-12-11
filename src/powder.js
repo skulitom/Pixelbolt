@@ -1944,9 +1944,10 @@ export function createLivePowder(source, options = {}) {
       return { material: T.names[mat[c]], temperature: temp[c] / SIXTEENTHS, life: life[c], burning: !!(flag[c] & BURNING), velocity, ...(p && { piece: { id: p.id, moving: !b.asleep, angle: Math.round(turnBetween(0, atan2Deg(b.s, b.c)) * 10) / 10 } }), ...(F && { air: [sampleU(x + 0.5, y + 0.5), sampleV(x + 0.5, y + 0.5)] }) };
     },
     // How many cells of each material there are, and how many burn. With { moved: true }, also `moved`: how many cells
-    // the last step moved or made (each counted once, where it ended), so a caller can tell a pile that has come to rest
-    // (0) from one where a grain still slips (a few) or that still flows (many), without diffing frames itself. Cells
-    // given by an input, and heat that flows without moving anything, aren't counted; before the first step it is 0.
+    // the last step moved or a reaction touched, each counted once, where it ended (a grain sinking through water
+    // counts; the water it lifts doesn't), so a caller can tell a pile that has come to rest (0) from one where a grain
+    // still slips (a few) or that still flows (many) without diffing frames itself. Melting, freezing, burning out,
+    // heat and inputs aren't counted, and before the first step it is 0.
     measure(options = {}) {
       if (!isObject(options)) fail('measure', 'expected an object of options, such as { moved: true }');
       known(options, ['moved'], 'measure');
