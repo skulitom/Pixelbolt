@@ -673,8 +673,14 @@ export function yardsticksOf(recipe, animation) {
   return yardsticks(played?.loop !== false, recipe?.width, recipe?.height, recipe?.palette);
 }
 export const PARTS_NOTE = 'parts are pieces of shipped effects that draw this, to build an effect no preset covers: pixel_help {"topic": "preset", "name": "<name>:<effect>"} (pixelbolt presets <name>:<effect> --out <new source.json>) gives that one effect as a source; copy the piece into yours whole, then move it, time it and recolour it. pixel_help {"topic": "craft", "name": "New effects"} (pixelbolt help craft "New effects") has the steps, and "Effect parts" every piece.';
+// Every piece by what it shows, with the preset it is in: what a search that finds nothing hands over, so that the
+// next search is for a thing a shipped piece draws and not for another word of the request.
+export const partsMenu = () => PARTS.map(part => `${part.shows} (${part.from})`).join('; ');
 export function findParts(words) {
   const asked = words.filter(word => !STOP.has(word));
+  // A piece asked for by its line in that list, as written there, is that piece alone.
+  const named = PARTS.filter(part => { const title = wordsOf(part.shows).filter(word => !STOP.has(word)); return title.length > 1 && title.every(word => asked.includes(word)); });
+  if (named.length) return named.slice(0, 4);
   const scored = PARTS.map(part => [part, asked.filter(word => holds(part.words.split(' '), word)).length]), top = Math.max(0, ...scored.map(([, score]) => score));
   return top ? scored.filter(([, score]) => score === top).map(([part]) => part).slice(0, 4) : [];
 }
@@ -714,7 +720,10 @@ export function findListing(listing, query, where = 'find', all = listing.preset
   if (!found.length) {
     // Nothing ships for most characters, and the way to one is a rig redrawn, so the reply names the rigs.
     const rigs = listing.presets.filter(entry => entry.kind === 'poses' && /rig whose/.test(entry.for ?? '')).map(entry => entry.name);
-    return { guide: `No preset matches "${query}". Presets are effects, simulations, tile sets and character rigs; an icon, a prop or a piece of UI is drawn by hand (the quick start says how). An effect no preset covers is built from pieces of the shipped ones (pixel_help {"topic": "craft", "name": "New effects"}, pixelbolt help craft "New effects").${rigs.length ? ` For a character or creature, start from a rig and redraw it (${rigs.join(', ')}; pixel_help {"topic": "craft", "name": "Characters"}, pixelbolt help craft "Characters").` : ''} Every preset by name:`, names: listing.presets.map(entry => entry.name).join(', ') };
+    // The reply was every preset by name, which the agents who got it called noise and searched on by other words of
+    // their request. It is now what the shipped pieces draw, for the next search, and the look every draft is held
+    // to: agents who drew by hand or from a script never compiled, so never saw the compile's hint of that look.
+    return { guide: `No preset matches "${query}". Presets are effects, simulations, tile sets and character rigs (pixel_help {"topic": "presets"}, pixelbolt presets, lists them); an icon, a prop or a piece of UI is drawn by hand (the quick start says how).${rigs.length ? ` For a character or creature, start from a rig and redraw it (${rigs.join(', ')}; pixel_help {"topic": "craft", "name": "Characters"}, pixelbolt help craft "Characters").` : ''} An effect no preset covers is built from pieces of the shipped ones: pixel_help {"topic": "craft", "name": "New effects"} (pixelbolt help craft "New effects") has the steps. Every draft of it, however it is made (a source compiled, or a recipe written by hand or by a script), is looked at beside shipped effects before it is called done: pixel_inspect with "beside": ["shipped"] (pixelbolt inspect <recipe.json> --beside shipped --out <look.png>). What the pieces draw, each with the preset it is in; pixel_help {"topic": "presets", "find": "<one, as written>"} (pixelbolt presets --find "<one, as written>") says what to copy from it:`, pieces: partsMenu() };
   }
   return { guide: FIND_NOTE, presets: Object.fromEntries(found.map(entry => [entry.name, lines[entry.name]])), ...(recolor && { recolor }), ...(animations && { animations }), ...parts, ...(also && { also: `Kinds of preset those words also name: ${also}.` }), ...(listing.note && { note: listing.note }) };
 }

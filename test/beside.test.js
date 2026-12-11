@@ -55,8 +55,8 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   // With nothing asked about frames or scale, different animations are each one row of the same number of frames at
   // one scale (the widest canvas here is 64 pixels: eight cells at three times), and each row says what it amounts to.
   assert.deepEqual([whole.sheet.rows, whole.sheet.scale, whole.stack.map(row => [row.canvas, row.height])], [1, 3, [['4x4', 18], ['32x32', 102], ['64x64', 198]]]);
-  assert.match(whole.look, /^Each row is up to 8 frames of what it plays, evenly spaced, every row at scale 3\. draws: .+ While the first is the weakest, change its worst difference and look again\.$/);
-  for (const row of whole.stack.slice(1)) { assert.ok(Number.isInteger(row.draws) && row.draws > 100, JSON.stringify(row)); assert.match(row.loose, /^\d+%$/); assert.ok(Number.isInteger(row.thickest) && row.thickest >= 8, JSON.stringify(row)); }
+  assert.match(whole.look, /^Each row is up to 8 frames of what it plays, evenly spaced, every row at scale 3\. They are on a dark ground, where most effects are seen and a dark one must still show; background gives another\. draws: .+; holds: that side in half of its frames or more; loose: .+; stands: how far its strongest colours are from the ground's, of 255\. Mark each .+ While the first is the weakest, change its worst difference and look again\.$/);
+  for (const row of whole.stack.slice(1)) { assert.ok(Number.isInteger(row.draws) && row.draws > 100, JSON.stringify(row)); assert.match(row.loose, /^\d+%$/); assert.ok(Number.isInteger(row.thickest) && row.thickest >= 8, JSON.stringify(row)); assert.ok(Number.isInteger(row.holds) && row.holds >= 3 && row.holds <= row.thickest, JSON.stringify(row)); assert.ok(Number.isInteger(row.stands) && row.stands >= 120, JSON.stringify(row)); }
   // The first is told in words when it is plainly the small or thin one: half or less of the least of the others.
   assert.match(whole.weak, /^red\.json, before any marks are given: its fullest frame draws 16 pixels where theirs draw \d+ and \d+; nothing in it is more than 4 pixels thick where theirs are \d+ and \d+\. Change that first: draw it larger, .+; give its main shape a filled body .+ \(pixelbolt help craft "New effects", steps 5 and 6\)\.$/);
   const named = decodePNG(await readFile(path.join(dir, 'whole.png'))), filed = decodePNG(await readFile(path.join(dir, 'files.png')));
@@ -69,9 +69,16 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   done('compile', '--preset', 'ice-shatter', '--out', 'shatter.json');
   const lines = done('inspect', 'shatter.json', '--beside', 'smoke-puff', '--out', 'lines.png');
   assert.deepEqual([lines.sheet.columns, lines.sheet.rows, lines.sheet.scale, lines.stack.map(each => [each.canvas, each.height])], [8, 2, 3, [['64x64', 2 * 64 * 3 + 3 * 3], ['32x32', 32 * 3 + 2 * 3]]]);
-  assert.match(lines.look, /^The first is every frame it plays \(16\), 8 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 3\. draws: /);
-  assert.equal(decodePNG(await readFile(path.join(dir, 'lines.png'))).width, 8 * 64 * 3 + 9 * 3);
+  assert.match(lines.look, /^The first is every frame it plays \(16\), 8 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 3\. They are on a dark ground, /);
+  const drawn = decodePNG(await readFile(path.join(dir, 'lines.png')));
+  assert.equal(drawn.width, 8 * 64 * 3 + 9 * 3);
   assert.equal(lines.weak, undefined);
+  // The rows are on a dark ground, where a dark effect has to show as a light one does, unless a background is asked
+  // for: then they are on that, and nothing is said of how far each stands from it.
+  assert.deepEqual(pixel(drawn, lines.sheet.gap, lines.stack[0].y + lines.sheet.gap), [35, 37, 46, 255]);
+  const grey = done('inspect', 'shatter.json', '--beside', 'smoke-puff', '--background', '808080', '--out', 'grey.png');
+  assert.deepEqual(pixel(decodePNG(await readFile(path.join(dir, 'grey.png'))), grey.sheet.gap, grey.stack[0].y + grey.sheet.gap), [128, 128, 128, 255]);
+  assert.deepEqual([grey.stack.map(row => row.stands), /dark ground|stands/.test(grey.look), grey.stack.map(row => row.holds)], [[undefined, undefined], false, lines.stack.map(row => row.holds)]);
   // Its lines are as wide as a row, so a canvas narrower than the widest has more of its own cells to a line: forty
   // frames of a sprite 4 pixels wide are one line above the puff's eight cells.
   const forty = Array.from({ length: 40 }, (_, index) => `f${index}`);
@@ -92,6 +99,29 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   const edge = done('inspect', 'edge.json', '--beside', 'shatter.json', '--out', 'edge.png');
   assert.equal(edge.weak, undefined);
   assert.match(edge.edges, /^edge\.json draws along 24 pixels of the canvas's right edge, and whatever reaches past an edge is cut off there: right where it is meant to come from or leave by that side \(.+\), and where it is not, keep it inside or grow the canvas that way\.$/);
+  // One as thick as the others for a frame and thin for the rest is the weak one by what it holds: the side of the
+  // largest square it fills in the middle one of its frames. A puff 16 pixels thick for two frames of seventeen, and
+  // loose grains after, was marked as the grains.
+  const brief = Array.from({ length: 9 }, (_, index) => ({ name: `f${index}`, ops: [{ op: 'rect', x: 20, y: 20, w: 24, h: index ? 2 : 24, color: 'a' }] }));
+  await writeFile(path.join(dir, 'brief.json'), JSON.stringify({ version: 1, name: 'brief', width: 64, height: 64, palette: { a: '#ff0000' }, frames: brief, animations: { all: { frames: brief.map(frame => frame.name) } } }));
+  const held = done('inspect', 'brief.json', '--beside', 'shatter.json,smoke-puff', '--out', 'brief.png');
+  assert.deepEqual([held.stack[0].thickest, held.stack[0].holds], [24, 2]);
+  assert.match(held.weak, /^brief\.json, before any marks are given: in half of the frames it draws in, nothing is more than 2 pixels thick where theirs hold \d+ and \d+\. Change that first: keep a filled body \(a cloud, a glow, a ring with width\) through the main action, with the small things coming from it \(pixelbolt help craft "New effects", steps 5 and 6\)\.$/);
+  // One with nothing light in it is all but lost on the dark ground, whatever its size; on a ground it asks for
+  // it is not held to that.
+  await writeFile(path.join(dir, 'dim.json'), JSON.stringify({ version: 1, name: 'dim', width: 64, height: 64, palette: { a: '#2f2840' }, frames: [box(20, 'one'), box(21, 'two')], animations: { all: { frames: ['one', 'two'] } } }));
+  const dim = done('inspect', 'dim.json', '--beside', 'shatter.json,smoke-puff', '--out', 'dim.png');
+  assert.equal(dim.stack[0].stands, 18);
+  assert.match(dim.weak, /^dim\.json, before any marks are given: on this dark ground nearly all of it is within 18 levels \(of 255\) of the ground's colour, where the strongest colours of theirs stand \d+ and \d+ off it\. Change that first: give it a rim, a core or highlights light enough to show on a dark scene \(a dark effect keeps its dark body inside them\) \(/);
+  assert.equal(done('inspect', 'dim.json', '--beside', 'shatter.json,smoke-puff', '--background', 'ffffff', '--out', 'dim-light.png').weak, undefined);
+  // A canvas too wide for five frames at scale 1 (an overlay 320 across) is still compared, in rows of four or three.
+  const across = (name, width) => writeFile(path.join(dir, name), JSON.stringify({ version: 1, name: 'wide', width, height: 90, palette: { a: '#ffffff' }, frames: [box(40, 'one'), box(60, 'two')], animations: { all: { frames: ['one', 'two'] } } }));
+  await across('wide.json', 320); await across('wider.json', 400); await across('widest.json', 600);
+  const wide = done('inspect', 'wide.json', '--beside', 'smoke-puff', '--out', 'wide.png');
+  assert.match(wide.look, /^Each row is up to 4 frames of what it plays, evenly spaced, every row at scale 1\. /);
+  assert.deepEqual([wide.stack[0].canvas, wide.stack[0].draws, wide.stack[0].thickest], ['320x90', 576, 24]);
+  assert.match(done('inspect', 'wider.json', '--beside', 'smoke-puff', '--out', 'wider.png').look, /^Each row is up to 3 frames of what it plays, evenly spaced, every row at scale 1\. /);
+  assert.equal(done('inspect', 'widest.json', '--beside', 'smoke-puff', '--out', 'widest.png').look, undefined);
   // shipped stands for the two shipped effects nearest the recipe (here a loop in reds on a square canvas), once.
   assert.deepEqual(done('inspect', 'long.json', '--beside', 'shipped', '--out', 'shipped.png').stack.map(each => each.name), ['long.json', 'fire-spells buff', 'wall-torch']);
   assert.deepEqual(done('inspect', 'long.json', '--beside', 'wall-torch,shipped,shipped', '--out', 'named.png').stack.map(each => each.name), ['long.json', 'wall-torch', 'fire-spells buff']);
@@ -224,7 +254,7 @@ test('inspect --beside and pixel_inspect beside draw the variants in one image a
   const puff = (await tool('pixel_compile', { preset: 'smoke-puff' })).info.revision, shatter = (await tool('pixel_compile', { preset: 'ice-shatter' })).info.revision;
   const rows = await tool('pixel_inspect', { revision: puff, beside: [shatter] });
   assert.match(rows.info.look, /^The first is every frame it plays \(19\), 15 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 3\./);
-  assert.deepEqual(rows.info.stack.map(row => [row.canvas, row.height, Object.keys(row).join()]), [['32x32', 2 * 32 * 3 + 3 * 3, 'name,y,height,canvas,draws,thickest,loose'], ['64x64', 198, 'name,y,height,canvas,draws,thickest,loose']]);
+  assert.deepEqual(rows.info.stack.map(row => [row.canvas, row.height, Object.keys(row).join()]), [['32x32', 2 * 32 * 3 + 3 * 3, 'name,y,height,canvas,draws,thickest,holds,loose,stands'], ['64x64', 198, 'name,y,height,canvas,draws,thickest,holds,loose,stands']]);
   // "shipped" in place of a revision is the two shipped effects nearest the recipe, and compiling a source written by
   // hand names that call; a preset compiled as it ships has nothing to be judged by.
   const mine = await tool('pixel_compile', { source: JSON.parse(await readFile(path.join(root, 'examples/ice-shatter.fx.json'), 'utf8')) });

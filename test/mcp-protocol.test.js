@@ -6,7 +6,7 @@ import { PassThrough } from 'node:stream';
 import os from 'node:os';
 import path from 'node:path';
 import { startMCP } from '../src/mcp.js';
-import { presetEntries } from '../src/presets.js';
+import { presetEntries, partsMenu } from '../src/presets.js';
 
 const temp = async (t, label) => {
   const base = path.resolve(os.tmpdir()), dir = await mkdtemp(path.join(base, `pixelbolt-${label}-`));
@@ -104,7 +104,9 @@ test('preset discovery returns the catalog when its admitted measurements reach 
       assert.deepEqual(listing.presets.map(entry => entry.name), names);
       assert.ok(listing.presets.some(entry => entry.name === 'iso-cannon' && entry.unmeasured));
     } else if (options.find === 'zzzzzzz') {
-      assert.deepEqual(listing.names.split(', '), names);
+      // A search that finds nothing says where every preset is listed and what the pieces of shipped effects draw.
+      assert.match(listing.guide, /^No preset matches "zzzzzzz"\. Presets are effects, simulations, tile sets and character rigs \(pixel_help \{"topic": "presets"\}, pixelbolt presets, lists them\)/);
+      assert.deepEqual([listing.names, listing.pieces], [undefined, partsMenu()]);
     } else {
       assert.match(listing.presets['iso-cannon'], /not measured/);
       if (!options.find) assert.deepEqual(Object.keys(listing.presets), names);

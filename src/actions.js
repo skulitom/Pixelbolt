@@ -154,7 +154,8 @@ function wholes(project, inspection) {
 // short one it was put beside to be judged by. A row is at most 1,568 pixels wide, the longest side a model reads
 // an image at without shrinking it, and its cells at most 512 tall: eight cells at the largest scale from 3 to 8
 // that holds them, or else the largest scale that holds five, with as many of five to eight as fit (four at scale 2
-// for a canvas too wide for five there, a beam's: at scale 1 no finish shows).
+// for a canvas too wide for five there, a beam's: at scale 1 no finish shows; and four or three at scale 1 for one
+// too wide for five even there, an overlay 320 across, which was otherwise compared with nothing and told nothing).
 // The first recipe, the one being worked on, is drawn whole above the others where that fits: its frames in lines as
 // wide as a row, each of as many of its own cells as that holds (a canvas narrower than the widest has more to a
 // line), six lines at most, at a scale from 2 to the rows' that keeps the image under 1.4 million pixels, which a
@@ -166,7 +167,12 @@ function wholes(project, inspection) {
 // of the first and its cells to a line where it is drawn whole, and the animation each plays, or null where the
 // recipes are drawn as before: one drawing's variants, stills, a recipe with several animations and none chosen,
 // canvases too wide for those cells, or cells and a scale that were asked for.
-const STRIP_WIDTH = 1568, STRIP_HEIGHT = 512, STRIP_PIXELS = 1400000, STRIP_BAND = 16, STRIP_VIEWS = ['color', 'silhouette', 'grayscale'];
+// They are drawn on a dark ground where none was asked for, not on the grey checker of every other look: most
+// effects are light and play over a scene darker than they are. On mid grey a dark effect shows as well as a light
+// one: clouds of dark ink that read well there were called muddy by judges who saw them on a dark ground, beside
+// shipped dark effects, which carry a light rim; and agents drawing pale ones asked for a dark background themselves.
+const STRIP_WIDTH = 1568, STRIP_HEIGHT = 512, STRIP_PIXELS = 1400000, STRIP_BAND = 16, STRIP_VIEWS = ['color', 'silhouette', 'grayscale'], STRIP_GROUND = [35, 37, 46];
+const hex = color => `#${color.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
 function besideStrip(projects, asked) {
   if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
   // What each plays: the animation asked for, or the only one it has.
@@ -180,7 +186,7 @@ function besideStrip(projects, asked) {
   if (frames.every(each => each === frames[0])) return null;
   const wide = Math.max(...projects.map(project => project.width)), high = Math.max(...projects.map(project => project.height));
   const fits = (count, scale) => count * wide * scale + (count + 1) * Math.max(2, scale) <= STRIP_WIDTH && (scale === 1 || high * scale <= STRIP_HEIGHT);
-  const across = scale => [8, 7, 6, 5, ...(scale === 2 ? [4] : [])].find(count => fits(count, scale));
+  const across = scale => [8, 7, 6, 5, ...(scale <= 2 ? [4] : []), ...(scale === 1 ? [3] : [])].find(count => fits(count, scale));
   const scales = [8, 7, 6, 5, 4, 3, 2, 1], scale = scales.find(each => each >= 3 && fits(8, each)) ?? scales.find(across);
   if (!scale) return null;
   const length = projects[0].animations[plays[0]].frames.length, gap = each => Math.max(2, each);
@@ -191,27 +197,55 @@ function besideStrip(projects, asked) {
     const lines = [6, 5, 4, 3, 2, 1].map(count => Math.min(count, Math.ceil(length / line))).find(count => broad * (tall(projects[0], each, count) + rest) <= STRIP_PIXELS);
     return { scale: each, cells, line, first: lines ? Math.min(length, lines * line) : 0 };
   }).reduce((best, each) => each.first > (best ? best.first : Math.min(length, across(scale))) ? each : best, undefined);
-  return whole ? { options: { maxCells: whole.cells, scale: whole.scale }, first: whole.first, line: whole.line, length, plays } : { options: { maxCells: across(scale), scale }, plays };
+  const ground = asked[0].background === undefined && asked.every(view => (view.view ?? 'color') === 'color') && { ground: STRIP_GROUND };
+  return whole ? { options: { maxCells: whole.cells, scale: whole.scale }, first: whole.first, line: whole.line, length, plays, ...ground } : { options: { maxCells: across(scale), scale }, plays, ...ground };
 }
 // What a row of that comparison amounts to in numbers, over every frame it plays (frameBody in craft.js): its canvas;
-// `draws`, the pixels its fullest frame draws; `thickest`, the side of the largest square it fills; and `loose`, the
-// share of all it draws that is bits of a few pixels. A new effect is small, thin or scattered beside a shipped one
-// in these before anyone says so. `draws` is a count and not a share of the canvas: rows are seen at one scale,
-// where a small drawing is small whatever its canvas, and agents shown the share cut the canvas down to raise it.
-function rowBody(project, name) {
-  const { width, height } = project, scratch = bodyScratch(width, height);
+// `draws`, the pixels its fullest frame draws; `thickest`, the side of the largest square it fills; `holds`, the
+// side of the largest square it fills in the middle one of the frames it draws in, ordered by that (half of them
+// are no thicker); and `loose`, the share of all it draws that is bits of a few pixels. A new effect is small, thin
+// or scattered beside a shipped one in these before anyone says so. `draws` is a count and not a share of the
+// canvas: rows are seen at one scale, where a small drawing is small whatever its canvas, and agents shown the share
+// cut the canvas down to raise it. `holds` is what the marks of blind judges followed most closely over 99 rows of
+// new and shipped effects (more closely than `thickest`, which one full frame sets): a puff 16 pixels thick for two
+// frames that is loose grains for the other fourteen was marked as the grains.
+// On the dark ground (`ground`, its colour) there is also `stands`: how far the fiftieth of all it draws that
+// differs most from that ground is from it, of 255, in the channel that differs most, each pixel as it shows there
+// (a see-through one mixed with the ground). A channel and not brightness, since a pure red is as dark as the
+// ground and plain on it. A fiftieth, because a dark body shows by its rim or its lights and those are a small part
+// of it: a radar's dark screen under a bright sweep stands 117 or more off, where translucent dark ink with nothing
+// light in it stood 59 and 60 and was marked lowest of all. None of the shipped effects it is put beside is under 149.
+function rowBody(project, name, ground) {
+  const { width, height } = project, scratch = bodyScratch(width, height), squares = [], off = new Uint32Array(256);
   let most = 0, square = 0, pixels = 0, loose = 0;
   for (const index of project.animations[name].frames) {
     const { data } = project.frames[index], body = frameBody(width, height, p => data[p * 4 + 3] !== 0, scratch);
     most = Math.max(most, body.pixels); square = Math.max(square, body.square); pixels += body.pixels; loose += body.loose;
+    if (body.pixels) squares.push(body.square);
+    if (ground) for (let p = 0; p < data.length; p += 4) {
+      const alpha = data[p + 3];
+      if (!alpha) continue;
+      let far = 0;
+      for (let c = 0; c < 3; c++) far = Math.max(far, Math.abs(Math.floor((data[p + c] * alpha + ground[c] * (255 - alpha) + 127) / 255) - ground[c]));
+      off[far]++;
+    }
   }
-  return { canvas: `${width}x${height}`, draws: most, thickest: square, loose: `${pixels ? Math.round(100 * loose / pixels) : 0}%` };
+  squares.sort((a, b) => a - b);
+  let stands = 255;
+  if (ground) for (let above = 0; stands > 0 && (above += off[stands]) * 50 < pixels; stands--);
+  return { canvas: `${width}x${height}`, draws: most, thickest: square, holds: squares.length ? squares[(squares.length - 1) >> 1] : 0, loose: `${pixels ? Math.round(100 * loose / pixels) : 0}%`, ...(ground && { stands: pixels ? stands : 0 }) };
 }
 // Where the first of those is plainly the small, thin or scattered one, the reply says so in words before any marks
 // are given (`weak`): its fullest frame draws half or less of what the least of the others draws, nothing in it is
 // more than half as thick as the thinnest of theirs, or a tenth or more of what it draws is loose bits and that is
 // twice the most of theirs. Agents given the numbers alone explained them away (a small subject, a slender one), and
-// judges shown the result called it the weakest row for its size.
+// judges shown the result called it the weakest row for its size. One as thick as theirs at its fullest is still
+// the weak one where half its frames hold 4 pixels or less (THIN) and half or less of what the thinner of theirs
+// holds: its body is there for a moment and the rest is what flew off it. (Not at any thickness: a shipped block of
+// ice that bursts into drawn shards holds 6 beside a cloud's 13, and rows that held 3 or less averaged 4.7 of 10
+// from the judges where those holding 6 to 8 averaged 5.9.)
+// And one with nothing three eighths of the range from the dark ground's colour (FAINT, between the ink and the radar
+// of rowBody's note) is lost on a dark scene, whatever its size.
 // Apart from that the reply says where the first draws along a canvas edge (`edges`): 8 pixels or more of one frame
 // on the top, left or right (rowCut; the bottom is the ground an effect stands on). It is no part of `weak`, which
 // every draft can clear: a recipe does not say which sides its effect is meant to leave by (an fx source's `edges`
@@ -232,15 +266,18 @@ function rowCut(project, name) {
 }
 const listed = values => values.length === 1 ? `${values[0]}` : `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
 const stripEdges = (name, cut) => cut.length ? `${name} draws along ${listed(cut.map(([side, pixels]) => `${pixels} pixels of the canvas's ${side} edge`))}, and whatever reaches past an edge is cut off there: right where it is meant to come from or leave by that side (a beam, a jet from a mouth at the edge), and where it is not, keep it inside or grow the canvas that way.` : undefined;
+const FAINT = 96, THIN = 4;
 function stripWeak([first, ...others], call) {
   const loose = row => Number.parseInt(row.loose, 10);
   const found = [];
   if (first.draws * 2 <= Math.min(...others.map(row => row.draws))) found.push([`its fullest frame draws ${first.draws} pixel${first.draws === 1 ? '' : 's'} where theirs draw ${listed(others.map(row => row.draws))}`, 'draw it larger, its main shape filling more of the canvas, on a larger canvas where the request leaves the size open']);
   if (first.thickest * 2 <= Math.min(...others.map(row => row.thickest))) found.push([`nothing in it is more than ${first.thickest} pixel${first.thickest === 1 ? '' : 's'} thick where theirs are ${listed(others.map(row => row.thickest))}`, 'give its main shape a filled body with a light side, a dark side and an outline']);
+  else if (first.holds <= THIN && first.holds * 2 <= Math.min(...others.map(row => row.holds))) found.push([`in half of the frames it draws in, nothing is more than ${first.holds} pixel${first.holds === 1 ? '' : 's'} thick where theirs hold ${listed(others.map(row => row.holds))}`, 'keep a filled body (a cloud, a glow, a ring with width) through the main action, with the small things coming from it']);
   if (loose(first) >= 10 && loose(first) >= 2 * Math.max(...others.map(loose))) found.push([`${first.loose} of what it draws is bits of ${LOOSE_PIECE} pixels or fewer where theirs have ${listed(others.map(row => row.loose))}`, 'draw fewer, bigger things']);
+  if (first.stands < FAINT) found.push([`on this dark ground nearly all of it is within ${first.stands} levels (of 255) of the ground's colour, where the strongest colours of theirs stand ${listed(others.map(row => row.stands))} off it`, 'give it a rim, a core or highlights light enough to show on a dark scene (a dark effect keeps its dark body inside them)']);
   return found.length ? `${first.name}, before any marks are given: ${found.map(each => each[0]).join('; ')}. Change that first: ${found.map(each => each[1]).join('; ')} (${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, steps 5 and 6).` : undefined;
 }
-const stripLook = ({ options: { maxCells, scale }, first, line, length }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`} draws: the pixels its fullest frame draws; thickest: the side in pixels of the largest square it fills; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer. Mark each out of 10 for shapes that read at this size, beats, colour and finish, as someone would who is not told which is new. While the first is the weakest, change its worst difference and look again.`;
+const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? '; stands: how far its strongest colours are from the ground\'s, of 255' : ''}. Mark each out of 10 for shapes that read at this size, beats, colour and finish, as someone would who is not told which is new. While the first is the weakest, change its worst difference and look again.`;
 
 // Renders a recipe and runs one of the four inspection modes (walks, poseSheet, motion, or contact sheet),
 // with optional beside stacking, reference comparison, diagnostics briefing and palette usage report.
@@ -259,7 +296,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   if (rows) share = { ...share, row: rows.options.maxCells };
   // What a recipe beside others shows: its row of the comparison (the first its frames, in lines as wide as a row),
   // or what it plays (wholes).
-  const shown = (candidate, asked, index) => rows ? { ...asked, animation: rows.plays[index], ...rows.options, ...(index === 0 && rows.first !== undefined && { maxCells: rows.first }) } : wholes(candidate, asked);
+  const shown = (candidate, asked, index) => rows ? { ...asked, animation: rows.plays[index], ...rows.options, ...(index === 0 && rows.first !== undefined && { maxCells: rows.first }), ...(rows.ground && { background: hex(rows.ground) }) } : wholes(candidate, asked);
   let view;
   if (walks) view = inspectWalks(project, inspection, metadata, recipe);
   else if (poseSheet !== undefined) view = inspectPoseSheet(project, poseSheet, inspection);
@@ -275,7 +312,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
     }
     drawn = stackViews([{ ...view, name: label ?? project.name }, ...others]);
     if (rows) {
-      const stack = drawn.stack.map((row, index) => ({ ...row, ...rowBody(index ? peers[index - 1].other : project, rows.plays[index]) })), weak = stripWeak(stack, call), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
+      const stack = drawn.stack.map((row, index) => ({ ...row, ...rowBody(index ? peers[index - 1].other : project, rows.plays[index], rows.ground) })), weak = stripWeak(stack, call), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
       drawn = { ...drawn, stack, ...(weak && { weak }), ...(edges && { edges }), look: stripLook(rows) };
     }
   }

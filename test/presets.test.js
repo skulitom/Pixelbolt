@@ -7,7 +7,7 @@ import { skillFiles } from '../src/skill.js';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
-import { presetEntries, listPresets, briefListing, findListing, findParts, namedLike, presetWords, findPreset, loadPreset, presetPart, effectSource, COMPILERS, PRESET_MEANINGS, FIND_NOTE, PARTS_NOTE } from '../src/presets.js';
+import { presetEntries, listPresets, briefListing, findListing, findParts, partsMenu, namedLike, presetWords, findPreset, loadPreset, presetPart, effectSource, COMPILERS, PRESET_MEANINGS, FIND_NOTE, PARTS_NOTE } from '../src/presets.js';
 import { PARTS } from '../src/preset-parts.js';
 import { renderProject } from '../src/core.js';
 
@@ -24,7 +24,7 @@ test('past its time budget the listing names the remaining presets without measu
   assert.deepEqual(briefListing({ guide: 'g', presets: [{ name: 'broken', kind: 'fx', file: 'examples/broken.fx.json', error: 'fx.width: expected 1 to 256' }] }).presets, { broken: 'fx; fails to compile: fx.width: expected 1 to 256' });
 });
 
-test('finding presets by words lists the names that hold the most of them, else the lines that do, else every name', () => {
+test('finding presets by words lists the names that hold the most of them, else the lines that do, else what the pieces of shipped effects draw', () => {
   const entry = (name, about) => ({ name, kind: 'fluid', file: `examples/${name}.fluid.json`, for: about, size: '8x8', frames: 2, plays: 'loop', colors: 3, animations: { main: '2 frames, loop' } });
   const listing = { guide: 'g', presets: [entry('campfire', 'Campfire: gas.'), entry('torch', 'Torch: a flame on a wall.'), entry('water-wheel', 'Water wheel.'), entry('splash', 'Splash: water.')] };
   const names = query => Object.keys(findListing(listing, query).presets ?? {});
@@ -38,7 +38,10 @@ test('finding presets by words lists the names that hold the most of them, else 
   assert.deepEqual([names('Flames'), names('walls'), names('camp'), names('splashing'), names('the wheels')], [['torch'], ['torch'], ['campfire'], ['splash'], ['water-wheel']]);
   assert.deepEqual([names('heel'), names('ash'), names('lam')], [[], [], []]);
   assert.equal(findListing(listing, 'torch').presets.torch, briefListing(listing).presets.torch);
-  assert.deepEqual(findListing(listing, 'knight'), { guide: 'No preset matches "knight". Presets are effects, simulations, tile sets and character rigs; an icon, a prop or a piece of UI is drawn by hand (the quick start says how). An effect no preset covers is built from pieces of the shipped ones (pixel_help {"topic": "craft", "name": "New effects"}, pixelbolt help craft "New effects"). Every preset by name:', names: 'campfire, torch, water-wheel, splash' });
+  // A search that finds nothing hands over what the pieces of shipped effects draw, for the next search, and the
+  // look every draft is held to; it gave every preset by name, which agents called noise.
+  assert.deepEqual(findListing(listing, 'knight'), { guide: 'No preset matches "knight". Presets are effects, simulations, tile sets and character rigs (pixel_help {"topic": "presets"}, pixelbolt presets, lists them); an icon, a prop or a piece of UI is drawn by hand (the quick start says how). An effect no preset covers is built from pieces of the shipped ones: pixel_help {"topic": "craft", "name": "New effects"} (pixelbolt help craft "New effects") has the steps. Every draft of it, however it is made (a source compiled, or a recipe written by hand or by a script), is looked at beside shipped effects before it is called done: pixel_inspect with "beside": ["shipped"] (pixelbolt inspect <recipe.json> --beside shipped --out <look.png>). What the pieces draw, each with the preset it is in; pixel_help {"topic": "presets", "find": "<one, as written>"} (pixelbolt presets --find "<one, as written>") says what to copy from it:', pieces: partsMenu() });
+  assert.deepEqual(partsMenu().split('; '), PARTS.map(part => `${part.shows} (${part.from})`));
   assert.equal(findListing({ ...listing, note: 'n' }, 'torch').note, 'n');
   assert.throws(() => findListing(listing, '--'), /find: expected words/);
 });
@@ -159,8 +162,8 @@ test('finding a character lists the rigs, never the liquids that say they are no
   // The line an agent reads still says a liquid is not a character.
   assert.match(findListing(listing, 'honey').presets.honey, /not a character/);
   const miss = findListing(listing, 'wizard');
-  assert.match(miss.guide, /^No preset matches "wizard".*start from a rig and redraw it \(hero, fox; .*help craft "Characters"\)\. Every preset by name:$/);
-  assert.equal(miss.names, 'honey, pool, hero, fox, swing');
+  assert.match(miss.guide, /^No preset matches "wizard".*start from a rig and redraw it \(hero, fox; .*help craft "Characters"\)\. An effect no preset covers is built from pieces of the shipped ones: .+ --beside shipped --out <look\.png>\)\. What the pieces draw, .+ says what to copy from it:$/);
+  assert.deepEqual([miss.names, miss.pieces], [undefined, partsMenu()]);
 });
 
 test('one effect of a preset that holds several is its own small source, which compiles as the effect does in the set', async t => {
@@ -248,6 +251,8 @@ test('every part is a piece a shipped effect holds, named as its source names it
   // A search no piece draws carries no parts, so the common replies stay as short as they were.
   for (const query of ['campfire', 'explosion', 'hero']) assert.equal(findListing(listing, query).parts, undefined, query);
   assert.deepEqual(findParts(['the', 'effect']), []);
+  // A piece is found alone by its line in the list a search that finds nothing replies with, as written there.
+  for (const part of PARTS) assert.deepEqual(findParts(presetWords(part.shows)), [part], part.shows);
   // The craft notes list the same pieces, a row each, in the same words.
   const craft = await readFile(path.join(root, 'docs/agent-craft.md'), 'utf8'), section = /^## Effect parts\n([\s\S]*?)(?=^## )/m.exec(craft)[1];
   assert.deepEqual(section.split('\n').filter(line => line.startsWith('| ')).slice(1), PARTS.map(part => `| ${part.shows} | \`${part.from}\` | ${part.take} |`));

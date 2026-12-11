@@ -180,7 +180,8 @@ together, dark to light): which keys to change for a colour variant;
 under its file name, to compare variants (the reply's stack says where each starts); a shipped preset goes by its
 name, whole or one animation of it (--beside smoke-puff,ice-spells:impact), and --beside shipped names the two
 nearest this one in colour, shape and how it plays: a new effect seen beside the shipped ones of its kind, every
-frame of it above a row of each of theirs at one scale; at the automatic scale the
+frame of it above a row of each of theirs at one scale, on a dark ground unless --background gives another; at the
+automatic scale the
 stack is kept within 8,000 px tall, by a lower scale or fewer cells, and an explicit --scale past it is refused;
 --native adds a 1x PNG (none when the sheet is 1x already); --diagnostics adds advisory evidence (past 8 frames,
 totals and the three frames with the most to clean up, their findings, and the rest of the findings counted; --full
