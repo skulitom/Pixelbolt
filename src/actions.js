@@ -140,11 +140,12 @@ function besideInspection(item, other, inspection) {
 // Beside other recipes an effect shows what plays: its whole animations, not the halves an effect round a character is
 // also compiled to (<name>-back and <name>-front), which would make its sheet three times as long and draw it smaller
 // than the ones it is compared with. Asking for an animation, frames or a stack still shows those.
+const wholeAnimations = project => { const names = Object.keys(project.animations ?? {}); return names.filter(name => !(/-(?:back|front)$/.test(name) && names.includes(name.replace(/-(?:back|front)$/, '')))); };
 function wholes(project, inspection) {
   if (inspection.animation !== undefined || inspection.frames !== undefined || inspection.stack !== undefined) return inspection;
-  const names = Object.keys(project.animations ?? {}), half = name => /-(?:back|front)$/.test(name) && names.includes(name.replace(/-(?:back|front)$/, ''));
-  if (!names.some(half)) return inspection;
-  return { ...inspection, frames: names.filter(name => !half(name)).flatMap(name => project.animations[name].frames.map(index => project.frames[index].name)) };
+  const whole = wholeAnimations(project);
+  if (whole.length === Object.keys(project.animations ?? {}).length) return inspection;
+  return { ...inspection, frames: whole.flatMap(name => project.animations[name].frames.map(index => project.frames[index].name)) };
 }
 
 // Different animations compared (a new effect beside shipped ones: their frames are not the same frames, as a
@@ -177,8 +178,7 @@ function besideStrip(projects, asked) {
   if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
   // What each plays: the animation asked for, or the only one it has.
   const plays = projects.map((project, index) => {
-    const names = Object.keys(project.animations ?? {}), whole = names.filter(name => !(/-(?:back|front)$/.test(name) && names.includes(name.replace(/-(?:back|front)$/, ''))));
-    const name = asked[index].animation ?? (whole.length === 1 ? whole[0] : undefined);
+    const whole = wholeAnimations(project), name = asked[index].animation ?? (whole.length === 1 ? whole[0] : undefined);
     return name !== undefined && !project.stills && Object.hasOwn(project.animations, name) && project.animations[name].frames.length > 1 ? name : undefined;
   });
   if (plays.includes(undefined)) return null;
@@ -204,9 +204,13 @@ function besideStrip(projects, asked) {
 // `draws`, the pixels its fullest frame draws; `thickest`, the side of the largest square it fills; `holds`, the
 // side of the largest square it fills in the middle one of the frames it draws in, ordered by that (half of them
 // are no thicker); and `loose`, the share of all it draws that is bits of a few pixels. A new effect is small, thin
-// or scattered beside a shipped one in these before anyone says so. `draws` is a count and not a share of the
-// canvas: rows are seen at one scale, where a small drawing is small whatever its canvas, and agents shown the share
-// cut the canvas down to raise it. `holds` is what the marks of blind judges followed most closely over 99 rows of
+// or scattered beside a shipped one in these before anyone says so. `draws` is a count: rows are seen at one scale,
+// where a small drawing is small whatever its canvas, and agents shown only a share cut the canvas down to raise it.
+// `fills` is that frame as a share of its own canvas, in whole percent rounded down: a count alone was waved away
+// on a canvas the request named ("it cannot be fixed here"), and of 420 rows blind judges marked, the 41 that filled
+// under 8% of a canvas up to 128 pixels a side averaged 4.0 of 10 where the other 379 averaged 6.5, whatever they
+// counted (a torch of 99 pixels that fills a fifth of its 16 by 32 was marked 6.8). `holds` is what the marks of
+// those judges followed most closely over 99 rows of
 // new and shipped effects (more closely than `thickest`, which one full frame sets): a puff 16 pixels thick for two
 // frames that is loose grains for the other fourteen was marked as the grains.
 // On the dark ground (`ground`, its colour) there is also `stands`: how far the fiftieth of all it draws that
@@ -217,10 +221,11 @@ function besideStrip(projects, asked) {
 // light in it stood 59 and 60 and was marked lowest of all. None of the shipped effects it is put beside is under 149.
 function rowBody(project, name, ground) {
   const { width, height } = project, scratch = bodyScratch(width, height), squares = [], off = new Uint32Array(256);
-  let most = 0, square = 0, pixels = 0, loose = 0;
+  let most = 0, square = 0, pixels = 0, loose = 0, piece = [0, 0];
   for (const index of project.animations[name].frames) {
     const { data } = project.frames[index], body = frameBody(width, height, p => data[p * 4 + 3] !== 0, scratch);
-    most = Math.max(most, body.pixels); square = Math.max(square, body.square); pixels += body.pixels; loose += body.loose;
+    if (body.pixels > most) { most = body.pixels; piece = body.piece; }
+    square = Math.max(square, body.square); pixels += body.pixels; loose += body.loose;
     if (body.pixels) squares.push(body.square);
     if (ground) for (let p = 0; p < data.length; p += 4) {
       const alpha = data[p + 3];
@@ -233,19 +238,32 @@ function rowBody(project, name, ground) {
   squares.sort((a, b) => a - b);
   let stands = 255;
   if (ground) for (let above = 0; stands > 0 && (above += off[stands]) * 50 < pixels; stands--);
-  return { canvas: `${width}x${height}`, draws: most, thickest: square, holds: squares.length ? squares[(squares.length - 1) >> 1] : 0, loose: `${pixels ? Math.round(100 * loose / pixels) : 0}%`, ...(ground && { stands: pixels ? stands : 0 }) };
+  return { piece, row: { canvas: `${width}x${height}`, draws: most, fills: `${Math.floor(100 * most / (width * height))}%`, thickest: square, holds: squares.length ? squares[(squares.length - 1) >> 1] : 0, loose: `${pixels ? Math.round(100 * loose / pixels) : 0}%`, ...(ground && { stands: pixels ? stands : 0 }) } };
 }
 // Where the first of those is plainly the small, thin or scattered one, the reply says so in words before any marks
-// are given (`weak`): its fullest frame draws half or less of what the least of the others draws, nothing in it is
-// more than half as thick as the thinnest of theirs, or a tenth or more of what it draws is loose bits and that is
-// twice the most of theirs. Agents given the numbers alone explained them away (a small subject, a slender one), and
-// judges shown the result called it the weakest row for its size. One as thick as theirs at its fullest is still
-// the weak one where half its frames hold 4 pixels or less (THIN) and half or less of what the thinner of theirs
-// holds: its body is there for a moment and the rest is what flew off it. (Not at any thickness: a shipped block of
-// ice that bursts into drawn shards holds 6 beside a cloud's 13, and rows that held 3 or less averaged 4.7 of 10
-// from the judges where those holding 6 to 8 averaged 5.9.)
+// are given (`weak`): its fullest frame draws half or less of what the least of the others draws (and under FAIR
+// percent of its own canvas: a count of pixels held a casing 13 pixels long on the 32 by 32 its request named to
+// effects on 64 by 64, the agent that drew it found that unfair and left it, and of the rows agents made on canvases
+// up to 128 a side those that filled 8% to 12% averaged 5.4 of 10, 12% to 16% 6.0 and 16% to 24% 6.0: past 12% the
+// marks stopped following the count), nothing in it is more than half as thick as the thinnest of theirs, or a tenth
+// or more of what it draws is loose bits and that is twice the most of theirs. Agents given the numbers alone explained them
+// away (a small subject, a slender one), and judges shown the result called it the weakest row for its size. One as
+// thick as theirs at its fullest is still the weak one where half its frames hold 4 pixels or less (THIN) and half
+// or less of what the thinner of theirs holds: its body is there for a moment and the rest is what flew off it. (Not
+// at any thickness: a shipped block of ice that bursts into drawn shards holds 6 beside a cloud's 13, and rows that
+// held 3 or less averaged 4.7 of 10 from the judges where those holding 6 to 8 averaged 5.9.)
 // And one with nothing three eighths of the range from the dark ground's colour (FAINT, between the ink and the radar
 // of rowBody's note) is lost on a dark scene, whatever its size.
+// Three findings need nothing to compare with, and are said in the replies of render and inspect, without being
+// asked, of any recipe that plays one animation of four frames to EFFECT_FRAMES (effectWeak): its fullest frame
+// fills under 8% of a canvas up to 128 pixels a side (SPARSE, EFFECT_SIDE: the 41 rows of rowBody's note; a screen
+// of snow is thin by nature, and its rows were marked no lower for it), a fifth or more of what it draws is loose
+// bits (BITS), or it is under FAINT. An agent that writes a recipe by hand, or with a script of its own, compiles no
+// source and so never saw the line that sends an effect to the look beside shipped ones: seven of the nine Sonnet
+// agents of one round delivered without that look, and the four requests that were for small things (sparks, beads
+// of rain, a swarm, a casing) were the four marked lowest. Those who did look explained `weak` away where the request named the canvas or
+// called the thing small ("small separate silhouettes are exactly what was asked for"), so it says what the frame
+// fills, what judges made of frames like it, that nobody who sees it has the request, and how much larger clears it.
 // Apart from that the reply says where the first draws along a canvas edge (`edges`): 8 pixels or more of one frame
 // on the top, left or right (rowCut; the bottom is the ground an effect stands on). It is no part of `weak`, which
 // every draft can clear: a recipe does not say which sides its effect is meant to leave by (an fx source's `edges`
@@ -266,22 +284,51 @@ function rowCut(project, name) {
 }
 const listed = values => values.length === 1 ? `${values[0]}` : `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
 const stripEdges = (name, cut) => cut.length ? `${name} draws along ${listed(cut.map(([side, pixels]) => `${pixels} pixels of the canvas's ${side} edge`))}, and whatever reaches past an edge is cut off there: right where it is meant to come from or leave by that side (a beam, a jet from a mouth at the edge), and where it is not, keep it inside or grow the canvas that way.` : undefined;
-const FAINT = 96, THIN = 4;
-function stripWeak([first, ...others], call) {
-  const loose = row => Number.parseInt(row.loose, 10);
+// What clears the count is said as a scale each way, with the box round the largest piece of that frame then and
+// now (`piece`, from rowBody): told only a number of pixels, an agent that drew with a script of its own made its
+// casing 1.4 times as large, was still short, and gave up ("it cannot be cleared without making it oversized"),
+// where 1.3 times again would have done. One under SPARSE is sent to FAIR, not to SPARSE: agents did the least that
+// cleared the line, and one that is cleared at 8% and told at once, beside others, to reach 12% takes neither
+// seriously. And it says that no kind of thing is let off, with the marks: two agents in two left sparks at 6% and
+// 7% because "a ricochet is thin by nature", and such effects were the four lowest of the nine kinds judged.
+const FAINT = 96, THIN = 4, SPARSE = 8, FAIR = 12, EFFECT_SIDE = 128, EFFECT_FRAMES = 128, BITS = 20;
+function stripWeak([first, ...others], call, [across, down]) {
+  const loose = row => Number.parseInt(row.loose, 10), least = key => Math.min(...others.map(row => row[key])), pixels = count => `${count} pixel${count === 1 ? '' : 's'}`;
+  const [wide, high] = first.canvas.split('x').map(Number), area = wide * high;
   const found = [];
-  if (first.draws * 2 <= Math.min(...others.map(row => row.draws))) found.push([`its fullest frame draws ${first.draws} pixel${first.draws === 1 ? '' : 's'} where theirs draw ${listed(others.map(row => row.draws))}`, 'draw it larger, its main shape filling more of the canvas, on a larger canvas where the request leaves the size open']);
-  if (first.thickest * 2 <= Math.min(...others.map(row => row.thickest))) found.push([`nothing in it is more than ${first.thickest} pixel${first.thickest === 1 ? '' : 's'} thick where theirs are ${listed(others.map(row => row.thickest))}`, 'give its main shape a filled body with a light side, a dark side and an outline']);
-  else if (first.holds <= THIN && first.holds * 2 <= Math.min(...others.map(row => row.holds))) found.push([`in half of the frames it draws in, nothing is more than ${first.holds} pixel${first.holds === 1 ? '' : 's'} thick where theirs hold ${listed(others.map(row => row.holds))}`, 'keep a filled body (a cloud, a glow, a ring with width) through the main action, with the small things coming from it']);
-  if (loose(first) >= 10 && loose(first) >= 2 * Math.max(...others.map(loose))) found.push([`${first.loose} of what it draws is bits of ${LOOSE_PIECE} pixels or fewer where theirs have ${listed(others.map(row => row.loose))}`, 'draw fewer, bigger things']);
-  if (first.stands < FAINT) found.push([`on this dark ground nearly all of it is within ${first.stands} levels (of 255) of the ground's colour, where the strongest colours of theirs stand ${listed(others.map(row => row.stands))} off it`, 'give it a rim, a core or highlights light enough to show on a dark scene (a dark effect keeps its dark body inside them)']);
-  return found.length ? `${first.name}, before any marks are given: ${found.map(each => each[0]).join('; ')}. Change that first: ${found.map(each => each[1]).join('; ')} (${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, steps 5 and 6).` : undefined;
+  const sparse = Number.parseInt(first.fills, 10) < SPARSE && Math.max(wide, high) <= EFFECT_SIDE, fewer = others.length > 0 && first.draws * 2 <= least('draws') && first.draws * 100 < FAIR * area;
+  if (sparse || fewer) {
+    const fair = Math.ceil(FAIR * area / 100), clears = sparse ? fair : Math.min(Math.floor(least('draws') / 2) + 1, fair);
+    // The scale in tenths, by whole numbers: the least at which the frame's pixels, grown by its square, reach `clears`.
+    let tenths = 11;
+    while (first.draws && first.draws * tenths * tenths < clears * 100) tenths++;
+    const grown = side => Math.ceil(side * tenths / 10);
+    found.push([
+      `its fullest frame draws ${pixels(first.draws)}, ${first.fills} of its ${first.canvas} canvas, where ${others.length ? `theirs draw ${listed(others.map(row => row.draws))} (${listed(others.map(row => row.fills))} of theirs)` : `the shipped effects fill ${SPARSE}% to 48% of theirs, a fifth in the middle`}${sparse ? `, and of the effects blind judges have marked, those that filled under ${SPARSE}% of their canvas averaged 4 of 10 where the rest averaged 6.5` : ''}`,
+      `draw what is in it ${first.draws ? `about ${Math.floor(tenths / 10)}${tenths % 10 ? `.${tenths % 10}` : ''} times as large each way` : 'larger'}${sparse ? ' inside its canvas' : ' (on a larger canvas where the request leaves the size open, inside this one where it names it)'}${first.draws ? `, its largest piece ${grown(across)} by ${grown(down)} pixels or more where it is ${across} by ${down} now` : ''}, so that the frame draws ${clears} pixels or more (${Math.floor((200 * clears + area) / (2 * area))}% of the canvas${sparse ? `, where the marks of new effects levelled off; a fifth of it is ${Math.round(area / 5)}` : ''})${sparse ? ", however small, thin or tiny the request calls the thing and whatever kind it is (of nine new effects each made four times, the four of small things, sparks, beads of rain, a swarm and a spent casing, were the four judges marked lowest: 3.5 of 10 where the other five averaged 6.3); the request's word is about the thing in its scene, and the drawing is seen at this size by people who do not have the request; only a size in pixels the request gives for the thing itself stands against this; what shipped small things have around them counts toward it (a flash where it starts, a glow that stays where it hit, a streak behind it, a puff or a glint where it lands)" : ''}`
+    ]);
+  }
+  if (others.length && first.thickest * 2 <= least('thickest')) found.push([`nothing in it is more than ${pixels(first.thickest)} thick where theirs are ${listed(others.map(row => row.thickest))}`, 'give its main shape a filled body with a light side, a dark side and an outline']);
+  else if (others.length && first.holds <= THIN && first.holds * 2 <= least('holds')) found.push([`in half of the frames it draws in, nothing is more than ${pixels(first.holds)} thick where theirs hold ${listed(others.map(row => row.holds))}`, 'keep a filled body (a cloud, a glow, a ring with width) through the main action, with the small things coming from it']);
+  if (loose(first) >= BITS || (others.length && loose(first) >= 10 && loose(first) >= 2 * Math.max(...others.map(loose)))) found.push([`${first.loose} of what it draws is bits of ${LOOSE_PIECE} pixels or fewer${others.length ? ` where theirs have ${listed(others.map(row => row.loose))}` : ''}`, 'draw fewer, bigger things']);
+  if (first.stands < FAINT) found.push([others.length ? `on this dark ground nearly all of it is within ${first.stands} levels (of 255) of the ground's colour, where the strongest colours of theirs stand ${listed(others.map(row => row.stands))} off it` : `on a dark scene (${hex(STRIP_GROUND)}) nearly all of it is within ${first.stands} levels (of 255) of the scene's colour, where the strongest colours of the shipped effects stand 149 or more off it`, `give it a rim, a core or highlights ${FAINT} levels or more off that colour, light enough to show on a dark scene (a dark effect keeps its dark body inside them)`]);
+  return found.length ? `${first.name}${others.length ? '' : ' as an effect'}, before any marks are given: ${found.map(each => each[0]).join('; ')}. Change that first: ${found.map(each => each[1]).join('; ')} (${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, steps 5 and 6).` : undefined;
 }
-const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? '; stands: how far its strongest colours are from the ground\'s, of 255' : ''}. Mark each out of 10 for shapes that read at this size, beats, colour and finish, as someone would who is not told which is new. While the first is the weakest, change its worst difference and look again.`;
+// What an effect lacks alone (stripWeak with nothing beside it): of a recipe that plays one animation of four frames
+// to EFFECT_FRAMES. Longer, it is a simulation to watch (a hoop that turns for 240 frames round three balls), which
+// is not held to what an effect fills. `look` is the call that draws it beside the shipped effects, which the line
+// ends by naming.
+export function effectWeak(project, call = 'mcp', look) {
+  const whole = project.stills ? [] : wholeAnimations(project), frames = whole.length === 1 ? project.animations[whole[0]].frames.length : 0;
+  if (frames < 4 || frames > EFFECT_FRAMES) return undefined;
+  const { row, piece } = rowBody(project, whole[0], STRIP_GROUND), weak = stripWeak([{ name: project.name, ...row }], call, piece);
+  return weak && look ? `${weak} Then look at it beside shipped effects: ${look}.` : weak;
+}
+const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? '; stands: how far its strongest colours are from the ground\'s, of 255' : ''}. Mark each out of 10 for shapes that read at this size, beats, colour and finish, as someone would who is not told which is new. While the first is the weakest, change its worst difference and look again.`;
 
 // Renders a recipe and runs one of the four inspection modes (walks, poseSheet, motion, or contact sheet),
 // with optional beside stacking, reference comparison, diagnostics briefing and palette usage report.
-export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, formatBesideName, formatBesideError } = {}, pixelFaults) {
+export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, besideLook, formatBesideName, formatBesideError } = {}, pixelFaults) {
   const layerOptions = layers === undefined ? {} : { layers };
   const owners = walks || inspection.view === 'parts' || Boolean(motion) || palette === true;
   const project = renderProject(recipe, { ...layerOptions, ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
@@ -312,9 +359,14 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
     }
     drawn = stackViews([{ ...view, name: label ?? project.name }, ...others]);
     if (rows) {
-      const stack = drawn.stack.map((row, index) => ({ ...row, ...rowBody(index ? peers[index - 1].other : project, rows.plays[index], rows.ground) })), weak = stripWeak(stack, call), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
+      const bodies = drawn.stack.map((row, index) => rowBody(index ? peers[index - 1].other : project, rows.plays[index], rows.ground));
+      const stack = drawn.stack.map((row, index) => ({ ...row, ...bodies[index].row })), weak = stripWeak(stack, call, bodies[0].piece), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
       drawn = { ...drawn, stack, ...(weak && { weak }), ...(edges && { edges }), look: stripLook(rows) };
     }
+  } else if (layers === undefined && !walks && poseSheet === undefined && !motion) {
+    // Alone, an effect is told what it lacks whatever it would be put beside.
+    const weak = effectWeak(project, call, besideLook);
+    if (weak) drawn = { ...drawn, weak };
   }
   if (drawn.diagnostics && !full) drawn.diagnostics = briefDiagnostics(drawn.diagnostics);
   if (view.guides && view.sheet.scale > 1 && !drawn.diagnostics?.findings.some(f => f.code === 'mixed-size')) {
@@ -324,8 +376,9 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
 }
 
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget
-// before encoding any), optional contact-sheet view and delivery check — all in memory before writing files.
-export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
+// before encoding any), optional contact-sheet view, delivery check and what an effect lacks alone (`weak`) — all in
+// memory before writing files.
+export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
   // name: the export's own files under another name than the recipe's, so the sheet is <name>.png and its atlas says
   // so. Frames and animations keep their names: a game plays them by those, whatever the sheet's file is called.
   const sourceRecipe = name !== undefined && isObject(givenRecipe) ? { ...givenRecipe, name: portableName(name, optionName(call, 'name')) } : givenRecipe;
@@ -367,7 +420,9 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
   const gridFaults = measurements?.gridFaults;
   const check = checkDelivery(bundle.project, { recipe, gridFaults, gifs: (call === 'mcp' || wantsGif) && !bundle.still ? gifs : undefined, expect, animation, call, scale, recipeScale,
     getRevision: () => revisionIdFromText(JSON.stringify(recipe)) });
-  return { recipe, bundle, view, gifs, gifNotes, check };
+  // What an effect lacks alone, said where every recipe passes on its way out, whether or not it was ever looked at.
+  const weak = effectWeak(bundle.project, call, besideLook);
+  return { recipe, bundle, view, gifs, gifNotes, check, ...(weak && { weak }) };
 }
 
 const overlayWarning = 'mixed-size: review marks use screen pixels over the enlarged artwork.';

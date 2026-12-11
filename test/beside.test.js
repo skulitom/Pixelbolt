@@ -56,9 +56,11 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   // one scale (the widest canvas here is 64 pixels: eight cells at three times), and each row says what it amounts to.
   assert.deepEqual([whole.sheet.rows, whole.sheet.scale, whole.stack.map(row => [row.canvas, row.height])], [1, 3, [['4x4', 18], ['32x32', 102], ['64x64', 198]]]);
   assert.match(whole.look, /^Each row is up to 8 frames of what it plays, evenly spaced, every row at scale 3\. They are on a dark ground, where most effects are seen and a dark one must still show; background gives another\. draws: .+; holds: that side in half of its frames or more; loose: .+; stands: how far its strongest colours are from the ground's, of 255\. Mark each .+ While the first is the weakest, change its worst difference and look again\.$/);
-  for (const row of whole.stack.slice(1)) { assert.ok(Number.isInteger(row.draws) && row.draws > 100, JSON.stringify(row)); assert.match(row.loose, /^\d+%$/); assert.ok(Number.isInteger(row.thickest) && row.thickest >= 8, JSON.stringify(row)); assert.ok(Number.isInteger(row.holds) && row.holds >= 3 && row.holds <= row.thickest, JSON.stringify(row)); assert.ok(Number.isInteger(row.stands) && row.stands >= 120, JSON.stringify(row)); }
-  // The first is told in words when it is plainly the small or thin one: half or less of the least of the others.
-  assert.match(whole.weak, /^red\.json, before any marks are given: its fullest frame draws 16 pixels where theirs draw \d+ and \d+; nothing in it is more than 4 pixels thick where theirs are \d+ and \d+\. Change that first: draw it larger, .+; give its main shape a filled body .+ \(pixelbolt help craft "New effects", steps 5 and 6\)\.$/);
+  for (const row of whole.stack.slice(1)) { assert.ok(Number.isInteger(row.draws) && row.draws > 100, JSON.stringify(row)); assert.match(row.fills, /^\d+%$/); assert.match(row.loose, /^\d+%$/); assert.ok(Number.isInteger(row.thickest) && row.thickest >= 8, JSON.stringify(row)); assert.ok(Number.isInteger(row.holds) && row.holds >= 3 && row.holds <= row.thickest, JSON.stringify(row)); assert.ok(Number.isInteger(row.stands) && row.stands >= 120, JSON.stringify(row)); }
+  // The first is told in words when it is plainly the thin one: half or less of the least of the others. It fills
+  // its own canvas, so it is not told to draw more there.
+  assert.deepEqual([whole.stack[0].draws, whole.stack[0].fills], [16, '100%']);
+  assert.match(whole.weak, /^red\.json, before any marks are given: nothing in it is more than 4 pixels thick where theirs are \d+ and \d+\. Change that first: give its main shape a filled body with a light side, a dark side and an outline \(pixelbolt help craft "New effects", steps 5 and 6\)\.$/);
   const named = decodePNG(await readFile(path.join(dir, 'whole.png'))), filed = decodePNG(await readFile(path.join(dir, 'files.png')));
   assert.deepEqual([named.width, named.height], [filed.width, filed.height]);
   // The impact's twelve frames are eight cells of 64 pixels at three times, with their gutters.
@@ -112,8 +114,30 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   await writeFile(path.join(dir, 'dim.json'), JSON.stringify({ version: 1, name: 'dim', width: 64, height: 64, palette: { a: '#2f2840' }, frames: [box(20, 'one'), box(21, 'two')], animations: { all: { frames: ['one', 'two'] } } }));
   const dim = done('inspect', 'dim.json', '--beside', 'shatter.json,smoke-puff', '--out', 'dim.png');
   assert.equal(dim.stack[0].stands, 18);
-  assert.match(dim.weak, /^dim\.json, before any marks are given: on this dark ground nearly all of it is within 18 levels \(of 255\) of the ground's colour, where the strongest colours of theirs stand \d+ and \d+ off it\. Change that first: give it a rim, a core or highlights light enough to show on a dark scene \(a dark effect keeps its dark body inside them\) \(/);
+  assert.match(dim.weak, /^dim\.json, before any marks are given: on this dark ground nearly all of it is within 18 levels \(of 255\) of the ground's colour, where the strongest colours of theirs stand \d+ and \d+ off it\. Change that first: give it a rim, a core or highlights 96 levels or more off that colour, light enough to show on a dark scene \(a dark effect keeps its dark body inside them\) \(/);
   assert.equal(done('inspect', 'dim.json', '--beside', 'shatter.json,smoke-puff', '--background', 'ffffff', '--out', 'dim-light.png').weak, undefined);
+  // One whose fullest frame fills little of its canvas is told what it fills, what judges made of frames like it,
+  // that a request's "small" is not seen, and how much larger each way clears it, to 12% of its canvas: a square of 8 at 2.8 times is 23.
+  const boxed = (name, side, size = 64) => ({ version: 1, name, width: size, height: size, palette: { a: '#ff0000' }, frames: [0, 1].map(index => ({ name: `f${index}`, ops: [{ op: 'rect', x: 4 + index, y: 4, w: side, h: side, color: 'a' }] })), animations: { all: { frames: ['f0', 'f1'] } } });
+  await writeFile(path.join(dir, 'speck.json'), JSON.stringify(boxed('speck', 8))); await writeFile(path.join(dir, 'slight.json'), JSON.stringify(boxed('slight', 20))); await writeFile(path.join(dir, 'filled.json'), JSON.stringify(boxed('filled', 8, 16)));
+  const speck = done('inspect', 'speck.json', '--beside', 'shatter.json,smoke-puff', '--out', 'speck.png');
+  assert.deepEqual([speck.stack[0].draws, speck.stack[0].fills], [64, '1%']);
+  assert.match(speck.weak, /^speck\.json, before any marks are given: its fullest frame draws 64 pixels, 1% of its 64x64 canvas, where theirs draw \d+ and \d+ \(\d+% and \d+% of theirs\), and of the effects blind judges have marked, those that filled under 8% of their canvas averaged 4 of 10 where the rest averaged 6\.5\. Change that first: draw what is in it about 2\.8 times as large each way inside its canvas, its largest piece 23 by 23 pixels or more where it is 8 by 8 now, so that the frame draws 492 pixels or more \(12% of the canvas, where the marks of new effects levelled off; a fifth of it is 819\), however small, thin or tiny the request calls the thing and whatever kind it is \(of nine new effects each made four times, the four of small things, sparks, beads of rain, a swarm and a spent casing, were the four judges marked lowest: 3\.5 of 10 where the other five averaged 6\.3\); the request's word is about the thing in its scene, and the drawing is seen at this size by people who do not have the request; only a size in pixels the request gives for the thing itself stands against this; what shipped small things have around them counts toward it \(a flash where it starts, a glow that stays where it hit, a streak behind it, a puff or a glint where it lands\) \(pixelbolt help craft "New effects", steps 5 and 6\)\.$/);
+  // One that fills under 12% and draws half or less of the least of theirs is told to draw more, on a larger canvas
+  // where the size is open: half of the least of theirs and one pixel clear it, or 12% of its own canvas if that is
+  // less (492 of 64 by 64), which is as far as the judges' marks followed the count.
+  const slight = done('inspect', 'slight.json', '--beside', 'fire-explosion,teleport-in', '--out', 'slight.png'), least = Math.min(...slight.stack.slice(1).map(row => row.draws));
+  assert.ok(least >= 800 && least < 2048, `${least}`);
+  assert.match(slight.weak, new RegExp(`^slight\\.json, before any marks are given: its fullest frame draws 400 pixels, 9% of its 64x64 canvas, where theirs draw \\d+ and \\d+ \\(\\d+% and \\d+% of theirs\\)\\. Change that first: draw what is in it about 1\\.[12] times as large each way \\(on a larger canvas where the request leaves the size open, inside this one where it names it\\), its largest piece 2[24] by 2[24] pixels or more where it is 20 by 20 now, so that the frame draws ${Math.min(Math.floor(least / 2) + 1, 492)} pixels or more \\(1[012]% of the canvas\\) \\(pixelbolt help craft "New effects", steps 5 and 6\\)\\.$`));
+  // One that fills 12% or more of its own canvas is not told to draw more there, however little that is beside
+  // theirs: a count of pixels holds a small canvas the request named to effects on larger ones, and an agent held to
+  // that stops believing the rest. 100 pixels of 32 by 32 are 9% and are asked for 123; 144 are 14% and are not.
+  const filled = done('inspect', 'filled.json', '--beside', 'shatter.json,smoke-puff', '--out', 'filled.png');
+  assert.deepEqual([filled.stack[0].draws, filled.stack[0].fills, filled.weak], [64, '25%', undefined]);
+  await writeFile(path.join(dir, 'low.json'), JSON.stringify(boxed('low', 10, 32))); await writeFile(path.join(dir, 'fair.json'), JSON.stringify(boxed('fair', 12, 32)));
+  assert.match(done('inspect', 'low.json', '--beside', 'fire-explosion,teleport-in', '--out', 'low.png').weak, /^low\.json, before any marks are given: its fullest frame draws 100 pixels, 9% of its 32x32 canvas, where theirs draw \d+ and \d+ \(\d+% and \d+% of theirs\)[;.].* draw what is in it about 1\.2 times as large each way \(on a larger canvas where the request leaves the size open, inside this one where it names it\), its largest piece 12 by 12 pixels or more where it is 10 by 10 now, so that the frame draws 123 pixels or more \(12% of the canvas\)[; ]/);
+  const fair = done('inspect', 'fair.json', '--beside', 'fire-explosion,teleport-in', '--out', 'fair.png');
+  assert.deepEqual([fair.stack[0].fills, /its fullest frame/.test(fair.weak ?? '')], ['14%', false]);
   // A canvas too wide for five frames at scale 1 (an overlay 320 across) is still compared, in rows of four or three.
   const across = (name, width) => writeFile(path.join(dir, name), JSON.stringify({ version: 1, name: 'wide', width, height: 90, palette: { a: '#ffffff' }, frames: [box(40, 'one'), box(60, 'two')], animations: { all: { frames: ['one', 'two'] } } }));
   await across('wide.json', 320); await across('wider.json', 400); await across('widest.json', 600);
@@ -254,7 +278,7 @@ test('inspect --beside and pixel_inspect beside draw the variants in one image a
   const puff = (await tool('pixel_compile', { preset: 'smoke-puff' })).info.revision, shatter = (await tool('pixel_compile', { preset: 'ice-shatter' })).info.revision;
   const rows = await tool('pixel_inspect', { revision: puff, beside: [shatter] });
   assert.match(rows.info.look, /^The first is every frame it plays \(19\), 15 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; all at scale 3\./);
-  assert.deepEqual(rows.info.stack.map(row => [row.canvas, row.height, Object.keys(row).join()]), [['32x32', 2 * 32 * 3 + 3 * 3, 'name,y,height,canvas,draws,thickest,holds,loose,stands'], ['64x64', 198, 'name,y,height,canvas,draws,thickest,holds,loose,stands']]);
+  assert.deepEqual(rows.info.stack.map(row => [row.canvas, row.height, Object.keys(row).join()]), [['32x32', 2 * 32 * 3 + 3 * 3, 'name,y,height,canvas,draws,fills,thickest,holds,loose,stands'], ['64x64', 198, 'name,y,height,canvas,draws,fills,thickest,holds,loose,stands']]);
   // "shipped" in place of a revision is the two shipped effects nearest the recipe, and compiling a source written by
   // hand names that call; a preset compiled as it ships has nothing to be judged by.
   const mine = await tool('pixel_compile', { source: JSON.parse(await readFile(path.join(root, 'examples/ice-shatter.fx.json'), 'utf8')) });
@@ -264,11 +288,65 @@ test('inspect --beside and pixel_inspect beside draw the variants in one image a
   assert.deepEqual([nearest.stack.map(row => row.name), nearest.weak], [['ice-shatter', 'ice-shatter', 'slash-hit'], undefined]);
   // Over MCP the weak one is sent to the help tool, not to a shell command.
   const small = (await tool('pixel_inspect', { project: { ...sprite('red', '#ff0000'), animations: { blink: { frames: ['one', 'two'] } } }, beside: ['shipped'] })).info;
-  assert.match(small.weak, /^red, before any marks are given: its fullest frame draws 16 pixels where theirs draw 516 and 2641; .+ \(pixel_help with topic "craft" and name "New effects", steps 5 and 6\)\.$/);
+  assert.match(small.weak, /^red, before any marks are given: nothing in it is more than 4 pixels thick where theirs are \d+ and \d+\. Change that first: .+ \(pixel_help with topic "craft" and name "New effects", steps 5 and 6\)\.$/);
   // An option a tool lacks is named, with the options it has.
   const guessed = await call('tools/call', { name: 'pixel_inspect', arguments: { project: sprite('red', '#ff0000'), besides: [blue], colours: true } });
   assert.equal(guessed.error.code, -32602);
   assert.match(guessed.error.message, /^Invalid tool arguments: pixel_inspect has no option "besides", "colours"; its options are .*\bbeside\b.*\bpalette\b/);
+});
+
+test('render and inspect say unasked what an effect lacks alone, and name the look beside shipped effects', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-weak-alone-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { encoding: 'utf8', cwd: dir });
+  const done = (...args) => { const result = cli(...args); assert.equal(result.status, 0, result.stderr + result.stdout); return JSON.parse(result.stdout); };
+  // Six frames of a square that slides, on a canvas 48 by 32: 36 pixels fill 2% of it, 144 fill 9%.
+  const names = count => Array.from({ length: count }, (_, index) => `f${index}`);
+  const effect = (name, side, { color = '#ff8000', count = 6, width = 48, height = 32, extra = [] } = {}) => ({ version: 1, name, width, height, palette: { a: color }, frames: names(count).map((frame, index) => ({ name: frame, ops: [{ op: 'rect', x: 2 + index, y: 2, w: side, h: side, color: 'a' }, ...extra] })), animations: { play: { frames: names(count), loop: false } } });
+  const save = async (file, recipe) => { await writeFile(path.join(dir, file), JSON.stringify(recipe)); return file; };
+  const sparse = /^speck as an effect, before any marks are given: its fullest frame draws 36 pixels, 2% of its 48x32 canvas, where the shipped effects fill 8% to 48% of theirs, a fifth in the middle, and of the effects blind judges have marked, those that filled under 8% of their canvas averaged 4 of 10 where the rest averaged 6\.5\. Change that first: draw what is in it about 2\.3 times as large each way inside its canvas, its largest piece 14 by 14 pixels or more where it is 6 by 6 now, so that the frame draws 185 pixels or more \(12% of the canvas, where the marks of new effects levelled off; a fifth of it is 307\), however small, thin or tiny the request calls the thing and whatever kind it is \(of nine new effects each made four times, the four of small things, sparks, beads of rain, a swarm and a spent casing, were the four judges marked lowest: 3\.5 of 10 where the other five averaged 6\.3\); the request's word is about the thing in its scene, and the drawing is seen at this size by people who do not have the request; only a size in pixels the request gives for the thing itself stands against this; what shipped small things have around them counts toward it \(a flash where it starts, a glow that stays where it hit, a streak behind it, a puff or a glint where it lands\) \(pixelbolt help craft "New effects", steps 5 and 6\)\. Then look at it beside shipped effects: pixelbolt inspect speck\.json --beside shipped --out speck\.look\.png\.$/;
+  await save('speck.json', effect('speck', 6));
+  // Every recipe is rendered on its way out, looked at or not: the reply says it there, before the check of the files.
+  const rendered = done('render', 'speck.json', '--out', 'speck-out');
+  assert.match(rendered.weak, sparse);
+  assert.deepEqual([rendered.ok, Object.keys(rendered).indexOf('weak') < Object.keys(rendered).indexOf('check')], [true, true]);
+  assert.match(done('inspect', 'speck.json', '--out', 'speck.png').weak, sparse);
+  // The command it ends with runs as written, and says the same of it beside the two shipped effects nearest it.
+  const beside = done(...sparse.source.match(/pixelbolt (inspect .+?\.png)/)[1].replace(/\\/g, '').split(' '));
+  assert.match(beside.weak, /^speck\.json, before any marks are given: its fullest frame draws 36 pixels, 2% of its 48x32 canvas, where theirs draw \d+ and \d+ \(\d+% and \d+% of theirs\), and of the effects blind judges have marked, /);
+  assert.equal(beside.stack.length, 3);
+  // One that fills 8% or more, stands off a dark scene and is not in bits is told nothing.
+  await save('body.json', effect('body', 12));
+  assert.deepEqual([done('render', 'body.json', '--out', 'body-out').weak, done('inspect', 'body.json', '--out', 'body.png').weak], [undefined, undefined]);
+  // One with nothing light in it is lost on a dark scene, and is told how far off that colour clears it.
+  await save('dark.json', effect('dark', 12, { color: '#2f2840' }));
+  assert.match(done('render', 'dark.json', '--out', 'dark-out').weak, /^dark as an effect, before any marks are given: on a dark scene \(#23252e\) nearly all of it is within 18 levels \(of 255\) of the scene's colour, where the strongest colours of the shipped effects stand 149 or more off it\. Change that first: give it a rim, a core or highlights 96 levels or more off that colour, light enough to show on a dark scene \(a dark effect keeps its dark body inside them\) \(pixelbolt help craft "New effects", steps 5 and 6\)\. Then look at it beside shipped effects: pixelbolt inspect dark\.json --beside shipped --out dark\.look\.png\.$/);
+  // One of which a fifth or more is bits of a few pixels is told to draw fewer, bigger things: 40 dots round a body of 144.
+  const dots = Array.from({ length: 40 }, (_, index) => ({ op: 'pixel', x: 20 + 2 * (index % 10), y: 20 + 2 * (index >> 3), color: 'a' }));
+  await save('bits.json', effect('bits', 12, { extra: dots }));
+  assert.match(done('render', 'bits.json', '--out', 'bits-out').weak, /^bits as an effect, before any marks are given: 2\d% of what it draws is bits of 6 pixels or fewer\. Change that first: draw fewer, bigger things \(/);
+  // Not an effect's to answer: fewer than four frames, several animations, a screen of small things (a canvas over
+  // 128 pixels a side), a simulation of more than 128 frames, and layers picked out of the drawing.
+  await save('brief.json', effect('brief', 6, { count: 3 }));
+  await save('long.json', effect('long', 6, { count: 129 }));
+  await save('two.json', { ...effect('two', 6), animations: { open: { frames: names(6) }, close: { frames: names(6).reverse() } } });
+  await save('screen.json', effect('screen', 6, { width: 160, height: 90 }));
+  for (const file of ['brief.json', 'two.json', 'screen.json', 'long.json']) assert.equal(done('render', file, '--out', `${file}-out`).weak, undefined, file);
+  await save('layered.json', { ...effect('layered', 6), frames: names(6).map((frame, index) => ({ name: frame, layers: [{ name: 'dot', ops: [{ op: 'rect', x: 2 + index, y: 2, w: 6, h: 6, color: 'a' }] }] })) });
+  assert.deepEqual([typeof done('inspect', 'layered.json', '--out', 'layered.png').weak, done('inspect', 'layered.json', '--layers', 'dot', '--out', 'dot.png').weak], ['string', undefined]);
+  // Over MCP the look it names is pixel_inspect's, for render and inspect alike.
+  const input = new PassThrough(), output = new PassThrough(), waiting = new Map();
+  let buffer = '', id = 0;
+  output.on('data', chunk => { buffer += chunk; for (let end; (end = buffer.indexOf('\n')) !== -1; buffer = buffer.slice(end + 1)) { const message = JSON.parse(buffer.slice(0, end)); waiting.get(message.id)?.(message); } });
+  startMCP({ input, output, root: dir, directory: path.join(dir, 'output') }); t.after(() => input.end());
+  const call = (method, params) => new Promise(resolve => { waiting.set(++id, resolve); input.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+  await call('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'weak-test', version: '1' } });
+  const tool = async (name, args) => JSON.parse((await call('tools/call', { name, arguments: args })).result.content[0].text);
+  const over = /^speck as an effect, before any marks are given: its fullest frame draws 36 pixels, 2% of its 48x32 canvas, .+ \(pixel_help with topic "craft" and name "New effects", steps 5 and 6\)\. Then look at it beside shipped effects: pixel_inspect with this revision and "beside": \["shipped"\]\.$/;
+  const sent = await tool('pixel_render', { project: effect('speck', 6) });
+  assert.match(sent.weak, over);
+  assert.match((await tool('pixel_inspect', { revision: sent.revision })).weak, over);
+  assert.match((await tool('pixel_inspect', { revision: sent.revision, beside: ['shipped'] })).weak, /^speck, before any marks are given: its fullest frame draws 36 pixels, 2% of its 48x32 canvas, where theirs draw /);
+  assert.equal((await tool('pixel_render', { project: effect('body', 12) })).weak, undefined);
 });
 
 test('the palette report says which keys colour which layers, ramps together, for a colour variant', async t => {

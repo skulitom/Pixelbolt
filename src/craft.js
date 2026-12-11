@@ -1146,14 +1146,15 @@ export function rewriteIds(ids, width, height, rules, { x = 0, y = 0, w = width,
 // ---- The body of a drawing ---------------------------------------------------------------------------------------
 // What a frame's drawn pixels amount to: `pixels`, how many; `square`, the side of the largest square they fill;
 // `thin`, how many lie in no drawn 2 by 2 block (lines and dots one pixel wide); and `loose`, how many lie in pieces
-// of LOOSE_PIECE pixels or fewer, a piece being pixels joined by a side or a corner (bits scattered on their own).
+// of LOOSE_PIECE pixels or fewer, a piece being pixels joined by a side or a corner (bits scattered on their own);
+// and `piece`, the width and height of the box round the largest piece.
 // `drawn(p)` says whether pixel p (y × width + x) is drawn. `scratch` is bodyScratch(width, height), made once and
 // used for every frame of that size.
 export const LOOSE_PIECE = 6;
 export const bodyScratch = (width, height) => ({ filled: new Uint16Array(width * height), mask: new Uint8Array(width * height), stack: new Int32Array(width * height) });
 export function frameBody(width, height, drawn, { filled, mask, stack }) {
   const area = width * height;
-  let square = 0, pixels = 0, thin = 0, loose = 0;
+  let square = 0, pixels = 0, thin = 0, loose = 0, most = 0, piece = [0, 0];
   for (let p = 0; p < area; p++) mask[p] = drawn(p) ? 1 : 0;
   const at = (x, y) => x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x] !== 0;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -1168,11 +1169,12 @@ export function frameBody(width, height, drawn, { filled, mask, stack }) {
   // Each piece is walked once: a pixel is marked 2 as it joins the stack.
   for (let p = 0; p < area; p++) {
     if (mask[p] !== 1) continue;
-    let top = 0, size = 0;
+    let top = 0, size = 0, left = width, right = 0, up = height, down = 0;
     stack[top++] = p; mask[p] = 2;
     while (top) {
       const q = stack[--top], x = q % width, y = (q - x) / width;
       size++;
+      left = Math.min(left, x); right = Math.max(right, x); up = Math.min(up, y); down = Math.max(down, y);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx, ny = y + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
@@ -1181,6 +1183,7 @@ export function frameBody(width, height, drawn, { filled, mask, stack }) {
       }
     }
     if (size <= LOOSE_PIECE) loose += size;
+    if (size > most) { most = size; piece = [right - left + 1, down - up + 1]; }
   }
-  return { square, pixels, thin, loose };
+  return { square, pixels, thin, loose, piece };
 }

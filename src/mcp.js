@@ -28,6 +28,9 @@ import { tools, sequenceInput, pictureTools, textContent, exportFolder } from '.
 export { MAX_ARGUMENT_DEPTH, parseTextArguments, startMCP, TOOL_TIME_LIMIT, TOOL_MEMORY_LIMIT } from './mcp-stdio.js';
 
 const imageContent = ({ data, width, height }) => ({ type: 'image', mimeType: 'image/png', data: encodePNG(data, width, height).toString('base64') });
+// The call that draws a recipe beside the two shipped effects nearest it, as the replies of pixel_render and
+// pixel_inspect name it where an effect is weak alone.
+const BESIDE_LOOK = 'pixel_inspect with this revision and "beside": ["shipped"]';
 function viewSummary({ sheet: { data, ...sheet }, nativeSheet, grids, legend, cells, ...view }) {
   return { cells: briefCells(cells), ...view, sheet, ...(nativeSheet && { nativeSheet: { ...nativeSheet, data: undefined } }) };
 }
@@ -471,6 +474,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           beside: besideItems,
           palette: palette === true,
           call: 'mcp',
+          besideLook: BESIDE_LOOK,
           formatBesideName: (item, other) => item.animation === undefined ? `${other.name} ${item.id}` : item.id,
           formatBesideError: (item, other, error) => new PixelError(error.path ?? 'beside', `${item.animation === undefined ? `revision ${item.id} (${other.name})` : `the shipped effect ${item.id}`}: ${error.message}`)
         });
@@ -517,8 +521,9 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         // A GIF named in saveAs needs GIFs: the frames' own size unless gif says otherwise. Stills have none, and saveAs
         // says so.
         const impliedGif = options.gif === undefined && saveAs !== null && typeof saveAs === 'object' && Object.keys(saveAs).some(key => key === 'gif' || key.startsWith('gifs/')) && !(isObject(from.recipe?.animations) && !Object.keys(from.recipe.animations).length);
-        const { recipe, bundle, view, gifs, gifNotes, check } = await renderAction(from.recipe, {
+        const { recipe, bundle, view, gifs, gifNotes, check, weak } = await renderAction(from.recipe, {
           reportGrid: true,
+          besideLook: BESIDE_LOOK,
           scale: options.scale,
           columns: options.columns,
           normal: normalDoc,
@@ -567,7 +572,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           throw Object.assign(error, { made: { revision: savedRevision, directory: out } });
         }
         return {
-          content: [textContent(withResolved({ ok: true, revision: savedRevision, directory: out, ...outputSummary(out, files, listFiles === true), frames: bundle.project.frames.length, ...describeAnimations(bundle.project, recipe), playback: path.join(out, 'preview.html'), ...(gifs.length && { gifs: { directory: 'gifs', count: gifs.length, scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(gifs.length <= 16 && { files: gifs.map(item => `gifs/${item.animation}.gif`) }), notes: gifNotes } }), ...(frames && { sequence: sequenceSummary(frames.info) }), ...(saves.length && { saved: saves.map(item => ({ file: item.file, path: item.destination, ...(item.replaced && { replaced: true }), ...(item.note && { note: item.note }) })) }), check: briefCheck(check), preview: viewSummary(view), warnings: bundle.project.warnings, ...(shared && { share: shared }) }, resolved)), imageContent(view.sheet)], ...(preview && preview(bundle.project, {
+          content: [textContent(withResolved({ ok: true, revision: savedRevision, directory: out, ...outputSummary(out, files, listFiles === true), frames: bundle.project.frames.length, ...describeAnimations(bundle.project, recipe), playback: path.join(out, 'preview.html'), ...(gifs.length && { gifs: { directory: 'gifs', count: gifs.length, scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(gifs.length <= 16 && { files: gifs.map(item => `gifs/${item.animation}.gif`) }), notes: gifNotes } }), ...(frames && { sequence: sequenceSummary(frames.info) }), ...(saves.length && { saved: saves.map(item => ({ file: item.file, path: item.destination, ...(item.replaced && { replaced: true }), ...(item.note && { note: item.note }) })) }), ...(weak && { weak }), check: briefCheck(check), preview: viewSummary(view), warnings: bundle.project.warnings, ...(shared && { share: shared }) }, resolved)), imageContent(view.sheet)], ...(preview && preview(bundle.project, {
             animation, files: [...new Set([
               ...files.filter(file => path.dirname(file) === out && /\.(?:png|atlas\.json|pixel\.json|tres|tsx)$/.test(file)),
               ...saves.map(item => item.destination), ...gifs.map(item => path.join(out, 'gifs', item.animation + '.gif')),

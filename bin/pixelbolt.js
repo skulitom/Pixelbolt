@@ -517,6 +517,9 @@ const sheetShows = (key, view) => view?.sampling ? { [key]: `${view.sampling.sho
 // A path as a reply names it: from the working directory when it is inside it, as the caller wrote it, with forward
 // slashes; anywhere else, in full.
 const shown = file => { const from = path.relative(process.cwd(), file); return from && !from.startsWith('..') && !path.isAbsolute(from) ? from.split(path.sep).join('/') : file; };
+// The command that draws a recipe beside the two shipped effects nearest it, as the replies of compile, render and
+// inspect give it: the look an effect made by hand is judged by.
+const besideLook = (file, force) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --beside shipped --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.look.png${force ? ' --force' : ''}`; };
 // --frames 8: how many frames each animation keeps.
 const frameCount = value => { if (!/^\d{1,3}$/.test(value)) throw new Error('--frames expects how many frames each animation keeps, such as --frames 8'); return Number(value); };
 const referenced = input => input.resolution.files.length ? { resolved: input.resolution.files.map(shown) } : {};
@@ -791,7 +794,7 @@ try {
       // does, of its colours, whose canvas is nearest its own in shape (inspect --beside shipped names the same two).
       const judged = command === 'compile' && options.preset === undefined && (await import('../src/recolor.js')).RECOLOR_FORMATS.includes(input.document?.format)
         && (await import('../src/presets.js')).yardsticksOf(compiledRecipe);
-      print({ ok: true, ...written, ...made, ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...(tilemap && { tilemap }), ...(warnings && { warnings }), ...(notes && { notes }), ...((unsaved || (preview && !options.preview) || judged) && { hint: [judged && `Look at it with pixelbolt inspect ${shown(path.resolve(options.out))} --beside shipped --out ${shown(path.resolve(options.out)).replace(/\.json$/i, '')}.look.png${options.force ? ' --force' : ''}: its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject (--beside <name>,<name> for others), at one scale, with what each draws in numbers. That is the look for an effect built or changed by hand, after every change: it is finished when it is not the weak one there. pixelbolt help craft "New effects" (step 7) says what to look for.`, unsaved && `The metadata (what review tools read: pose contacts, joints, loop seams, tile masks) was not saved; pass --metadata <new.json> to keep it.`, preview && !options.preview && 'Pass --preview <new.png> to see every tile in a test map.'].filter(Boolean).join(' ') }), ...(input && referenced(input)) });
+      print({ ok: true, ...written, ...made, ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...(tilemap && { tilemap }), ...(warnings && { warnings }), ...(notes && { notes }), ...((unsaved || (preview && !options.preview) || judged) && { hint: [judged && `Look at it with ${besideLook(options.out, options.force)}: its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject (--beside <name>,<name> for others), at one scale, with what each draws in numbers. That is the look for an effect built or changed by hand, after every change: it is finished when it is not the weak one there. pixelbolt help craft "New effects" (step 7) says what to look for.`, unsaved && `The metadata (what review tools read: pose contacts, joints, loop seams, tile masks) was not saved; pass --metadata <new.json> to keep it.`, preview && !options.preview && 'Pass --preview <new.png> to see every tile in a test map.'].filter(Boolean).join(' ') }), ...(input && referenced(input)) });
     } else if (command === 'scene' && options.image !== undefined) {
       // One image at one time, as MCP pixel_scene returns it: color, grayscale or depth, with optional guides.
       if (options['list-files']) throw new Error('--list-files lists a scene bundle; use --out for a bundle or omit --list-files with --image');
@@ -886,6 +889,7 @@ try {
         full: options.full === true,
         call: 'cli',
         label: positional[0] === '-' ? undefined : path.basename(positional[0]),
+        besideLook: besideLook(positional[0], options.force),
         formatBesideError: (item, _other, error) => Object.assign(new Error(`--beside ${item.file}: ${error.message}`), { path: error.path })
       });
       const { project, view, drawn, comparison } = inspected;
@@ -1070,8 +1074,9 @@ try {
         const gifScale = options['gif-scale'] === undefined ? undefined : Number(options['gif-scale']);
         const askedGif = options.gif || gifScale !== undefined;
         const { renderAction } = await import('../src/actions.js');
-        const { recipe, bundle, gifs, gifNotes: notes, check } = await renderAction(input.document, {
+        const { recipe, bundle, gifs, gifNotes: notes, check, weak } = await renderAction(input.document, {
           reportGrid: true,
+          besideLook: besideLook(positional[0], options.force),
           ...(options.scale !== undefined && { scale: Number(options.scale) }),
           ...(options.columns !== undefined && { columns: Number(options.columns) }),
           name: options.name,
@@ -1091,7 +1096,7 @@ try {
         if (look) bundle.files.set('look.png', encodePNG(look.sheet.data, look.sheet.width, look.sheet.height));
         const expectFile = options.expect !== undefined && !String(options.expect).trimStart().startsWith('{') ? filesRead(options.expect) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile, ...(lit ? inputsOf(lit) : [])] });
-        print({ ok: true, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), check: briefCheck(check), ...referenced(input) });
+        print({ ok: true, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), check: briefCheck(check), ...referenced(input) });
       }
     }
   }
