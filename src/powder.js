@@ -431,7 +431,8 @@ const pack = ([r, g, b, a]) => (LITTLE ? ((a << 24) | (b << 16) | (g << 8) | r) 
 const QUEUED = 4096;
 
 // A live grid of a source: step(n), the inputs (paint, erase, wall, heat, push, burst, queued for the next step), at(x, y),
-// measure() (with { moved: true }, the cells the last step moved), render(). With { record: true }, `strokes` keeps every input as a stroke to replay (replayStrokes) or pack
+// measure() (with { moved: true }, the cells the last step moved), render(). With { record: true }, `strokes` keeps
+// every input as a stroke to replay (replayStrokes) or pack
 // into a link (packStrokes), up to LIMITS.strokes (65,536) of them. `recordedUntil` is null while every stroke so far is
 // recorded; once one is left out it is that stroke's frame, and nothing more is recorded: a replay is exact for that many
 // frames (replayStrokes(fresh, strokes, recordedUntil)), so cut a replay link there. Without a recording it stays null.
