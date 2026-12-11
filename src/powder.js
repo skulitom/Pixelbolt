@@ -19,7 +19,7 @@ import { validateCompiledGrids } from './recipe.js';
 import { hash, ditherThreshold, sinDeg, cosDeg } from './craft.js';
 import { atan2Deg } from './shapes.js';
 import { createPrivateBodyWorld, polygonPart, areaBeyond, turnBetween } from './bodies.js';
-import { number } from './authoring.js';
+import { boolean, number } from './authoring.js';
 
 const known = (object, keys, path) => {
   for (const key of Object.keys(object)) if (!keys.includes(key)) fail(`${path}.${key}`, `unknown field; expected one of ${keys.join(', ')}`);
@@ -431,7 +431,7 @@ const pack = ([r, g, b, a]) => (LITTLE ? ((a << 24) | (b << 16) | (g << 8) | r) 
 const QUEUED = 4096;
 
 // A live grid of a source: step(n), the inputs (paint, erase, wall, heat, push, burst, queued for the next step), at(x, y),
-// measure(), render(). With { record: true }, `strokes` keeps every input as a stroke to replay (replayStrokes) or pack
+// measure() (with { moved: true }, the cells the last step moved), render(). With { record: true }, `strokes` keeps every input as a stroke to replay (replayStrokes) or pack
 // into a link (packStrokes), up to LIMITS.strokes (65,536) of them. `recordedUntil` is null while every stroke so far is
 // recorded; once one is left out it is that stroke's frame, and nothing more is recorded: a replay is exact for that many
 // frames (replayStrokes(fresh, strokes, recordedUntil)), so cut a replay link there. Without a recording it stays null.
@@ -1943,15 +1943,17 @@ export function createLivePowder(source, options = {}) {
       const velocity = b ? [b.vx - b.w * (y + 0.5 - b.y), b.vy + b.w * (x + 0.5 - b.x)] : [vx[c] / SUB, vy[c] / SUB];
       return { material: T.names[mat[c]], temperature: temp[c] / SIXTEENTHS, life: life[c], burning: !!(flag[c] & BURNING), velocity, ...(p && { piece: { id: p.id, moving: !b.asleep, angle: Math.round(turnBetween(0, atan2Deg(b.s, b.c)) * 10) / 10 } }), ...(F && { air: [sampleU(x + 0.5, y + 0.5), sampleV(x + 0.5, y + 0.5)] }) };
     },
-    // How many cells of each material there are, and how many burn. With { moved: true }, also `moved`: how many cells
-    // the last step moved or a reaction touched, each counted once, where it ended (a grain sinking through water
-    // counts; the water it lifts doesn't), so a caller can tell a pile that has come to rest (0) from one where a grain
-    // still slips (a few) or that still flows (many) without diffing frames itself. Melting, freezing, burning out,
-    // heat and inputs aren't counted, and before the first step it is 0.
+    // How many cells of each material there are, and how many burn. With { moved: true }, also `moved`: about how many
+    // cells the last step moved, threw, gave off or touched in a reaction, each counted once, where it ended. A grain
+    // sinking through water counts; the water it lifts may count too when the grain passed several cells in that step,
+    // so read it as 0, a few or many: a pile that has come to rest, a grain that still slips, a heap that still flows,
+    // without diffing frames. Melting, freezing, burning out and heat aren't counted, nor are paint, erase,
+    // wall and heat inputs (a burst's thrown cells are). A tumbling piece counts only on the steps its cells shift a
+    // whole pixel, so read `pieces.moving` beside it. Before the first step it is 0.
     measure(options = {}) {
       if (!isObject(options)) fail('measure', 'expected an object of options, such as { moved: true }');
       known(options, ['moved'], 'measure');
-      if (options.moved !== undefined && typeof options.moved !== 'boolean') fail('measure.moved', 'expected true or false');
+      if (options.moved !== undefined) boolean(options.moved, 'measure.moved');
       const counts = new Uint32Array(M);
       let burning = 0, moved = 0;
       if (options.moved && t > 0) for (let c = 0; c < N; c++) { counts[mat[c]]++; if (flag[c]) burning++; if (mat[c] && stamp[c] === tick) moved++; }

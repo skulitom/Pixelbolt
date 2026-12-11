@@ -414,6 +414,10 @@ test('measure({ moved: true }) counts the cells the last step moved, so a caller
   const heap = createLivePowder(sandboxSource(64, 48, [...scene.map(part => ({ ...part, rect: [0, 44, 64, 4] })), { material: 'sand', rect: [24, 4, 16, 16] }]));
   heap.step(4);
   assert.ok(heap.measure({ moved: true }).moved > 100, `the falling heap moved ${heap.measure({ moved: true }).moved} cells`);
+  // What the count adds to chunks.stepped: one slipping grain, or none, while its chunk is still awake.
+  let still = 0;
+  for (let k = 0; k < 120; k++) { const { moved, chunks } = heap.step().measure({ moved: true }); if (chunks.stepped > 0 && moved <= 1) still++; }
+  assert.ok(still > 0, 'some steps visit chunks yet move at most one cell');
   heap.step(400);
   const settled = heap.measure({ moved: true });
   assert.equal(settled.chunks.stepped, 0, 'the heap has settled');
