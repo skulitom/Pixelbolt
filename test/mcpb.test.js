@@ -528,14 +528,17 @@ test('the release\'s npm check waits for npm to serve the version before npx run
   const wait = step('npm serves the published version'), run = step('npx runs the published version');
   assert.ok(wait && run && steps.indexOf(wait) < steps.indexOf(run), 'the wait comes before npx');
   // npm listed 0.24.0 5 min 8 s after its publish and served 0.19.0's tarball after about 10.5 minutes.
-  assert.match(wait, /npm view --prefer-online "pixelbolt@\$version" version/);
-  assert.match(wait, /curl -fsSI [^\n]*"\$tarball"/);
+  assert.match(wait, /npm view --prefer-online [^\n]*"pixelbolt@\$version" version/);
+  assert.match(wait, /curl [^\n]*"\$tarball"/);
+  assert.match(wait, /\n\s*exit 1\s*$/, 'a wait that runs out fails the job');
+  assert.doesNotMatch(wait, /continue-on-error|\n {8}if:/);
   assert.match(wait, /tarball="https:\/\/registry\.npmjs\.org\/pixelbolt\/-\/pixelbolt-\$version\.tgz"/);
   const waited = Number(wait.match(/SECONDS - start < (\d+)/)[1]);
   assert.ok(waited >= 15 * 60, `the wait outlasts 0.19.0's 10.5 minutes with room: ${waited} s`);
-  const tries = Number(run.match(/seq (\d+)/)[1]) * Number(run.match(/sleep (\d+)/)[1]);
+  // The wait's last round can start just before its limit, and each npx try runs for up to about 30 s before its sleep.
+  const tries = Number(run.match(/seq (\d+)/)[1]) * (Number(run.match(/sleep (\d+)/)[1]) + 30);
   const limit = Number(job.match(/timeout-minutes: (\d+)/)[1]) * 60;
-  assert.ok(waited + tries < limit, `${waited} s of waiting and ${tries} s of npx tries fit in ${limit} s`);
+  assert.ok(waited + 20 + tries < limit, `${waited} s of waiting and ${tries} s of npx tries fit in ${limit} s`);
 });
 
 test('MCPB builds are byte-identical, including across CRLF and LF checkouts', async () => {
