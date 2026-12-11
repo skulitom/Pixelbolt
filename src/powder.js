@@ -1943,17 +1943,24 @@ export function createLivePowder(source, options = {}) {
       const velocity = b ? [b.vx - b.w * (y + 0.5 - b.y), b.vy + b.w * (x + 0.5 - b.x)] : [vx[c] / SUB, vy[c] / SUB];
       return { material: T.names[mat[c]], temperature: temp[c] / SIXTEENTHS, life: life[c], burning: !!(flag[c] & BURNING), velocity, ...(p && { piece: { id: p.id, moving: !b.asleep, angle: Math.round(turnBetween(0, atan2Deg(b.s, b.c)) * 10) / 10 } }), ...(F && { air: [sampleU(x + 0.5, y + 0.5), sampleV(x + 0.5, y + 0.5)] }) };
     },
-    // How many cells of each material there are, and how many burn.
-    measure() {
+    // How many cells of each material there are, and how many burn. With { moved: true }, also `moved`: how many cells
+    // the last step moved or made (each counted once, where it ended), so a caller can tell a pile that has come to rest
+    // (0) from one where a grain still slips (a few) or that still flows (many), without diffing frames itself. Cells
+    // given by an input, and heat that flows without moving anything, aren't counted; before the first step it is 0.
+    measure(options = {}) {
+      if (!isObject(options)) fail('measure', 'expected an object of options, such as { moved: true }');
+      known(options, ['moved'], 'measure');
+      if (options.moved !== undefined && typeof options.moved !== 'boolean') fail('measure.moved', 'expected true or false');
       const counts = new Uint32Array(M);
-      let burning = 0;
-      for (let c = 0; c < N; c++) { counts[mat[c]]++; if (flag[c]) burning++; }
+      let burning = 0, moved = 0;
+      if (options.moved && t > 0) for (let c = 0; c < N; c++) { counts[mat[c]]++; if (flag[c]) burning++; if (mat[c] && stamp[c] === tick) moved++; }
+      else for (let c = 0; c < N; c++) { counts[mat[c]]++; if (flag[c]) burning++; }
       let stepped = 0;
       for (let k = 0; k < awake.length; k++) stepped += awake[k];
       // `chunks`: how many of the grid's 16 × 16 chunks the last step visited, of how many; with tumbling pieces, how
       // many of them move and how many rest.
       const moving = TUMBLE ? rigid.filter(p => p.n && !p.body.asleep).length : 0;
-      return { counts: Object.fromEntries(T.names.map((name, m) => [name, counts[m]]).filter(([, n]) => n)), burning, chunks: { stepped, of: awake.length }, ...(TUMBLE && { pieces: { moving, resting: rigid.filter(p => p.n).length - moving } }) };
+      return { counts: Object.fromEntries(T.names.map((name, m) => [name, counts[m]]).filter(([, n]) => n)), burning, chunks: { stepped, of: awake.length }, ...(TUMBLE && { pieces: { moving, resting: rigid.filter(p => p.n).length - moving } }), ...(options.moved && { moved }) };
     },
     render: target => render(target),
     // The cell arrays, for tests and for hooks that read the grid (temperatures in sixteenths of a degree, velocities in

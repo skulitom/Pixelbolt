@@ -396,6 +396,38 @@ test('settled regions: a quiet scene stops costing steps, a poke wakes what it r
   assert.ok(slab.at(34, 8).temperature > 20 && slab.at(30, 30).temperature > 20, 'two chunks away warmed');
 });
 
+test('measure({ moved: true }) counts the cells the last step moved, so a caller can tell a pile at rest from one still slipping', () => {
+  const scene = [{ material: 'stone', rect: [0, 44, 32, 4] }];
+  const live = createLivePowder(sandboxSource(32, 48, scene));
+  assert.equal(live.measure({ moved: true }).moved, 0, 'nothing has moved before the first step');
+  assert.equal('moved' in live.measure(), false, 'without the option the reply is as it was');
+  assert.equal('moved' in live.measure({ moved: false }), false);
+  // One grain in the air: each step moves it and nothing else, until it lands and rests.
+  live.paint({ material: 'sand', x: 16.5, y: 2.5, radius: 0.5 }).step();
+  live.step(3);
+  assert.equal(live.at(16, 2).material, 'empty', 'the grain has left where it was painted');
+  assert.equal(live.measure({ moved: true }).moved, 1, 'a falling grain is one moved cell');
+  live.step(120);
+  assert.equal(live.at(16, 43).material, 'sand', 'the grain lies on the stone');
+  assert.deepEqual(live.measure({ moved: true }), { ...live.measure(), moved: 0 }, 'a grain at rest moved nothing, and the rest of the reply is unchanged');
+  // A heap poured at once flows (many cells a step) and then comes to rest (none), as its chunks fall asleep.
+  const heap = createLivePowder(sandboxSource(64, 48, [...scene.map(part => ({ ...part, rect: [0, 44, 64, 4] })), { material: 'sand', rect: [24, 4, 16, 16] }]));
+  heap.step(4);
+  assert.ok(heap.measure({ moved: true }).moved > 100, `the falling heap moved ${heap.measure({ moved: true }).moved} cells`);
+  heap.step(400);
+  const settled = heap.measure({ moved: true });
+  assert.equal(settled.chunks.stepped, 0, 'the heap has settled');
+  assert.equal(settled.moved, 0);
+  // Reading it changes nothing: the same run with and without the count draws the same frames.
+  const quiet = createLivePowder(sandboxSource(64, 48, [{ material: 'stone', rect: [0, 44, 64, 4] }, { material: 'water', rect: [10, 10, 20, 10] }, { material: 'sand', rect: [36, 4, 8, 20] }]));
+  const counted = createLivePowder(sandboxSource(64, 48, [{ material: 'stone', rect: [0, 44, 64, 4] }, { material: 'water', rect: [10, 10, 20, 10] }, { material: 'sand', rect: [36, 4, 8, 20] }]));
+  for (let k = 0; k < 40; k++) { quiet.step(); counted.step(); counted.measure({ moved: true }); }
+  assert.deepEqual(counted.render(), quiet.render());
+  assert.throws(() => live.measure({ moved: 1 }), /measure\.moved: expected true or false/);
+  assert.throws(() => live.measure({ move: true }), /measure\.move: unknown field; expected one of moved/);
+  assert.throws(() => live.measure(true), /measure: expected an object of options/);
+});
+
 test('settled regions: a cell that stops without moving still sinks or drifts, held back by drag or landing on a pool', () => {
   // A grain dropped into a deep still pool reaches the floor: each failed chance to sink through the water keeps its
   // chunk awake, and so does a fall that ends without a move.
