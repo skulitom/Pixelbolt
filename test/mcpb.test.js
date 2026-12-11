@@ -520,6 +520,24 @@ test('release rights stay in jobs that run only this repository\'s code, after t
   for (const file of ['package.json', 'server.json', '.claude-plugin/plugin.json', 'plugin.json', 'gemini-extension.json', 'mcpb/RELEASE_NOTES.md']) assert.ok(jobs.build.includes(`'${file}'`), `the tag check reads ${file}`);
 });
 
+test('the release\'s npm check waits for npm to serve the version before npx runs it, within the job\'s time limit', async () => {
+  const text = await readFile(path.join(root, '.github/workflows/release.yml'), 'utf8');
+  const job = text.split('\n  npm-check:\n')[1];
+  const steps = job.split('\n      - ').slice(1);
+  const step = name => steps.find(block => block.includes(`name: ${name}\n`));
+  const wait = step('npm serves the published version'), run = step('npx runs the published version');
+  assert.ok(wait && run && steps.indexOf(wait) < steps.indexOf(run), 'the wait comes before npx');
+  // npm listed 0.24.0 5 min 8 s after its publish and served 0.19.0's tarball after about 10.5 minutes.
+  assert.match(wait, /npm view --prefer-online "pixelbolt@\$version" version/);
+  assert.match(wait, /curl -fsSI [^\n]*"\$tarball"/);
+  assert.match(wait, /tarball="https:\/\/registry\.npmjs\.org\/pixelbolt\/-\/pixelbolt-\$version\.tgz"/);
+  const waited = Number(wait.match(/SECONDS - start < (\d+)/)[1]);
+  assert.ok(waited >= 15 * 60, `the wait outlasts 0.19.0's 10.5 minutes with room: ${waited} s`);
+  const tries = Number(run.match(/seq (\d+)/)[1]) * Number(run.match(/sleep (\d+)/)[1]);
+  const limit = Number(job.match(/timeout-minutes: (\d+)/)[1]) * 60;
+  assert.ok(waited + tries < limit, `${waited} s of waiting and ${tries} s of npx tries fit in ${limit} s`);
+});
+
 test('MCPB builds are byte-identical, including across CRLF and LF checkouts', async () => {
   const second = await buildMcpb({ base, out: path.join(temp, 'second') });
   assert.deepEqual(second.bytes, build.bytes);
