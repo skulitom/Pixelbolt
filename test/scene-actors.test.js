@@ -40,13 +40,13 @@ test('an attached placement follows a named point of another placement\'s curren
   assert.equal(pixel(source, 400, 5, 2), WHITE);
   // A frame without the point hides the attached placement.
   assert.equal(pixel(source, 700, 5, 2), BLACK);
-  assert.throws(() => prepareScene(scene([{ asset: 'spark', at: [0, 0], frame: 'on', attach: { instance: 'nobody', point: 'hand' } }])), /attach\.instance: expected the name of another, uniquely named placement that is neither a tilemap nor attached itself/);
+  assert.throws(() => prepareScene(scene([{ asset: 'spark', at: [0, 0], frame: 'on', attach: { instance: 'nobody', point: 'hand' } }])), /attach\.instance: expected a uniquely named placement other than a tilemap/);
   assert.throws(() => prepareScene(scene([{ name: 'hero', asset: 'hero', at: [0, 0], frame: 'stand' }, { asset: 'spark', at: [0, 0], frame: 'on', attach: { instance: 'hero', point: 'foot' } }])), /attach\.point: no frame of hero has a point named "foot"/);
   // The target may come later in the list, so a shadow can be drawn before the actor that casts it.
   const shadowFirst = scene([{ asset: 'spark', at: [0, 1], frame: 'on', attach: { instance: 'hero', point: 'hand' } }, { name: 'hero', asset: 'hero', at: [1, 3], anchor: 'frame', frame: 'stand' }]);
   assert.equal(pixel(shadowFirst, 0, 2, 3), RED);
   assert.deepEqual(renderScene(prepareScene(shadowFirst)).placements.map(p => [p.name, p.x, p.y]), [['spark', 2, 3], ['hero', 1, 2]]);
-  assert.throws(() => prepareScene(scene([{ name: 'a', asset: 'spark', at: [0, 0], frame: 'on', attach: { instance: 'b', point: 'hand' } }, { name: 'b', asset: 'hero', at: [0, 0], frame: 'stand', attach: { instance: 'a', point: 'hand' } }])), /neither a tilemap nor attached itself/);
+  assert.throws(() => prepareScene(scene([{ name: 'a', asset: 'spark', at: [0, 0], frame: 'on', attach: { instance: 'b', point: 'hand' } }, { name: 'b', asset: 'hero', at: [0, 0], frame: 'stand', attach: { instance: 'a', point: 'hand' } }])), /attachment cycle: a -> b -> a/);
 });
 
 test('placements sorted by ground draw by the y of their placement point, so a hero passes behind a post', () => {

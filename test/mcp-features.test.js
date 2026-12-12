@@ -1,3 +1,4 @@
+import { village } from '../showcase/organic/models.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -30,6 +31,25 @@ function session(options) {
   return { input, running, request, call, waiting, init: () => request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } }) };
 }
 const strip = { version: 1, name: 'strip', width: 4, height: 2, palette: { k: '#000' }, frames: [{ name: 'a', ops: [{ op: 'pixel', x: 3, y: 1, color: 'k' }] }, { name: 'b', duration: 90 }] };
+
+test('pixel_compile bakes a timed assembly and pixel_inspect compares point chains across revisions', async t => {
+  const dir = await temp(t,'motion-review'), mcp=session({directory:dir,root:dir});
+  t.after(()=>{mcp.input.end();return mcp.running;});
+  await mcp.init();
+  const source=village();
+  const first=await mcp.call('pixel_compile',{source,metadata:true});
+  assert.ok(first.info.ok,first.info.error);
+  assert.equal(first.info.metadata.work.operations,360);
+  source.instances[0].phase=80;
+  const second=await mcp.call('pixel_compile',{source});
+  const {info,result}=await mcp.call('pixel_inspect',{revision:second.info.revision,reference:first.info.revision,
+    view:'motion',animation:'play',track:{chain:['carrier-deck','house-mast']}});
+  assert.ok(info.ok,info.error);
+  assert.equal(info.motion.reference.duration,5760);
+  const {directory,playback}=JSON.parse(result.content.at(-1).text);
+  assert.deepEqual(playback,['review.html','trace.json','A.gif','B.gif']);
+  for(const name of playback) assert.ok((await readFile(path.join(directory,name))).length>100);
+});
 
 test('a late GIF write failure preserves the folder for both render and scene', async t => {
   const dir = await temp(t, 'failed-delivery'), output = path.join(dir, 'exports');

@@ -272,6 +272,11 @@ export async function createSceneBundle(source, options) {
   // The engine sources are part of each exported game. Load their pinned bytes independently of the live renderer.
   const player = readTar(await readFile(new URL('../studio/scene-preview.tar', import.meta.url)));
   for (const file of ['core.js', 'recipe.js', 'inspect.js', 'craft.js', 'font.js', 'authoring.js', 'pose-geometry.js', 'motions.js', 'autotile.js', 'terrain.js', 'slopes.js', 'stack-facets.js', 'stack-paths.js', 'stack.js', 'scene.js']) files.set(`player/${file}`, player.get(`src/${file}`).read());
+  // The archived viewer predates phase offsets and nested attachments.
+  // It has the same dependencies. Upgrade just this module for those scenes.
+  if (scene.instances.some(p => p.phase !== undefined || (p.attach && scene.instances[p.attach.index].attach))) {
+    files.set('player/scene.js', await readFile(new URL('./scene.js', import.meta.url)));
+  }
   for (const file of ['scene-player.js', 'scene.css']) files.set(`player/${file}`, await readFile(new URL(`../studio/${file}`, import.meta.url)));
   const page = await readFile(new URL('../studio/scene.html', import.meta.url), 'utf8'), placed = page.replace('href="./scene.css"', 'href="./player/scene.css"').replace('src="./scene-player.js"', 'src="./player/scene-player.js"');
   if (placed === page || !placed.includes('./player/scene.css') || !placed.includes('./player/scene-player.js')) throw new Error('studio/scene.html no longer names scene.css and scene-player.js as the scene export expects');
@@ -285,7 +290,7 @@ export async function createSceneBundle(source, options) {
 // Whether a placement plays an animation of more than one frame from the scene's start, and whether it moves or changes
 // by cues: a trajectory, keyed lift, an attachment or a sequence.
 const plays = (scene, instance) => !instance.hidden && typeof instance.animation === 'string' && scene.assets[instance.asset].recipe.animations[instance.animation].frames.length > 1;
-const moves = instance => Boolean(instance.sequence?.length || instance.trajectory || instance.attach || Array.isArray(instance.lift));
+const moves = instance => Boolean(instance.phase || instance.sequence?.length || instance.trajectory || instance.attach || Array.isArray(instance.lift));
 // The placements scene.tscn plays on an AnimatedSprite2D, by index, each { frames (its asset's SpriteFrames, or the
 // hazed copy's for a hazed placement), animation, scale (placement pixels per sheet pixel) }: those that play an
 // animation of more than one frame from the start and stand still while they do (they don't move, have no cues and

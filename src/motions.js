@@ -648,7 +648,7 @@ export function expandMotions(input, compileRest, probeJoints) {
 // clockwise; the spring is stepped in fixed substeps with only + − × ÷, sqrt and craft trigonometry, and rounded to
 // whole degrees once, at the end. A loop's cycle runs again until it repeats, so its first frame follows its last; a
 // one-shot starts a frame before its first, from the rest pose, still.
-const TAIL = Object.freeze({
+export const TAIL = Object.freeze({
   gravity: 12, // body sizes a second²
   drag: 18, // per second: how quickly still air would bring a link to rest
   inertia: .4, // the share of its attach point's starts and stops a link feels (a rigid rod feels them all)

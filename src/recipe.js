@@ -389,7 +389,7 @@ export function inlineSharedPalette(document, { palette, ramps = null }) {
 // left edge sloping that way. Every boundary pixel lies within half a pixel of its crossing, so
 // the boundary and interior meet with no gap. Trace each boundary from its upper endpoint so a
 // Bresenham tie selects the same pixel when the vertex order is reversed.
-function polygonSpans(points, filled, spend, visit) {
+export function polygonSpans(points, filled, spend, visit) {
   const ys = points.map(([, y]) => y), top = Math.min(...ys), bottom = Math.max(...ys);
   const sides = points.map(([x, y], i) => {
     let [endX, endY] = points[(i + 1) % points.length];

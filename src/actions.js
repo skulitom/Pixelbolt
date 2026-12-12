@@ -10,6 +10,7 @@ import { PixelError, isObject, portableName, renderProject, inspectProject, stac
 import { patchRecipe } from './patch.js';
 import { applyOverlay } from './overlays.js';
 import { compilePoses, compileAutotile } from './authoring.js';
+import { compileScene } from './scene-bake.js';
 import { frameBody, bodyScratch, LOOSE_PIECE } from './craft.js';
 import { inspectMotion } from './motion.js';
 import { inspectWalks } from './walk-scan.js';
@@ -60,7 +61,7 @@ function renameRecipe(recipe, name) {
 }
 export function compileAction(document, { preset, slices, frames, animation, size, recolor, name, compiler, call = 'mcp', formatCheck = false, withTestMap = false } = {}) {
   const format = document?.format;
-  if (formatCheck && preset === undefined && !Object.hasOwn(COMPILERS, format ?? '')) throw new PixelError('source.format', `expected ${FORMAT_LIST}`);
+  if (formatCheck && preset === undefined && format !== 'pixelforge-scene' && !Object.hasOwn(COMPILERS, format ?? '')) throw new PixelError('source.format', `expected ${FORMAT_LIST} or pixelforge-scene`);
   if (slices !== undefined && typeof slices !== 'boolean') throw new PixelError('slices', 'expected true or false');
   if (slices && format !== 'pixelforge-stack') {
     refuse(call, 'slices', call === 'cli' ? '--slices writes the slices of a sprite stack source (a pixelforge-stack), to stack at run time' : 'slices are a sprite stack\'s (a pixelforge-stack source), to stack at run time');
@@ -70,7 +71,7 @@ export function compileAction(document, { preset, slices, frames, animation, siz
       if (value !== undefined) refuse(call, key, `${optionName(call, key)} shapes baked frames; a slice sheet is the stack's slices as they are, so ${call === 'cli' ? 'omit it with --slices' : 'leave it out with slices'}`);
     }
   }
-  const compile = compiler ?? (preset !== undefined ? compilePreset : COMPILERS[format] ?? compilePoses);
+  const compile = compiler ?? (preset !== undefined ? compilePreset : format === 'pixelforge-scene' ? compileScene : COMPILERS[format] ?? compilePoses);
   const tileSet = compiler === compileAutotile || format === 'pixelforge-autotile';
   const made = slices ? compileStackSlices(document)
     : compile === compilePreset || compile === COMPILERS['pixelforge-fx']
@@ -612,7 +613,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   const layerOptions = layers === undefined ? {} : { layers };
   const owners = walks || inspection.view === 'parts' || Boolean(motion) || palette === true;
   const project = renderProject(recipe, { ...layerOptions, ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
-  const comparison = reference === undefined ? null : compareProjects(renderProject(reference, layerOptions), project);
+  const comparison = reference === undefined || motion?.track?.chain !== undefined ? null : compareProjects(renderProject(reference, layerOptions), project);
   let share = beside.length ? { sheets: Math.min(9, beside.length + 1) } : undefined;
   // native gives the first recipe's own cells at 1x beside the stacked image; a grid is one recipe's pixels as text.
   if (beside.length && inspection.grid) {
@@ -627,8 +628,10 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   let view;
   if (walks) view = inspectWalks(project, inspection, metadata, recipe);
   else if (poseSheet !== undefined) view = inspectPoseSheet(project, poseSheet, inspection);
-  else if (motion) view = inspectMotion(project, { ...motion, metadata }, recipe);
+  else if (motion) view = inspectMotion(project, { ...motion, metadata }, recipe, reference);
   else { const lead = rows?.line ? { ...share, row: rows.line } : share; view = inspectProject(project, beside.length ? shown(project, inspection, 0) : inspection, pixelFaults ? { ...lead, pixelFaults: pixelFaults.pixelFaults } : lead); }
+  const playback = view.playback;
+  if (playback) { const { playback: _, ...report } = view; view = report; }
   let drawn = view, look;
   if (beside.length) {
     const others = [];
@@ -663,7 +666,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   if (view.guides && view.sheet.scale > 1 && !drawn.diagnostics?.findings.some(f => f.code === 'mixed-size')) {
     project.warnings.push(overlayWarning);
   }
-  return { project, view, drawn, comparison, ...(look && { look }), ...(palette === true && { palette: paletteUse(project) }) };
+  return { project, view, drawn, comparison, ...(playback && { playback }), ...(look && { look }), ...(palette === true && { palette: paletteUse(project) }) };
 }
 
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget

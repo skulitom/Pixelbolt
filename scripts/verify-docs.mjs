@@ -2,6 +2,7 @@
 // literal MCP calls against this checkout. Each call starts in a fresh folder with its inputs.
 // Run one guide with `node scripts/verify-docs.mjs docs/agent-quick-start.md` or omit it for all.
 import assert from 'node:assert/strict';
+import { village } from '../showcase/organic/models.mjs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFile, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
@@ -292,6 +293,7 @@ function frameEditTools(text, line) {
 // Use the worked source when a guide supplies one. For a format reference, use one shipped
 // source of that kind. These are ordinary CLI/MCP inputs, including sources with relative assets.
 const compileExamples = {
+  scene: 'cloudship',
   poses: 'hero', autotile: 'meadow', fx: 'healing-circle', fluid: 'smoke-puff', wave: 'portal',
   crystal: 'quartz-cluster', powder: 'stilt-hut', bodies: 'bouncing-pixel', stack: 'iso-barrel', normals: 'forest-spirit'
 };
@@ -302,7 +304,16 @@ function compileToolExamples(page, line, text) {
     assert.ok(Object.hasOwn(compileExamples, kind), 'unhandled source format ' + kind);
     calls.push({ tool, kind, command: tool + ' ' + kind, ...extra });
   };
-  if (page === 'docs/wave-effects.md' && line.includes('\x60pixel_compile\x60 with \x60source\x60')) {
+  if (page === 'docs/agent-guide.md' && line.includes('pixelbolt compile reed.poses.json ')) {
+    add('poses', { suppliedFile: 'reed.poses.json' });
+  } else if (page === 'docs/agent-guide.md' && line.includes('pixelbolt inspect reed.poses.json ')) {
+    const track = JSON.parse(line.match(/Save \x60(\{.*?\})\x60/)[1]);
+    const animation = line.match(/--motion (\w+)/)[1];
+    calls.push({ tool: 'pixel_inspect', command: 'pixel_inspect point chain', suppliedFile: 'reed.poses.json',
+      options: { view: 'motion', animation, track } });
+  } else if (page === 'docs/agent-guide.md' && line.includes('pixelbolt compile ship.scene.json ')) {
+    add('scene', { suppliedFile: 'ship.scene.json', options: { metadata: true } });
+  } else if (page === 'docs/wave-effects.md' && line.includes('\x60pixel_compile\x60 with \x60source\x60')) {
     const source = /^## Small example\s+\x60\x60\x60json\n([\s\S]*?)\n\x60\x60\x60/m.exec(text);
     assert.ok(source);
     add('wave', { document: JSON.parse(source[1]), chain: 'save' });
@@ -953,6 +964,10 @@ async function userInputs(page, text, dir) {
     saved.set('changes.json', JSON.stringify([{ set: 'frames[rest].duration', value: 150 }]));
   }
   if (page === 'docs/agent-guide.md') {
+    const reed = text.split('### Draw once and bend\n')[1].match(/\x60\x60\x60json\n([\s\S]+?)\n\x60\x60\x60/);
+    saved.set('reed.poses.json', JSON.stringify(JSON.parse(reed[1])));
+    saved.set('points.json', JSON.stringify({ chain: ['base', 'middle', 'tip'], relative: 'base', fps: 12 }));
+    saved.set('ship.scene.json', JSON.stringify(village()));
     await copyFile(path.join(root, 'examples/forest-spirit.json'), path.join(dir, 'sprite.json'));
     await copyFile(path.join(root, 'examples/forest-spirit.json'), path.join(dir, 'sample.json'));
     await copyFile(path.join(root, 'examples/hero.poses.json'), path.join(dir, 'actor.poses.json'));
@@ -1140,7 +1155,15 @@ async function checkReply(argv, reply, cwd, command) {
   assert.equal(reply.ok, true, command);
   if (argv[0] === 'inspect' && argv.includes('--motion')) {
     assert.equal(reply.motion.animation, atFlag(argv, '--motion'));
-    if (argv.includes('--track')) {
+    if (argv.includes('--track') && atFlag(argv, '--track') === 'points.json') {
+      assert.deepEqual(reply.motion.traces.map(t => t.name), ['base', 'middle', 'tip']);
+      assert.equal(reply.motion.relative, 'base');
+      assert.equal(reply.motion.traces[0].y.range, 0);
+      assert.ok(reply.motion.traces.at(-1).fromPreviousY.crosses);
+      const base = inside(cwd, atFlag(argv, '--out').replace(/\.png$/, ''));
+      assert.match(await readFile(base + '.review.html', 'utf8'), /Motion review/);
+      assert.equal((await jsonFile(base + '.trace.json')).trails[0].length, 24);
+    } else if (argv.includes('--track')) {
       const track = reply.motion.cutout.track;
       assert.ok(track, 'missing pixel tracking results');
       if (command.includes('hero.poses.json --motion walk-left --track track.json')) {
@@ -1638,12 +1661,15 @@ async function runCompileExample(item, cwd, supplied, products) {
   } else if (item.preset) args.preset = item.preset;
   else if (item.suppliedFile) args.source = await jsonFile(inside(supplied, item.suppliedFile));
   else {
-    args.source = item.document ?? await jsonFile(path.join(root, 'examples', item.filename ?? compileExamples[item.kind] + '.' + item.kind + '.json'));
+    args.source = item.document ?? (item.kind === 'scene' ? village() :
+      await jsonFile(path.join(root, 'examples', item.filename ?? compileExamples[item.kind] + '.' + item.kind + '.json')));
     if (item.kind === 'normals') await copyFile(path.join(root, 'examples', args.source.recipe), inside(cwd, args.source.recipe));
   }
   const info = JSON.parse(await runTool({ ...item, args, check(parts) {
     if (item.secondImage) assert.equal(parts.filter(part => part.type === 'image').length, 2);
   } }, cwd));
+  if (item.options?.track?.chain) assert.deepEqual(info.motion.traces.map(t => t.name), item.options.track.chain);
+  if (item.kind === 'scene' && item.options?.metadata) assert.equal(info.metadata.work.operations, 360);
   if (item.chain === 'normal-base' || item.chain === 'save' || item.study === 'source') products.set('compile-example', { ...info, cwd });
   if (item.study && item.study !== 'revision') {
     assert.match(info.sourceRevision, /^[0-9a-f]{12}$/);

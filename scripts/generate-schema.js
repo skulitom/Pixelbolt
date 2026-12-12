@@ -186,9 +186,29 @@ const massPart = object({ ...structuralColor, size: { ...pairOf(int(2, 64)), des
 const follow = num(0, 2, 'How far rig.tail swings as it follows through the motion: 0 holds it as drawn, 1 by default, 2 twice as far. Needs rig.tail.');
 const posePalette = { type: 'object', maxProperties: 256, additionalProperties: color, description: "Recolor palette keys in this pose's frame (a hit flash), as a recipe frame palette. A mirror without one keeps its pose's; a tween keeps one only when both poses have the same. {} is none, clearing what a mirror or tween would keep." };
 const motionPalette = { ...posePalette, description: "Recolor palette keys in every pose this motion makes (a hurt flash). Without one they keep the rest pose's; {} gives them none." };
+const strokePoint = { ...array(int(-512, 512), 2), minItems: 2 };
+const strokeInk = { type: 'string', minLength: 1, maxLength: 1, pattern: '^[^. ]$' };
+const stationValues = (min, max) => ({ ...array(num(min, max), 24), minItems: 2 });
+const strokePaint = { ...object({ op: { enum: ['polygon', 'line', 'pixel'] }, color: strokeInk,
+  points: { ...array(strokePoint, 128), minItems: 1 } }, ['op', 'color', 'points']),
+  allOf: ['line', 'polygon'].map((op, i) => ({ if: { properties: { op: { const: op } } }, then: { properties: { points: { minItems: i+2 } } } })) };
+const strokeBranch = { ...object({
+  name: id, parent: id, spine: { ...array(strokePoint, 24), minItems: 2 }, widths: stationValues(1, 128), fill: strokeInk,
+  paint: array(strokePaint, 256), points: { type: 'object', propertyNames: id, additionalProperties: strokePoint, maxProperties: 64 },
+  bias: stationValues(-180, 180), swing: stationValues(-180, 180), delay: stationValues(0, 256),
+  follow: object({ stiffness: num(4, 2500), damping: num(.05, 2), inertia: num(.25, 4), falloff: num(0, 4) }),
+  pins: array(object({ joint: int(0, 23), at: int(0, 255), angle: num(-180, 180), hold: int(1, 256), blend: int(1, 256) }, ['joint', 'at', 'angle', 'blend']), 32)
+}, ['name', 'spine']), if: { anyOf: [{ required: ['widths'] }, { required: ['fill'] }] }, then: { required: ['widths', 'fill'] },
+  else: { required: ['paint'], properties: { paint: { minItems: 1 } } } };
+const stroke = object({ name: fileId, frames: int(1, 256), duration: int(1, 60000), loop: bool, origin: strokePoint,
+  mirror: bool, outline: strokeInk,
+  drive: { ...array({ type: 'array', minItems: 2, maxItems: 2, prefixItems: [int(0, 255), num(-1, 1)] }, 256), minItems: 1 },
+  branches: { ...array(strokeBranch, 16), minItems: 1 }
+}, ['name', 'frames', 'duration', 'drive', 'branches']);
 const poses = {
   $schema: schema.$schema, title: 'Pixelbolt authored poses',
   ...object({ format: { const: 'pixelforge-poses' }, version: { const: 1 }, name: fileId, width: int(1, 256), height: int(1, 256), palette: schema.properties.palette,
+    stroke,
     ramps: schema.properties.ramps, light: int(0, 359, 'Clockwise light direction: 0 right, 225 top left (default).'),
     innerLines: { enum: ['shade', 'outline'], description: 'Where a bone or mass outline falls inside the figure (an arm across the chest, the near leg over the far one): shade (default) draws it one ramp step below the part\'s base colour, so the figure keeps one outline round its silhouette; outline keeps the outline colour.' },
     rig: { ...object({ ground: int(0, 255, 'Canvas pixel row touched by planted markers; must be below height.'), body: id, head: id, rest: id,
@@ -242,7 +262,10 @@ const poses = {
       markers: array(object({ name: id, part: id, point: id }, ['name', 'part', 'point']), 64),
       contacts: { ...array(id, 64), uniqueItems: true, description: 'Markers planted on the ground in this pose. Mirrors inherit contacts; tweens must declare their own.' }
     }, ['name']), anyOf: [{ required: ['parts'] }, { required: ['mirror'] }, { required: ['tween'] }] }, 256), minItems: 1 }, animations: schema.properties.animations, sheet: schema.properties.sheet
-  }, ['format', 'version', 'name', 'width', 'height', 'parts', 'poses']), $defs: { rows: smallRows }
+  }, ['format', 'version', 'name', 'width', 'height']), $defs: { rows: smallRows },
+  if: { required: ['stroke'] },
+  then: { required: ['palette'], not: { anyOf: ['parts','poses','animations','rig','motions','walkCycles','walkReview','motionInfo','light','innerLines'].map(key => ({ required: [key] })) } },
+  else: { required: ['parts','poses'] }
 };
 const recipeSchema = { ...schema }; delete recipeSchema.$schema; delete recipeSchema.$defs; delete recipeSchema.title;
 // Scene assets keep to an animation frame's side and area: a larger still renders on its own.
@@ -351,11 +374,12 @@ const scene = {
       cell: { ...array(num(-256, 512), 2), minItems: 2, description: '[column, row] on that map: the centre of an iso cell\'s diamond, or the middle of a square cell\'s bottom edge. Halves stand between cells. On a raised cell it is drawn that much higher and keeps its place in the order.' },
       level: int(0, 64, 'With cell: the height it stands at, in the map\'s levels. Default: the height of its cell.'),
       anchor: { oneOf: [point, { const: 'frame' }], description: '[x, y] in asset pixels placed at `at` (default [0, 0]), or "frame" to place every drawn frame by its own atlas anchor, so animated placements follow per-frame anchors. Tilemaps take [x, y] only.' }, scale: int(1, 16), frame: id, animation: id,
+      phase: int(0, 60000, 'Start this many milliseconds into each selected animation. Does not advance cues or move the parent.'),
       hidden: { type: 'boolean', description: 'Start hidden; a later frame or animation cue shows the placement.' },
       repeat: { ...array(int(1, 32), 2), minItems: 2, description: '[columns, rows]: copies of the placement in a grid, `step` apart.' }, step: { ...point, description: '[dx, dy] in scene pixels between repeated copies. Default: the frame size times scale.' },
       trajectory: { ...array(object({ time: cueTime(60000, 'Milliseconds or a named cue.'), at: point, ease: { ...ease, description: `Shape of the segment starting at this key: ${ease.description} Positions round to whole pixels.` } }, ['time', 'at']), 256), minItems: 2 },
       sequence: array(object({ time: cueTime(59999, 'Milliseconds or a named cue.'), frame: id, animation: id, hide: { const: true, description: 'Hide the placement from this time until a later frame or animation cue.' } }, ['time']), 64),
-      attach: { ...object({ instance: { type: 'string', description: 'Name of another uniquely named placement that is neither a tilemap nor attached itself.' }, point: { ...id, description: 'A named point of its current frame; not drawn while that frame has no such point. Without one, follow where it stands, which stays on the ground while it is lifted (a contact shadow).' } }, ['instance']), description: 'Follow another placement; at becomes the offset from the point followed. Attached to a frame point, it stands on the other placement\'s ground line below the point and is lifted up to it, so a sorted held item sorts with its holder (list order decides which is in front).' },
+      attach: { ...object({ instance: { type: 'string', description: 'Name of a unique non-tilemap placement. Attachments may form a chain without cycles.' }, point: { ...id, description: 'A named point of its current frame; not drawn while that frame has no such point. Without one, follow where it stands, which stays on the ground while it is lifted (a contact shadow).' } }, ['instance']), description: 'Follow another placement; at becomes the offset from the point followed. Attached to a frame point, it stands on the other placement\'s ground line below the point and is lifted up to it, so a sorted held item sorts with its holder (list order decides which is in front).' },
       sort: { const: 'ground', description: 'Draw among the other sorted placements by ground line (the y of the placement point), where the first of them is listed. A sorted tilemap joins cell by cell, each standing on the bottom row of its frame, so walls and trees taller than their tile cover what stands behind them.' },
       lift: { oneOf: [int(0, 256), { ...array(object({ time: cueTime(60000, 'Milliseconds or a named cue such as "jump+150".'), height: int(0, 256), ease: { ...ease, description: `Shape of the change from this key to the next: ${ease.description}` } }, ['time', 'height']), 64), minItems: 1 }],
         description: 'Draw this many pixels above where the placement stands, which still orders it: a jump or a flight keeps its ground line. A height, or keys of height over time, held before the first and after the last. Not on tilemaps.' },

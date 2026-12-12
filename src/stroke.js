@@ -1,0 +1,396 @@
+// A stroke is a pose template. One pressure curve drives all branches, with a
+// delay and signed gain per station. Solve in occurrence order, resolve parents
+// before children, then paint back to front. Lower to cropped ordinary grid parts
+// so markers, mirrors, palette edits, exports and scene attachments stay shared.
+import { fail, FRAME_AREA, POSE_SIDE, sourceVersion, isObject } from './core.js';
+import { polygonSpans } from './recipe.js';
+import { fields, integer, number, boolean, point, identifier } from './source-fields.js';
+import { traceLine } from './craft.js';
+import { TAIL } from './motions.js';
+import { restPath } from './spine.js';
+
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const ease = (x) => x * x * (3 - 2 * x);
+const modulo = (t, n) => ((t % n) + n) % n;
+const snap = ([x, y]) => [Math.round(x), Math.round(y)];
+function array(a, path, min, max) {
+  if (!Array.isArray(a) || a.length < min || a.length > max) fail(path, `expected ${min}–${max} entries`);
+  return a;
+}
+
+// Monotone cubic segments. A plateau has zero speed at both ends, including
+// across a wrap. A held key is a pair of equal values at different occurrences.
+function driveOf(keys, count, loop) {
+  const K = array(keys, 'poses.stroke.drive', 1, count).map((key, i) => {
+    const path = `poses.stroke.drive[${i}]`;
+    array(key, path, 2, 2);
+    const at = integer(key[0], path + '[0]', 0, count - 1);
+    if (i && at <= keys[i - 1][0]) fail(path, 'drive positions must increase');
+    return { at, value: number(key[1], path + '[1]', -1, 1) };
+  });
+  if (K.length === 1) return () => K[0].value;
+  if (loop) {
+    const before = { ...K.at(-1), at: K.at(-1).at - count },
+      after = { ...K[0], at: K[0].at + count };
+    K.unshift(before);
+    K.push(after);
+  }
+  const slope = (a, b) => (b.value - a.value) / (b.at - a.at);
+  for (let i = 1; i < K.length - 1; i++) {
+    const a = slope(K[i - 1], K[i]),
+      b = slope(K[i], K[i + 1]);
+    K[i].m = a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  }
+  K[0].m = loop ? K.at(-2).m : 0;
+  K.at(-1).m = loop ? K[1].m : 0;
+  return (t) => {
+    if (loop) t = modulo(t, count);
+    if (t <= K[0].at) return K[0].value;
+    if (t >= K.at(-1).at) return K.at(-1).value;
+    let lo = 0,
+      hi = K.length - 1;
+    while (hi > lo + 1) {
+      const mid = (lo + hi) >> 1;
+      if (K[mid].at <= t) lo = mid;
+      else hi = mid;
+    }
+    const a = K[lo],
+      b = K[hi],
+      span = b.at - a.at,
+      x = (t - a.at) / span;
+    return a.value + (b.value - a.value) * ease(x) + span * x * (1 - x) * ((1 - x) * a.m - x * b.m);
+  };
+}
+
+function readPins(pins, path, count, loop, n) {
+  const result = Array.from({ length: n }, () => []);
+  array(pins, path, 0, 32).forEach((p, i) => {
+    const at = path + '[' + i + ']';
+    fields(p, ['joint', 'at', 'angle', 'hold', 'blend'], at);
+    const joint = integer(p.joint, at + '.joint', 0, n - 1),
+      start = integer(p.at, at + '.at', 0, count - 1);
+    const hold = integer(p.hold ?? 1, at + '.hold', 1, count),
+      blend = integer(p.blend, at + '.blend', 1, count);
+    if (loop ? hold - 1 + blend * 2 > count : start + hold > count)
+      fail(at, 'override extends beyond the clip or overlaps its own blend');
+    result[joint].push({ start, end: start + hold - 1, blend, angle: number(p.angle, at + '.angle', -180, 180) });
+  });
+  return result;
+}
+function direct(value, t, pins, count, loop) {
+  for (const { start, end, angle, blend } of pins) {
+    const age = loop ? modulo(t - start + blend, count) - blend : t - start;
+    const w = clamp(1 - Math.max(-age, age - (end - start)) / blend);
+    value += (angle - value) * ease(w);
+  }
+  return value;
+}
+
+// Active strokes have explicit local targets. Unlike passive rig tails there
+// is no implied gravity or obstacle. Use the same fixed substep and pass limits.
+// Pins operate on the solved angles, so a release blends back to the ongoing
+// free solution. Attached branches inherit the resulting parent tip frame.
+function animate(b, clock, work) {
+  const { count, duration, loop, drive } = clock,
+    { swing, delay, pins, follow, path } = b;
+  const out = Array.from({ length: count }, () => []);
+  for (let j = 0; j < swing.length; j++) {
+    const aim = (t) => b.bias[j] + swing[j] * drive(t - delay[j]);
+    const write = (i, v) => {
+      out[i][j] = direct(v, i, pins[j], count, loop);
+    };
+    if (!follow || !j || !swing[j]) {
+      for (let i = 0; i < count; i++) write(i, aim(i));
+      continue;
+    }
+    const substeps = Math.ceil(duration / TAIL.step),
+      dt = duration / (1000 * substeps);
+    const reach = j / (swing.length - 1);
+    const k = follow.stiffness / (follow.inertia * (1 + follow.falloff * reach));
+    const friction = 2 * follow.damping * Math.sqrt(k);
+    let angle = aim(0),
+      speed = 0,
+      settled = false;
+    for (let pass = 0; pass < (loop ? TAIL.passes : 1); pass++) {
+      work.substeps += count * substeps;
+      if (work.substeps > 4000000)
+        fail(path + '.follow', 'over four million spring steps, shorten the stroke or use keyed delays');
+      const a = angle,
+        v = speed;
+      for (let i = 0; i < count; i++) {
+        write(i, angle);
+        for (let s = 0; s < substeps; s++) {
+          const target = aim(i + (s + 0.5) / substeps);
+          speed += dt * (k * (target - angle) - friction * speed);
+          angle += dt * speed;
+        }
+      }
+      if (!loop || (Math.abs(a - angle) < 0.0001 && Math.abs(v - speed) < 0.001)) {
+        settled = true;
+        break;
+      }
+    }
+    if (!settled)
+      fail(
+        path + '.follow',
+        `${b.name} station ${j} did not settle in ${TAIL.passes} cycles, raise damping or lengthen the clip`
+      );
+  }
+  return out;
+}
+
+function prepareBranch(b, i, source, clock, work, names) {
+  const path = `poses.stroke.branches[${i}]`;
+  fields(b, ['name', 'parent', 'spine', 'widths', 'fill', 'paint', 'points', 'bias', 'swing', 'delay', 'pins', 'follow'], path);
+  const name = identifier(b.name, path + '.name');
+  if (b.parent !== undefined) identifier(b.parent, path + '.parent');
+  const spine = array(b.spine, path + '.spine', 2, 24).map((p, j) => {
+    const v = point(p, `${path}.spine[${j}]`, 512);
+    if (j && v.every((x, d) => x === b.spine[j - 1][d])) fail(`${path}.spine[${j}]`, 'coincident consecutive stations');
+    return v;
+  });
+  const n = spine.length,
+    rest = restPath(spine);
+  work.stations += n;
+  if (work.stations > 128) fail(path + '.spine', 'over 128 stations in one stroke');
+  function track(key, min, max) {
+    return array(b[key], path + '.' + key, n, n).map((v, j) => number(v, `${path}.${key}[${j}]`, min, max));
+  }
+  const swing = b.swing === undefined ? Array(n).fill(0) : track('swing', -180, 180);
+  const bias = b.bias === undefined ? Array(n).fill(0) : track('bias', -180, 180);
+  const delay = b.delay === undefined ? Array(n).fill(0) : track('delay', 0, 256);
+  const pins = readPins(b.pins ?? [], path + '.pins', clock.count, clock.loop, n);
+  let follow;
+  if (b.follow !== undefined) {
+    const p = path + '.follow',
+      f = b.follow;
+    fields(f, ['stiffness', 'damping', 'inertia', 'falloff'], p);
+    follow = {
+      stiffness: number(f.stiffness ?? 240, p + '.stiffness', 4, 2500),
+      damping: number(f.damping ?? 0.75, p + '.damping', 0.05, 2),
+      inertia: number(f.inertia ?? 1, p + '.inertia', 0.25, 4),
+      falloff: number(f.falloff ?? 1, p + '.falloff', 0, 4)
+    };
+  }
+  function ink(c, p) {
+    if (typeof c !== 'string' || c.length !== 1 || c === '.' || c === ' ' || !Object.hasOwn(source.palette, c))
+      fail(p, 'expected a one-character palette key');
+    return c;
+  }
+  const widths = b.widths === undefined ? null : track('widths', 1, 128);
+  if (widths || b.fill !== undefined) {
+    if (!widths) fail(path + '.widths', 'give a width at each station for a filled ribbon');
+    ink(b.fill, path + '.fill');
+  }
+  function bind(p, where) {
+    if (++work.vertices > 4096) fail(where, 'over 4096 paint and marker vertices');
+    return rest.bind(point(p, where, 512));
+  }
+  const paint = array(b.paint ?? [], path + '.paint', widths ? 0 : 1, 256).map((item, j) => {
+    const p = `${path}.paint[${j}]`;
+    fields(item, ['op', 'color', 'points'], p);
+    const { op } = item;
+    if (!['polygon', 'line', 'pixel'].includes(op)) fail(p + '.op', 'expected polygon, line or pixel');
+    const points = array(item.points, p + '.points', op === 'polygon' ? 3 : op === 'line' ? 2 : 1, 128);
+    return { op, color: ink(item.color, p + '.color'), points: points.map((q, k) => bind(q, `${p}.points[${k}]`)) };
+  });
+  if (b.points !== undefined && !isObject(b.points)) fail(path + '.points', 'expected named points');
+  const markers = Object.entries(b.points ?? {}).map(([key, p]) => {
+    const where = path + '.points.' + key;
+    identifier(key, where);
+    if (names.has(key) || names.size >= 64) fail(where, 'expected up to 64 distinct marker names across all branches');
+    names.add(key);
+    return [key, bind(p, where)];
+  });
+  return { name, parent: b.parent, path, spine, swing, bias, delay, pins, follow, widths, fill: b.fill, paint, markers, rest };
+}
+
+function orderOf(branches) {
+  const order = [],
+    seen = new Set();
+  function visit(b, stack) {
+    if (seen.has(b)) return;
+    if (stack.includes(b)) fail(b.path + '.parent', 'branch cycle: ' + [...stack, b].map((s) => s.name).join(' -> '));
+    if (b.parent !== undefined) {
+      const parent = branches.find((x) => x.name === b.parent);
+      if (!parent) fail(b.path + '.parent', `no branch "${b.parent}"`);
+      visit(parent, [...stack, b]);
+      if (b.spine[0].some((v, d) => v !== parent.spine.at(-1)[d]))
+        fail(b.path + '.spine[0]', 'child must start at its parent tip in the rest drawing');
+    }
+    seen.add(b);
+    order.push(b);
+  }
+  for (const b of branches) visit(b, []);
+  return order;
+}
+
+function crosses(points) {
+  const side = ([x, y], [u, v], [p, q]) => (u - x) * (q - y) - (v - y) * (p - x);
+  for (let i = 0; i < points.length; i++)
+    for (let j = i + 2; j < points.length; j++) {
+      const a = points[i],
+        b = points[(i + 1) % points.length],
+        c = points[j],
+        d = points[(j + 1) % points.length];
+      if (
+        Math.max(a[0], b[0]) < Math.min(c[0], d[0]) ||
+        Math.max(c[0], d[0]) < Math.min(a[0], b[0]) ||
+        Math.max(a[1], b[1]) < Math.min(c[1], d[1]) ||
+        Math.max(c[1], d[1]) < Math.min(a[1], b[1])
+      )
+        continue;
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+    }
+  return false;
+}
+
+export function expandStroke(input) {
+  fields(input, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'sheet', 'stroke'], 'poses');
+  sourceVersion(input, 'poses');
+  const { stroke, width, height, palette } = input,
+    path = 'poses.stroke';
+  integer(width, 'poses.width', 1, POSE_SIDE);
+  integer(height, 'poses.height', 1, POSE_SIDE);
+  if (!isObject(palette)) fail('poses.palette', 'expected a palette');
+  fields(stroke, ['name', 'frames', 'duration', 'loop', 'origin', 'mirror', 'drive', 'branches', 'outline'], path);
+  const name = identifier(stroke.name, path + '.name'),
+    count = integer(stroke.frames, path + '.frames', 1, 256);
+  const duration = integer(stroke.duration, path + '.duration', 1, 60000),
+    loop = boolean(stroke.loop ?? true, path + '.loop');
+  const origin = point(stroke.origin ?? [0, 0], path + '.origin', 512),
+    mirror = boolean(stroke.mirror ?? false, path + '.mirror');
+  const outline = stroke.outline;
+  if (
+    outline !== undefined &&
+    (typeof outline !== 'string' || outline.length !== 1 || !Object.hasOwn(palette, outline) || ['.', ' '].includes(outline))
+  )
+    fail(path + '.outline', 'expected a one-character palette key');
+  if (count * width * height > FRAME_AREA) fail(path + '.frames', 'pose frames exceed 4,194,304 pixels');
+  const clock = { count, duration, loop, drive: driveOf(stroke.drive, count, loop) };
+  const work = { stations: 0, vertices: 0, substeps: 0, pixels: 0, unique: 0, symbolCells: 0 },
+    warnings = [],
+    names = new Set();
+  const branches = array(stroke.branches, path + '.branches', 1, 16).map((b, i) =>
+    prepareBranch(b, i, input, clock, work, names)
+  );
+  if (new Set(branches.map((b) => b.name)).size !== branches.length) fail(path + '.branches', 'duplicate branch name');
+  const order = orderOf(branches);
+  for (const b of branches) b.keys = animate(b, clock, work);
+  const { stroke: unused, ...source } = input;
+  const parts = (source.parts = {}),
+    poses = (source.poses = []),
+    symbols = new Map();
+  const warned = new Set();
+  for (let f = 0; f < count; f++) {
+    const grid = Array(width * height).fill('.'),
+      points = {},
+      posed = new Map();
+    for (const b of order) {
+      const parent = posed.get(b.parent);
+      posed.set(b.name, b.rest.pose(b.keys[f], parent?.tip, parent?.angle));
+    }
+    for (const b of branches) {
+      const pose = posed.get(b.name),
+        mask = b.widths ? new Set() : null;
+      function warn(reason) {
+        const key = b.name + reason;
+        if (!warned.has(key)) {
+          warned.add(key);
+          warnings.push({ path: b.path, message: `${b.name} at frame ${f}: ${reason}` });
+        }
+      }
+      function spend(amount) {
+        work.pixels += amount;
+        if (work.pixels > 67108864) fail(b.path, `stroke drawing work exceeds 67 million pixels at frame ${f}`);
+      }
+      function put(x, y, c, base = false) {
+        if (x < 0 || y < 0 || x >= width || y >= height) {
+          warn('drawing clipped to the pose canvas');
+          return;
+        }
+        const index = y * width + (mirror ? width - 1 - x : x);
+        if (base) mask.add(index);
+        if (!mask || mask.has(index)) grid[index] = c;
+      }
+      function fill(vertices, c, base = false) {
+        polygonSpans(vertices, true, spend, (y, l, r) => {
+          spend(r - l + 1);
+          for (let x = l; x <= r; x++) put(x, y, c, base);
+        });
+      }
+      if (b.widths) {
+        const edge = pose.outline(b.widths);
+        if (crosses(edge)) warn('ribbon crosses itself, check bend and width');
+        fill(edge.map(snap), b.fill, true);
+        // Snap the spine itself too. Rounded cap endpoints can otherwise
+        // straddle a different pixel from the marker between them.
+        const spine = pose.centers.map(snap);
+        for (let j = 1; j < spine.length; j++) {
+          const [x, y] = spine[j - 1],
+            [u, v] = spine[j];
+          spend(1 + Math.max(Math.abs(u - x), Math.abs(v - y)));
+          traceLine(x, y, u, v, (x, y) => put(x, y, b.fill, true));
+        }
+      }
+      for (const { op, color, points: bound } of b.paint) {
+        const p = bound.map((v) => snap(pose.move(v)));
+        if (op === 'polygon') fill(p, color);
+        else if (op === 'pixel') {
+          spend(p.length);
+          for (const [x, y] of p) put(x, y, color);
+        } else
+          for (let j = 1; j < p.length; j++) {
+            const [x, y] = p[j - 1],
+              [u, v] = p[j];
+            spend(1 + Math.max(Math.abs(u - x), Math.abs(v - y)));
+            traceLine(x, y, u, v, (x, y) => put(x, y, color));
+          }
+      }
+      for (const [key, v] of b.markers) {
+        const [x, y] = snap(pose.move(v));
+        points[key] = [mirror ? width - 1 - x : x, y];
+      }
+    }
+    const rows = grid.slice();
+    let left = width,
+      top = height,
+      right = -1,
+      bottom = -1;
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        if (grid[i] === '.') continue;
+        if (
+          outline !== undefined &&
+          (!x || !y || x === width - 1 || y === height - 1 || [i - 1, i + 1, i - width, i + width].some((j) => grid[j] === '.'))
+        )
+          rows[i] = outline;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    if (right < 0) fail(path, `no visible drawing at frame ${f}`);
+    const bitmap = [];
+    for (let y = top; y <= bottom; y++) bitmap.push(rows.slice(y * width + left, y * width + right + 1).join(''));
+    const local = Object.fromEntries(Object.entries(points).map(([k, [x, y]]) => [k, [x - left, y - top]]));
+    const id = JSON.stringify([bitmap, local]);
+    if (!symbols.has(id)) {
+      const key = 'cel' + work.unique++;
+      work.symbolCells += bitmap.length * bitmap[0].length;
+      parts[key] = { rows: bitmap, points: local };
+      symbols.set(id, key);
+    }
+    const anchor = mirror ? [width - 1 - origin[0], origin[1]] : origin;
+    poses.push({
+      name: 'stroke' + f,
+      duration,
+      origin: anchor,
+      parts: [{ name: 'skin', part: symbols.get(id), at: [left - anchor[0], top - anchor[1]] }],
+      markers: [...names].map((name) => ({ name, part: 'skin', point: name }))
+    });
+  }
+  source.animations = { [name]: { frames: poses.map((p) => p.name), loop } };
+  return { source, work, warnings };
+}

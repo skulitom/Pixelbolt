@@ -274,7 +274,11 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
   source.instances.forEach((instance, i) => { if (typeof instance?.name === 'string') named.set(instance.name, named.has(instance.name) ? null : i); });
   const instances = source.instances.map((instance, i) => {
     const path = `scene.instances[${i}]`;
-    fields(instance, ['name', 'asset', 'at', 'on', 'cell', 'level', 'anchor', 'scale', 'frame', 'animation', 'hidden', 'repeat', 'step', 'sequence', 'trajectory', 'attach', 'sort', 'lift', 'shade', 'tilemap', 'lit', 'haze', 'parallax', 'shadow'], path);
+    fields(instance, ['name', 'asset', 'at', 'on', 'cell', 'level', 'anchor', 'scale', 'frame', 'animation', 'phase', 'hidden', 'repeat', 'step', 'sequence', 'trajectory', 'attach', 'sort', 'lift', 'shade', 'tilemap', 'lit', 'haze', 'parallax', 'shadow'], path);
+    if (instance.phase !== undefined) {
+      integer(instance.phase, path + '.phase', 0, 60000);
+      if (instance.animation === undefined && !(Array.isArray(instance.sequence) && instance.sequence.some(cue => cue?.animation !== undefined))) fail(path + '.phase', 'a playback offset needs an animation');
+    }
     if (instance.name !== undefined && typeof instance.name !== 'string') fail(`${path}.name`, 'expected a string label');
     // `lit: false` keeps a placement's authored colours under scene lighting: a fire, a lamp or a glow is a light
     // source, not something the scene's lights fall on.
@@ -389,8 +393,7 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
     if (instance.attach !== undefined) {
       fields(instance.attach, ['instance', 'point'], `${path}.attach`);
       const index = named.get(instance.attach.instance), target = source.instances[index];
-      if (typeof instance.attach.instance !== 'string' || index === undefined || index === null || index === i || target.tilemap !== undefined || target.attach !== undefined || !Object.hasOwn(assets, target.asset)) fail(`${path}.attach.instance`, 'expected the name of another, uniquely named placement that is neither a tilemap nor attached itself');
-      if (instance.attach.point !== undefined && (typeof instance.attach.point !== 'string' || !assets[target.asset].recipe.frames.some(frame => frame.points && Object.hasOwn(frame.points, instance.attach.point)))) fail(`${path}.attach.point`, `no frame of ${target.asset} has a point named ${JSON.stringify(instance.attach.point)}`);
+      if (typeof instance.attach.instance !== 'string' || index == null || target.tilemap !== undefined || !Object.hasOwn(assets, target.asset)) fail(`${path}.attach.instance`, 'expected a uniquely named placement other than a tilemap');
       if (trajectory) fail(`${path}.trajectory`, 'an attached placement moves with its target; remove the trajectory');
       attach = { index, point: instance.attach.point ?? null };
     }
@@ -419,6 +422,25 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
     }
     return { ...instance, ...fade, at, anchor, scale, repeat, step, shade, attach, lift, parallax, ...(place && { place }), ...(instance.sequence && { sequence }), ...(trajectory && { trajectory }) };
   });
+  // At most 256 placements. Resolve identity before validating points, so a
+  // malformed cycle always reports the entire trail. Draw order stays authored.
+  const stateOrder = [], roots = [], visiting = [];
+  function schedule(i) {
+    if (roots[i] !== undefined) return roots[i];
+    const cycle = visiting.indexOf(i), path = `scene.instances[${i}].attach`;
+    if (cycle >= 0) fail(path + '.instance', 'attachment cycle: ' + [...visiting.slice(cycle), i].map(j => instances[j].name).join(' -> '));
+    const { attach } = instances[i];
+    visiting.push(i);
+    roots[i] = attach ? schedule(attach.index) : i;
+    visiting.pop();
+    if (attach && attach.point !== null) {
+      const target = instances[attach.index];
+      if (typeof attach.point !== 'string' || !assets[target.asset].recipe.frames.some(frame => frame.points && Object.hasOwn(frame.points, attach.point))) fail(path + '.point', `no frame of ${target.asset} has a point named ${JSON.stringify(attach.point)}`);
+    }
+    stateOrder.push(i);
+    return roots[i];
+  }
+  instances.forEach((_, i) => schedule(i));
   // The scene and camera have a native 1× grid even with a single enlarged placement.
   // Keep this first so a short sequence summary cannot lose it behind clipping notes.
   const enlarged = instances.filter(p => !p.hidden && p.scale > 1);
@@ -518,7 +540,7 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
     if (casting * lighting.lights.length > MAX_CASTS) fail(first, `${casting} casting draws under ${lighting.lights.length} lights exceed 2,048 shadow casts; cast from fewer placements or lights`);
     if (lighting.scope === 'passes' && !instances.some(instance => !instance.shadow && (assets[instance.asset].normal || assets[instance.asset].emissive))) warnings.push('Shadows fall only on lit placements, and lighting.scope "passes" lights only assets with normal or emissive passes; set lighting.scope to "all" to shadow plain floors and walls.');
   }
-  return { source, width, height, duration, assets, shifts, instances, background, lighting, haze, camera, warnings: [...new Set(warnings)] };
+  return { source, width, height, duration, assets, shifts, instances, stateOrder, roots, background, lighting, haze, camera, warnings: [...new Set(warnings)] };
 }
 // Sets a prepared light's radius as prepareScene reads it from a scene: keys that set no radius of their own take the
 // light's. The studio's slider uses this, so its preview is what the saved scene shows.
@@ -560,7 +582,7 @@ export function sceneHaze(scene) {
   };
 }
 // How much of the camera's movement a placement follows: its own parallax, or its target's when it is attached.
-export const parallaxOf = (scene, i) => scene.instances[scene.instances[i].attach?.index ?? i].parallax;
+export const parallaxOf = (scene, i) => scene.instances[scene.roots[i]].parallax;
 // A plane's share of the camera (parallax × camera) in whole pixels: the nearest, a half rounded down, so a plane whose
 // share is 23.5 moves 23. Godot with Snap 2D Transforms to Pixel rounds a Parallax2D's place on screen to the nearest
 // pixel, a half up, which is its share rounded a half down, so with the camera on whole pixels it draws every plane
@@ -765,15 +787,15 @@ export function renderScene(scene, { time = 0, lit = true, density = false, dept
       }
     }
   };
-  // Each placement's state at this time: hidden or the frame it shows, and where. Attached placements come second,
-  // because they read their target's state.
+  // Read each parent before the children which inherit its state.
   const states = scene.instances.map(() => null);
-  for (const [i, instance] of [...scene.instances.entries()].sort((a, b) => Boolean(a[1].attach) - Boolean(b[1].attach) || a[0] - b[0])) {
+  for (const i of scene.stateOrder) {
+    const instance = scene.instances[i];
     if (instance.tilemap) continue;
     const project = assets[instance.asset].recipe;
     let choice = instance, start = 0, hidden = instance.hidden === true;
     for (const cue of instance.sequence ?? []) if (cue.time <= time) { if (cue.hide) hidden = true; else { hidden = false; choice = cue; start = cue.time; } }
-    const index = frameIndex(project, choice, start), frame = project.frames[index];
+    const index = frameIndex(project, choice, start - (instance.phase ?? 0)), frame = project.frames[index];
     let position = instance.at;
     if (instance.trajectory) {
       position = instance.trajectory.at(-1).at;
@@ -915,7 +937,7 @@ export function renderScene(scene, { time = 0, lit = true, density = false, dept
   shadowMasks = lights.map(() => null);
   const casts = new Map();
   if (lights.length && scene.instances.some(instance => instance.shadow)) {
-    const rootOf = i => scene.instances[i].attach?.index ?? i;
+    const rootOf = i => scene.roots[i];
     const cast = (c, light, li, rank, s, project) => {
       const w = project.width * s, h = project.height * s, tall = c.ground - c.top, edge = tall + 0.5;
       if (tall <= 0) return null;

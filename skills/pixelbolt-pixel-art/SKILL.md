@@ -66,7 +66,7 @@ Over MCP the same steps are `pixel_compile`, `pixel_validate`, `pixel_inspect`, 
 Run `help` as `node bin/pixelbolt.js help <topic> ["<section>"]`; over MCP, `pixel_help` with `topic` and `name`.
 
 - `help quickstart` (MCP `pixel_help` alone): the recipe format, the operations and patches. Read it before writing or editing a recipe by hand.
-- `help craft "<section>"`: one short checklist. Sections: `Rules`, `Drawing by hand`, `Pixel faults`, `Characters`, `Colour variants`, `Effects`, `New effects`, `Effect parts`, `Tiles and scenes`, `Isometric`, `Lit sprites`, `Exports and delivery` (video frames, GIF options, Godot, Tiled, Phaser), `MCP`, `Limits`.
+- `help craft "<section>"`: one short checklist. Sections: `Rules`, `Drawing by hand`, `Pixel faults`, `Characters`, `Organic motion`, `Colour variants`, `Effects`, `New effects`, `Effect parts`, `Tiles and scenes`, `Isometric`, `Lit sprites`, `Exports and delivery` (video frames, GIF options, Godot, Tiled, Phaser), `MCP`, `Limits`.
 - `help guide "<heading>"`: every field, operation, inspection option and export. `help guide` lists its headings, and a word that is no heading finds the paragraphs that mention it (`help guide text`, `help workflow apex`).
 - `help workflow "<section>"`: long techniques for poses, scenes, tiles, effects and lighting. `help workflow` lists its sections, and a long section lists its parts.
 - Files: `docs/agent-quick-start.md`, `docs/agent-craft.md`, `docs/agent-guide.md`, `docs/art-workflow.md`, `docs/game-integration.md`, and `schema.json` with the per-format schemas beside it.

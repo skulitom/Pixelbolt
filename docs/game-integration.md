@@ -203,6 +203,8 @@ Any engine does the same: draw the back part, then the character, then the front
 
 ## Unreal Engine (Paper2D)
 
+For named attachments, the optional [socket wrapper](../showcase/organic/README.md#paper2d-sockets) adds frame points relative to the exported anchor in a new folder. The ribbon study checks the component again after reopening.
+
 Paper2D's own sprite sheet importer reads the atlas JSON with every rectangle, trim and pivot. [Pixel art sprite sheets in Unreal Engine 5 Paper2D](https://skulitom.github.io/Pixelbolt/guides/unreal-paper2d-sprite-sheets/) walks through the import, tested in Unreal Engine 5.8.4 on seven sheets, with a free script that sets NoMipmaps and makes one Flipbook per animation with exact frame times.
 
 ## Unity and other grid importers

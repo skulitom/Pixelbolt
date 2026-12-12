@@ -74,6 +74,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                     [--loops n | --seconds s] [--step n]
                                            Numbered PNG frames for a video editor, at a constant frame rate
   pixelbolt compile <source.json> --out recipe.json [--metadata meta.json]
+  pixelbolt compile <assembly.scene.json> --out recipe.json [--metadata plan.json]
                                            Build a recipe from authored poses, an autotile template, particle effects,
                                            a wave source (looping interference and portals), a fluid source (smoke, fire,
                                            explosions, magic and water), a crystal source (crystals, geodes and
@@ -194,6 +195,9 @@ enlarged sheet; scene --image takes the same.
 It uses the animation's stored travel speed. --speed px/s reviews the same gait at a different speed.
 Input may be a pose source, or a compiled recipe with --metadata meta.json. --ground row overrides the
 metadata's ground. With a cutout walk, --track mask.json follows a part's standing pixels through occlusions.
+For a bend, put {"chain":["root","joint","tip"],"relative":"root"} in --track points.json.
+Add --reference earlier.json to compare. With --out view.png this writes view.review.html,
+view.trace.json and GIFs for compatible holds. Use {"contacts":true,"travel":true} on a moving walk loop.
 --max-cells 1-256 samples long sequences with explicit omission metadata; evenly spaced samples can alias with a
 repeating pattern (a strobe alternating A and B), so pick positions with --step and --offset.
 Patch: --changes holds a list applied in order: {"set": "palette.c", "value": "#8a5a2c"} (any path, as errors write them;
@@ -830,7 +834,7 @@ try {
       if (!options.motion && ['speed', 'ground', 'track'].some(key => options[key] !== undefined)) throw new Error('--speed, --ground and --track require --motion');
       if (options.metadata !== undefined && !options.motion && !walks) throw new Error('--metadata requires --motion or --view walks');
       if (options.full && !options.diagnostics) throw new Error('--full goes with --diagnostics: it lists the counts of every frame');
-      if (options.motion) for (const key of ['pin', 'rotate', 'frames', 'animation', 'region', 'grid', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'step', 'offset', 'every', 'layers', 'reference', 'beside', 'palette', 'guides', 'stack', 'under']) if (options[key] !== undefined) throw new Error(`--${key} cannot be combined with --motion`);
+      if (options.motion) for (const key of ['pin', 'rotate', 'frames', 'animation', 'region', 'grid', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'step', 'offset', 'every', 'layers', 'beside', 'palette', 'guides', 'stack', 'under']) if (options[key] !== undefined) throw new Error(`--${key} cannot be combined with --motion`);
       const input = await readResolved(positional[0]);
       const { prepareStack } = await import('../src/stack.js');
       recipeOnly('inspect', input, ['pixelforge-poses', 'pixelforge-wave', 'pixelforge-stack']);
@@ -875,6 +879,7 @@ try {
       for (const file of besideFiles) beside.push(await readBeside(file));
       const drawnWith = { ...(options.guides !== undefined && { guides: await readGuidesOption(options.guides) }), ...(options.under !== undefined && { under: await readUnder(options.under) }) };
       const metadata = compiled?.metadata ?? (options.metadata ? await readProject(options.metadata, '--metadata') : undefined);
+      if (options.reference && options.motion && !options.track) throw new Error('--reference cannot be combined with --motion without a point chain in --track');
       const reference = options.reference ? recipeFrom(await readResolved(options.reference, '--reference')) : undefined;
       const motion = options.motion ? {
         animation: options.motion,
@@ -882,6 +887,7 @@ try {
         ...(options.track !== undefined && { track: await readJSONOption(options.track, 'track', '{"part":"body","rects":[[4,5,2,1]]}') }),
         ...(options.background !== undefined && { background: options.background })
       } : undefined;
+      if (reference && motion && motion.track?.chain === undefined) throw new Error('--reference needs a point chain in --track for motion');
       const { inspectCommand } = await import('../src/actions.js');
       const inspected = await inspectCommand(recipe, {
         layers: layerOptions.layers,
@@ -908,7 +914,12 @@ try {
       const { image: referenceImage, ...comparisonReport } = comparison ?? {};
       const { data, ...sheet } = drawn.sheet;
       if (options.out && !/\.png$/i.test(options.out)) throw new Error('inspect --out must name a .png file');
-      const written = await writeOutputs(options.out ? { image: [options.out, inspected.look ? embedLook(encodePNG(data, sheet.width, sheet.height), inspected.look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
+      const review = {};
+      if (options.out && inspected.playback) {
+        const { reviewFiles } = await import('../src/review-files.js');
+        for (const [name, data] of reviewFiles(inspected.playback)) review[name.split('.')[0]] = [options.out.replace(/\.png$/i, '.' + name), data, 'The motion preview beside --out'];
+      }
+      const written = await writeOutputs(options.out ? { ...review, image: [options.out, inspected.look ? embedLook(encodePNG(data, sheet.width, sheet.height), inspected.look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
       // Grid rows line up for reading; a short row of a table (a cell, a frame's counts, a box) stays on one line.
       // `weak` comes before what was drawn: under the list of --diagnostics, two agents of twelve never read as far as it.
       // `next`, what to do with the look, follows it for the same reason.

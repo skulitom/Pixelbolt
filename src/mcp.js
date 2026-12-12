@@ -457,7 +457,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           recipe = prepareStack(inspectionSource).rotationStudy(rotate.heading, rotate.socket).recipe(rotate.degrees);
         }
         const isMotion = !walks && poseSheet === undefined && inspection.view === 'motion';
-        if (isMotion && (layers !== undefined || reference !== undefined || beside !== undefined)) throw new PixelError('arguments', 'motion review uses the complete animation; omit layers, reference and beside');
+        if (isMotion && (layers !== undefined || (reference !== undefined && inspection.track?.chain === undefined) || beside !== undefined)) throw new PixelError('arguments', 'use track.layers for a point mask, reference needs track.chain, omit beside');
         if (!walks && poseSheet === undefined && !isMotion && (speed !== undefined || ground !== undefined || suppliedMetadata !== undefined || inspection.track !== undefined)) throw new PixelError('arguments', 'speed, ground and track require view: motion; metadata needs motion or walks');
         const { view: _mode, ...modeOptions } = inspection;
         if (beside !== undefined && (!Array.isArray(beside) || !beside.length || beside.length > 8)) throw new PixelError('beside', 'expected an array of 1 to 8 revision ids ("shipped" in it is the two shipped effects nearest this one)');
@@ -501,7 +501,13 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         if (inspected.look && LOOK_LINE.test(`${inspected.look.key} ${inspected.look.name}`) && !looks.some(each => each.name === inspected.look.name && each.drafts.includes(inspected.look.key))) await appendFile(looksFile, `\n${inspected.look.key} ${inspected.look.name}\n`).catch(storageFailure);
         if (view.nativeSheet) content.push(imageContent(view.nativeSheet));
         if (view.grids) content.push(textContent(gridText(view)));
-        if (reference !== undefined) {
+        if (inspected.playback) {
+          const { reviewFiles } = await import('./review-files.js');
+          const files = reviewFiles(inspected.playback), directory = await newFolder(project.name);
+          await writeBundle({ files }, directory);
+          content.push(textContent({ directory, playback: [...files.keys()] }));
+        }
+        if (comparison && reference !== undefined) {
           const { image, ...report } = comparison;
           content.push(textContent({ reference, comparison: briefComparison(report), ...(image && { comparisonImage: { region: image.region, frames: image.frames, omitted: image.omitted ?? 0 } }) }));
           if (image) content.push(imageContent(image.sheet));
@@ -608,7 +614,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         const referenced = [], { document, files: sourceFiles } = args.preset !== undefined ? { document: (await loadPreset(await findPreset(args.preset))).source, files: [] }
           : await resolveReferences(args.source, { baseDir: root, root, revisions: id => { referenced.push(id); return read(id); }, compilers: COMPILERS });
         const format = document?.format;
-        if (args.preset === undefined && !Object.hasOwn(COMPILERS, format ?? '')) throw new PixelError('source.format', 'expected pixelforge-poses, pixelforge-autotile, pixelforge-fx, pixelforge-fluid, pixelforge-wave, pixelforge-crystal, pixelforge-powder, pixelforge-bodies, pixelforge-stack or pixelforge-normals');
+        if (args.preset === undefined && format !== 'pixelforge-scene' && !Object.hasOwn(COMPILERS, format ?? '')) throw new PixelError('source.format', 'expected pixelforge-poses, pixelforge-scene, pixelforge-autotile, pixelforge-fx, pixelforge-fluid, pixelforge-wave, pixelforge-crystal, pixelforge-powder, pixelforge-bodies, pixelforge-stack or pixelforge-normals');
         for (const key of ['size', 'frames', 'animation', 'slices', 'recolor']) if (args[key] !== undefined && (args.draftViews !== undefined || args.sequence !== undefined)) throw new PixelError(key, `${key} goes with a compile that returns a recipe; leave out draftViews and sequence (a sequence has its own size and length)`);
         // Drafts of turned grid parts to correct and paste into the source's views; nothing is compiled or kept.
         if (args.draftViews !== undefined) {

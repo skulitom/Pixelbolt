@@ -769,7 +769,7 @@ export function createBodyWorld(effect, context) {
 export function createPrivateBodyWorld(effect, context) {
   return bodyWorld(effect, context, true);
 }
-function bodyWorld(effect, context, privateIndices, packPoints = false) {
+function bodyWorld(effect, context, privateIndices, packPoints = false, breaks) {
   const { width, height } = context, { substeps, iterations, gravity } = effect, dt = 1 / substeps, invDt = substeps;
   let world = traceObstacles(effect, width, height);
   const bodies = effect.bodies.map((b, index) => ({
@@ -909,6 +909,13 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
     if (pieces.length < 2) return 0;
     pieces.forEach((piece, k) => { piece.index = bodies.length; piece.path = `${b.path} (piece ${k})`; place(piece); bodies.push(piece); });
     b.gone = true;
+    // Observe only a completed split, before the old body disappears from
+    // later drawings. Coordinates stay in world pixels with eight fraction bits.
+    if (breaks) {
+      if (breaks.length === 255) fail('recordBreaks', 'more than 255 splits, shorten the effect');
+      breaks.push({ sequence: breaks.length, body: b.name ?? b.path, id: b.index, frame: current, pieces: pieces.length,
+        at256: [Math.round(at[0] * 256), Math.round(at[1] * 256)] });
+    }
     stats.broken.push({ body: b.name ?? b.path, frame: current, pieces: pieces.length });
     rouse([b]);
     return pieces.length;
@@ -1595,8 +1602,15 @@ function bodyWorld(effect, context, privateIndices, packPoints = false) {
 // The bodies splits added to a world (the pieces of broken bodies are counted with them, under broken).
 const copiesOf = (world, effect) => world.bodies.length - effect.bodies.length - world.stats.broken.reduce((sum, entry) => sum + entry.pieces, 0);
 const clothFigures = cloths => cloths.length ? { cloths: cloths.map((cloth, index) => ({ name: cloth.definition.name ?? `cloth-${index}`, tears: cloth.tears, rest: cloth.rest })) } : {};
-function simulate(effect, context) {
-  const world = bodyWorld(effect, context, true, true), drawn = [], loop = effect.loop ? world.settle() : null;
+function breakLog(enabled, effects) {
+  if (typeof enabled !== 'boolean') fail('recordBreaks', 'expected true or false');
+  if (!enabled) return;
+  if (effects.length !== 1 || effects[0].effect.loop) fail('recordBreaks', 'choose one non-looping effect');
+  return [];
+}
+
+function simulate(effect, context, breaks) {
+  const world = bodyWorld(effect, context, true, true, breaks), drawn = [], loop = effect.loop ? world.settle() : null;
   for (let f = 0; f < effect.frames; f++) { world.advance(f); drawn.push(drawFrame(world, context.width, context.height, context, f, effect.hud)); }
   if (world.cloths.length) world.stats.cloths = clothFigures(world.cloths).cloths;
   return { drawn, stats: world.stats, turf: world.turf, steps: ((loop ? loop.warmed : 0) + effect.frames - 1) * effect.substeps, copies: copiesOf(world, effect), loop };
@@ -2462,8 +2476,9 @@ function bodyWarnings(path, effect, stats, loop, empty = false) {
 /** A version-1 pixelforge-bodies source → { recipe, metadata, warnings? }. One-shot: bodies don't loop. The exception
  * is an effect with `loop`, cloth in a wind that repeats, whose frames start once the cloth has settled into it.
  * With `stats`, work.estimatedUpdates reports the same estimate the simulator checks before stepping. */
-export function compileBodies(source, { stats = false } = {}) {
+export function compileBodies(source, { stats = false, recordBreaks = false } = {}) {
   const { shell, width, height, n, symbols, effects } = readSource(source, LIMITS.frames);
+  const breaks = breakLog(recordBreaks, effects);
   const frames = [], animations = {}, metadata = { format: 'pixelforge-bodies-metadata', version: 1, effects: {} }, warnings = [];
   let total = 0;
   for (const { name, path, effect } of effects) {
@@ -2471,7 +2486,7 @@ export function compileBodies(source, { stats = false } = {}) {
     framesFit(frames.length + effect.frames, width, height, n, 'bodies');
     total += work(effect, { width, height, n, symbols });
     if (total > LIMITS.work) fail(path, `the simulations need about ${Math.round(total / 1e6)} million updates, more than ${LIMITS.work / 1e6} million; lower frames, substeps, iterations, the number or size of the bodies, the obstacle faces near them (a checkerboard has one on every pixel edge) or subpixels`);
-    const run = simulate(effect, { width, height, symbols, subpixels: n }), names = [];
+    const run = simulate(effect, { width, height, symbols, subpixels: n }, breaks), names = [];
     run.drawn.forEach((frame, i) => {
       const ops = frameOps(effect, frame, width, height, n);
       frames.push({ name: `${name}-${i}`, duration: effect.duration, ...(ops.length && { ops }) });
@@ -2490,7 +2505,7 @@ export function compileBodies(source, { stats = false } = {}) {
   }
   const recipe = { ...shell, frames, animations, ...(source.sheet !== undefined && { sheet: source.sheet }) };
   validateCompiledGrids(recipe);
-  return JSON.parse(JSON.stringify({ recipe, metadata, ...(warnings.length && { warnings }), ...(stats && { work: { estimatedUpdates: total } }) }));
+  return JSON.parse(JSON.stringify({ recipe, metadata, ...(breaks && { breaks }), ...(warnings.length && { warnings }), ...(stats && { work: { estimatedUpdates: total } }) }));
 }
 
 /** One effect of a pixelforge-bodies source stepped a frame at a time, for numbered video frames: a match may run up
@@ -2500,7 +2515,7 @@ export function compileBodies(source, { stats = false } = {}) {
  * `scale` (1 by default; a whole number, or a function of the match's width and height that returns one) is how many
  * times the frames will be enlarged for video: the image is then that many times larger each way, with the bodies
  * and ropes drawn at its own pixels (fineImage), so a picture turns and moves without losing a pixel. */
-export function bodiesFrames(source, effectName, { scale = 1 } = {}) {
+export function bodiesFrames(source, effectName, { scale = 1, recordBreaks = false } = {}) {
   const { shell, width, height, n, palette, symbols, effects } = readSource(source, MATCH_FRAMES);
   const k = integer(typeof scale === 'function' ? scale(width * n, height * n) : scale, 'sequence.scale', 1, 256);
   if (width * n * k > STILL_SIDE || height * n * k > STILL_SIDE) fail('sequence.scale', `a ${width * n}×${height * n} match drawn ${k} times larger is ${width * n * k}×${height * n * k}, above ${STILL_SIDE} a side; lower the scale`);
@@ -2510,11 +2525,13 @@ export function bodiesFrames(source, effectName, { scale = 1 } = {}) {
   const needs = work(effect, { width, height, n, symbols });
   if (needs > MATCH_WORK) fail(path, `the match needs about ${Math.round(needs / 1e6)} million updates, more than ${MATCH_WORK / 1e6} million; lower frames, substeps, iterations, the number or size of the bodies, the obstacle faces near them (a checkerboard has one on every pixel edge) or subpixels`);
   // The world gets the symbols too: a symbol body that breaks cuts its picture into the pieces.
-  const context = { width, height, symbols, subpixels: n }, world = bodyWorld(effect, context, true, true);
+  const breaks = breakLog(recordBreaks, effects);
+  const context = { width, height, symbols, subpixels: n }, world = bodyWorld(effect, context, true, true, breaks);
   const loop = effect.loop ? world.settle() : null;
   let at = -1, image = null;
   const fine = k > 1 ? new Uint16Array(width * n * k * height * n * k) : null;
   return {
+    ...(breaks && { recordedBreaks: () => breaks.map(b => ({ ...b, at256: [...b.at256] })) }),
     name: source.name, effect: name, width: width * n * k, height: height * n * k, scale: k, palette, frames: effect.frames, duration: effect.duration, loop: effect.loop,
     image: f => {
       if (!Number.isInteger(f) || f < 0 || f < at || f >= effect.frames) fail('sequence', `frame ${f} is not ahead of frame ${at} within the match's ${effect.frames}`);

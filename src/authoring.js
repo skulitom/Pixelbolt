@@ -1,6 +1,7 @@
 // Optional authoring compilers. All output is ordinary, editable version-1 recipe data.
 import { PixelError, POSE_SIDE, parseColor, paletteOverride, renderProject, describeStampRecipe, readRows, pictureSheet, fail, isObject, sameWidth, sourceVersion } from './core.js';
 import { validateCompiledGrids } from './recipe.js';
+import { expandStroke } from './stroke.js';
 import { AUTOTILE_MODES, MODE_MASKS, MODE_BITS, tilePieces, templatePiece } from './autotile.js';
 import { terrainTemplate, mergeTerrain, normalTerrain, readCollisionTerrain, templateSeams, seamWarnings, testMapRecipe, layeredTestMapRecipe } from './terrain.js';
 import { slopeTiles, slopeCollision, slopeLegend, SLOPE_MAP } from './slopes.js';
@@ -8,30 +9,8 @@ import { EASINGS, ease, rotateRows, draftTurn, rasterizeBone, rasterizeMass } fr
 import { turn, angleDelta, solveReach } from './pose-geometry.js';
 import { expandMotions, validateRig, MOTION_TEMPLATES } from './motions.js';
 
-export function fields(value, keys, path, nullable = []) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(path, 'expected an object');
-  for (const key of Object.keys(value)) if (!keys.includes(key) || (value[key] === null && !nullable.includes(key))) fail(`${path}.${key}`, 'unknown or null field');
-}
-export function point(value, path, bound = 4096) {
-  if (!Array.isArray(value) || value.length !== 2) fail(path, `expected two integer coordinates within ±${bound}`);
-  integer(value[0], `${path}[0]`, -bound, bound);
-  integer(value[1], `${path}[1]`, -bound, bound);
-  return value;
-}
-// What the source formats share when they read a number: one within bounds, a whole one, [x, y], and a value or a
-// [min, max] range with the draw that samples it. Declared as functions, so modules that import each other can use them.
-export function number(value, path, min, max) {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) fail(path, `expected a number from ${min} to ${max}`);
-  return value;
-}
-export function boolean(value, path) {
-  if (typeof value !== 'boolean') fail(path, 'expected true or false');
-  return value;
-}
-export function integer(value, path, min, max) {
-  if (!Number.isInteger(value) || value < min || value > max) fail(path, `expected an integer from ${min} to ${max}`);
-  return value;
-}
+import { fields, point, number, integer, boolean, identifier } from './source-fields.js';
+export { fields, point, number, integer, boolean };
 export function pair(value, path, min, max) {
   if (!Array.isArray(value) || value.length !== 2) fail(path, 'expected [x, y]');
   return [number(value[0], `${path}[0]`, min, max), number(value[1], `${path}[1]`, min, max)];
@@ -50,10 +29,6 @@ export function range(value, path, min, max, whole = false) {
 }
 export function pick([a, b], r) { return a + (b - a) * r; }
 export function pickWhole([a, b], r) { return a + Math.min(b - a, Math.floor(r * (b - a + 1))); }
-const identifier = (value, path) => {
-  if (typeof value !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value)) fail(path, 'expected a named part, pose or marker');
-  return value;
-};
 // Compiled output is plain JSON data (null-prototype maps are only used while compiling).
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -102,6 +77,7 @@ const PROBE = Symbol('pose probe'), WITHIN = Symbol('motion expansion');
 // author's source has it, as the full compile does (writtenPoses), not as poses.poses[0] of that one-pose source: an
 // authored pose at its own index, and a generated pose by the motion that made it.
 export function expandPoses(source) {
+  if (source?.stroke !== undefined) return expandStroke(source).source;
   let authored;
   const compile = probe => (one, motion) => {
     // A generated probe or drawing holds one pose. Rest poses and authored replacements retain their source indices.
@@ -162,6 +138,15 @@ function posePalette(value, path, palette) {
   return Object.keys(hex).length ? { authored: value, hex: Object.fromEntries(Object.entries(hex).sort(([a], [b]) => a < b ? -1 : 1)) } : undefined;
 }
 export function compilePoses(source, within) {
+  if (source?.stroke !== undefined) {
+    const expanded = expandStroke(source), result = compilePoses(expanded.source);
+    result.metadata.stroke = expanded.work;
+    if (expanded.warnings.length) {
+      (result.metadata.warnings ??= []).push(...expanded.warnings);
+      (result.warnings ??= []).push(...expanded.warnings.map(w => w.path + ': ' + w.message));
+    }
+    return result;
+  }
   // `within` is this module's own (see expandPoses): a compile made during motion expansion, and whether it is a probe.
   const mode = within?.[WITHIN]?.probe ? PROBE : undefined;
   let written = within?.[WITHIN]?.written ?? null;

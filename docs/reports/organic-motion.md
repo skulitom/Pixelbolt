@@ -2,6 +2,8 @@
 
 **Proposal · 12 December 2026 · Reviewed against `1c11810`**
 
+See [the implementation results](organic-motion-results.md) for the working controls, before-and-after measurements and remaining limitations.
+
 Start with a whale that changes direction. On the upstroke the base of the tail should already be lifting while the tips are still finishing the downstroke. The fork should flex, the stripes should stay on the skin, and the lighthouse should stay planted on the back. Judge that moment in motion before building a general solution.
 
 Each row has three plans. Start by testing the idea with existing formats. Add controls and review features where the experiment exposes a gap. All twelve plans describe proposed work.

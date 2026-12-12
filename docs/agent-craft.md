@@ -68,6 +68,13 @@ Run `inspect --diagnostics` or set `diagnostics: true` for [MCP inspection](#mcp
 - Start any turned part (boots, hands, held weapons, a tilted head) from a draft, never from nothing: `pixelbolt compile <source.poses.json> --draft-views boot:15,345 --preview <drafts.png>` (MCP `pixel_compile` with `draftViews`) prints the turned rows to correct by eye and paste into `parts.<name>.views`.
 - Review the silhouette, the difference between key poses, planted contacts, the loop join and the gait with `pixelbolt inspect <source> --motion run --speed 48`, and in a run of its own `inspect <recipe> --view parts` to name the part behind a stray pixel. Don't infer contact quality from a still sheet. More in `help workflow "Authored poses, attachments and cues"`.
 
+## Organic motion
+
+1. Draw at native scale. Mark a body reference, root, first bend, middle, fork and each tip. Read `help guide "Organic motion"` for the stroke template and review controls.
+2. Block the timing with one silhouette and a fixed camera. Key an intentional power stroke, recovery and pause. Let a bend arrive later at each station. Vary the second beat. Keep the root attached.
+3. Review one branch per chain. Measure each tip **from its joint**. A large vertical range can stay entirely above it. When a flip is intended, check both signs of `fromPreviousY`, then watch it happen at speed. Adjust the resting angle, swing and lag separately.
+4. Compare a keyed pass with a sprung one. Keep the quieter solution if it reads more clearly. Add paint after the silhouette works. Check highlights, fork overlap and attachment points through each turn, then review the seam at quarter speed and the whole scene at game size.
+
 ## Colour variants
 
 A team colour, a season, an enemy version, an arctic fox: the same sprite or character with some colours changed, every frame and animation kept.

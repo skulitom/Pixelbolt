@@ -7,6 +7,8 @@ import { compileStack, prepareStack } from '/stack.js';
 import { stackEditor } from '/stack-editor.js';
 import { compileWaves } from '/wave.js';
 import { inspectMotion } from '/motion.js';
+import { positionAt } from '/trail-view.js';
+import { mountReview } from '/review-player.js';
 import { $, toast, download, playButton, screenZoom, alignScreen } from '/page.js';
 
 const source = $('source'), canvas = $('canvas'), context = canvas.getContext('2d');
@@ -253,6 +255,9 @@ function compile() {
     }
     $('motion-view').disabled = !reviewable; $('contacts').disabled = !poseMetadata;
     $('motion-tools').hidden = !poseMetadata;
+    const markers = [...new Set(project.frames.flatMap(f => Object.keys(f.points ?? {})))];
+    $('trail-tools').hidden = stills || !markers.length;
+    $('trail-names').textContent = markers.join(', ');
     $('motion-ground').value = poseMetadata?.rig?.ground ?? '';
     if (!reviewable && mode === 'motion') mode = 'animation';
     frameImages = project.frames.map(f => imageCanvas(f.data, project.width, project.height));
@@ -466,6 +471,41 @@ function toggleFullscreen() {
 $('fullscreen').addEventListener('click', toggleFullscreen);
 // Esc in the browser's full screen leaves it; leave the window view with it.
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stage.classList.contains('expanded')) setExpanded(false); else render(); });
+let stopReview, comparisonRequest = 0;
+async function compareMotion() {
+  const request = ++comparisonRequest, file = $('trail-file').files[0];
+  try {
+    const track = JSON.parse($('trail-options').value);
+    if (!Array.isArray(track?.chain)) throw Error('Give chain as a list of point names.');
+    if (file && file.size > MAX_REQUEST_BYTES) throw Error('Reference exceeds the 16 MiB input limit.');
+    const raw = file && JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+    if (request !== comparisonRequest) return;
+    const reference = raw?.format === 'pixelforge-poses' ? compilePoses(raw).recipe : raw;
+    const result = inspectMotion(project, {animation: $('animation').value, track, scale:1}, spec, reference);
+    const { sheet, motion } = result, image = $('trail-image');
+    image.width = sheet.width; image.height = sheet.height;
+    image.getContext('2d').putImageData(new ImageData(sheet.data,sheet.width,sheet.height),0,0);
+    $('trail-report').textContent = JSON.stringify(motion,null,2);
+    $('trail-message').textContent = motion.traces.map(t => t.name+' ΔY '+(t.y?.range ?? 'gap')+' px'+
+      (t.fromPreviousY ? ' ('+t.fromPreviousY.min+' to '+t.fromPreviousY.max+' from preceding point)' : '')).join(' · ');
+    stopReview?.(); stopReview = mountReview($('trail-review'),result.playback,positionAt);
+  } catch(error) {
+    if (request !== comparisonRequest) return;
+    stopReview?.(); $('trail-review').replaceChildren();
+    $('trail-image').width = 0; $('trail-report').textContent = '';
+    $('trail-message').textContent = error.message;
+  }
+}
+$('trail-open').onclick = () => {
+  const clip = project.animations[$('animation').value];
+  const names = [...new Set(clip.frames.flatMap(i => Object.keys(project.frames[i].points ?? {})))];
+  $('trail-options').value = JSON.stringify({ chain: names.slice(0,16) });
+  $('trail-dialog').showModal(); compareMotion();
+};
+$('trail-run').onclick = $('trail-file').onchange = compareMotion;
+$('trail-clear').onclick = () => { $('trail-file').value = ''; compareMotion(); };
+$('trail-close').onclick = () => $('trail-dialog').close();
+$('trail-dialog').onclose = () => { comparisonRequest++; stopReview?.(); $('trail-review').replaceChildren(); $('trail-file').value = ''; };
 // + and − zoom, 0 fits and F toggles full screen, except while typing in a field or with a dialog open; Esc leaves
 // full screen.
 document.addEventListener('keydown', event => {

@@ -2,6 +2,8 @@
 import { PixelError, optionColor, fillColor, stillsHaveNoAnimation } from './core.js';
 import { inspectCutoutWalk } from './cutout-review.js';
 import { angleDelta } from './pose-geometry.js';
+import { trailView } from './trail-view.js';
+import { contactTrack } from './contact-track.js';
 import { sinDeg, cosDeg, traceLine } from './craft.js';
 import { layoutText, hasGlyph } from './font.js';
 
@@ -169,7 +171,7 @@ function onCanvas(metadata) {
   return { ...metadata, poses, ...(shape(metadata.rig) && Number.isInteger(metadata.rig.ground) && { rig: { ...metadata.rig, ground: metadata.rig.ground - dy } }) };
 }
 
-export function inspectMotion(project, options = {}, recipe) {
+export function inspectMotion(project, options = {}, recipe, reference) {
   const allowed = ['animation', 'metadata', 'speed', 'ground', 'scale', 'background', 'track'];
   if (!options || typeof options !== 'object' || Array.isArray(options)) fail('options', 'expected an object');
   for (const key of Object.keys(options)) if (!allowed.includes(key)) fail(key, 'unknown field for motion review');
@@ -184,9 +186,10 @@ export function inspectMotion(project, options = {}, recipe) {
   if (ground !== null && (!Number.isInteger(ground) || ground < 0 || ground >= project.height)) fail('ground', options.ground === undefined && metadata.resized ? `the rig's ground, row ${ground} on this canvas after its resize, is outside it; pass ground` : 'expected a pixel row inside the canvas');
   const scale = options.scale ?? 4;
   if (!Number.isInteger(scale) || scale < 1 || scale > 16) fail('scale', 'expected an integer from 1 to 16');
+  if (options.track?.chain !== undefined) return trailView(project,options,recipe,reference);
   const cutout = metadata?.animations?.[options.animation]?.cutout;
   if (cutout !== undefined) return inspectCutoutWalk(project, options, metadata, cutout, recipe);
-  if (options.track !== undefined) fail('track', 'pixel tracking requires a cutout walk; inspect its pose source and a named walk animation');
+  if (options.track !== undefined && options.track?.contacts !== true) fail('track', 'pixel tracking requires a cutout walk; inspect its pose source and a named walk animation');
   let time = 0;
   const entries = animation.frames.map((index, position) => {
     const frame = project.frames[index], entry = { frame, position, start: time, ...poseData(metadata, frame) };
@@ -273,6 +276,7 @@ export function inspectMotion(project, options = {}, recipe) {
     sampling: 'Displayed-frame onsets; held-frame travel is excluded. Slide is the farthest pair of world-space contact samples; positive ground error floats, negative sinks.',
     contactsAvailable, slide, groundErrors, poseSpread, loopSeam, gait, checks
   };
+  if (options.track?.contacts === true) motion.contactTrack=contactTrack(entries,animation.loop,time,speed,options.track);
   return { mode: 'motion', motion, ...motionStrip(project, entries, motion, scale, options.background, metadata) };
 }
 

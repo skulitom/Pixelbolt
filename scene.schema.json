@@ -284,6 +284,12 @@
             "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
             "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
           },
+          "phase": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000,
+            "description": "Start this many milliseconds into each selected animation. Does not advance cues or move the parent."
+          },
           "hidden": {
             "type": "boolean",
             "description": "Start hidden; a later frame or animation cue shows the placement."
@@ -408,7 +414,7 @@
             "properties": {
               "instance": {
                 "type": "string",
-                "description": "Name of another uniquely named placement that is neither a tilemap nor attached itself."
+                "description": "Name of a unique non-tilemap placement. Attachments may form a chain without cycles."
               },
               "point": {
                 "type": "string",

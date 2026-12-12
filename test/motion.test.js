@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { compilePoses } from '../src/authoring.js';
 import { PixelError, renderProject, scalePixels } from '../src/core.js';
 import { inspectMotion } from '../src/motion.js';
+import { crossedContacts } from '../src/contact-track.js';
 import { skinkRig } from '../scripts/figure-rigs.mjs';
 
 function fixture(points, { contacts = points.map(() => ['foot']), angles = points.map(() => 0), loop = false, durations = points.map(() => 100) } = {}) {
@@ -19,6 +20,24 @@ function fixture(points, { contacts = points.map(() => ['foot']), angles = point
   const project = renderProject(recipe);
   return { project, metadata, review: options => inspectMotion(project, { animation: 'move', metadata, speed: 0, ...options }) };
 }
+
+test('plant cues survive a wrap, repeat exactly once, and preserve missed onsets at export', () => {
+  const cycle=fixture([[6,12],[4,12],[5,8],[7,12],[8,8]],{loop:true, contacts:[['foot'],['foot'],[],['foot'],[]]});
+  const {contactTrack:track}=cycle.review({speed:20, track:{contacts:true,travel:true,fps:5}}).motion;
+  assert.deepEqual(track.cues.map(e=>e.ms),[0,300]);
+  assert.deepEqual(track.travel.steps,[512,512,512,512,512]);
+  assert.deepEqual(track.grid.omitted,[1,3]);
+  assert.deepEqual(track.grid.dispatch.map(c=>[c.sample,c.lateMs]),[[0,0],[2,100]]);
+  assert.deepEqual(crossedContacts(track,0,1000).map(c=>c.absolute),[300,500,800,1000]);
+  assert.deepEqual(crossedContacts(track,0,1000),[...crossedContacts(track,0,500),...crossedContacts(track,500,1000)]);
+  assert.throws(()=>crossedContacts(track,0,999999),/256/);
+  assert.throws(()=>crossedContacts(track,5,4),/forward/);
+  const once=fixture([[6,12],[6,10],[6,12]],{contacts:[['foot'],[],['foot']],durations:[41,59,41]});
+  const single=once.review({track:{contacts:true,fps:12}}).motion.contactTrack;
+  assert.deepEqual(single.cues.map(c=>c.ms),[100]);
+  assert.equal(single.grid.dispatch[0].sample,null);
+  assert.throws(()=>once.review({track:{contacts:true,travel:true}}),/loop/);
+});
 
 test('a motion sheet writes its background colour once', t => {
   const { project } = fixture([[1, 2], [3, 4]]);

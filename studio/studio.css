@@ -987,6 +987,14 @@ dialog code{
 }
 .motion-tools:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:8px 16px; font-size:12px; }
 .motion-tools input { width:72px; color:inherit; background:#18212b; border:1px solid #506473; border-radius:4px; padding:4px; }
+#trail-tools:not([hidden]),.trail-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;padding:8px 0}
+#trail-tools:not([hidden]){padding:4px 16px;color:var(--ink)}
+#trail-names{max-width:30ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trail-dialog{width:min(980px,94vw);max-width:94vw;max-height:90vh;overflow:auto}
+#trail-dialog #trail-options{display:block;width:100%;padding:8px;font:13px monospace;background:#111725;color:#deecff;border:1px solid #577089}
+#trail-dialog canvas{max-width:100%;image-rendering:pixelated}
+#trail-dialog details,#trail-message{margin-top:10px;overflow-wrap:anywhere}
+#trail-dialog .pair{margin:12px 0}
 .motion-summary { padding:4px 16px 10px; font-size:12px; color:#c9d8ce; }
 /* The Parts view's key: a swatch and name per part, then the same view from the command line and over MCP. */
 .parts-legend:not([hidden]) { display:flex; flex-direction:column; gap:6px; padding:4px 16px 10px; font-size:12px; color:#c9d8ce; }
