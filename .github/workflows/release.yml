@@ -259,7 +259,7 @@ jobs:
     name: Run the published npm package
     needs: npm
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     permissions:
       contents: read
     env:
@@ -269,15 +269,35 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: npm serves the published version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          # npm processes a new version before it lists it, and its tarball can answer 404 for longer still: 0.10.0 was
+          # listed 77 s after the publish, 0.24.0 after 5 min 8 s, and 0.19.0's tarball after about 10.5 minutes. Five of
+          # the fifteen releases after 0.10.0 outlasted the old five-minute check. So wait, for up to 20
+          # minutes, until the registry lists the version and serves its tarball, asking past caches each time.
+          tarball="https://registry.npmjs.org/pixelbolt/-/pixelbolt-$version.tgz"
+          start=$SECONDS
+          while (( SECONDS - start < 1200 )); do
+            listed="$(npm view --prefer-online --fetch-timeout=60000 "pixelbolt@$version" version 2>/dev/null || true)"
+            if [[ "$listed" == "$version" ]] && curl -fsSI --max-time 30 -H 'Cache-Control: no-cache' "$tarball" > /dev/null; then
+              echo "npm lists pixelbolt@$version and serves its tarball, $(( SECONDS - start )) s into this step." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::npm did not list pixelbolt@$version and serve its tarball within 20 minutes. Rerun this job once npm view shows the version."
+          exit 1
       - name: npx runs the published version
         shell: bash
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
-          # From an empty folder, so npx installs the published package rather than finding a checkout. npm processes a
-          # new version before serving it (0.10.0: 77 s), and npm may reuse a cached version list without it for up to
-          # five minutes (the registry's max-age), so every try asks the registry again (--prefer-online), for up to five
-          # minutes.
+          # From an empty folder, so npx installs the published package rather than finding a checkout. npm serves the
+          # version now, but npx may still reuse a cached version list without it (the registry's max-age is five
+          # minutes), so every try asks the registry again (--prefer-online), for up to five minutes.
           check="$RUNNER_TEMP/npx-check"
           mkdir -p "$check"
           for _ in $(seq 15); do
@@ -288,5 +308,5 @@ jobs:
             fi
             sleep 20
           done
-          echo "::error::pixelbolt@$version is on npm but npx could not run it within five minutes."
+          echo "::error::npm serves pixelbolt@$version, but npx could not run it within five minutes."
           exit 1
