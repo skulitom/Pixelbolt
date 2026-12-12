@@ -226,14 +226,26 @@ function besideStrip(projects, asked) {
 // 182 rows agents made on canvases up to 128 a side, the 34 that showed on under 4% averaged 4.0 of 10 and the other
 // 148 6.3 (4% to 6%: 5.8; from 6% up: 6.3), and of the 236 shipped animations that fill 8% of such a canvas all but
 // two show on 4% or more (a torch that is a small flame under a wide grey plume, and a bridge of rope).
+// And `apart`: in how many of the frames it draws in the drawing is APART_PIECES pieces or more (each over
+// LOOSE_PIECE pixels) with none of them half of what the frame draws, beside how many frames it draws in. That is
+// what several small things with nothing to belong to measure as: over every draft of the nineteen new animations
+// of one round, the hail, the code rain, the stink lines and a firework's stars were so in a fifth to all of their
+// frames, and the heart, the lock, the medal, the flame and ten others in a tenth at most. Blind judges marked the
+// four requests of that kind 4.6 of 10 from either model where the other fifteen averaged 6.7 ("specks", "clutter",
+// "no focal shape"), though each cleared every floor above. It is no floor: a firework is such a drawing and was
+// marked 7, code rain is one by its request, and what clears the number fastest is a slab drawn under the things,
+// which judges who had the request took for something in the game's way. So it is said as what the draft is
+// (apartNote), in a draft's line and in `next`, with the two things that gave such rows something to belong to.
+const APART_PIECES = 4, APART_SHARE = 4;
 function rowBody(project, name, ground) {
   const { width, height } = project, scratch = bodyScratch(width, height), squares = [], off = new Uint32Array(256);
-  let most = 0, square = 0, pixels = 0, loose = 0, piece = [0, 0], lit = 0;
+  let most = 0, square = 0, pixels = 0, loose = 0, piece = [0, 0], lit = 0, apart = 0;
   for (const index of project.animations[name].frames) {
     const { data } = project.frames[index], body = frameBody(width, height, p => data[p * 4 + 3] !== 0, scratch);
     if (body.pixels > most) { most = body.pixels; piece = body.piece; }
     square = Math.max(square, body.square); pixels += body.pixels; loose += body.loose;
     if (body.pixels) squares.push(body.square);
+    if (body.pieces >= APART_PIECES && body.most * 2 < body.pixels) apart++;
     if (!ground) continue;
     let light = 0;
     for (let p = 0; p < data.length; p += 4) {
@@ -249,7 +261,7 @@ function rowBody(project, name, ground) {
   squares.sort((a, b) => a - b);
   let stands = 255;
   if (ground) for (let above = 0; stands > 0 && (above += off[stands]) * 50 < pixels; stands--);
-  return { piece, lit, row: { canvas: `${width}x${height}`, draws: most, fills: `${Math.floor(100 * most / (width * height))}%`, thickest: square, holds: squares.length ? squares[(squares.length - 1) >> 1] : 0, loose: `${pixels ? Math.round(100 * loose / pixels) : 0}%`, ...(ground && { stands: pixels ? stands : 0, shows: `${Math.floor(100 * lit / (width * height))}%` }) } };
+  return { piece, lit, apart: [apart, squares.length], row: { canvas: `${width}x${height}`, draws: most, fills: `${Math.floor(100 * most / (width * height))}%`, thickest: square, holds: squares.length ? squares[(squares.length - 1) >> 1] : 0, loose: `${pixels ? Math.round(100 * loose / pixels) : 0}%`, ...(ground && { stands: pixels ? stands : 0, shows: `${Math.floor(100 * lit / (width * height))}%` }) } };
 }
 // Where the first of those is plainly the small, thin or scattered one, the reply says so in words before any marks
 // are given (`weak`): its fullest frame draws half or less of what the least of the others draws (and under FAIR
@@ -457,17 +469,33 @@ function shippedShare(project, plays, shipped) {
   }
   return found < SHIPPED_FRAMES || found * SHIPPED_SHARE < drawn ? 'none' : found === drawn ? 'all' : 'part';
 }
-function draftWeak(weak, row, seen, call, closer) {
+function draftWeak(weak, row, seen, call, closer, apart) {
   if (!seen || seen.count >= DRAFTS) return weak;
-  const takes = `the ${DRAFTS_WORD} or more a new animation takes`, of = seen.isNew ? `draft ${seen.count} of ${takes}` : `draft ${seen.count} looked at beside others, of ${takes} before it is delivered (${TUNED})`;
+  // A look of frames that were looked at before adds no draft, and says so ("identical to draft 3, not counted" was
+  // what agents who looked twice at one draft wished the line said).
+  const again = seen.looked ? ' (its frames were looked at before, so this look adds none)' : '';
+  const takes = `the ${DRAFTS_WORD} or more a new animation takes`, of = seen.isNew ? `draft ${seen.count} of ${takes}${again}` : `draft ${seen.count} looked at beside others${again}, of ${takes} before it is delivered (${TUNED})`;
   // Said once, by the look that first takes it for a new animation: what its render is held to. ("The gate is only
   // discoverable by hitting it", wrote one who met it at a seventh draft.)
   const first = seen.isNew && !seen.wasNew, held = 'a render checked against the request fails that check';
   if (weak) return `${weak} It is ${of}${seen.isNew ? ' before it is delivered' : ''}${first ? `; until the ${DRAFTS_ORDINAL}, ${held}` : ''}.`;
   // Said once, by the first look of the animation.
   const once = seen.earlier ? '' : ` ${seen.isNew ? 'No shipped preset draws these frames, so that' : 'That'} holds whatever it shows and however it is drawn${call === 'cli' ? ' (the look images in its folder keep the count)' : ''}: ${DRAFT_MARKS}.`;
-  return `${row === seen.name ? 'This' : row} is ${of}${seen.isNew ? ', and not yet one to deliver' : ''}: its numbers clear only the floor (size, weight, light).${once}${first ? ` Until the ${DRAFTS_ORDINAL}, ${held}.` : ''} Now look at ${closer ? `${closer.what} enlarged (${closer.command})` : 'its frames enlarged'}, write down the part a stranger would point at first (one sentence a draft, handed over with it), and fix that in draft ${seen.count + 1}.`;
+  return `${row === seen.name ? 'This' : row} is ${of}${seen.isNew ? ', and not yet one to deliver' : ''}: its numbers clear only the floor (size, weight, light).${once}${first ? ` Until the ${DRAFTS_ORDINAL}, ${held}.` : ''}${apart ? ` ${apartNote(apart, call, seen.earlier > 0)}` : ''} Now look at ${closer ? `${closer.what} enlarged (${closer.command})` : 'its frames enlarged'}${closer?.asks && !(apart && !seen.earlier) ? `: ${closer.asks} Write` : ', write'} down the part a stranger would point at first (one sentence a draft, handed over with it) and the three words that stranger would call the row, and fix that part in draft ${seen.count + 1}.`;
 }
+// What a draft of several small things with nothing to belong to is told (rowBody's `apart`), in its line and in
+// `next`. Three rules given to agents in their job (one near piece that leads; the place the things happen, drawn
+// as a solid body; fewer, larger pieces with tails) lifted the blind marks of the four such requests by 1.1 of 10
+// over eight trials, and judges who were given the request then took the plain row as often as the new one: seven
+// of thirteen had a pond, a slab, a mound, a cloud or a bar drawn under the effect ("would cover the character it
+// sits over"), and tails had made comets and worms of drops. So it names the lead and what the request itself
+// puts the things on, and rules the rest out; how each is drawn is in the craft notes. It is said in full by an
+// animation's first look, where it stands in for that turn's question, and in a line by the looks after it (`again`):
+// a request for code rain is such a drawing to its last draft, and a line that never changes is read as a notice.
+const apartOf = ({ apart: [frames, drawn] }) => drawn >= 4 && frames * APART_SHARE >= drawn ? [frames, drawn] : undefined;
+const apartNote = ([frames, drawn], call, again) => { const help = `${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, step 5, "Many small things"`; return again
+  ? `In ${frames} of the ${drawn} frames it draws in it is several small things with nothing to belong to (${APART_PIECES} pieces or more, none of them half of what is drawn): one of them near and large gives the eye something to follow, and no ground or base the request does not name (${help}).`
+  : `In ${frames} of the ${drawn} frames it draws in, it is ${APART_PIECES} pieces or more with none of them half of what is drawn: several small things with nothing to belong to, which people who do not have the request call specks or clutter, whatever they are. Give the eye one thing to follow: one of them drawn near and large and kept in view through the whole action, and what the request says they land on or come out of, but no ground or base it does not name (${help}).`; };
 // What a render to deliver is told of a new animation's drafts, as a problem of its check.
 const earlyProblem = (seen, look) => !seen?.wasNew || (seen.looked && seen.count >= DRAFTS) ? undefined : seen.looked
   ? { asked: `a new animation delivered after ${DRAFTS_WORD} drafts or more looked at beside others`, got: `${draftCount(seen.count)} looked at`, fix: `go on from the reply of this draft's look: draft ${seen.count + 1} fixes the part it points at and is looked at the same way, and the ${DRAFTS_ORDINAL} or a later one is rendered to deliver (${DRAFT_MARKS})` }
@@ -483,7 +511,7 @@ function renderWeak(weak, seen, look) {
 // What goes to the user with a new animation delivered, as a note of its check: how many drafts there were, each
 // with its sentence.
 const handover = seen => seen?.wasNew && seen.looked && seen.count >= DRAFTS
-  ? `A new animation, ${seen.count} drafts of it looked at beside shipped effects: the sentence written of each draft's weakest part is handed over with it, and what the weakest part of this one still is.`
+  ? `A new animation, ${seen.count} drafts of it looked at beside shipped effects: the sentence written of each draft's weakest part is handed over with it, with the three words a stranger would call each, and what the weakest part of this one still is.`
   : undefined;
 // The frames a closer look starts from, four of what it plays, and what they are: by turns its middle, how it
 // starts, how it ends (the turn of a loop: its last two frames and its first two), the four that change least
@@ -491,18 +519,32 @@ const handover = seen => seen?.wasNew && seen.looked && seen.count >= DRAFTS
 // the last was not. They are given as positions (a run, 9-12, where they follow one another) unless a frame's name
 // could be taken for one, and by name then; at the largest scale from 2 to 8 that keeps four in a row a model
 // reads whole (STRIP_WIDTH).
+// With each go a question (`asks`), a kind of fault a turn: the ones judges gave as reasons, and agents named in
+// their own handover sentences, of rows that had cleared every number (a medal cut by the top edge, a glow in
+// bands, columns that blur into one another, an end that leaves a lump). Once a row's numbers passed, the line had
+// only counted ("nothing flagged pieces touching or bits left hanging"); nine agents given the list in their job,
+// with the three words below, were marked 0.7 of 10 above nine given the same requests without it.
 const CLOSE_TURNS = ['middle', 'start', 'end', 'still', 'full'];
+const CLOSE_ASKS = {
+  all: 'would someone who never read the request name the thing from them, and is each a different step of it?',
+  middle: 'would someone who never read the request name the thing from these alone, and is each a step of it?',
+  start: 'does the thing start whole and inside the frame (nothing cut by an edge, no stub of it), on a shape that reads at once?',
+  end: 'does it end clean, with nothing left hanging and no lump or speck where the thing was?',
+  loop: 'does the loop turn without a jump, nothing popping in whole or gone at once?',
+  still: 'is each a different step, and is the thing in any of them a stick, a sliver or a lump?',
+  full: 'do its pieces stay apart (none touching or blurring into the next), does any glow read as light and not as mud or bands, and is there one place to look?'
+};
 function closeFrames(project, plays, draft = 1) {
   const played = project.animations[plays].frames, count = played.length, size = project.width * project.height;
   const window = from => played.slice(Math.max(0, Math.min(count - 4, from)), Math.max(0, Math.min(count - 4, from)) + 4);
   const drawn = played.map(index => { const { data } = project.frames[index]; let pixels = 0; for (let p = 3; p < size * 4; p += 4) if (data[p] !== 0) pixels++; return pixels; });
   const turn = count <= 4 ? 'all' : CLOSE_TURNS[(draft - 1) % CLOSE_TURNS.length];
-  let four = window((count >> 1) - 2), what = 'its middle frames';
-  if (turn === 'all') { four = played.slice(); what = 'its frames'; }
-  else if (turn === 'start') { four = window(0); what = 'how it starts'; }
+  let four = window((count >> 1) - 2), what = 'its middle frames', asks = CLOSE_ASKS.middle;
+  if (turn === 'all') { four = played.slice(); what = 'its frames'; asks = CLOSE_ASKS.all; }
+  else if (turn === 'start') { four = window(0); what = 'how it starts'; asks = CLOSE_ASKS.start; }
   else if (turn === 'end') {
-    if (project.animations[plays].loop === false) { four = window(count - 4); what = 'how it ends'; }
-    else { four = [played[count - 2], played[count - 1], played[0], played[1]]; what = 'the turn of its loop (its last two frames, then its first two)'; }
+    if (project.animations[plays].loop === false) { four = window(count - 4); what = 'how it ends'; asks = CLOSE_ASKS.end; }
+    else { four = [played[count - 2], played[count - 1], played[0], played[1]]; what = 'the turn of its loop (its last two frames, then its first two)'; asks = CLOSE_ASKS.loop; }
   } else if (turn === 'still') {
     // How many pixels differ between each frame and the one after it; the window whose three steps change least.
     const steps = played.slice(1).map((index, at) => { const a = project.frames[played[at]].data, b = project.frames[index].data; let pixels = 0; for (let p = 0; p < size * 4; p += 4) if (a[p] !== b[p] || a[p + 1] !== b[p + 1] || a[p + 2] !== b[p + 2] || a[p + 3] !== b[p + 3]) pixels++; return pixels; });
@@ -512,21 +554,29 @@ function closeFrames(project, plays, draft = 1) {
       const change = steps[from] + steps[from + 1] + steps[from + 2];
       if (change < least) { least = change; best = from; }
     }
-    if (best !== -1) { four = window(best); what = 'the frames of it that change least'; }
-  } else if (turn === 'full') { four = window(drawn.indexOf(Math.max(...drawn)) - 1); what = 'its fullest frames'; }
+    if (best !== -1) { four = window(best); what = 'the frames of it that change least'; asks = CLOSE_ASKS.still; }
+  } else if (turn === 'full') { four = window(drawn.indexOf(Math.max(...drawn)) - 1); what = 'its fullest frames'; asks = CLOSE_ASKS.full; }
   const positions = !project.frames.some(frame => /^\d+(?:-\d+)?$/.test(frame.name)), run = four.every((index, at) => !at || index === four[at - 1] + 1);
-  return { frames: !positions ? four.map(index => project.frames[index].name) : run ? [`${four[0]}-${four.at(-1)}`] : four.map(String), scale: Math.max(2, Math.min(8, Math.floor(STRIP_WIDTH / (4 * project.width)))), what };
+  return { frames: !positions ? four.map(index => project.frames[index].name) : run ? [`${four[0]}-${four.at(-1)}`] : four.map(String), scale: Math.max(2, Math.min(8, Math.floor(STRIP_WIDTH / (4 * project.width)))), what, asks };
 }
-function stripNext(call, seen, closer, known, lined) {
+// Beside the sentence, a draft's look asks for three words: what someone who never read the request would call the
+// row. Agents given that in their job wrote "vines" of stink lines, "glowing demon eye" of a medal, "rain with
+// comets" of hail, and changed the drawing until the words were the request's subject; nearly all of thirteen called
+// it the most useful of what they were given. And before one is delivered the request is read again beside the
+// frames: what was added to please a stranger (a base, a ground) is what the user did not ask for.
+function stripNext(call, seen, closer, known, lined, apart) {
   if (known) return 'Its frames are a shipped preset\'s, whatever the colours, timing or canvas, so it is no draft of a new animation: compare it with what the request names (the subject, how it moves, its size and colours), and tune what differs.';
-  const reader = 'someone would who does not have the request and is not told which row is new', points = 'specks, a grey lump, a muddy fade, a frame that jumps, something cut off, frames that barely change';
+  const reader = 'someone would who does not have the request and is not told which row is new', points = 'specks, a grey lump, a muddy fade or a glow in bands, a frame that jumps, the subject cut by an edge, a frame where it is a stick or a sliver, pieces that blur into one another, bits left hanging, frames that barely change';
+  const words = 'the three words that person would call your row', asked = 'everything it names is there, as many, in the colours and in the order it gives, and nothing it did not name is drawn where the game\'s own art goes (a ground, a base, a backdrop)';
+  // Where a draft's line carries the note of several small things, `next` does not say it again.
+  const note = apart && !(seen && lined && seen.count < DRAFTS) ? ` ${apartNote(apart, call, seen?.earlier > 0)}` : '';
   const rows = `The rows under yours are what it is held to for size, weight and finish, whatever they show: ${call === 'cli' ? '--beside <name>,<name>:<animation> puts others of its kind there (pixelbolt presets --find <word> lists them)' : 'pixel_compile with "preset": "<name>" gives another of its kind as a revision to put in "beside" (pixel_help with topic "presets" and find lists them)'}.`;
-  if (seen && seen.count >= DRAFTS) return `Draft ${seen.count} of ${seen.name} looked at beside others. Read the image as ${reader}: where your row is the weakest here, or has a part that person would point at first (${points}), write that part down and fix it in the next draft, looked at this way again; where it has none, this one is ready to deliver, with the sentence written of each draft. ${rows}`;
+  if (seen && seen.count >= DRAFTS) return `Draft ${seen.count} of ${seen.name} looked at beside others. Read the image as ${reader}${closer ? `, and look at ${closer.what} enlarged (${closer.command})${closer.asks ? `: ${closer.asks}` : '.'}` : '.'} Where your row is the weakest here, or has a part that person would point at first (${points}), write that part down and fix it in the next draft, looked at this way again. Where it has none and ${words} are the request's subject, read the request once more beside the frames: ${asked}. Then this one is ready to deliver, with the sentence and the three words written of each draft.${note} ${rows}`;
   // In full at an animation's first look. After it, a sentence of what `weak` does not say: where that holds the
   // draft's line (lined), how the image is read and where the next draft goes.
   if (seen?.earlier) return lined ? `As at its first look, read the image as ${reader}; draft ${seen.count + 1} goes in files of its own.`
-    : `As at its first look: read the image as ${reader}, write down the weakest part of your row in one sentence${closer ? ` and look at it enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}, and fix that part in draft ${seen.count + 1}, in files of its own.`;
-  return `Read the image as ${reader}: shapes that read at this size, beats, colour and finish. Then write down one sentence${seen ? ' to hand over with it' : ''}, "The weakest part of my row is ..." (the part that person would point at first: ${points})${closer ? `, and look at that part enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}. ${seen ? `Draft ${seen.count + 1}` : 'The next draft'}, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again${seen ? `. The one delivered, from the ${DRAFTS_ORDINAL} on${seen.isNew ? '' : ' (the second of a shipped preset changed for a request it covers)'}, is` : ': eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is'} not the weakest row here, or has no part left that such a person would point at. ${rows}`;
+    : `As at its first look: read the image as ${reader}, write down the weakest part of your row in one sentence and ${words}${closer ? `, look at that part enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}, and fix that part in draft ${seen.count + 1}, in files of its own.${note}`;
+  return `Read the image as ${reader}: shapes that read at this size, beats, colour and finish. Then write down${seen ? ', to hand over with it,' : ''} one sentence, "The weakest part of my row is ..." (the part that person would point at first: ${points}), and ${words}: where those are not the request's subject, the drafts that follow change the drawing until they are${closer ? `. Look at the weakest part enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}. ${seen ? `Draft ${seen.count + 1}` : 'The next draft'}, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again${seen ? `. The one delivered, from the ${DRAFTS_ORDINAL} on${seen.isNew ? '' : ' (the second of a shipped preset changed for a request it covers)'}, is` : ': eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is'} not the weakest row here, or has no part left that such a person would point at, and it shows the request: ${asked}.${note} ${rows}`;
 }
 const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? `; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is ${FAINT} or more from it in one frame` : ''}.`;
 
@@ -568,10 +618,12 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
       // Which draft of its animation this is, where the interface keeps count (`looks`), and what this look adds to it.
       const share = shippedShare(project, rows.plays[0], shipped), known = share === 'all';
       const seen = Array.isArray(looks) && wholeAnimations(project).length === 1 && !known ? draftsSeen(project, rows.plays[0], looks, project.name, share === 'none') : undefined, measured = stripWeak(stack, call, bodies[0]);
-      const close = seen && closeLook ? closeFrames(project, rows.plays[0], seen.count) : undefined, closer = close && { what: close.what, command: closeLook(close) };
-      const weak = draftWeak(measured, stack[0].name, seen, call, closer);
+      const close = seen && closeLook ? closeFrames(project, rows.plays[0], seen.count) : undefined, closer = close && { what: close.what, command: closeLook(close), asks: close.asks };
+      // Said of a drawing that is nobody's but the draft's own: a shipped preset cut to a smaller canvas or changed in
+      // part is not told that its shards have nothing to belong to.
+      const apart = share === 'none' || seen?.isNew ? apartOf(bodies[0]) : undefined, weak = draftWeak(measured, stack[0].name, seen, call, closer, apart);
       if (seen) look = { name: seen.name, key: seen.key, drafts: seen.drafts };
-      drawn = { ...drawn, stack, ...(weak && { weak }), next: stripNext(call, seen, measured || seen?.count >= DRAFTS ? closer : undefined, known, !measured), ...(edges && { edges }), look: stripLook(rows) };
+      drawn = { ...drawn, stack, ...(weak && { weak }), next: stripNext(call, seen, measured || seen?.count >= DRAFTS ? closer : undefined, known, !measured, apart), ...(edges && { edges }), look: stripLook(rows) };
     }
   } else if (layers === undefined && !walks && poseSheet === undefined && !motion) {
     // Alone, an effect is told what it lacks whatever it would be put beside.

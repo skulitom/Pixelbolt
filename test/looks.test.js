@@ -24,9 +24,23 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 // its fullest frames are five different runs.
 const names = Array.from({ length: 10 }, (_, index) => `f${index}`), across = [0, 2, 4, 6, 8, 10, 10, 10, 10, 12];
 const draft = (mark, name = 'slide', loop = false) => ({ version: 1, name, width: 48, height: 32, palette: { a: '#ff8000' }, frames: names.map((frame, index) => ({ name: frame, ops: [{ op: 'rect', x: 2 + across[index], y: 2, w: 16, h: 16, color: 'a' }, { op: 'rect', x: 34, y: 2 + mark, w: 8, h: 8, color: 'a' }, ...(index === 2 ? [{ op: 'rect', x: 34, y: 22, w: 6, h: 6, color: 'a' }] : [])] })), animations: { play: { frames: names, loop } } });
+// The same canvas with six squares 8 pixels a side that shift by a pixel, and with `lead` one body larger than all
+// of them together: several small things with nothing to belong to, and the same with something that leads.
+const pieces = (name, lead) => ({ ...draft(1, name), frames: names.map((frame, index) => ({ name: frame, ops: [[1, 2], [11, 2], [21, 2], [31, 2], [1, 14], [11, 14]].map(([x, y], at) => ({ op: 'rect', x: x + (index & 1), y, w: 8, h: 8, color: 'a' })).concat(lead ? [{ op: 'rect', x: 22, y: 12, w: 24, h: 19, color: 'a' }] : []) })) });
 const said = 'of twenty requests for one, each made three times over, blind judges marked those stopped at about four drafts 5.6 of 10, those stopped at about six 6.0 and those taken past eight 6.4', marks = said.replace(/\./g, '\\.');
-// The part of it each draft is sent to look at enlarged, by turns.
-const turns = [['its middle frames', '3-6'], ['how it starts', '0-3'], ['how it ends', '6-9'], ['the frames of it that change least', '5-8'], ['its fullest frames', '1-4'], ['its middle frames', '3-6'], ['how it starts', '0-3']];
+// The part of it each draft is sent to look at enlarged, by turns, and what it is asked of those frames: a kind of
+// fault each turn.
+const asks = {
+  middle: 'would someone who never read the request name the thing from these alone, and is each a step of it\\?',
+  start: 'does the thing start whole and inside the frame \\(nothing cut by an edge, no stub of it\\), on a shape that reads at once\\?',
+  end: 'does it end clean, with nothing left hanging and no lump or speck where the thing was\\?',
+  loop: 'does the loop turn without a jump, nothing popping in whole or gone at once\\?',
+  still: 'is each a different step, and is the thing in any of them a stick, a sliver or a lump\\?',
+  full: 'do its pieces stay apart \\(none touching or blurring into the next\\), does any glow read as light and not as mud or bands, and is there one place to look\\?'
+};
+const turns = [['its middle frames', '3-6', asks.middle], ['how it starts', '0-3', asks.start], ['how it ends', '6-9', asks.end], ['the frames of it that change least', '5-8', asks.still], ['its fullest frames', '1-4', asks.full], ['its middle frames', '3-6', asks.middle], ['how it starts', '0-3', asks.start]];
+// A look of frames that were looked at before says that it adds no draft.
+const relooked = ' \\(its frames were looked at before, so this look adds none\\)';
 const asked = { width: 48, height: 32, frames: 10 };
 // What a draft that keeps part of a shipped preset's frames is told: it may be that preset, changed.
 const tuned = 'a shipped preset changed for a request it covers takes two';
@@ -35,10 +49,15 @@ const unsure = `looked at beside others, of the eight or more a new animation ta
 const flat = 'of the eight or more a new animation takes, and not yet one to deliver';
 // What the line asks for at every draft, and what `next` says after an animation's first look: beside that line,
 // only how the image is read and where the next draft goes.
-const sentence = 'write down the part a stranger would point at first \\(one sentence a draft, handed over with it\\)';
+const sentence = 'Write down the part a stranger would point at first \\(one sentence a draft, handed over with it\\) and the three words that stranger would call the row';
+// What the request is read for once more before one is delivered.
+const request = 'everything it names is there, as many, in the colours and in the order it gives, and nothing it did not name is drawn where the game\'s own art goes \\(a ground, a base, a backdrop\\)';
+// What a draft of several small things with nothing to belong to is told.
+const apartAgain = (frames, drawn) => `In ${frames} of the ${drawn} frames it draws in it is several small things with nothing to belong to \\(4 pieces or more, none of them half of what is drawn\\): one of them near and large gives the eye something to follow, and no ground or base the request does not name \\(pixelbolt help craft "New effects", step 5, "Many small things"\\)\\.`;
+const apart = (frames, drawn, help = 'pixelbolt help craft "New effects"') => `In ${frames} of the ${drawn} frames it draws in, it is 4 pieces or more with none of them half of what is drawn: several small things with nothing to belong to, which people who do not have the request call specks or clutter, whatever they are\\. Give the eye one thing to follow: one of them drawn near and large and kept in view through the whole action, and what the request says they land on or come out of, but no ground or base it does not name \\(${help}, step 5, "Many small things"\\)\\.`;
 const again = draft => `As at its first look, read the image as someone would who does not have the request and is not told which row is new; draft ${draft} goes in files of its own.`;
 // What goes to the user with a new animation delivered, and what a look says of a shipped preset's drawing.
-const handed = count => `A new animation, ${count} drafts of it looked at beside shipped effects: the sentence written of each draft's weakest part is handed over with it, and what the weakest part of this one still is.`;
+const handed = count => `A new animation, ${count} drafts of it looked at beside shipped effects: the sentence written of each draft's weakest part is handed over with it, with the three words a stranger would call each, and what the weakest part of this one still is.`;
 const shippedNext = 'Its frames are a shipped preset\'s, whatever the colours, timing or canvas, so it is no draft of a new animation: compare it with what the request names (the subject, how it moves, its size and colours), and tune what differs.';
 // What the check of a render says of a new animation short of its eighth draft.
 const short = (count, file = 'slide') => ({ file: `${file}.png, frames/ and animations/`, asked: 'a new animation delivered after eight drafts or more looked at beside others', got: `${count} draft${count === 1 ? '' : 's'} looked at`, fix: `go on from the reply of this draft's look: draft ${count + 1} fixes the part it points at and is looked at the same way, and the eighth or a later one is rendered to deliver (${said})` });
@@ -76,26 +95,27 @@ test('inspect --beside counts the drafts of a new animation by the look images, 
   // The first beside the shipped effects nearest it, the rest beside one named: any look beside others counts.
   const look = n => done('inspect', `v${n}.json`, '--beside', n === 1 ? 'shipped' : 'puff.json', '--out', `v${n}.look.png`);
   for (let n = 1; n <= 7; n++) {
-    const reply = look(n), [what, frames] = turns[n - 1];
+    const reply = look(n), [what, frames, ask] = turns[n - 1];
     // The line is which draft this is, that it clears only the floor, and what to do now; the first says once why it
     // is a new animation's, what that holds for, what judges made of drafts and what its render is held to.
-    assert.match(reply.weak, new RegExp(`^v${n}\\.json is draft ${n} ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\.${n === 1 ? ` No shipped preset draws these frames, so that holds whatever it shows and however it is drawn \\(the look images in its folder keep the count\\): ${marks}\\. Until the eighth, a render checked against the request fails that check\\.` : ''} Now look at ${what} enlarged \\(pixelbolt inspect v${n}\\.json --frames ${frames} --scale 8 --out v${n}\\.zoom\\.png\\), ${sentence}, and fix that in draft ${n + 1}\\.$`));
+    assert.match(reply.weak, new RegExp(`^v${n}\\.json is draft ${n} ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\.${n === 1 ? ` No shipped preset draws these frames, so that holds whatever it shows and however it is drawn \\(the look images in its folder keep the count\\): ${marks}\\. Until the eighth, a render checked against the request fails that check\\.` : ''} Now look at ${what} enlarged \\(pixelbolt inspect v${n}\\.json --frames ${frames} --scale 8 --out v${n}\\.zoom\\.png\\): ${ask} ${sentence}, and fix that part in draft ${n + 1}\\.$`));
     // `next` is in full at the first look, and after it one sentence of what the line does not say.
-    if (n === 1) assert.match(reply.next, /^Read the image as someone would who does not have the request and is not told which row is new: shapes that read at this size, beats, colour and finish\. Then write down one sentence to hand over with it, "The weakest part of my row is \.\.\." \(the part that person would point at first: [^)]+\)\. Draft 2, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again\. The one delivered, from the eighth on, is not the weakest row here, or has no part left that such a person would point at\. The rows under yours are what it is held to /);
+    if (n === 1) assert.match(reply.next, new RegExp(`^Read the image as someone would who does not have the request and is not told which row is new: shapes that read at this size, beats, colour and finish\\. Then write down, to hand over with it, one sentence, "The weakest part of my row is \\.\\.\\." \\(the part that person would point at first: [^)]+\\), and the three words that person would call your row: where those are not the request's subject, the drafts that follow change the drawing until they are\\. Draft 2, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again\\. The one delivered, from the eighth on, is not the weakest row here, or has no part left that such a person would point at, and it shows the request: ${request}\\. The rows under yours are what it is held to `));
     else assert.equal(reply.next, again(n + 1));
     assert.ok(Object.keys(reply).indexOf('weak') < Object.keys(reply).indexOf('next') && Object.keys(reply).indexOf('next') < Object.keys(reply).indexOf('cells'));
     // The closer look runs as the line gives it.
     assert.equal(done('inspect', `v${n}.json`, '--frames', frames, '--scale', '8', '--out', `v${n}.zoom.png`).ok, true);
   }
-  // Looked at again, the first does not say again what it said once.
-  assert.match(done('inspect', 'v1.json', '--beside', 'puff.json', '--out', 'v1.look.png', '--force').weak, /^v1\.json is draft 7 of the eight or more a new animation takes, and not yet one to deliver: its numbers clear only the floor \(size, weight, light\)\. Now look at /);
+  // Looked at again, the first does not say again what it said once, and says that the look adds no draft.
+  assert.match(done('inspect', 'v1.json', '--beside', 'puff.json', '--out', 'v1.look.png', '--force').weak, new RegExp(`^v1\\.json is draft 7 of the eight or more a new animation takes${relooked}, and not yet one to deliver: its numbers clear only the floor \\(size, weight, light\\)\\. Now look at `));
   // The same draft under another file name, beside other rows, is the same draft.
   await save('copy.json', draft(7));
-  assert.match(done('inspect', 'copy.json', '--beside', 'puff.json,smoke-puff', '--out', 'copy.look.png').weak, /^copy\.json is draft 7 of the eight or more a new animation takes, /);
+  assert.match(done('inspect', 'copy.json', '--beside', 'puff.json,smoke-puff', '--out', 'copy.look.png').weak, new RegExp(`^copy\\.json is draft 7 of the eight or more a new animation takes${relooked}, `));
   // From the eighth on the line is gone, and what is left to say is when one is ready.
   const eighth = look(8);
   assert.equal(eighth.weak, undefined);
-  assert.match(eighth.next, /^Draft 8 of slide looked at beside others\. Read the image as someone would who does not have the request and is not told which row is new: where your row is the weakest here, or has a part that person would point at first \(.+\), write that part down and fix it in the next draft, looked at this way again; where it has none, this one is ready to deliver, with the sentence written of each draft\. The rows under yours are what it is held to /);
+  // It goes on sending each draft to four frames with a question, and has the request read once more before one goes.
+  assert.match(eighth.next, new RegExp(`^Draft 8 of slide looked at beside others\\. Read the image as someone would who does not have the request and is not told which row is new, and look at how it ends enlarged \\(pixelbolt inspect v8\\.json --frames 6-9 --scale 8 --out v8\\.zoom\\.png\\): ${asks.end} Where your row is the weakest here, or has a part that person would point at first \\(.+\\), write that part down and fix it in the next draft, looked at this way again\\. Where it has none and the three words that person would call your row are the request's subject, read the request once more beside the frames: ${request}\\. Then this one is ready to deliver, with the sentence and the three words written of each draft\\. The rows under yours are what it is held to `));
   // What a look image says is in its first bytes, and it is still the image.
   const image = await readFile(path.join(dir, 'v3.look.png')), kept = lookOf(image.subarray(0, 4096));
   assert.deepEqual([kept.name, kept.drafts.length, decodePNG(image).width > 48], ['slide', 3, true]);
@@ -153,7 +173,7 @@ test('inspect --beside counts the drafts of a new animation by the look images, 
   await mkdir(path.join(dir, 'cut'));
   const cut = (file, size, ...options) => { done('compile', '--preset', 'smoke-puff', '--size', `${size}x${size}`, ...options, '--name', 'frost_puff', '--out', `cut/${file}.json`); return done('inspect', `cut/${file}.json`, '--beside', 'shipped', '--out', `cut/${file}.look.png`); };
   const partial = cut('c1', 24);
-  assert.match(partial.weak, new RegExp(`^c1\\.json is draft 1 ${unsure}: its numbers clear only the floor \\(size, weight, light\\)\\. That holds whatever it shows and however it is drawn \\(the look images in its folder keep the count\\): ${marks}\\. Now look at its middle frames enlarged \\(pixelbolt inspect cut/c1\\.json --frames \\d+-\\d+ --scale 8 --out cut/c1\\.zoom\\.png\\), ${sentence}, and fix that in draft 2\\.$`));
+  assert.match(partial.weak, new RegExp(`^c1\\.json is draft 1 ${unsure}: its numbers clear only the floor \\(size, weight, light\\)\\. That holds whatever it shows and however it is drawn \\(the look images in its folder keep the count\\): ${marks}\\. Now look at its middle frames enlarged \\(pixelbolt inspect cut/c1\\.json --frames \\d+-\\d+ --scale 8 --out cut/c1\\.zoom\\.png\\): ${asks.middle} ${sentence}, and fix that part in draft 2\\.$`));
   assert.match(partial.next, /\. The one delivered, from the eighth on \(the second of a shipped preset changed for a request it covers\), is not the weakest row here, /);
   const soft = count => `frost_puff is rendered after ${count} draft${count === 1 ? '' : 's'} looked at beside others, where a new animation takes eight or more before it is delivered and ${tuned}: the reply of its look says what the next draft fixes.`;
   const once = done('render', 'cut/c1.json', '--out', 'cut/out1', '--expect', JSON.stringify({ width: 24, height: 24 }));
@@ -175,17 +195,35 @@ test('inspect --beside counts the drafts of a new animation by the look images, 
   // A look written over the last one keeps what that one said: three drafts, one image. Of a loop, the third is sent
   // to the turn of it, and those frames are taken as the line gives them.
   await mkdir(path.join(dir, 'one'));
-  for (let n = 1; n <= 3; n++) { await save(`one/d${n}.json`, draft(n, 'over', true)); assert.match(done('inspect', `one/d${n}.json`, '--beside', 'puff.json', '--out', 'one/look.png', '--force').weak, new RegExp(`^d${n}\\.json is draft ${n} ${n < 3 ? flat : 'of the eight .+ Now look at the turn of its loop \\(its last two frames, then its first two\\) enlarged \\(pixelbolt inspect one/d3\\.json --frames 8,9,0,1 --scale 8 --out one/d3\\.zoom\\.png --force\\), '}`)); }
+  for (let n = 1; n <= 3; n++) { await save(`one/d${n}.json`, draft(n, 'over', true)); assert.match(done('inspect', `one/d${n}.json`, '--beside', 'puff.json', '--out', 'one/look.png', '--force').weak, new RegExp(`^d${n}\\.json is draft ${n} ${n < 3 ? flat : 'of the eight .+ Now look at the turn of its loop \\(its last two frames, then its first two\\) enlarged \\(pixelbolt inspect one/d3\\.json --frames 8,9,0,1 --scale 8 --out one/d3\\.zoom\\.png --force\\): ' + asks.loop + ' Write down '}`)); }
   assert.deepEqual(done('inspect', 'one/d3.json', '--frames', '8,9,0,1', '--scale', '8', '--out', 'one/d3.zoom.png').cells, ['f8, f9, f0, f1: 100 ms each']);
   // One that is measured weak is told what to change first, and then which draft it is; the closer look is then in
   // `next`, with what it shows.
   await save('thin.json', { ...draft(1, 'thin'), frames: names.map((frame, index) => ({ name: frame, ops: [{ op: 'rect', x: 2 + index, y: 2, w: 30, h: 3, color: 'a' }] })) });
   const thin = done('inspect', 'thin.json', '--beside', 'puff.json', '--out', 'thin.look.png');
   assert.match(thin.weak, new RegExp(`^thin\\.json, before any marks are given: .+ \\(pixelbolt help craft "New effects", steps 5 and 6\\)\\. It is draft 1 of the eight or more a new animation takes before it is delivered; until the eighth, a render checked against the request fails that check\\.$`));
-  assert.match(thin.next, /\(the part that person would point at first: [^)]+\), and look at that part enlarged \(pixelbolt inspect thin\.json --frames 3-6 --scale 8 --out thin\.zoom\.png shows its middle frames; give it the frames the part is in\)\. Draft 2, in files of its own, /);
+  assert.match(thin.next, /\(the part that person would point at first: [^)]+\), and the three words that person would call your row: [^.]+\. Look at the weakest part enlarged \(pixelbolt inspect thin\.json --frames 3-6 --scale 8 --out thin\.zoom\.png shows its middle frames; give it the frames the part is in\)\. Draft 2, in files of its own, /);
   // The second such draft is told it in a sentence, and the closer look is still `next`'s to give.
   await save('thin2.json', { ...draft(1, 'thin'), frames: names.map((frame, index) => ({ name: frame, ops: [{ op: 'rect', x: 3 + index, y: 5, w: 30, h: 3, color: 'a' }] })) });
-  assert.match(done('inspect', 'thin2.json', '--beside', 'puff.json', '--out', 'thin2.look.png').next, /^As at its first look: read the image as someone would who does not have the request and is not told which row is new, write down the weakest part of your row in one sentence and look at it enlarged \(pixelbolt inspect thin2\.json --frames 0-3 --scale 8 --out thin2\.zoom\.png shows how it starts; give it the frames the part is in\), and fix that part in draft 3, in files of its own\.$/);
+  assert.match(done('inspect', 'thin2.json', '--beside', 'puff.json', '--out', 'thin2.look.png').next, /^As at its first look: read the image as someone would who does not have the request and is not told which row is new, write down the weakest part of your row in one sentence and the three words that person would call your row, look at that part enlarged \(pixelbolt inspect thin2\.json --frames 0-3 --scale 8 --out thin2\.zoom\.png shows how it starts; give it the frames the part is in\), and fix that part in draft 3, in files of its own\.$/);
+  // A draft of several small things with none that leads is told so in its line, with what gives such a row
+  // something to belong to, and is asked no other question that turn; one where a piece leads is asked the turn's.
+  await mkdir(path.join(dir, 'many'));
+  await save('many/m1.json', pieces('hail'));
+  const many = done('inspect', 'many/m1.json', '--beside', 'puff.json', '--out', 'many/m1.look.png');
+  assert.match(many.weak, new RegExp(`^m1\\.json is draft 1 ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\. No shipped preset draws these frames, .+ fails that check\\. ${apart(10, 10)} Now look at its middle frames enlarged \\(pixelbolt inspect many/m1\\.json --frames 3-6 --scale 8 --out many/m1\\.zoom\\.png\\), write down the part a stranger would point at first \\(one sentence a draft, handed over with it\\) and the three words that stranger would call the row, and fix that part in draft 2\\.$`));
+  assert.ok(!many.next.includes('several small things'));
+  // It is said of a drawing that is nobody's but the draft's own: a shipped effect of flying shards, cut to a smaller
+  // canvas, is that in six of its frames and is not told so.
+  done('compile', '--preset', 'ice-shatter', '--size', '48x48', '--name', 'shards', '--out', 'many/shards.json');
+  const shards = done('inspect', 'many/shards.json', '--beside', 'puff.json', '--out', 'many/shards.look.png');
+  assert.match(shards.weak, new RegExp(`^shards\\.json is draft 1 ${unsure}: `));
+  assert.ok(!shards.weak.includes('nothing to belong to') && !shards.next.includes('nothing to belong to'));
+  // The look after it says it in a line, and asks that turn's question as well.
+  await save('many/m1b.json', { ...pieces('hail'), palette: { a: '#80c0ff' }, frames: pieces('hail').frames.map((frame, index) => ({ ...frame, ops: frame.ops.map(op => ({ ...op, y: op.y + 1 + (index & 1) })) })) });
+  assert.match(done('inspect', 'many/m1b.json', '--beside', 'puff.json', '--out', 'many/m1b.look.png').weak, new RegExp(`^m1b\\.json is draft 2 ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\. ${apartAgain(10, 10)} Now look at how it starts enlarged \\(pixelbolt inspect many/m1b\\.json --frames 0-3 --scale 8 --out many/m1b\\.zoom\\.png\\): ${asks.start} ${sentence}, and fix that part in draft 3\\.$`));
+  await save('many/m2.json', pieces('hail', true));
+  assert.match(done('inspect', 'many/m2.json', '--beside', 'puff.json', '--out', 'many/m2.look.png').weak, new RegExp(`^m2\\.json is draft 3 ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\. Now look at how it ends enlarged \\(pixelbolt inspect many/m2\\.json --frames 6-9 --scale 8 --out many/m2\\.zoom\\.png\\): ${asks.end} ${sentence}, and fix that part in draft 4\\.$`));
   // A sheet of several animations is no draft of one: a look at one of them counts nothing.
   await save('pair.json', { ...draft(1, 'pair'), animations: { rise: { frames: names.slice(0, 5), loop: false }, fall: { frames: names.slice(5), loop: false } } });
   assert.doesNotMatch(done('inspect', 'pair.json', '--animation', 'rise', '--beside', 'smoke-puff', '--out', 'pair.look.png').weak ?? '', /draft/);
@@ -194,7 +232,7 @@ test('inspect --beside counts the drafts of a new animation by the look images, 
   // its check has nothing to say of drafts.
   const unseen = done('inspect', 'v9.json', '--beside', 'puff.json');
   assert.equal(unseen.weak, undefined);
-  assert.match(unseen.next, /\)\. The next draft, in files of its own, fixes that part .+ \(the shipped effects each took more\) before one is delivered, /);
+  assert.match(unseen.next, /until they are\. The next draft, in files of its own, fixes that part .+ \(the shipped effects each took more\) before one is delivered, /);
   await mkdir(path.join(dir, 'new')); await save('new/fresh.json', draft(1, 'fresh'));
   const fresh = done('render', 'new/fresh.json', '--out', 'new/out', '--expect', JSON.stringify(asked));
   assert.deepEqual([fresh.weak, fresh.check.ok], [undefined, true]);
@@ -234,19 +272,21 @@ test('pixel_inspect counts the drafts looked at over MCP in the server\'s store,
   const first = await tool('pixel_inspect', { project: draft(1), beside: ['shipped'] });
   // A new animation's from its first look. The closer look is named as this server takes it, and the frames are
   // taken as written.
-  assert.match(first.weak, new RegExp(`^This is draft 1 ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\. No shipped preset draws these frames, so that holds whatever it shows and however it is drawn: ${marks}\\. Until the eighth, a render checked against the request fails that check\\. Now look at its middle frames enlarged \\(pixel_inspect with this revision, "frames": \\["3-6"\\] and "scale": 8\\), ${sentence}, and fix that in draft 2\\.$`));
-  assert.match(first.next, /^Read the image as someone would [^)]+\)\. Draft 2, in files of its own, .+ whatever they show: pixel_compile with "preset": "<name>" gives another of its kind as a revision to put in "beside" \(pixel_help with topic "presets" and find lists them\)\.$/);
+  assert.match(first.weak, new RegExp(`^This is draft 1 ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\. No shipped preset draws these frames, so that holds whatever it shows and however it is drawn: ${marks}\\. Until the eighth, a render checked against the request fails that check\\. Now look at its middle frames enlarged \\(pixel_inspect with this revision, "frames": \\["3-6"\\] and "scale": 8\\): ${asks.middle} ${sentence}, and fix that part in draft 2\\.$`));
+  assert.match(first.next, /^Read the image as someone would [^)]+\), and the three words that person would call your row: where those are not the request's subject, the drafts that follow change the drawing until they are\. Draft 2, in files of its own, .+ whatever they show: pixel_compile with "preset": "<name>" gives another of its kind as a revision to put in "beside" \(pixel_help with topic "presets" and find lists them\)\.$/);
   assert.equal((await tool('pixel_inspect', { revision: first.revision, frames: ['3-6'], scale: 8 })).ok, true);
   // One looked-at draft in, a render checked against what was asked for is early: the first problem of its check.
   const told = problems => problems.map(problem => [problem.asked, problem.got]);
   const one = await tool('pixel_render', { revision: first.revision, expect: asked });
   assert.deepEqual([one.weak, one.check.ok, told(one.check.problems)], [undefined, false, [[short(1).asked, short(1).got]]]);
   // Looked at again it is the same draft; the next one is the second, beside a revision as much as beside "shipped".
-  assert.match((await tool('pixel_inspect', { revision: first.revision, beside: ['shipped'] })).weak, /^This is draft 1 of the eight or more a new animation takes, and not yet one to deliver: its numbers clear only the floor \(size, weight, light\)\. Now look at /);
+  assert.match((await tool('pixel_inspect', { revision: first.revision, beside: ['shipped'] })).weak, new RegExp(`^This is draft 1 of the eight or more a new animation takes${relooked}, and not yet one to deliver: its numbers clear only the floor \\(size, weight, light\\)\\. Now look at `));
   const puff = (await tool('pixel_compile', { preset: 'smoke-puff' })).revision;
   const second = await tool('pixel_inspect', { project: draft(2), beside: [puff] });
-  assert.match(second.weak, new RegExp(`^This is draft 2 ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\. Now look at how it starts enlarged \\(pixel_inspect with this revision, "frames": \\["0-3"\\] and "scale": 8\\), ${sentence}, and fix that in draft 3\\.$`));
+  assert.match(second.weak, new RegExp(`^This is draft 2 ${flat}: its numbers clear only the floor \\(size, weight, light\\)\\. Now look at how it starts enlarged \\(pixel_inspect with this revision, "frames": \\["0-3"\\] and "scale": 8\\): ${asks.start} ${sentence}, and fix that part in draft 3\\.$`));
   assert.equal(second.next, again(3));
+  // A draft of several small things with none that leads is told so over MCP too, and sent to the help tool for it.
+  assert.match((await tool('pixel_inspect', { project: pieces('hail'), beside: [puff] })).weak, new RegExp(` fails that check\\. ${apart(10, 10, 'pixel_help with topic "craft" and name "New effects"')} Now look at its middle frames enlarged `));
   // Two drafts in, a render says how many were looked at, and of one not looked at that it was not: in `weak`, or,
   // checked against what was asked for, as a problem of its check.
   const soon = new RegExp(`^slide is rendered after 2 drafts looked at beside others, of the eight or more that an animation no preset covers takes before it is delivered \\(${marks}\\)\\. Rendered to deliver, it is early: the reply of its look says what the next draft fixes\\.$`);
