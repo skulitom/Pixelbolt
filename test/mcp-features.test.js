@@ -333,7 +333,7 @@ test('the instructions, the quick start and the skill ask the agent to look and 
   const dir = await temp(t, 'refine'), mcp = session({ directory: dir });
   t.after(async () => { mcp.input.end(); await mcp.running; });
   const { instructions } = (await mcp.init()).result;
-  assert.match(instructions, /Before you deliver, look and refine: compare the contact sheet from pixel_compile, pixel_inspect or pixel_render with what the request names \(the subject and where it is, how it moves, its size and colours\), fix the worst difference, and look again, at least twice for an effect or an animation; a preset the user named, as it ships, needs one look\./);
+  assert.match(instructions, /Before you deliver, look and refine: compare the contact sheet from pixel_compile, pixel_inspect or pixel_render with what the request names \(the subject and where it is, how it moves, its size and colours\), fix the worst difference, and look again, at least twice for a preset you changed; an animation you built is looked at with pixel_inspect and beside \["shipped"\] after every draft, eight drafts or more \(its reply says how\); a preset the user named, as it ships, needs one look\./);
   assert.match(instructions, /A preset or first draft that passes expect has the right files, not yet the right picture\.$/);
   const quick = (await mcp.request('tools/call', { name: 'pixel_help', arguments: {} })).result.content[0].text;
   const shell = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), 'help', 'quickstart'], { cwd: dir, encoding: 'utf8' }).stdout;
@@ -341,7 +341,7 @@ test('the instructions, the quick start and the skill ask the agent to look and 
     const from = text.indexOf('\n## Working well\n'), habits = text.slice(from, text.indexOf('\n## ', from + 1));
     assert.ok(from >= 0, reader);
     assert.match(habits, /\n- Before you deliver, look and refine\. Write down what the request names: the subject and where it is, how it moves, its size and colours\./, reader);
-    assert.match(habits, /for an effect or an animation, do at least two rounds\. A preset is a first draft/, reader);
+    assert.match(habits, /do two rounds or more, and eight of an animation you built\. A preset is a first draft/, reader);
   }
   // The craft notes' Effects checklist, which the skill sends effects to, says the same.
   const effects = (await mcp.request('tools/call', { name: 'pixel_help', arguments: { topic: 'craft', name: 'Effects' } })).result.content[0].text;
@@ -350,7 +350,18 @@ test('the instructions, the quick start and the skill ask the agent to look and 
   const skill = await readFile(path.join(root, 'skills/pixelbolt-pixel-art/SKILL.md'), 'utf8');
   assert.ok(!skill.includes('Deliver it as shipped first'));
   assert.match(skill, /A preset is a first draft: compare it with the request \(step 6 below\) and tune what differs before you deliver\./);
-  assert.match(skill, /\n5\. \*\*GIF, when asked\.\*\*[^\n]*\n6\. \*\*Look and refine\.\*\* [^\n]*at least two rounds for an effect or an animation\.[^\n]*\n7\. \*\*Deliver\*\* /);
+  assert.match(skill, /\n5\. \*\*GIF, when asked\.\*\*[^\n]*\n6\. \*\*Look and refine\.\*\* [^\n]*at least two rounds for a preset or an example you tuned to a request it covers, and for an animation no preset covers, eight drafts or more by the five rules below\.[^\n]*\n7\. \*\*Deliver\*\* /);
+  // The rules for anything animated that no preset covers stand in the skill itself, numbered, with what they hold
+  // for: agents who had them only in the craft notes read them as rules for particle effects, and five of ten took
+  // no look beside shipped effects at a piece of UI, a status icon or a swarm.
+  const rules = skill.slice(skill.indexOf('\n### A new animation\n'), skill.indexOf('\nKeep the JSON recipe'));
+  assert.match(rules, /That holds whatever the thing is \(an effect, a piece of UI, a status icon, a pickup, a prop, a creature, weather, a liquid\) and however you build it \(an fx or fluid source, a recipe written by hand or by a script of your own\)\./);
+  assert.match(rules, /an animation that starts from a preset's source to show something else is inside them\. So:\n/);
+  assert.match(rules, /\n1\. After every draft, look at it beside shipped effects: `node bin\/pixelbolt\.js inspect <recipe> --beside shipped --out <look\.png>`[^\n]*\n2\. If any reply holds a `weak` line, do what it says before anything else[^\n]*\n3\. After each look, write down one sentence: "The weakest part of my row is \.\.\."[^\n]*\n4\. Make eight drafts or more this way, each in its own files[^\n]*\n5\. Deliver only when yours is not the weakest row of the look, or when you can no longer name a part of yours that a stranger would point at\.\n/);
+  assert.match(skill, /\| Anything animated that no preset covers: an effect \(a ground slam, a stun, a thing that breaks\), and as much a pickup, a status icon, a piece of UI that moves, a prop, weather or a liquid \| The five rules of "A new animation" below, whatever the thing is and however you make it\. /);
+  // And the craft notes' steps end in them.
+  const made = (await mcp.request('tools/call', { name: 'pixel_help', arguments: { topic: 'craft', name: 'New effects' } })).result.content[0].text;
+  assert.match(made, /After each look write down one sentence, "The weakest part of my row is \.\.\." \(the part that stranger would point at first\), and make the next draft fix that part; .+ Make eight drafts or more this way: the shipped ones each took more\. Deliver when yours is not the weakest row there, or when you can no longer name such a part\./);
 });
 
 test('MCP compiles the full 39-frame hero with metadata and images below one MiB', async t => {

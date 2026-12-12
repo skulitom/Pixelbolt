@@ -157,7 +157,8 @@ or a JSON list): every pixel takes the nearest of them. --names sword,shield,key
 --align ground stands every sprite's lowest pixel on one line; --align center centres each one (icons).
 Palette references ({"$ref": "palette.json"}), scene asset files and a normals source's recipe resolve from the
 input file's folder.
-Inspect: --frames a,b or --animation name (one or the other) picks cells (* and ? in a name match frames: --frames 'flash-*');
+Inspect: --frames a,b or --animation name (one or the other) picks cells (* and ? in a name match frames: --frames 'flash-*';
+a number that names no frame is its position from 0, and 3-6 that run);
 --layers body,head draws only those named layers; --reference earlier.json compares with another recipe (a
 before/after image beside --out, and the pixels that changed);
 --step n [--offset k] keeps every nth cell from position k (0 is the first); --region x,y,w,h crops;
@@ -573,6 +574,9 @@ async function helpTopic([asked, ...words]) {
     if (name !== undefined) throw new Error('the quick start has no sections; run pixelbolt help quickstart');
     return helpText(undefined, undefined, 'cli');
   }
+  // A command's name alone is that command's options, as `<command> --help` prints them: agents asked for them this
+  // way first (`help inspect`), and were told to ask again the other way.
+  if (!TOPICS.includes(topic) && name === undefined && Object.hasOwn(OPTIONS, topic)) return commandHelp(topic);
   if (!TOPICS.includes(topic)) throw new Error(unknownTopic(topic, Object.keys(OPTIONS)));
   if (topic === 'presets' || topic === 'preset') {
     // `help preset --full` is `help presets --full`, as `help preset` alone is `help presets`.
@@ -794,7 +798,7 @@ try {
       // does, of its colours, whose canvas is nearest its own in shape (inspect --beside shipped names the same two).
       const judged = command === 'compile' && options.preset === undefined && (await import('../src/recolor.js')).RECOLOR_FORMATS.includes(input.document?.format)
         && (await import('../src/presets.js')).yardsticksOf(compiledRecipe);
-      print({ ok: true, ...written, ...made, ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...(tilemap && { tilemap }), ...(warnings && { warnings }), ...(notes && { notes }), ...((unsaved || (preview && !options.preview) || judged) && { hint: [judged && `Look at it with ${besideLook(options.out, options.force)}: its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject (--beside <name>,<name> for others), at one scale, with what each draws in numbers. That is the look for an effect built or changed by hand, after every change: it is finished when it is not the weak one there. pixelbolt help craft "New effects" (step 7) says what to look for.`, unsaved && `The metadata (what review tools read: pose contacts, joints, loop seams, tile masks) was not saved; pass --metadata <new.json> to keep it.`, preview && !options.preview && 'Pass --preview <new.png> to see every tile in a test map.'].filter(Boolean).join(' ') }), ...(input && referenced(input)) });
+      print({ ok: true, ...written, ...made, ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...(tilemap && { tilemap }), ...(warnings && { warnings }), ...(notes && { notes }), ...((unsaved || (preview && !options.preview) || judged) && { hint: [judged && `Look at it with ${besideLook(options.out, options.force)}: its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject (--beside <name>,<name> for others), at one scale, with what each draws in numbers. That is the look for anything built or changed by hand, after every draft, eight drafts or more of what no preset covers: its reply says what to do with it, and pixelbolt help craft "New effects" (step 7) what to look for.`, unsaved && `The metadata (what review tools read: pose contacts, joints, loop seams, tile masks) was not saved; pass --metadata <new.json> to keep it.`, preview && !options.preview && 'Pass --preview <new.png> to see every tile in a test map.'].filter(Boolean).join(' ') }), ...(input && referenced(input)) });
     } else if (command === 'scene' && options.image !== undefined) {
       // One image at one time, as MCP pixel_scene returns it: color, grayscale or depth, with optional guides.
       if (options['list-files']) throw new Error('--list-files lists a scene bundle; use --out for a bundle or omit --list-files with --image');
@@ -899,7 +903,8 @@ try {
       const written = await writeOutputs(options.out ? { image: [options.out, encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
       // Grid rows line up for reading; a short row of a table (a cell, a frame's counts, a box) stays on one line.
       // `weak` comes before what was drawn: under the list of --diagnostics, two agents of twelve never read as far as it.
-      print({ ok: true, ...projectSummary(project, recipe), ...(drawn.weak && { weak: drawn.weak }), ...drawn, cells: briefCells(drawn.cells), warnings: [...(compiled?.warnings ?? []), ...project.warnings], sheet, nativeSheet: view.nativeSheet ? { ...view.nativeSheet, data: undefined } : undefined, ...(inspected.palette && { palette: inspected.palette }), ...(comparison && { comparison: briefComparison(comparisonReport) }), ...written, ...referenced(input) });
+      // `next`, what to do with the look, follows it for the same reason.
+      print({ ok: true, ...projectSummary(project, recipe), ...(drawn.weak && { weak: drawn.weak }), ...(drawn.next && { next: drawn.next }), ...drawn, cells: briefCells(drawn.cells), warnings: [...(compiled?.warnings ?? []), ...project.warnings], sheet, nativeSheet: view.nativeSheet ? { ...view.nativeSheet, data: undefined } : undefined, ...(inspected.palette && { palette: inspected.palette }), ...(comparison && { comparison: briefComparison(comparisonReport) }), ...written, ...referenced(input) });
     } else if (command === 'patch') {
       if (!options.changes) throw new Error('patch requires --changes <file.json|->');
       if (options.out && !/\.json$/i.test(options.out)) throw new Error('patch --out must name a .json file');
@@ -1075,7 +1080,7 @@ try {
         const gifScale = options['gif-scale'] === undefined ? undefined : Number(options['gif-scale']);
         const askedGif = options.gif || gifScale !== undefined;
         const { renderAction } = await import('../src/actions.js');
-        const { recipe, bundle, gifs, gifNotes: notes, check, weak } = await renderAction(input.document, {
+        const { recipe, bundle, gifs, gifNotes: notes, check, weak, next } = await renderAction(input.document, {
           reportGrid: true,
           besideLook: besideLook(positional[0], options.force),
           ...(options.scale !== undefined && { scale: Number(options.scale) }),
@@ -1097,7 +1102,7 @@ try {
         if (look) bundle.files.set('look.png', encodePNG(look.sheet.data, look.sheet.width, look.sheet.height));
         const expectFile = options.expect !== undefined && !String(options.expect).trimStart().startsWith('{') ? filesRead(options.expect) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile, ...(lit ? inputsOf(lit) : [])] });
-        print({ ok: true, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), check: briefCheck(check), ...referenced(input) });
+        print({ ok: true, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
       }
     }
   }

@@ -339,16 +339,34 @@ function stripWeak([first, ...others], call, { piece: [across, down], lit }) {
   return found.length ? `${first.name}${others.length ? '' : ' as an effect'}, before any marks are given: ${found.map(each => each[0]).join('; ')}. Change that first: ${found.map(each => each[1]).join('; ')} (${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, steps 5 and 6).` : undefined;
 }
 // What an effect lacks alone (stripWeak with nothing beside it): of a recipe that plays one animation of four frames
-// to EFFECT_FRAMES. Longer, it is a simulation to watch (a hoop that turns for 240 frames round three balls), which
-// is not held to what an effect fills. `look` is the call that draws it beside the shipped effects, which the line
-// ends by naming.
-export function effectWeak(project, call = 'mcp', look) {
+// to EFFECT_FRAMES (effectPlays: that animation). Longer, it is a simulation to watch (a hoop that turns for 240
+// frames round three balls), which is not held to what an effect fills. `look` is the call that draws it beside the
+// shipped effects, which the line ends by naming.
+const effectPlays = project => {
   const whole = project.stills ? [] : wholeAnimations(project), frames = whole.length === 1 ? project.animations[whole[0]].frames.length : 0;
-  if (frames < 4 || frames > EFFECT_FRAMES) return undefined;
-  const body = rowBody(project, whole[0], STRIP_GROUND), weak = stripWeak([{ name: project.name, ...body.row }], call, body);
+  return frames >= 4 && frames <= EFFECT_FRAMES ? whole[0] : undefined;
+};
+export function effectWeak(project, call = 'mcp', look) {
+  const plays = effectPlays(project);
+  if (plays === undefined) return undefined;
+  const body = rowBody(project, plays, STRIP_GROUND), weak = stripWeak([{ name: project.name, ...body.row }], call, body);
   return weak && look ? `${weak} Then look at it beside shipped effects: ${look}.` : weak;
 }
-const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? `; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is ${FAINT} or more from it in one frame` : ''}. Mark each out of 10 for shapes that read at this size, beats, colour and finish, as someone would who is not told which is new. While the first is the weakest, change its worst difference and look again.`;
+// How a new animation is worked on, said in the replies an agent reads on its way (`next`) and not only in the skill
+// and the craft notes. Twenty Sonnet agents given it as rules in their job (the look beside shipped effects after
+// every draft, a sentence naming the weakest part of their row after each look, eight drafts or more) were marked
+// 6.2 of 10 by blind judges where twenty given the same requests and the tool's pages alone were marked 5.4, and
+// above them on 17 of the 20 requests. With the pages alone five of ten took no such look, of what they did not call
+// an effect (a piece of UI, a status icon, a swarm: "that comparison targets particle effects"), made about four
+// drafts, and delivered what cleared `weak` with its weakest part named in their own report. So a plain look at a
+// recipe that plays one animation, and its render, say it of whatever the recipe shows (effectNext), and the look
+// beside the shipped effects says what to do with it before anything else it says (stripNext): it was the last
+// sentence of a legend that agents cut from the reply with grep.
+export const effectNext = (project, look) => look && effectPlays(project) !== undefined
+  ? `An animation you built or changed is looked at beside shipped effects after every draft, whatever it shows (an effect, an icon or a piece of UI that moves, a pickup, a prop, weather) and however it was made (a source compiled, a recipe written by hand or by a script): ${look}. That reply says what to do with the look, through eight drafts or more of an animation no preset covers. A preset or an example as it ships, and a character's poses, need none.`
+  : undefined;
+const stripNext = call => `Read the image as someone would who does not have the request and is not told which row is new: shapes that read at this size, beats, colour and finish. Then write down one sentence, "The weakest part of my row is ..." (the part that person would point at first: specks, a grey lump, a muddy fade, a frame that jumps, something cut off, frames that barely change). The next draft, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again: eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is not the weakest row here, or has no part left that such a person would point at. The rows under yours are what it is held to for size, weight and finish, whatever they show: ${call === 'cli' ? '--beside <name>,<name>:<animation> puts others of its kind there (pixelbolt presets --find <word> lists them)' : '"beside": ["<name>", "<name>:<animation>"] puts others of its kind there (pixel_help with topic "presets" and find lists them)'}.`;
+const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? `; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is ${FAINT} or more from it in one frame` : ''}.`;
 
 // Renders a recipe and runs one of the four inspection modes (walks, poseSheet, motion, or contact sheet),
 // with optional beside stacking, reference comparison, diagnostics briefing and palette usage report.
@@ -385,12 +403,15 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
     if (rows) {
       const bodies = drawn.stack.map((row, index) => rowBody(index ? peers[index - 1].other : project, rows.plays[index], rows.ground));
       const stack = drawn.stack.map((row, index) => ({ ...row, ...bodies[index].row })), weak = stripWeak(stack, call, bodies[0]), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
-      drawn = { ...drawn, stack, ...(weak && { weak }), ...(edges && { edges }), look: stripLook(rows) };
+      drawn = { ...drawn, stack, ...(weak && { weak }), next: stripNext(call), ...(edges && { edges }), look: stripLook(rows) };
     }
   } else if (layers === undefined && !walks && poseSheet === undefined && !motion) {
     // Alone, an effect is told what it lacks whatever it would be put beside.
     const weak = effectWeak(project, call, besideLook);
     if (weak) drawn = { ...drawn, weak };
+    // And how it is worked on, where the look is a plain one: not a region, a grid, chosen frames or a comparison.
+    const next = !inspection.grid && !palette && reference === undefined && ['frames', 'stack', 'region', 'under'].every(key => inspection[key] === undefined) ? effectNext(project, besideLook) : undefined;
+    if (next) drawn = { ...drawn, next };
   }
   if (drawn.diagnostics && !full) drawn.diagnostics = briefDiagnostics(drawn.diagnostics);
   if (view.guides && view.sheet.scale > 1 && !drawn.diagnostics?.findings.some(f => f.code === 'mixed-size')) {
@@ -445,8 +466,8 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
   const check = checkDelivery(bundle.project, { recipe, gridFaults, gifs: (call === 'mcp' || wantsGif) && !bundle.still ? gifs : undefined, expect, animation, call, scale, recipeScale,
     getRevision: () => revisionIdFromText(JSON.stringify(recipe)) });
   // What an effect lacks alone, said where every recipe passes on its way out, whether or not it was ever looked at.
-  const weak = effectWeak(bundle.project, call, besideLook);
-  return { recipe, bundle, view, gifs, gifNotes, check, ...(weak && { weak }) };
+  const weak = effectWeak(bundle.project, call, besideLook), next = effectNext(bundle.project, besideLook);
+  return { recipe, bundle, view, gifs, gifNotes, check, ...(weak && { weak }), ...(next && { next }) };
 }
 
 const overlayWarning = 'mixed-size: review marks use screen pixels over the enlarged artwork.';

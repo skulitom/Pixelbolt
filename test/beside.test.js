@@ -51,11 +51,15 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   assert.deepEqual(files.stack.map(({ y, height }) => [y, height]), whole.stack.map(({ y, height }) => [y, height]));
   const alone = file => done('inspect', file, '--out', `alone-${file.replace('.json', '.png')}`).sheet.height;
   assert.deepEqual(reply.stack.slice(1).map(each => each.height), [alone('puff.json'), alone('impact.json')]);
-  assert.equal(reply.look, undefined);
+  assert.deepEqual([reply.look, reply.next], [undefined, undefined]);
   // With nothing asked about frames or scale, different animations are each one row of the same number of frames at
   // one scale (the widest canvas here is 64 pixels: eight cells at three times), and each row says what it amounts to.
   assert.deepEqual([whole.sheet.rows, whole.sheet.scale, whole.stack.map(row => [row.canvas, row.height])], [1, 3, [['4x4', 18], ['32x32', 102], ['64x64', 198]]]);
-  assert.match(whole.look, /^Each row is up to 8 frames of what it plays, evenly spaced, every row at scale 3\. They are on a dark ground, where most effects are seen and a dark one must still show; background gives another\. draws: .+; holds: that side in half of its frames or more; loose: .+; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is 96 or more from it in one frame\. Mark each .+ While the first is the weakest, change its worst difference and look again\.$/);
+  assert.match(whole.look, /^Each row is up to 8 frames of what it plays, evenly spaced, every row at scale 3\. They are on a dark ground, where most effects are seen and a dark one must still show; background gives another\. draws: .+; holds: that side in half of its frames or more; loose: .+; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is 96 or more from it in one frame\.$/);
+  // What to do with the look is said before the rows, not at the end of that legend: a sentence naming the weakest
+  // part of the first row after each look, eight drafts or more, and which one is delivered.
+  assert.match(whole.next, /^Read the image as someone would who does not have the request and is not told which row is new: shapes that read at this size, beats, colour and finish\. Then write down one sentence, "The weakest part of my row is \.\.\." \(the part that person would point at first: .+\)\. The next draft, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again: eight drafts or more of an animation no preset covers \(the shipped effects each took more\) before one is delivered, and the one delivered is not the weakest row here, or has no part left that such a person would point at\. The rows under yours are what it is held to for size, weight and finish, whatever they show: --beside <name>,<name>:<animation> puts others of its kind there \(pixelbolt presets --find <word> lists them\)\.$/);
+  assert.ok(Object.keys(whole).indexOf('next') < Object.keys(whole).indexOf('cells'));
   for (const row of whole.stack.slice(1)) { assert.ok(Number.isInteger(row.draws) && row.draws > 100, JSON.stringify(row)); assert.match(row.fills, /^\d+%$/); assert.match(row.loose, /^\d+%$/); assert.ok(Number.isInteger(row.thickest) && row.thickest >= 8, JSON.stringify(row)); assert.ok(Number.isInteger(row.holds) && row.holds >= 3 && row.holds <= row.thickest, JSON.stringify(row)); assert.ok(Number.isInteger(row.stands) && row.stands >= 120, JSON.stringify(row)); assert.match(row.shows, /^\d+%$/); }
   // The first is told in words when it is plainly the thin one: nothing in it 7 pixels thick, and half or less of
   // the least of the others. It fills its own canvas, so it is not told to draw more there.
@@ -221,7 +225,7 @@ test('compiling an effect written by hand gives the command that draws it above 
     const command = /^Look at it with pixelbolt (inspect mine\.json --beside shipped --out mine\.look\.png --force): its frames in lines above a row each of (\S+) and (\S+), shipped effects in its colours that it is held to for size, weight and finish whatever their subject \(--beside <name>,<name> for others\), at one scale/.exec(hint);
     assert.ok(command, hint);
     assert.deepEqual([command[2], command[3]], beside);
-    assert.match(hint, /it is finished when it is not the weak one there\. pixelbolt help craft "New effects" \(step 7\) says what to look for\./);
+    assert.match(hint, /That is the look for anything built or changed by hand, after every draft, eight drafts or more of what no preset covers: its reply says what to do with it, and pixelbolt help craft "New effects" \(step 7\) what to look for\.$/);
     // The command runs as it is written, and draws this effect above those two.
     assert.deepEqual(done(...command[1].split(' ')).stack.map(each => each.name), ['mine.json', ...beside.map(name => name.replace(':', ' '))]);
     first = false;
@@ -290,6 +294,7 @@ test('inspect --beside and pixel_inspect beside draw the variants in one image a
   // hand names that call; a preset compiled as it ships has nothing to be judged by.
   const mine = await tool('pixel_compile', { source: JSON.parse(await readFile(path.join(root, 'examples/ice-shatter.fx.json'), 'utf8')) });
   assert.match(mine.info.hint, /^Look at it with pixel_inspect: this revision and "beside": \["shipped"\] draw its frames in lines above a row each of ice-shatter and slash-hit, shipped effects in its colours that it is held to for size, weight and finish whatever their subject, /);
+  assert.match(mine.info.hint, /after every draft, eight drafts or more of what no preset covers: its reply says what to do with it, and pixel_help with topic "craft" and name "New effects" \(step 7\) what to look for\.$/);
   assert.equal((await tool('pixel_compile', { preset: 'ice-shatter' })).info.hint, undefined);
   const nearest = (await tool('pixel_inspect', { revision: mine.info.revision, beside: ['shipped', 'shipped'] })).info;
   assert.deepEqual([nearest.stack.map(row => row.name), nearest.weak], [['ice-shatter', 'ice-shatter', 'slash-hit'], undefined]);
@@ -327,6 +332,14 @@ test('render and inspect say unasked what an effect lacks alone, and name the lo
   // One that fills 8% or more, stands off a dark scene and is not in bits is told nothing.
   await save('body.json', effect('body', 12));
   assert.deepEqual([done('render', 'body.json', '--out', 'body-out').weak, done('inspect', 'body.json', '--out', 'body.png').weak], [undefined, undefined]);
+  // How a new animation is worked on is said of every recipe that plays one animation, weak or not, by render and by
+  // a plain look, before what was drawn; not by a look at a region, a grid, chosen frames or the palette.
+  const routine = /^An animation you built or changed is looked at beside shipped effects after every draft, whatever it shows \(an effect, an icon or a piece of UI that moves, a pickup, a prop, weather\) and however it was made \(a source compiled, a recipe written by hand or by a script\): pixelbolt inspect body\.json --beside shipped --out body\.look\.png\. That reply says what to do with the look, through eight drafts or more of an animation no preset covers\. A preset or an example as it ships, and a character's poses, need none\.$/;
+  const again = done('render', 'body.json', '--out', 'body-next'), plain = done('inspect', 'body.json', '--out', 'body-plain.png');
+  assert.match(again.next, routine); assert.match(plain.next, routine);
+  assert.ok(Object.keys(again).indexOf('next') < Object.keys(again).indexOf('check') && Object.keys(plain).indexOf('next') < Object.keys(plain).indexOf('cells'));
+  for (const more of [['--region', '0,0,8,8'], ['--grid'], ['--frames', 'f0,f1'], ['--palette']]) assert.equal(done('inspect', 'body.json', ...more).next, undefined, more[0]);
+  assert.match(done('inspect', 'speck.json').next, /--out speck\.look\.png\. That reply says what to do with the look, through eight drafts/);
   // One with nothing light in it is lost on a dark scene, and is told how far off that colour clears it.
   await save('dark.json', effect('dark', 12, { color: '#2f2840' }));
   assert.match(done('render', 'dark.json', '--out', 'dark-out').weak, /^dark as an effect, before any marks are given: on a dark scene \(#23252e\) nearly all of it is within 18 levels \(of 255\) of the scene's colour, where the strongest colours of the shipped effects stand 149 or more off it\. Change that first: give it a rim, a core or highlights 96 levels or more off that colour, light enough to show on a dark scene \(a dark effect keeps its dark body inside them\) \(pixelbolt help craft "New effects", steps 5 and 6\)\. Then look at it beside shipped effects: pixelbolt inspect dark\.json --beside shipped --out dark\.look\.png\.$/);
@@ -348,6 +361,8 @@ test('render and inspect say unasked what an effect lacks alone, and name the lo
   await save('two.json', { ...effect('two', 6), animations: { open: { frames: names(6) }, close: { frames: names(6).reverse() } } });
   await save('screen.json', effect('screen', 6, { width: 160, height: 90 }));
   for (const file of ['brief.json', 'two.json', 'screen.json', 'long.json']) assert.equal(done('render', file, '--out', `${file}-out`).weak, undefined, file);
+  // The routine is for what plays one animation as an effect does: a screen of small things too, however large.
+  assert.deepEqual(['brief.json', 'two.json', 'screen.json', 'long.json'].map(file => typeof done('inspect', file).next), ['undefined', 'undefined', 'string', 'undefined']);
   await save('layered.json', { ...effect('layered', 6), frames: names(6).map((frame, index) => ({ name: frame, layers: [{ name: 'dot', ops: [{ op: 'rect', x: 2 + index, y: 2, w: 6, h: 6, color: 'a' }] }] })) });
   assert.deepEqual([typeof done('inspect', 'layered.json', '--out', 'layered.png').weak, done('inspect', 'layered.json', '--layers', 'dot', '--out', 'dot.png').weak], ['string', undefined]);
   // Over MCP the look it names is pixel_inspect's, for render and inspect alike.
@@ -362,6 +377,9 @@ test('render and inspect say unasked what an effect lacks alone, and name the lo
   const sent = await tool('pixel_render', { project: effect('speck', 6) });
   assert.match(sent.weak, over);
   assert.match((await tool('pixel_inspect', { revision: sent.revision })).weak, over);
+  const routineOver = /^An animation you built or changed is looked at beside shipped effects after every draft, .+: pixel_inspect with this revision and "beside": \["shipped"\]\. That reply says what to do with the look, through eight drafts or more of an animation no preset covers\. /;
+  assert.match(sent.next, routineOver); assert.match((await tool('pixel_inspect', { revision: sent.revision })).next, routineOver);
+  assert.match((await tool('pixel_inspect', { revision: sent.revision, beside: ['shipped'] })).next, /^Read the image as someone would who does not have the request .+ whatever they show: "beside": \["<name>", "<name>:<animation>"\] puts others of its kind there \(pixel_help with topic "presets" and find lists them\)\.$/);
   const heard = Object.keys(await tool('pixel_inspect', { revision: sent.revision, diagnostics: true }));
   assert.deepEqual([heard.includes('diagnostics'), heard.indexOf('weak') < heard.indexOf('cells'), heard.indexOf('weak') < heard.indexOf('diagnostics')], [true, true, true]);
   assert.match((await tool('pixel_inspect', { revision: sent.revision, beside: ['shipped'] })).weak, /^speck, before any marks are given: its fullest frame draws 36 pixels, 2% of its 48x32 canvas, where theirs draw /);

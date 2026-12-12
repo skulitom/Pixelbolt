@@ -669,8 +669,13 @@ export function inspectProject(project, options = {}, { sheets = 1, share, measu
         return matches;
       }
       const index = frames.findIndex(f => f.name === ref);
-      if (index < 0) fail(`inspect.frames[${i}]`, `unknown frame ${JSON.stringify(ref)}`);
-      return [index];
+      if (index >= 0) return [index];
+      // A whole number that names no frame is a position from 0, and 3-9 the run of them: an effect's frames are named
+      // by their count, and agents asked for them that way first (--frames 0,4,8), nine of forty.
+      const run = typeof ref === 'string' ? /^(\d{1,4})(?:-(\d{1,4}))?$/.exec(ref) : null, from = run ? Number(run[1]) : 0, to = run ? Number(run[2] ?? run[1]) : 0;
+      if (!run) fail(`inspect.frames[${i}]`, `unknown frame ${JSON.stringify(ref)}`);
+      if (from > to || to >= frames.length) fail(`inspect.frames[${i}]`, `unknown frame ${JSON.stringify(ref)}: no frame has that name, and as a position it runs from 0 to ${frames.length - 1}`);
+      return Array.from({ length: to - from + 1 }, (_, step) => from + step);
     });
     if (cells.length > 1024) fail('inspect.frames', `the names and patterns select ${cells.length} frames; at most 1,024 cells`);
   }

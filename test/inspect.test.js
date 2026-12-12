@@ -101,6 +101,11 @@ test('a stride picks the A or B frames of a strobe that evenly spaced samples wo
   // * and ? in a frame name select every matching frame, in project order.
   assert.deepEqual(inspectProject(project, { frames: ['b-1?', 'a-0'] }).cells.map(cell => cell.frame), ['b-11', 'b-13', 'b-15', 'b-17', 'b-19', 'a-0']);
   assert.equal(inspectProject(project, { frames: ['a-*'] }).cells.length, 96);
+  // A whole number that names no frame is a position from 0, and 3-5 that run; a frame named by a number is itself.
+  assert.deepEqual(inspectProject(project, { frames: ['0', '3-5', '191'] }).cells.map(cell => cell.frame), ['a-0', 'b-3', 'a-4', 'b-5', 'b-191']);
+  const numbered = { ...project, frames: project.frames.map((frame, index) => (index === 7 ? { ...frame, name: '2' } : frame)) };
+  assert.deepEqual(inspectProject(numbered, { frames: ['2', '1'] }).cells.map(cell => cell.frame), ['2', 'b-1']);
+  for (const [frames, message] of [[['192'], /inspect\.frames\[0\]: unknown frame "192": no frame has that name, and as a position it runs from 0 to 191$/], [['5-3'], /inspect\.frames\[0\]: unknown frame "5-3": no frame has that name/], [['a-0', '3-900'], /inspect\.frames\[1\]: unknown frame "3-900": /]]) assert.throws(() => inspectProject(project, { frames }), message);
   for (const [options, message] of [[{ offset: 192 }, /inspect\.offset: the selection has 192 positions, numbered from 0; choose an offset below 192/], [{ step: 0 }, /inspect\.step/], [{ step: 1.5 }, /inspect\.step/], [{ frames: ['c-*'] }, /inspect\.frames\[0\]: no frame matches "c-\*"/], [{ frames: ['a.*'] }, /inspect\.frames\[0\]: unknown frame/]]) assert.throws(() => inspectProject(project, options), message);
   assert.equal(inspectProject(project, { frames: Array(5).fill('*'), maxCells: 4 }).sampling.total, 960);
   assert.throws(() => inspectProject(project, { frames: Array(6).fill('*') }), /inspect\.frames: the names and patterns select 1152 frames; at most 1,024 cells/);

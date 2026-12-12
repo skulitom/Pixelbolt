@@ -110,13 +110,16 @@ test('a small region of a few frames is enlarged by itself, and --scale zooms th
   assert.deepEqual([at(4, 64, 64), at(64, 64, 64), at(64, 64, 64, 4)], [4, 1, 4]);
 });
 
-test('help on a command name says where its options are, and they are there', () => {
+test('help on a command name prints its options, as the command with --help does', () => {
   const run = args => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/pixelbolt.js', import.meta.url)), ...args], { encoding: 'utf8' });
-  const asked = JSON.parse(run(['help', 'inspect']).stderr);
-  assert.match(asked.error, /^Unknown help topic "inspect"; topics: quickstart, .*; for a command's options run pixelbolt inspect --help$/);
   const options = run(['inspect', '--help']);
   assert.equal(options.status, 0);
   assert.match(options.stdout, /pixelbolt inspect .*--region/s);
+  // Agents asked this way first, and were sent to ask again the other way: both are now the same lines.
+  for (const command of ['inspect', 'render', 'compile']) assert.deepEqual([run(['help', command]).status, run(['help', command]).stdout], [0, run([command, '--help']).stdout], command);
+  // A topic that is also a command is the topic, and a section of a command is still no topic.
+  assert.match(run(['help', 'presets']).stdout, /^\{/);
+  assert.match(JSON.parse(run(['help', 'inspect', 'region']).stderr).error, /^Unknown help topic "inspect"; topics: quickstart, .*; for a command's options run pixelbolt inspect --help$/);
   assert.doesNotMatch(JSON.parse(run(['help', 'nope']).stderr).error, /--help/);
 });
 
