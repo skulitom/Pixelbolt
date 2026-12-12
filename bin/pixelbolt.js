@@ -9,6 +9,7 @@ import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectP
 import { PNG_PIXELS } from '../src/recipe.js';
 import { embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
+import { embedLook, looksIn } from '../src/looks.js';
 import { encodePNG, pngFrameEncoder } from '../src/png.js';
 import { briefCheck } from '../src/check.js';
 import { projectSummary, validateAction } from '../src/validate.js';
@@ -521,6 +522,8 @@ const shown = file => { const from = path.relative(process.cwd(), file); return 
 // The command that draws a recipe beside the two shipped effects nearest it, as the replies of compile, render and
 // inspect give it: the look an effect made by hand is judged by.
 const besideLook = (file, force) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --beside shipped --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.look.png${force ? ' --force' : ''}`; };
+// And the call that shows some of its frames enlarged, which the reply of that look gives with frames to start from.
+const closeLook = (file, force) => ({ frames, scale }) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --frames ${frames.join(',')} --scale ${scale} --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.zoom.png${force ? ' --force' : ''}`; };
 // --frames 8: how many frames each animation keeps.
 const frameCount = value => { if (!/^\d{1,3}$/.test(value)) throw new Error('--frames expects how many frames each animation keeps, such as --frames 8'); return Number(value); };
 const referenced = input => input.resolution.files.length ? { resolved: input.resolution.files.map(shown) } : {};
@@ -894,13 +897,17 @@ try {
         call: 'cli',
         label: positional[0] === '-' ? undefined : path.basename(positional[0]),
         besideLook: besideLook(positional[0], options.force),
+        // What the look images beside this one and beside the recipe say of the drafts already looked at: counted
+        // where this look is written to a file, which then says it of this draft too. A shipped preset, by its
+        // name, is no draft of a new animation.
+        ...(besideFiles.length && options.out && !await (await import('../src/presets.js')).isPresetName(recipe?.name) && { looks: await looksIn([path.dirname(path.resolve(options.out)), ...(positional[0] === '-' ? [] : [path.dirname(path.resolve(positional[0]))])]), closeLook: closeLook(positional[0], options.force) }),
         formatBesideError: (item, _other, error) => Object.assign(new Error(`--beside ${item.file}: ${error.message}`), { path: error.path })
       });
       const { project, view, drawn, comparison } = inspected;
       const { image: referenceImage, ...comparisonReport } = comparison ?? {};
       const { data, ...sheet } = drawn.sheet;
       if (options.out && !/\.png$/i.test(options.out)) throw new Error('inspect --out must name a .png file');
-      const written = await writeOutputs(options.out ? { image: [options.out, encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
+      const written = await writeOutputs(options.out ? { image: [options.out, inspected.look ? embedLook(encodePNG(data, sheet.width, sheet.height), inspected.look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
       // Grid rows line up for reading; a short row of a table (a cell, a frame's counts, a box) stays on one line.
       // `weak` comes before what was drawn: under the list of --diagnostics, two agents of twelve never read as far as it.
       // `next`, what to do with the look, follows it for the same reason.
@@ -1083,6 +1090,7 @@ try {
         const { recipe, bundle, gifs, gifNotes: notes, check, weak, next } = await renderAction(input.document, {
           reportGrid: true,
           besideLook: besideLook(positional[0], options.force),
+          ...(positional[0] !== '-' && !await (await import('../src/presets.js')).isPresetName(input.document?.name) && { looks: await looksIn([path.dirname(path.resolve(positional[0]))]) }),
           ...(options.scale !== undefined && { scale: Number(options.scale) }),
           ...(options.columns !== undefined && { columns: Number(options.columns) }),
           name: options.name,

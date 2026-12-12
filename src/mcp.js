@@ -20,7 +20,7 @@ import { createSceneBundle, sceneGIF } from './scene-export.js';
 import { resolveReferences, assertInside } from './resolve.js';
 import { RECOLOR_FORMATS } from './recolor.js';
 import { PNG_BYTES } from './import.js';
-import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, COMPILERS } from './presets.js';
+import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, COMPILERS } from './presets.js';
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
 import { validateAction, compileAction, patchAction, inspectCommand, renderAction, sceneViewAction, importAction, sequenceAction } from './actions.js';
@@ -109,6 +109,19 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
     // Each append starts on a new line, so one cut short by a crash spoils only itself.
     if (added.length) await appendFile(sourcesFile(id), '\n' + added.map(item => JSON.stringify(item)).join('\n') + '\n').catch(storageFailure);
     return id;
+  };
+  // The drafts of new animations that have been looked at beside others: a line each, the draft's key (draftKey in
+  // actions.js) and the name its recipe went by, in one file that is only ever appended to, as a revision's sources
+  // are, so servers sharing a directory never drop each other's, and a damaged line is skipped. What pixel_inspect
+  // counts drafts by, and pixel_render: the CLI reads the same from the look images in a folder. The last 4,096 looks
+  // are read (each append is its line and the empty one before it).
+  const looksFile = path.join(output, '.revisions', 'looks'), LOOK_LINE = /^([a-f0-9]{12}) ([A-Za-z][A-Za-z0-9_-]{0,127})$/;
+  const storedLooks = async () => {
+    let text;
+    try { text = await readFile(looksFile, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return []; storageFailure(error); }
+    const drafts = new Map();
+    for (const line of text.split('\n').slice(-8192)) { const [, key, name] = LOOK_LINE.exec(line) ?? []; if (key) drafts.set(name, (drafts.get(name) ?? new Set()).add(key)); }
+    return [...drafts].map(([name, keys]) => ({ name, drafts: [...keys] }));
   };
   const relativeToRoot = files => files.map(file => path.relative(root, file).split(path.sep).join('/'));
   // Inline file references are resolved inside the root; revisions store the resolved recipe, so they stay immutable.
@@ -463,6 +476,8 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         const besideItems = beside === undefined ? [] : (await Promise.all(beside.map(async (id, i) => id !== 'shipped' ? [{ id, recipe: await readRecipeRevision(id, `beside[${i}]`) }] : beside.indexOf(id) === i ? shipped() : []))).flat();
         if (besideItems.length > 8) throw new PixelError('beside', 'expected 1 to 8 recipes, and "shipped" is two of them');
         const referenceDoc = reference === undefined ? undefined : await readRecipeRevision(reference, 'reference');
+        // A recipe that goes by a shipped preset's name is that preset, not a draft of a new animation.
+        const looks = besideItems.length && typeof recipe?.name === 'string' && !await isPresetName(recipe.name) ? await storedLooks() : undefined;
         const inspected = await inspectCommand(recipe, {
           layers,
           walks,
@@ -475,11 +490,14 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           palette: palette === true,
           call: 'mcp',
           besideLook: BESIDE_LOOK,
+          ...(looks && { looks, closeLook: ({ frames, scale }) => `pixel_inspect with this revision, "frames": ${JSON.stringify(frames)} and "scale": ${scale}` }),
           formatBesideName: (item, other) => item.animation === undefined ? `${other.name} ${item.id}` : item.id,
           formatBesideError: (item, other, error) => new PixelError(error.path ?? 'beside', `${item.animation === undefined ? `revision ${item.id} (${other.name})` : `the shipped effect ${item.id}`}: ${error.message}`)
         });
         const { project, drawn: view, comparison } = inspected;
         const content = [textContent(withResolved({ ok: true, revision: await keep(recipe, sources), ...(inspectionSource && { sourceRevision: revision ?? await keep(inspectionSource, sources) }), name: project.name, width: project.width, height: project.height, frames: project.frames.length, ...describeAnimations(project, recipe), ...(view.weak && { weak: view.weak }), ...(view.next && { next: view.next }), ...viewSummary(view), ...(inspected.palette && { palette: inspected.palette }), warnings: [...poseWarnings, ...project.warnings] }, resolved)), imageContent(view.sheet)];
+        // A look beside others is counted once the recipe is kept, so the store is there to hold it.
+        if (inspected.look && LOOK_LINE.test(`${inspected.look.key} ${inspected.look.name}`) && !looks.some(each => each.name === inspected.look.name && each.drafts.includes(inspected.look.key))) await appendFile(looksFile, `\n${inspected.look.key} ${inspected.look.name}\n`).catch(storageFailure);
         if (view.nativeSheet) content.push(imageContent(view.nativeSheet));
         if (view.grids) content.push(textContent(gridText(view)));
         if (reference !== undefined) {
@@ -524,6 +542,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         const { recipe, bundle, view, gifs, gifNotes, check, weak, next } = await renderAction(from.recipe, {
           reportGrid: true,
           besideLook: BESIDE_LOOK,
+          ...(typeof from.recipe?.name === 'string' && !await isPresetName(from.recipe.name) && { looks: await storedLooks() }),
           scale: options.scale,
           columns: options.columns,
           normal: normalDoc,

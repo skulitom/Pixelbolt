@@ -4,6 +4,7 @@
 // and warnings) without touching argv, stdio, revision stores or output paths. `call` ('cli' or 'mcp') shapes option
 // names in error messages and check fixes so both interfaces stay identical in behavior while keeping their own wording.
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 export { projectSummary, validateAction } from './validate.js';
 import { PixelError, isObject, portableName, renderProject, inspectProject, stackViews, paletteUse, compareProjects, briefDiagnostics, briefComparison, stillsHaveNoAnimation, largestScale, columnsOfCall } from './core.js';
 import { patchRecipe } from './patch.js';
@@ -365,12 +366,74 @@ export function effectWeak(project, call = 'mcp', look) {
 export const effectNext = (project, look) => look && effectPlays(project) !== undefined
   ? `An animation you built or changed is looked at beside shipped effects after every draft, whatever it shows (an effect, an icon or a piece of UI that moves, a pickup, a prop, weather) and however it was made (a source compiled, a recipe written by hand or by a script): ${look}. That reply says what to do with the look, through eight drafts or more of an animation no preset covers. A preset or an example as it ships, and a character's poses, need none.`
   : undefined;
-const stripNext = call => `Read the image as someone would who does not have the request and is not told which row is new: shapes that read at this size, beats, colour and finish. Then write down one sentence, "The weakest part of my row is ..." (the part that person would point at first: specks, a grey lump, a muddy fade, a frame that jumps, something cut off, frames that barely change). The next draft, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again: eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is not the weakest row here, or has no part left that such a person would point at. The rows under yours are what it is held to for size, weight and finish, whatever they show: ${call === 'cli' ? '--beside <name>,<name>:<animation> puts others of its kind there (pixelbolt presets --find <word> lists them)' : '"beside": ["<name>", "<name>:<animation>"] puts others of its kind there (pixel_help with topic "presets" and find lists them)'}.`;
+// How far a new animation is, said in `weak`, where agents look for what stands between a draft and its delivery.
+// Twenty Sonnet agents given the five rules in the skill and the routine in `next` all took the look (four of ten
+// had before) and made 6 drafts where those given the rules in their job made 11. Thirteen wrote that they knew the
+// rule of eight and stopped "on judgment"; eight of them gave as the reason that the last reply held no `weak`
+// line, or that their numbers were above the shipped rows' ("no `weak` line appeared, and it fills 34% of the
+// canvas against 16-17%"); eleven named the weak part of what they delivered in their own report. Blind judges
+// marked the same twenty requests 5.6 of 10 from agents who stopped at about four drafts, 6.0 from these and 6.4
+// from those who went past eight. So until the eighth draft looked at beside others (DRAFTS) the line stays: it
+// says first which draft this is and that it is not yet one to deliver, then that numbers above the rows' are the
+// floor and not the finish, that this holds whatever the animation shows and however it is drawn (eight of the
+// twelve who drew frames with a script of their own took the rules for particle effects), and those marks; and a
+// render of a draft that was not looked at, or that is short of the eighth, says so (renderWeak).
+// The count is the interface's to keep, since nothing here touches a disk: `looks` is what earlier looks recorded,
+// each { name, drafts }, and the look that comes back is what this one records (the CLI keeps it in the look
+// images themselves, the MCP server in its store). A draft is known by its canvas and the pixels of the frames it
+// plays (draftKey), so one looked at twice, or saved under another file name, is one draft, and so is one whose
+// timing alone changed. The looks of an animation are those under its name read without case or punctuation, those
+// under a name that starts with it or that it starts with, and whichever showed these same pixels under any name
+// (sameAnimation): fourteen of twenty agents rendered what they delivered from a copy named for the sheet the
+// request asked for (clover_pickup, then clover_pickup_sheet), and one went from wave-crash to wave_crash halfway.
+// Without `looks` nothing is counted and the replies are as they were.
+const DRAFTS = 8, DRAFTS_WORD = 'eight', DRAFTS_ORDINAL = 'eighth', DRAFT_KEYS = 64;
+const DRAFT_MARKS = 'of twenty requests for one, each made three times over, blind judges marked those stopped at about four drafts 5.6 of 10, those stopped at about six 6.0 and those taken past eight 6.4';
+const draftKey = (project, plays) => {
+  const hash = createHash('sha256').update(`${project.width}x${project.height}`);
+  for (const index of project.animations[plays].frames) hash.update(project.frames[index].data);
+  return hash.digest('hex').slice(0, 12);
+};
+const plainName = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+const sameAnimation = (one, other) => { const a = plainName(one), b = plainName(other); return a && b ? a.startsWith(b) || b.startsWith(a) : one === other; };
+function draftsSeen(project, plays, looks, name) {
+  const key = draftKey(project, plays), shown = looks.find(look => look.drafts.includes(key))?.name;
+  const earlier = [...new Set(looks.filter(look => sameAnimation(look.name, name) || (shown !== undefined && sameAnimation(look.name, shown))).flatMap(look => look.drafts))];
+  const drafts = [...earlier.filter(each => each !== key), key].slice(-DRAFT_KEYS);
+  return { name, key, drafts, count: drafts.length, looked: earlier.includes(key), earlier: earlier.length };
+}
+function draftWeak(weak, row, seen, call) {
+  if (!seen || seen.count >= DRAFTS) return weak;
+  const which = `draft ${seen.count} of ${seen.name} looked at beside others${call === 'cli' ? ', by the look images in its folder' : ''}`;
+  return weak
+    ? `${weak} It is ${which}, of the ${DRAFTS_WORD} or more that an animation no preset covers takes before it is delivered (\`next\`).`
+    : `${row === seen.name ? 'This' : row} is ${which}, and not yet one to deliver. Nothing measured is short beside the rows under it, which is the floor (size, weight, light) and not the finish: shape, beats and colour are read from the image. An animation no preset covers, whatever it shows and however it is drawn, is delivered after ${DRAFTS_WORD} drafts or more: ${DRAFT_MARKS}, and the agents who stopped named the weak part of what they delivered in their own reports. \`next\` says what to do with this draft.`;
+}
+function renderWeak(weak, seen, look) {
+  if (!seen?.earlier) return weak;
+  if (!seen.looked) return weak ?? (look ? `${seen.name} as it is rendered here has not been looked at beside shipped effects, where ${seen.earlier === 1 ? 'an earlier draft of it has' : `${seen.earlier} earlier drafts of it have`}: ${look}.` : undefined);
+  if (seen.count >= DRAFTS) return weak;
+  return `${weak ? `${weak} ` : ''}${seen.name} is rendered after ${seen.count} draft${seen.count === 1 ? '' : 's'} looked at beside others, of the ${DRAFTS_WORD} or more that an animation no preset covers takes before it is delivered (${DRAFT_MARKS}). Rendered to deliver, it is early: the reply of its look says what the next draft fixes.`;
+}
+// The frames a closer look starts from: the four in the middle of what it plays, as the run of their positions
+// (9-12) where they follow one another and no frame's name could be taken for a position, and by name otherwise;
+// at the largest scale from 2 to 8 that keeps four of them in a row a model reads whole (STRIP_WIDTH).
+const closeFrames = (project, plays) => {
+  const played = project.animations[plays].frames, from = Math.max(0, (played.length >> 1) - 2), four = played.slice(from, from + 4);
+  const run = four.every((index, at) => !at || index === four[at - 1] + 1) && !project.frames.some(frame => /^\d+(?:-\d+)?$/.test(frame.name));
+  return { frames: run ? [`${four[0]}-${four.at(-1)}`] : four.map(index => project.frames[index].name), scale: Math.max(2, Math.min(8, Math.floor(STRIP_WIDTH / (4 * project.width)))) };
+};
+function stripNext(call, seen, closer) {
+  const reader = 'someone would who does not have the request and is not told which row is new', points = 'specks, a grey lump, a muddy fade, a frame that jumps, something cut off, frames that barely change';
+  const rows = `The rows under yours are what it is held to for size, weight and finish, whatever they show: ${call === 'cli' ? '--beside <name>,<name>:<animation> puts others of its kind there (pixelbolt presets --find <word> lists them)' : 'pixel_compile with "preset": "<name>" gives another of its kind as a revision to put in "beside" (pixel_help with topic "presets" and find lists them)'}.`;
+  if (seen && seen.count >= DRAFTS) return `Draft ${seen.count} of ${seen.name} looked at beside others. Read the image as ${reader}: where your row is the weakest here, or has a part that person would point at first (${points}), write that part down and fix it in the next draft, looked at this way again; where it has none, this one is ready to deliver. ${rows}`;
+  return `Read the image as ${reader}: shapes that read at this size, beats, colour and finish. Then write down one sentence, "The weakest part of my row is ..." (the part that person would point at first: ${points})${closer ? `, and look at that part enlarged (${closer}, with the frames it is in)` : ''}. ${seen ? `Draft ${seen.count + 1}` : 'The next draft'}, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again${seen ? `. The one delivered, from the ${DRAFTS_ORDINAL} on (the second of a preset tuned to a request it covers), is` : ': eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is'} not the weakest row here, or has no part left that such a person would point at. ${rows}`;
+}
 const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? `; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is ${FAINT} or more from it in one frame` : ''}.`;
 
 // Renders a recipe and runs one of the four inspection modes (walks, poseSheet, motion, or contact sheet),
 // with optional beside stacking, reference comparison, diagnostics briefing and palette usage report.
-export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, besideLook, formatBesideName, formatBesideError } = {}, pixelFaults) {
+export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, besideLook, looks, closeLook, formatBesideName, formatBesideError } = {}, pixelFaults) {
   const layerOptions = layers === undefined ? {} : { layers };
   const owners = walks || inspection.view === 'parts' || Boolean(motion) || palette === true;
   const project = renderProject(recipe, { ...layerOptions, ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
@@ -391,7 +454,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   else if (poseSheet !== undefined) view = inspectPoseSheet(project, poseSheet, inspection);
   else if (motion) view = inspectMotion(project, { ...motion, metadata }, recipe);
   else { const lead = rows?.line ? { ...share, row: rows.line } : share; view = inspectProject(project, beside.length ? shown(project, inspection, 0) : inspection, pixelFaults ? { ...lead, pixelFaults: pixelFaults.pixelFaults } : lead); }
-  let drawn = view;
+  let drawn = view, look;
   if (beside.length) {
     const others = [];
     for (const [index, { item, other, asked }] of peers.entries()) {
@@ -402,8 +465,11 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
     drawn = stackViews([{ ...view, name: label ?? project.name }, ...others]);
     if (rows) {
       const bodies = drawn.stack.map((row, index) => rowBody(index ? peers[index - 1].other : project, rows.plays[index], rows.ground));
-      const stack = drawn.stack.map((row, index) => ({ ...row, ...bodies[index].row })), weak = stripWeak(stack, call, bodies[0]), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
-      drawn = { ...drawn, stack, ...(weak && { weak }), next: stripNext(call), ...(edges && { edges }), look: stripLook(rows) };
+      const stack = drawn.stack.map((row, index) => ({ ...row, ...bodies[index].row })), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
+      // Which draft of its animation this is, where the interface keeps count (`looks`), and what this look adds to it.
+      const seen = Array.isArray(looks) ? draftsSeen(project, rows.plays[0], looks, project.name) : undefined, weak = draftWeak(stripWeak(stack, call, bodies[0]), stack[0].name, seen, call);
+      if (seen) look = { name: seen.name, key: seen.key, drafts: seen.drafts };
+      drawn = { ...drawn, stack, ...(weak && { weak }), next: stripNext(call, seen, closeLook?.(closeFrames(project, rows.plays[0]))), ...(edges && { edges }), look: stripLook(rows) };
     }
   } else if (layers === undefined && !walks && poseSheet === undefined && !motion) {
     // Alone, an effect is told what it lacks whatever it would be put beside.
@@ -417,13 +483,13 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   if (view.guides && view.sheet.scale > 1 && !drawn.diagnostics?.findings.some(f => f.code === 'mixed-size')) {
     project.warnings.push(overlayWarning);
   }
-  return { project, view, drawn, comparison, ...(palette === true && { palette: paletteUse(project) }) };
+  return { project, view, drawn, comparison, ...(look && { look }), ...(palette === true && { palette: paletteUse(project) }) };
 }
 
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget
 // before encoding any), optional contact-sheet view, delivery check and what an effect lacks alone (`weak`) — all in
 // memory before writing files.
-export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
+export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
   // name: the export's own files under another name than the recipe's, so the sheet is <name>.png and its atlas says
   // so. Frames and animations keep their names: a game plays them by those, whatever the sheet's file is called.
   const sourceRecipe = name !== undefined && isObject(givenRecipe) ? { ...givenRecipe, name: portableName(name, optionName(call, 'name')) } : givenRecipe;
@@ -466,7 +532,10 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
   const check = checkDelivery(bundle.project, { recipe, gridFaults, gifs: (call === 'mcp' || wantsGif) && !bundle.still ? gifs : undefined, expect, animation, call, scale, recipeScale,
     getRevision: () => revisionIdFromText(JSON.stringify(recipe)) });
   // What an effect lacks alone, said where every recipe passes on its way out, whether or not it was ever looked at.
-  const weak = effectWeak(bundle.project, call, besideLook), next = effectNext(bundle.project, besideLook);
+  // And of one whose drafts have been looked at beside others, whether this one was and which it is (renderWeak): by
+  // the name the recipe came with, which the looks went by, whatever this export is called.
+  const plays = effectPlays(bundle.project), seen = Array.isArray(looks) && plays !== undefined && typeof givenRecipe?.name === 'string' ? draftsSeen(bundle.project, plays, looks, givenRecipe.name) : undefined;
+  const weak = renderWeak(effectWeak(bundle.project, call, besideLook), seen, besideLook), next = seen?.earlier ? undefined : effectNext(bundle.project, besideLook);
   return { recipe, bundle, view, gifs, gifNotes, check, ...(weak && { weak }), ...(next && { next }) };
 }
 

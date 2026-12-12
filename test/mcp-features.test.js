@@ -361,7 +361,7 @@ test('the instructions, the quick start and the skill ask the agent to look and 
   assert.match(skill, /\| Anything animated that no preset covers: an effect \(a ground slam, a stun, a thing that breaks\), and as much a pickup, a status icon, a piece of UI that moves, a prop, weather or a liquid \| The five rules of "A new animation" below, whatever the thing is and however you make it\. /);
   // And the craft notes' steps end in them.
   const made = (await mcp.request('tools/call', { name: 'pixel_help', arguments: { topic: 'craft', name: 'New effects' } })).result.content[0].text;
-  assert.match(made, /After each look write down one sentence, "The weakest part of my row is \.\.\." \(the part that stranger would point at first\), and make the next draft fix that part; .+ Make eight drafts or more this way: the shipped ones each took more\. Deliver when yours is not the weakest row there, or when you can no longer name such a part\./);
+  assert.match(made, /After each look write down one sentence, "The weakest part of my row is \.\.\." \(the part that stranger would point at first\), and make the next draft fix that part; .+ Make eight drafts or more this way \(the shipped ones each took more\); the look counts them, and its `weak` stays until the eighth, whatever its numbers\. Deliver when yours is not the weakest row there, or when you can no longer name such a part\./);
 });
 
 test('MCP compiles the full 39-frame hero with metadata and images below one MiB', async t => {

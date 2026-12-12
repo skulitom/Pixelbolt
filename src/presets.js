@@ -64,6 +64,11 @@ async function presetFiles() {
   return (await readdir(PRESET_FOLDER, { withFileTypes: true })).filter(entry => entry.isFile() && entry.name.endsWith('.json')).map(entry => entry.name).sort();
 }
 
+// Whether a recipe goes by a shipped preset's name (its file's, without .json and the format word, whatever the
+// case): it is then that preset, as it ships or tuned to a request it covers, and not a new animation whose drafts
+// are counted. Only the folder is listed: no preset is read or compiled for it.
+export const isPresetName = async name => typeof name === 'string' && (await presetFiles()).some(file => (SOURCE.exec(file)?.[1] ?? file.slice(0, -5)).toLowerCase() === name.toLowerCase());
+
 // Every preset file with its name: the file name without .json and the format word, or `<name>.<kind>` when two
 // presets would share a name.
 export async function presetEntries() {
