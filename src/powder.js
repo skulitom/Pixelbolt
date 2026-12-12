@@ -1948,9 +1948,10 @@ export function createLivePowder(source, options = {}) {
     // cells the last step moved, threw, gave off or touched in a reaction, each counted once, where it ended. A grain
     // sinking through water counts; the water it lifts may count too when the grain passed several cells in that step,
     // so read it as 0, a few or many: a pile that has come to rest, a grain that still slips, a heap that still flows,
-    // without diffing frames. Melting, freezing, burning out and heat aren't counted, nor are paint, erase,
-    // wall and heat inputs (a burst's thrown cells are). A tumbling piece counts only on the steps its cells shift a
-    // whole pixel, so read `pieces.moving` beside it. Before the first step it is 0.
+    // without diffing frames. A cell that melts, freezes, boils or burns out isn't counted, but the gas a change puffs
+    // out beside it (its material's `expand`) is; heat, and paint, erase, wall and heat inputs, aren't (a burst's thrown
+    // cells are). A tumbling piece counts only on the steps its cells shift a whole pixel, so read `pieces.moving`
+    // beside it. Before the first step it is 0.
     measure(options = {}) {
       if (!isObject(options)) fail('measure', 'expected an object of options, such as { moved: true }');
       known(options, ['moved'], 'measure');
