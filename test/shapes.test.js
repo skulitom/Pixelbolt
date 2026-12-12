@@ -30,7 +30,8 @@ const LAYERS = {
   burst: { kind: 'burst', look: 'warm', at: [24, 26], radius: [6, 18], hole: [0, 0.3], power: [1.4, 1] },
   stream: { kind: 'stream', look: 'cool', at: [6, 40], through: [[18, 14], [32, 30], [42, 8]], width: [4, 8, 5], head: [0.3, 1], tail: [0, 0.4], sway: 2, noise: 0.3, power: [1.3, 0.8] },
   aura: { kind: 'aura', look: 'warm', symbol: 'man', at: [20, 24], width: 4, rise: 2, noise: 0.5 },
-  trail: { kind: 'trail', look: 'cool', at: [2, 2], points: [[4, 34], [8, 14], [20, 4], [34, 10], [40, 26], [36, 36], [30, 40], [26, 42]], width: [7, 5], length: 3 }
+  trail: { kind: 'trail', look: 'cool', at: [2, 2], points: [[4, 34], [8, 14], [20, 4], [34, 10], [40, 26], [36, 36], [30, 40], [26, 42]], width: [7, 5], length: 3 },
+  sector: { kind: 'sector', look: 'warm', at: [24, 24], radius: [18, 12], arc: [[-90, 200], 270], fade: 0.5, soft: 0.6 }
 };
 // The sprite an aura hugs: a head, a body and two legs, 6 × 12.
 const MAN = { man: ['..yy..', '..yy..', '.yyyy.', 'yyyyyy', 'y.yy.y', 'y.yy.y', '..yy..', '..yy..', '.y..y.', '.y..y.', '.y..y.', 'yy..yy'] };
@@ -128,8 +129,8 @@ test('every shape kind compiles alone into an ordinary recipe of one grid per fr
 });
 
 golden.test('shape layers compile to golden recipes, the same every time', () => {
-  // The aura and the trail came later, so they have goldens of their own and stay out of all.
-  const all = source({ cleanup: { corners: true, strays: true }, layers: Object.values(LAYERS).filter(layer => !['aura', 'trail'].includes(layer.kind)).map((layer, i) => ({ ...layer, frames: [i % 3, 8] })) });
+  // The aura, the trail and the sector came later, so they have goldens of their own and stay out of all.
+  const all = source({ cleanup: { corners: true, strays: true }, layers: Object.values(LAYERS).filter(layer => !['aura', 'trail', 'sector'].includes(layer.kind)).map((layer, i) => ({ ...layer, frames: [i % 3, 8] })) });
   const first = compileEffects(all), second = compileEffects(structuredClone(all));
   assert.deepEqual(first, second);
   // Two compiles can agree on the same wrong glow. Measure bright pixels in each published frame
@@ -217,6 +218,13 @@ test('shape mistakes name the field to fix', () => {
   bad({ layers: [{ ...LAYERS.ring, radius: undefined }] }, 'fx.effects.hit.layers[0].radius');
   bad({ layers: [{ ...LAYERS.slash, arc: [90, 90] }] }, 'fx.effects.hit.layers[0].arc');
   bad({ layers: [{ ...LAYERS.glyph, points: 2 }] }, 'fx.effects.hit.layers[0].points');
+  // A wedge runs clockwise from its first angle to its second: one whose second never passes the first draws nothing.
+  bad({ layers: [{ ...LAYERS.sector, arc: [300, 60] }] }, 'fx.effects.hit.layers[0].arc', /\[300, 420\]/);
+  bad({ layers: [{ ...LAYERS.sector, arc: [0, 90, 180] }] }, 'fx.effects.hit.layers[0].arc', /\[from, to\]/);
+  bad({ layers: [{ ...LAYERS.sector, arc: [[0], 90] }] }, 'fx.effects.hit.layers[0].arc[0]', /2–8/);
+  bad({ layers: [{ ...LAYERS.sector, repeat: 0 }] }, 'fx.effects.hit.layers[0].repeat');
+  bad({ layers: [{ ...LAYERS.sector, soft: 2 }] }, 'fx.effects.hit.layers[0].soft');
+  bad({ layers: [{ ...LAYERS.sector, box: [0, 8] }] }, 'fx.effects.hit.layers[0].box[0]');
   bad({ layers: [{ ...LAYERS.ring, blend: 'multiply' }] }, 'fx.effects.hit.layers[0].blend');
   bad({ layers: [{ ...LAYERS.ring, cue: 'nul' }] }, 'fx.effects.hit.layers[0].cue');
   bad({ looks: { cool: { colors: ['b', 'c'], thresholds: [0.5, 0.4] } }, layers: [LAYERS.slash] }, 'fx.effects.hit.looks.cool.thresholds[1]', /rise/);
@@ -237,7 +245,7 @@ test('fx shape fields in the schema match the compiler', async () => {
   const kinds = effect.properties.layers.items.oneOf;
   assert.deepEqual(kinds.map(k => k.properties.kind.const), SHAPE_KINDS);
   const values = { look: 'cool', at: [24, 24], frames: [0, 8], ease: 'linear', power: 1, flicker: 0, blend: 'max', tilt: 0, squash: [1, 1], drift: [0, 0], seed: 3, cue: 'hit',
-    radius: 10, width: 2, fill: 0, noise: 0, scale: 4, arc: [0, 90], reveal: 0, to: [40, 24], wobble: 0, wavelength: 8, waves: 1, fade: 0, glow: 1, jag: 0.3, branches: 1, reroll: 2,
+    radius: 10, width: 2, fill: 0, noise: 0, scale: 4, arc: [0, 90], reveal: 0, to: [40, 24], wobble: 0, wavelength: 8, waves: 1, fade: 0, glow: 1, jag: 0.3, branches: 1, reroll: 2, repeat: 2, soft: 0.5, box: [8, 8],
     segment: 4, inner: 0.7, points: 5, step: 2, runes: 4, double: false, spin: 0, ratio: 0.5, core: 2, angle: 0, jitter: 0, hole: 0, boil: 2,
     floor: 40, through: [[30, 10]], taper: [0, 1, 0], head: 1, tail: 0, sway: 0 };
   const unknown = (kind, key) => {
@@ -429,6 +437,114 @@ test('cycling layers move at a steady pace and draw without a reveal, so spins a
   const first = (loop, extra = {}) => visible(gridOf(compileEffects(source({ frames: 8, loop, layers: [{ ...circle, ...extra }] })).recipe.frames[0]).rows);
   assert.ok(first(true) > 1.5 * first(false), `${first(true)} against ${first(false)}`);
   assert.equal(first(true, { reveal: 0.3 }), first(false, { ease: 'linear' }));
+});
+
+// ---- Sectors: a wedge of a disc ------------------------------------------------------------------------------------------
+const wedge = (layer, effect = {}) => compileEffects(source({ looks: { flat: { colors: ['W'], thresholds: [0.05] }, ...looks }, ...effect, layers: [{ kind: 'sector', look: 'flat', at: [24, 24], radius: 12, ease: 'linear', ...layer }] }));
+// The drawn pixels of a frame as [x, y] from the layer's centre.
+const key = list => new Set(list.map(([x, y]) => `${x},${y}`));
+const drawn = (recipe, frame, centre = [24, 24]) => { const grid = gridOf(recipe.frames[frame]); return grid ? grid.rows.flatMap((row, j) => [...row].flatMap((key, i) => (key === '.' ? [] : [[grid.x + i - centre[0], grid.y + j - centre[1]]]))) : []; };
+
+test('a sector is the wedge clockwise from its first angle to its second, out to its radius and no nearer than inner', () => {
+  // A quarter from right (0) to down (90): every pixel is right of and below the centre, within the radius.
+  const quarter = drawn(wedge({ arc: [0, 90] }).recipe, 0);
+  assert.ok(quarter.length > 90 && quarter.every(([x, y]) => x >= 0 && y >= 0 && x * x + y * y <= 144), `${quarter.length} pixels`);
+  // About a quarter of the disc's 441 or so pixels, and the whole disc from [0, 360].
+  const disc = drawn(wedge({ arc: [0, 360] }).recipe, 0);
+  assert.ok(Math.abs(disc.length - Math.PI * 144) < 20 && Math.abs(quarter.length * 4 - disc.length) < 60, `${quarter.length} of ${disc.length}`);
+  // A wedge through 0 is written past 360.
+  const through = drawn(wedge({ arc: [315, 405] }).recipe, 0);
+  assert.ok(through.length > 90 && through.every(([x, y]) => x >= Math.abs(y) - 1));
+  // inner leaves a band of a ring: nothing nearer the centre than it.
+  const band = drawn(wedge({ arc: [0, 360], inner: 8 }).recipe, 0);
+  assert.ok(band.length > 200 && band.every(([x, y]) => x * x + y * y >= 64));
+  // repeat spreads copies evenly: four blades of 40 degrees are the same drawing turned a quarter round.
+  const blades = drawn(wedge({ arc: [-20, 20], repeat: 4 }).recipe, 0);
+  assert.deepEqual(key(blades.map(([x, y]) => [-y, x])), key(blades));
+  assert.ok(blades.length > 150 && blades.length < disc.length / 2);
+});
+
+test('keyed angles open and close a sector, spin turns it, and a box cuts it to a square slot', () => {
+  // A pie that closes clockwise from the top: whole at first, less in every frame, nothing left of the top right by half way.
+  const pie = wedge({ arc: [[-90, 270], 270], frames: [0, 8] }).recipe, areas = pie.frames.map((_, i) => drawn(pie, i).length);
+  assert.ok(areas.every((area, i) => !i || area < areas[i - 1]) && areas[0] > 430, `${areas}`);
+  assert.ok(drawn(pie, 4).every(([x]) => x <= 0), 'half gone: only the left half is left');
+  // One that fills, the other way round.
+  const fills = wedge({ arc: [-90, [-90, 270]], frames: [0, 8] }).recipe;
+  assert.ok(drawn(fills, 4).every(([x]) => x >= 0) && drawn(fills, 7).length > drawn(fills, 2).length);
+  // spin as a number turns the wedge steadily that far over the window: a quarter turn in 8 frames is half way at frame 4.
+  const turning = wedge({ arc: [-10, 10], spin: 90, frames: [0, 8] }).recipe, mean = list => [list.reduce((sum, p) => sum + p[0], 0) / list.length, list.reduce((sum, p) => sum + p[1], 0) / list.length];
+  const [x0, y0] = mean(drawn(turning, 0)), [x4, y4] = mean(drawn(turning, 4));
+  assert.ok(x0 > 6 && Math.abs(y0) < 1 && Math.abs(x4 - y4) < 1.5 && x4 > 4, `${[x0, y0, x4, y4]}`);
+  // Keys are turns to pass through, as a star's are.
+  assert.deepEqual(wedge({ arc: [-10, 10], spin: [0, 90], frames: [0, 8] }).recipe, turning);
+  // width is the least it is across: two degrees of arc alone are a dotted line, and with a width of 3 a solid hand
+  // from the centre up to the rim, which spin swings like any wedge.
+  const thin = drawn(wedge({ arc: [-91, -89] }).recipe, 0), hand = drawn(wedge({ arc: [-91, -89], width: 3 }).recipe, 0);
+  assert.ok(thin.length < 16, `${thin.length} pixels of a bare wedge`);
+  assert.ok(hand.length === 35 && hand.every(([x, y]) => Math.abs(x) <= 1 && y <= 0 && y >= -12), `${hand.length} pixels of a hand`);
+  for (let y = -11; y < 0; y++) assert.equal(hand.filter(each => each[1] === y).length, 3, `row ${y}`);
+  const spokes = key(drawn(wedge({ arc: [-91, -89], width: 3, repeat: 4 }).recipe, 0));
+  assert.deepEqual(key(drawn(wedge({ arc: [-1, 1], width: 3, repeat: 4 }).recipe, 0)), spokes);
+  // Four hands of 34 pixels and the centre; the four pixels at its corners are in two of them.
+  assert.equal(spokes.size, 4 * 34 + 1 - 4);
+  // A box cuts it off: a 16 by 16 slot holds exactly its 256 pixels under a wedge wider than it.
+  const slot = drawn(wedge({ at: [23.5, 23.5], radius: 30, arc: [0, 360], box: [16, 16] }).recipe, 0, [23.5, 23.5]);
+  assert.equal(slot.length, 256);
+  assert.ok(slot.every(([x, y]) => Math.abs(x) <= 7.5 && Math.abs(y) <= 7.5));
+});
+
+test('fade, soft and tail dim a sector toward its rim, its sides and its first angle, through a look\'s bands', () => {
+  const bands = layer => { const grid = gridOf(wedge({ look: 'warm', arc: [-60, 60], radius: 20, ...layer }).recipe.frames[0]); return key => grid.rows.flatMap((row, j) => [...row].flatMap((each, i) => (each === key ? [[grid.x + i - 24, grid.y + j - 24]] : []))); };
+  // Flat: one band, the brightest.
+  const flat = bands({});
+  assert.ok(flat('W').length > 300 && !flat('y').length && !flat('o').length);
+  // fade: the brightest band is nearest the centre, the dimmest at the rim.
+  const faded = bands({ fade: 0.75 }), far = list => list.reduce((sum, [x, y]) => sum + Math.sqrt(x * x + y * y), 0) / list.length;
+  assert.ok(far(faded('W')) < far(faded('y')) && far(faded('y')) < far(faded('o')), `${far(faded('W'))} ${far(faded('y'))} ${far(faded('o'))}`);
+  // soft: the brightest band lies along the axis (here to the right: small |y|), the dimmer ones toward the sides.
+  const soft = bands({ soft: 1 }), off = list => list.reduce((sum, [x, y]) => sum + Math.abs(Math.atan2(y, x)), 0) / list.length;
+  assert.ok(soft('W').length && off(soft('W')) < off(soft('y')) && off(soft('y')) < off(soft('o')));
+  // tail: brightest at the second angle (60, below the axis), dimmest at the first (above it).
+  const tailed = bands({ tail: 1 }), turn = list => list.reduce((sum, [x, y]) => sum + Math.atan2(y, x), 0) / list.length;
+  assert.ok(turn(tailed('W')) > turn(tailed('y')) && turn(tailed('y')) > turn(tailed('o')));
+  const other = bands({ tail: -1 });
+  assert.ok(turn(other('W')) < turn(other('o')));
+});
+
+test('a sector spanning a loop comes back onto itself by a whole turn or the turn between two copies, and is told when it does not', () => {
+  const loop = layer => compileEffects(source({ frames: 8, loop: true, looks: { flat: { colors: ['W'], thresholds: [0.05] } }, layers: [{ kind: 'sector', look: 'flat', at: [24, 24], radius: 12, ...layer }] }));
+  // Four blades turned a quarter round, and one wedge turned once round, both steadily: no jump at the loop point.
+  for (const layer of [{ arc: [-20, 20], repeat: 4, spin: 90 }, { arc: [0, 60], spin: 360 }, { arc: [0, 60], spin: -360 }]) {
+    const { recipe, warnings } = loop(layer), { inside, seam } = changes(recipe);
+    assert.equal(warnings, undefined, JSON.stringify(layer));
+    assert.ok(inside.every(n => n > 0) && seam <= Math.max(...inside), `${JSON.stringify(layer)}: seam ${seam}, inside ${inside}`);
+  }
+  // A turn that stops short, or a wedge that ends wider than it began, jumps: the compile says which layer and why.
+  for (const layer of [{ arc: [-20, 20], repeat: 4, spin: 60 }, { arc: [0, [60, 120]] }]) assert.match(loop(layer).warnings.join(' '), /layers\[0\]: this sector spans the loop, so its arc and spin must bring the wedge back onto itself/);
+});
+
+test('a turned sector keeps its wedge, and a mirror runs it the other way round', () => {
+  const copies = compileEffects(source({ frames: 4, turn: { angles: [0, 90], mirror: true }, looks: { flat: { colors: ['W'], thresholds: [0.05] } }, layers: [{ kind: 'sector', look: 'flat', at: [24, 24], radius: 12, arc: [0, 60], spin: [0, 30], ease: 'linear' }] })).recipe;
+  const of = (name, frame) => { const grid = gridOf(copies.frames.find(each => each.name === `${name}-${frame}`)); return grid.rows.flatMap((row, j) => [...row].flatMap((key, i) => (key === '.' ? [] : [[grid.x + i - 24, grid.y + j - 24]]))); };
+  const mean = list => [list.reduce((sum, p) => sum + p[0], 0) / list.length, list.reduce((sum, p) => sum + p[1], 0) / list.length];
+  // As drawn it points right and down; turned a quarter it points down and left; mirrored, left and down.
+  const [x, y] = mean(of('hit-0', 0)), [tx, ty] = mean(of('hit-90', 0)), [mx, my] = mean(of('hit-0-mirror', 0));
+  assert.ok(x > 3 && y > 2 && tx < -2 && ty > 3 && mx < -3 && my > 2, `${[x, y, tx, ty, mx, my]}`);
+  assert.ok(Math.abs(mx + x) < 1 && Math.abs(my - y) < 1);
+  // Its spin runs the other way too: clockwise as drawn (the wedge sinks), anticlockwise in the mirror (still sinking, on the left).
+  assert.ok(mean(of('hit-0', 3))[1] > y && mean(of('hit-0-mirror', 3))[1] > my && mean(of('hit-0-mirror', 3))[0] > mx - 3);
+  // A tail dims the wedge back from its second angle. In the mirror that edge is its first, and is still the bright
+  // one: the bright band of the mirrored copy is the mirror image of the drawn copy's.
+  const tailed = compileEffects(source({ frames: 4, turn: { angles: [0], mirror: true }, looks: { two: { colors: ['b', 'W'], thresholds: [0.05, 0.6] } }, layers: [{ kind: 'sector', look: 'two', at: [24, 24], radius: 14, arc: [0, 60], tail: 1 }] })).recipe;
+  const bright = name => { const grid = gridOf(tailed.frames.find(each => each.name === `${name}-0`)); return mean(grid.rows.flatMap((row, j) => [...row].flatMap((key, i) => (key === 'W' ? [[grid.x + i - 24, grid.y + j - 24]] : [])))); };
+  const [bx, by] = bright('hit-0'), [nx, ny] = bright('hit-0-mirror');
+  assert.ok(bx > 2 && by > 4 && Math.abs(nx + bx) < 1 && Math.abs(ny - by) < 1, `${[bx, by, nx, ny]}`);
+  // With a width, what lies past the wedge's angles is drawn as its axis is, for a tail as for the rest: a hand of
+  // one colour, not a bright bar with a dim core.
+  const hand = compileEffects(source({ frames: 4, looks: { two: { colors: ['b', 'W'], thresholds: [0.05, 0.6] } }, layers: [{ kind: 'sector', look: 'two', at: [24, 24], radius: 14, arc: [-1, 1], width: 3, tail: 0.6 }] })).recipe;
+  const keys = new Set(gridOf(hand.frames[0]).rows.flatMap(row => [...row]).filter(key => key !== '.'));
+  assert.deepEqual([...keys], ['W']);
 });
 
 // ---- Auras: a continuous glow hugging a sprite ---------------------------------------------------------------------------

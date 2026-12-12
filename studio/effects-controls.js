@@ -26,6 +26,7 @@ export const EFFECT_PRESETS = [
   { file: 'ground-slam', title: 'Ground slam', note: 'Cracks, flying rocks and rolling dust from a blow · one-shot' },
   { file: 'rain-splash', title: 'Rain splash', note: 'Drops landing in a puddle with crowns and ripples · loop' },
   { file: 'regen-aura', title: 'Regen aura', note: 'A pulsing glow on the ground and rising plus signs · loop' },
+  { file: 'dials', title: 'Dials and lamps', note: 'Cooldown, gauge, radar, fan, spotlight' },
   { file: 'water', title: 'Cel water', note: 'Geyser, whip, ring, dome, curl' },
   { file: 'fire-spells', title: 'Fire spells', note: 'Projectile, impact, area, buff' },
   { file: 'ice-spells', title: 'Ice spells', note: 'Projectile, impact, area, buff' },

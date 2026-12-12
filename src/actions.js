@@ -165,6 +165,12 @@ function wholes(project, inspection) {
 // spaced where not all), and then the largest scale. One look then shows both what each frame does and how it
 // stands beside the shipped ones; agents given only the rows looked twice a round, once at the rows and once at
 // their own frames, or skipped the rows, and so did those shown 5 of 22 frames (a tall canvas beside a taller one).
+// Where its canvas is smaller than theirs, the first is then enlarged on its own (`own`) to the largest scale up to 8
+// at which its cells are no larger than the rows' and it still shows as many of its frames, in lines of even length:
+// a 32 by 32 draft beside rows of 64 by 64 at scale 3 was drawn in cells 96 pixels a side, a quarter of theirs, and
+// every agent given such a request looked at each draft a second time enlarged, or wrote that its frames were "too
+// small to judge". Blind judges shown those drafts as large as the rows marked them no higher: what they named
+// (shapes that do not read, noise, flat fills) is in the pixels, and is what a draft is enlarged to show its maker.
 // `asked` is the inspection asked of each recipe, the first's first. Returns the options of every row, the frames
 // of the first and its cells to a line where it is drawn whole, and the animation each plays, or null where the
 // recipes are drawn as before: one drawing's variants, stills, a recipe with several animations and none chosen,
@@ -199,7 +205,21 @@ function besideStrip(projects, asked) {
     return { scale: each, cells, line, first: lines ? Math.min(length, lines * line) : 0 };
   }).reduce((best, each) => each.first > (best ? best.first : Math.min(length, across(scale))) ? each : best, undefined);
   const ground = asked[0].background === undefined && asked.every(view => (view.view ?? 'color') === 'color') && { ground: STRIP_GROUND };
-  return whole ? { options: { maxCells: whole.cells, scale: whole.scale }, first: whole.first, line: whole.line, length, plays, ...ground } : { options: { maxCells: across(scale), scale }, plays, ...ground };
+  if (whole) {
+    const others = projects.slice(1), cellWide = Math.max(...others.map(project => project.width)) * whole.scale, cellHigh = Math.max(...others.map(project => project.height)) * whole.scale;
+    const broad = whole.cells * wide * whole.scale + (whole.cells + 1) * gap(whole.scale), rest = others.reduce((sum, project) => sum + tall(project, whole.scale), 0);
+    for (const own of scales) {
+      if (own <= whole.scale) break;
+      if (projects[0].width * own > cellWide || projects[0].height * own > cellHigh) continue;
+      const line = Math.min(length, Math.floor((broad - gap(own)) / (projects[0].width * own + gap(own))));
+      if (line < 1) continue;
+      const lines = Math.ceil(whole.first / line);
+      if (lines > 6 || broad * (tall(projects[0], own, lines) + rest) > STRIP_PIXELS) continue;
+      whole.own = own; whole.line = Math.ceil(whole.first / lines);
+      break;
+    }
+  }
+  return whole ? { options: { maxCells: whole.cells, scale: whole.scale }, first: whole.first, line: whole.line, ...(whole.own && { own: whole.own }), length, plays, ...ground } : { options: { maxCells: across(scale), scale }, plays, ...ground };
 }
 // What a row of that comparison amounts to in numbers, over every frame it plays (frameBody in craft.js): its canvas;
 // `draws`, the pixels its fullest frame draws; `thickest`, the side of the largest square it fills; `holds`, the
@@ -349,6 +369,10 @@ function stripWeak([first, ...others], call, { piece: [across, down], lit }) {
     `no frame of it has more than ${pixels(lit)}, ${first.shows} of its canvas, that ${lit === 1 ? 'is' : 'are'} ${FAINT} levels (of 255) or more off ${others.length ? `this dark ground's colour, where theirs have ${listed(others.map(row => row.shows))} of theirs` : `a dark scene's colour (${hex(STRIP_GROUND)})`}, and of the new effects blind judges have marked, those with under ${DIM}% of their canvas that far off it averaged 4 of 10 where the rest averaged 6.3`,
     `make more of it light, until a frame has ${Math.ceil(LIT * area / 100)} pixels or more that far off that colour (${LIT}% of the canvas, where those marks levelled off): a lighter main colour, a lit side or a bright core on its main shape, or a light rim 2 pixels wide round a body that is dark by nature (dark red drops and a dark grey key, each with a highlight of a few pixels, were called muddy and marked 4 and 5)`
   ]);
+  // Frames that draw and do not show (a dark see-through wedge, a vignette, though the animation's best frame clears
+  // the two lines above) were said here for one build, and taken out: what cleared that line was a rim or an
+  // outline the request had not asked for ("a bright jagged red line inside the vignette", said all four judges who
+  // had the request), and the blind marks of such rows did not move.
   return found.length ? `${first.name}${others.length ? '' : ' as an effect'}, before any marks are given: ${found.map(each => each[0]).join('; ')}. Change that first: ${found.map(each => each[1]).join('; ')} (${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, steps 5 and 6).` : undefined;
 }
 // What an effect lacks alone (stripWeak with nothing beside it): of a recipe that plays one animation of four frames
@@ -492,10 +516,12 @@ function draftWeak(weak, row, seen, call, closer, apart) {
 // puts the things on, and rules the rest out; how each is drawn is in the craft notes. It is said in full by an
 // animation's first look, where it stands in for that turn's question, and in a line by the looks after it (`again`):
 // a request for code rain is such a drawing to its last draft, and a line that never changes is read as a notice.
+// It rules out a line joining the pieces as it rules out a ground: four brackets round a target, a reticle, were
+// once joined by a thin ring to clear it, which both judges who had the request called in the way.
 const apartOf = ({ apart: [frames, drawn] }) => drawn >= 4 && frames * APART_SHARE >= drawn ? [frames, drawn] : undefined;
 const apartNote = ([frames, drawn], call, again) => { const help = `${call === 'cli' ? 'pixelbolt help craft "New effects"' : 'pixel_help with topic "craft" and name "New effects"'}, step 5, "Many small things"`; return again
-  ? `In ${frames} of the ${drawn} frames it draws in it is several small things with nothing to belong to (${APART_PIECES} pieces or more, none of them half of what is drawn): one of them near and large gives the eye something to follow, and no ground or base the request does not name (${help}).`
-  : `In ${frames} of the ${drawn} frames it draws in, it is ${APART_PIECES} pieces or more with none of them half of what is drawn: several small things with nothing to belong to, which people who do not have the request call specks or clutter, whatever they are. Give the eye one thing to follow: one of them drawn near and large and kept in view through the whole action, and what the request says they land on or come out of, but no ground or base it does not name (${help}).`; };
+  ? `In ${frames} of the ${drawn} frames it draws in it is several small things with nothing to belong to (${APART_PIECES} pieces or more, none of them half of what is drawn): one of them near and large gives the eye something to follow, and no ground, base or line joining them that the request does not name (${help}).`
+  : `In ${frames} of the ${drawn} frames it draws in, it is ${APART_PIECES} pieces or more with none of them half of what is drawn: several small things with nothing to belong to, which people who do not have the request call specks or clutter, whatever they are. Give the eye one thing to follow: one of them drawn near and large and kept in view through the whole action, and what the request says they land on or come out of, but no ground, base or line joining them that it does not name; pieces it names that make one shape (four brackets round a target) are each drawn larger instead (${help}).`; };
 // What a render to deliver is told of a new animation's drafts, as a problem of its check.
 const earlyProblem = (seen, look) => !seen?.wasNew || (seen.looked && seen.count >= DRAFTS) ? undefined : seen.looked
   ? { asked: `a new animation delivered after ${DRAFTS_WORD} drafts or more looked at beside others`, got: `${draftCount(seen.count)} looked at`, fix: `go on from the reply of this draft's look: draft ${seen.count + 1} fixes the part it points at and is looked at the same way, and the ${DRAFTS_ORDINAL} or a later one is rendered to deliver (${DRAFT_MARKS})` }
@@ -526,8 +552,8 @@ const handover = seen => seen?.wasNew && seen.looked && seen.count >= DRAFTS
 // with the three words below, were marked 0.7 of 10 above nine given the same requests without it.
 const CLOSE_TURNS = ['middle', 'start', 'end', 'still', 'full'];
 const CLOSE_ASKS = {
-  all: 'would someone who never read the request name the thing from them, and is each a different step of it?',
-  middle: 'would someone who never read the request name the thing from these alone, and is each a step of it?',
+  all: 'would someone who never read the request name the thing from them, is each a different step of it, and does each part stand off a dark scene and off the part it lies on?',
+  middle: 'would someone who never read the request name the thing from these alone, is each a step of it, and does each part stand off a dark scene and off the part it lies on (no see-through mud, no blur or dither that reads as noise)?',
   start: 'does the thing start whole and inside the frame (nothing cut by an edge, no stub of it), on a shape that reads at once?',
   end: 'does it end clean, with nothing left hanging and no lump or speck where the thing was?',
   loop: 'does the loop turn without a jump, nothing popping in whole or gone at once?',
@@ -578,7 +604,7 @@ function stripNext(call, seen, closer, known, lined, apart) {
     : `As at its first look: read the image as ${reader}, write down the weakest part of your row in one sentence and ${words}${closer ? `, look at that part enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}, and fix that part in draft ${seen.count + 1}, in files of its own.${note}`;
   return `Read the image as ${reader}: shapes that read at this size, beats, colour and finish. Then write down${seen ? ', to hand over with it,' : ''} one sentence, "The weakest part of my row is ..." (the part that person would point at first: ${points}), and ${words}: where those are not the request's subject, the drafts that follow change the drawing until they are${closer ? `. Look at the weakest part enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}. ${seen ? `Draft ${seen.count + 1}` : 'The next draft'}, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again${seen ? `. The one delivered, from the ${DRAFTS_ORDINAL} on${seen.isNew ? '' : ' (the second of a shipped preset changed for a request it covers)'}, is` : ': eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is'} not the weakest row here, or has no part left that such a person would point at, and it shows the request: ${asked}.${note} ${rows}`;
 }
-const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? `; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is ${FAINT} or more from it in one frame` : ''}.`;
+const stripLook = ({ options: { maxCells, scale }, first, line, own, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; ${own ? `the first at scale ${own} and the others at scale ${scale}: its canvas is smaller than theirs, so it is drawn larger here for its pixels to show (its cells no larger than theirs), one of its pixels ${own % scale ? (own / scale).toFixed(1) : own / scale} times as large as one of theirs; where it is used and judged it is at their scale, that much smaller than it looks here` : `all at scale ${scale}`}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? `; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is ${FAINT} or more from it in one frame` : ''}.`;
 
 // Renders a recipe and runs one of the four inspection modes (walks, poseSheet, motion, or contact sheet),
 // with optional beside stacking, reference comparison, diagnostics briefing and palette usage report.
@@ -597,7 +623,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   if (rows) share = { ...share, row: rows.options.maxCells };
   // What a recipe beside others shows: its row of the comparison (the first its frames, in lines as wide as a row),
   // or what it plays (wholes).
-  const shown = (candidate, asked, index) => rows ? { ...asked, animation: rows.plays[index], ...rows.options, ...(index === 0 && rows.first !== undefined && { maxCells: rows.first }), ...(rows.ground && { background: hex(rows.ground) }) } : wholes(candidate, asked);
+  const shown = (candidate, asked, index) => rows ? { ...asked, animation: rows.plays[index], ...rows.options, ...(index === 0 && rows.first !== undefined && { maxCells: rows.first }), ...(index === 0 && rows.own && { scale: rows.own }), ...(rows.ground && { background: hex(rows.ground) }) } : wholes(candidate, asked);
   let view;
   if (walks) view = inspectWalks(project, inspection, metadata, recipe);
   else if (poseSheet !== undefined) view = inspectPoseSheet(project, poseSheet, inspection);

@@ -1392,11 +1392,15 @@ function turnLayer(layer, view) {
   if (Array.isArray(layer.through)) out.through = layer.through.map(place);
   if (Array.isArray(layer.path)) out.path = layer.path.map(place);
   if (layer.drift !== undefined) out.drift = isPair(layer.drift) ? shift(layer.drift) : Array.isArray(layer.drift) ? layer.drift.map(key => (isPair(key) ? shift(key) : key)) : layer.drift;
-  if (['ring', 'slash', 'beam', 'glyph', 'star', 'burst'].includes(layer.kind)) { const tilt = typeof layer.tilt === 'number' ? layer.tilt : 0; out.tilt = view.turn + (view.mirror ? -tilt : tilt); }
+  if (['ring', 'slash', 'beam', 'glyph', 'star', 'burst', 'sector'].includes(layer.kind)) { const tilt = typeof layer.tilt === 'number' ? layer.tilt : 0; out.tilt = view.turn + (view.mirror ? -tilt : tilt); }
   if (view.mirror) {
     if (layer.kind === 'slash' && isPair(layer.arc)) out.arc = [180 - layer.arc[0], 180 - layer.arc[1]];
+    // A mirrored wedge runs clockwise from the mirror of its second angle to the mirror of its first.
+    if (layer.kind === 'sector' && Array.isArray(layer.arc) && layer.arc.length === 2) { const flipped = angle => (Array.isArray(angle) ? angle.map(key => (typeof key === 'number' ? 180 - key : key)) : typeof angle === 'number' ? 180 - angle : angle); out.arc = [flipped(layer.arc[1]), flipped(layer.arc[0])]; }
     if (layer.kind === 'star') out.angle = 180 - (typeof layer.angle === 'number' ? layer.angle : 0);
-    if ((layer.kind === 'star' || layer.kind === 'glyph') && layer.spin !== undefined) out.spin = negated(layer.spin);
+    if ((layer.kind === 'star' || layer.kind === 'glyph' || layer.kind === 'sector') && layer.spin !== undefined) out.spin = negated(layer.spin);
+    // Its angles were swapped, so what dimmed toward the first now dims toward the second.
+    if (layer.kind === 'sector' && typeof layer.tail === 'number') out.tail = -layer.tail;
   }
   return out;
 }
@@ -1780,8 +1784,8 @@ export function compileEffects(source, { stats = false, frames: keep, animation,
       // Once per effect, not per turned copy: what a layer spanning the loop reads at the end of each frame must close.
       if (shapes && first) shapes.layers.forEach((layer, i) => {
         if (!layer.seams?.length) return;
-        const keys = layer.seams.filter(key => key !== 'reveal');
-        loopNotes.push(`${path}.layers[${i}]: this ${layer.kind} spans the loop, so ${[...(keys.length ? [`its ${keys.join(' and ')} keys must end where they start`] : []), ...(layer.seams.includes('reveal') ? ['a reveal draws it on again every cycle (leave reveal out)'] : [])].join(', and ')}; otherwise the loop jumps`);
+        const keys = layer.seams.filter(key => key !== 'reveal' && key !== 'turn');
+        loopNotes.push(`${path}.layers[${i}]: this ${layer.kind} spans the loop, so ${[...(keys.length ? [`its ${keys.join(' and ')} keys must end where they start`] : []), ...(layer.seams.includes('reveal') ? ['a reveal draws it on again every cycle (leave reveal out)'] : []), ...(layer.seams.includes('turn') ? ['its arc and spin must bring the wedge back onto itself by the end (as wide as it began, and a whole turn on or the turn between two of its repeat copies)'] : [])].join(', and ')}; otherwise the loop jumps`);
       });
       const list = effect.emitters ?? (layered ? [] : undefined);
       try {

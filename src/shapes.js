@@ -10,7 +10,7 @@ import { codeGrid } from './light.js';
 import { fields, number, integer, pair } from './authoring.js';
 import { patternProblem, ditherThreshold, cleanupIdsWithScratch, traceLine, hash, random, sinDeg, cosDeg, ease, EASINGS } from './craft.js';
 
-export const SHAPE_KINDS = ['ring', 'slash', 'beam', 'bolt', 'glyph', 'star', 'burst', 'stream', 'aura', 'trail'];
+export const SHAPE_KINDS = ['ring', 'slash', 'beam', 'bolt', 'glyph', 'star', 'burst', 'stream', 'aura', 'trail', 'sector'];
 const LIMITS = { layers: 16, looks: 8, colors: 8 };
 // A look's default hold (a share of the gap between thresholds; see readLook), and the band a pixel holds where the
 // look's field didn't reach it the frame before, so it has nothing to hold.
@@ -18,7 +18,7 @@ export const HOLD = 0.3;
 const UNSEEN = 255;
 const PI = 3.141592653589793;
 // Tilt and squash belong to the kinds drawn around a centre; bolts, streams and trails run between points and auras hug
-// a sprite, so they take neither.
+// a sprite, so they take neither. A sector is a wedge of a disc (a pie, a gauge, a cone of light, blades, a sweep).
 const SPECIFIC = {
   aura: ['symbol', 'around', 'disc', 'width', 'rise', 'noise', 'scale', 'boil'],
   trail: ['points', 'pivot', 'length', 'width', 'taper', 'fade', 'noise', 'flow', 'scale'],
@@ -29,6 +29,7 @@ const SPECIFIC = {
   glyph: ['radius', 'inner', 'points', 'step', 'runes', 'double', 'spin', 'reveal', 'glow', 'fill', 'noise', 'flow', 'scale', 'tilt', 'squash'],
   star: ['radius', 'points', 'ratio', 'width', 'core', 'angle', 'spin', 'jitter', 'noise', 'flow', 'scale', 'tilt', 'squash'],
   burst: ['radius', 'hole', 'noise', 'scale', 'boil', 'tilt', 'squash'],
+  sector: ['radius', 'inner', 'arc', 'spin', 'repeat', 'width', 'fade', 'soft', 'tail', 'box', 'noise', 'flow', 'scale', 'tilt', 'squash'],
   stream: ['through', 'width', 'taper', 'head', 'tail', 'sway', 'wavelength', 'waves', 'fade', 'noise', 'flow', 'scale']
 };
 const COMMON = ['kind', 'look', 'at', 'path', 'frames', 'ease', 'power', 'flicker', 'blend', 'drift', 'curve', 'floor', 'seed', 'cue', 'depth'];
@@ -283,6 +284,27 @@ function readLayer(layer, path, context, index) {
     const radius = t('radius', required('radius'), 0, 512);
     Object.assign(out, { radius, hole: t('hole', 0, 0, 1), ...noisy(0.4), scale: integer(layer.scale ?? 4, `${path}.scale`, 1, 64), boil: number(layer.boil ?? maxKey(radius) * 0.5, `${path}.boil`, -512, 512) });
   }
+  if (kind === 'sector') {
+    // arc: [from, to], each a number or keys, so a wedge opens, closes or sweeps; spin turns both ends together.
+    const arc = required('arc'), ARC = 'expected [from, to] in degrees clockwise (0 right, 90 down), each a number or 2–8 keys spread over the layer\'s frames: the wedge is what lies clockwise from the first to the second';
+    if (!Array.isArray(arc) || arc.length !== 2) fail(`${path}.arc`, ARC);
+    const from = tween(arc[0], `${path}.arc[0]`, -3600, 3600), to = tween(arc[1], `${path}.arc[1]`, -3600, 3600);
+    // A wedge that is never open draws nothing: the second angle is the greater one ([300, 420], not [300, 60]).
+    let open = false;
+    for (let k = 0; k < t1 - t0 && !open; k++) { const q = ease(name, k / (t1 - t0)); open = sample(to, q) > sample(from, q); }
+    if (!open) fail(`${path}.arc`, `${ARC}; here the second never passes the first, so nothing is drawn (a wedge through 0 is [300, 420], not [300, 60])`);
+    const repeat = integer(layer.repeat ?? 1, `${path}.repeat`, 1, 16);
+    // spin: a number is how far the wedge turns over the window, steadily from where arc puts it (the arc already says
+    // where it starts, so a turn that never moved would say nothing); keys are turns to pass through.
+    const spin = Array.isArray(layer.spin) ? t('spin', 0, -3600, 3600) : [0, number(layer.spin ?? 0, `${path}.spin`, -3600, 3600)];
+    Object.assign(out, { radius: t('radius', required('radius'), 0, 512), inner: t('inner', 0, 0, 512), from, to, spin, repeat, width: number(layer.width ?? 0, `${path}.width`, 0, 64),
+      fade: number(layer.fade ?? 0, `${path}.fade`, 0, 1), soft: number(layer.soft ?? 0, `${path}.soft`, 0, 1), tail: number(layer.tail ?? 0, `${path}.tail`, -1, 1), box: layer.box === undefined ? null : pair(layer.box, `${path}.box`, 1, 1024) });
+    // Spanning a loop, the wedge must come back onto itself: as wide as it began, a whole turn on or the turn between two copies.
+    if (cycle) {
+      const turned = sample(from, 1) + sample(out.spin, 1) - sample(from, 0) - sample(out.spin, 0), step = 360 / repeat, off = Math.abs(turned / step - Math.round(turned / step));
+      out.loose = Math.abs((sample(to, 1) - sample(from, 1)) - (sample(to, 0) - sample(from, 0))) > 1e-6 || off > 1e-6;
+    }
+  }
   if (kind === 'stream') {
     if (!Array.isArray(layer.through) || !layer.through.length || layer.through.length > 7) fail(`${path}.through`, 'expected 1–7 more [x, y] points: the stream runs from at through each of them on a smooth curve');
     if (layer.taper !== undefined && !Array.isArray(layer.taper)) fail(`${path}.taper`, 'expected 2–8 width shares spread along the stream, from its tail to its head');
@@ -345,7 +367,7 @@ function readLayer(layer, path, context, index) {
   if ((kind === 'burst' || kind === 'aura' || kind === 'ring') && cycle && out.noise && out.boil) out.noiseLater = ditherThreshold('value', [0, 0], hash(out.seed, 1), out.scale);
   // A layer spanning a loop wraps what it reads at the end of each frame round the cycle: a stream's head and tail keys must
   // end where they start, and a reveal would draw the shape on again every cycle. compileEffects warns about these.
-  if (cycle) out.seams = [...(kind === 'stream' ? ['head', 'tail'].filter(key => sample(out[key], 0) !== sample(out[key], 1)) : []), ...(out.reveal > 0 ? ['reveal'] : [])];
+  if (cycle) out.seams = [...(kind === 'stream' ? ['head', 'tail'].filter(key => sample(out[key], 0) !== sample(out[key], 1)) : []), ...(out.reveal > 0 ? ['reveal'] : []), ...(out.loose ? ['turn'] : [])];
   return out;
 }
 
@@ -671,6 +693,44 @@ const PAINTERS = {
       let value = 1 - d / (R * (1 + n * noise)) + n * 0.35 * noise;
       if (hole > 0) value *= clamp01((d - hole * (1 + n * noise)) / Math.max(1, 0.35 * R));
       return value;
+    });
+  },
+  // A wedge of a disc, from `inner` out to `radius`, between the angles of `arc` (each may be keyed, so it opens, closes
+  // or sweeps), turned by `spin` and drawn `repeat` times round the centre: a cooldown pie, a gauge, a radar sweep, fan
+  // blades, a cone of light. Flat inside with crisp sides and rim, so a look's lit and shade bands give a blade its
+  // light edge; `fade` dims it toward the rim and `soft` toward its two sides, which a look's bands turn into a cone
+  // of light that is brightest along its axis; `tail` dims it from its second angle back toward its first (the other
+  // way when negative), the fading wake of a sweep. `box` cuts it off outside a box centred on the layer (a square slot).
+  // `width` is the least it is across, however narrow its angles: a wedge of two degrees is a dotted line near its rim
+  // and nothing near its centre, and with a width it is a bar along its axis, a hand or a needle or a spoke.
+  sector(layer, s, put, W, H) {
+    const R = sample(layer.radius, s.q), inner = sample(layer.inner, s.q), turn = sample(layer.spin, s.q);
+    const from = sample(layer.from, s.q) + turn, span = Math.min(360, sample(layer.to, s.q) + turn - from), step = 360 / layer.repeat;
+    if (R <= 0 || span <= 0 || inner >= R) return;
+    const whole = span >= step, [bw, bh] = layer.box ?? [Infinity, Infinity], half = layer.width / 2;
+    paintArea(put, W, H, s.cx, s.cy, R * s.frame.reach + 2, s.frame, (u, v, i, j) => {
+      if (Math.abs(i - s.cx) * 2 > bw - 1 + 1e-9 || Math.abs(j - s.cy) * 2 > bh - 1 + 1e-9) return 0;
+      const d = Math.sqrt(u * u + v * v);
+      if (d > R || d < inner) return 0;
+      let side = 1, along = 1;
+      // The pixel at the very centre belongs to every wedge that reaches it.
+      if (!whole && d >= 0.75) {
+        let a = (atan2Deg(v, u) - from) % step;
+        if (a < 0) a += step;
+        if (a > span) {
+          // Past its angles it is still drawn within its least width of the nearest copy's axis, as on that axis.
+          let off = a - span / 2;
+          if (off > step / 2) off -= step;
+          if (!half || Math.abs(off) >= 90 || Math.abs(d * sinDeg(off)) > half) return 0;
+          along = 0.5;
+        } else {
+          side = Math.min(a, span - a) * 2 / span;
+          along = a / span;
+        }
+      }
+      let value = 1 - layer.fade * d / R;
+      if (layer.tail && !whole) value *= 1 - Math.abs(layer.tail) * (layer.tail > 0 ? 1 - along : along);
+      return layer.soft > 0 && !whole ? value * clamp01(side / layer.soft) : value;
     });
   },
   // A glow hugging a sprite: brightest on it, falling to nothing about `width` pixels out (`rise` times as far upward), with
