@@ -16,7 +16,8 @@ const nodeGlobals = {
 const browserGlobals = {
   window: 'readonly', document: 'readonly', navigator: 'readonly', location: 'readonly', history: 'readonly',
   localStorage: 'readonly', sessionStorage: 'readonly', requestAnimationFrame: 'readonly', cancelAnimationFrame: 'readonly',
-  Image: 'readonly', ImageData: 'readonly', HTMLCanvasElement: 'readonly', OffscreenCanvas: 'readonly', Option: 'readonly',
+  Image: 'readonly', ImageData: 'readonly', HTMLCanvasElement: 'readonly', HTMLImageElement: 'readonly',
+  OffscreenCanvas: 'readonly', Option: 'readonly',
   Worker: 'readonly', MessageChannel: 'readonly', CustomEvent: 'readonly', Event: 'readonly',
   ResizeObserver: 'readonly', IntersectionObserver: 'readonly', matchMedia: 'readonly',
   addEventListener: 'readonly', removeEventListener: 'readonly', innerWidth: 'readonly', innerHeight: 'readonly',
@@ -25,7 +26,8 @@ const browserGlobals = {
 };
 
 const nodeFiles = ['src/**/*.js', 'bin/**/*.js', 'scripts/**/*.js', 'scripts/**/*.mjs'];
-const browserFiles = ['studio/**/*.js', 'src/runtime.js', 'src/mcp-app.js', 'playground/**/*.js'];
+// review-player.js is served to Studio and embedded in offline review pages; Node only reads its source text.
+const browserFiles = ['studio/**/*.js', 'src/runtime.js', 'src/mcp-app.js', 'src/review-player.js', 'playground/**/*.js'];
 const browserQA = 'scripts/qa-quality-lab.mjs';
 
 export default [
