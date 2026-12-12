@@ -456,7 +456,7 @@ export function briefCheck(check) {
 // `scale`, when the call set one (CLI --scale, MCP scale, which `call` names), is the scale the call put over the
 // recipe's own sheet.scale (`recipeScale`, 1 when it has none): a fix to the export's scale then says the call's option,
 // since a patch of sheet.scale would not change what the same call exports.
-export function checkDelivery(project, { recipe, gifs, expect, animation, call, scale: called, recipeScale = 1, getRevision, gridFaults, early } = {}) {
+export function checkDelivery(project, { recipe, gifs, expect, animation, call, scale: called, recipeScale = 1, getRevision, gridFaults, early, handover } = {}) {
   const { name, width, height, sheet, animations } = project, scale = sheet.scale, stills = project.stills === true;
   const cli = call === 'cli', edit = cli ? '' : 'pixel_patch ';
   const inspectExport = `pixelbolt inspect ${name}.pixel.json`, inspect = cli ? 'pixelbolt inspect revised.json' : 'pixel_inspect';
@@ -549,6 +549,8 @@ export function checkDelivery(project, { recipe, gifs, expect, animation, call, 
   const notes = unexpected.length && !blank ? [`Frame${unexpected.length === 1 ? '' : 's'} ${list(unexpected)} ${unexpected.length === 1 ? 'is' : 'are'} fully transparent; if that is not intended, draw ${unexpected.length === 1 ? 'it' : 'them'}${cli ? ' in the recipe' : ' (pixel_patch)'} or ${still ? 'remove' : 'take'} ${unexpected.length === 1 ? 'it' : 'them'}${still ? '' : ' out of the animation'}.`] : [];
   const { motion, notes: moves } = still ? { notes: [] } : reviewMotion(project, names.slice(0, 16), boxes, drawn, recipe, cli);
   notes.push(...moves);
+  // handover: what the caller says of an animation's drafts, for the user (actions.js).
+  if (handover) notes.push(handover);
   // Stills have no loop or GIF to ask for, and a still tile set no loop.
   const fields = `width, height, frames, colors, transparent, ${still ? '' : 'loop, '}${stills || gifs === undefined ? '' : 'gifScale, '}sheet`;
   const findings = grid.length ? briefPixelFaults(grid) : undefined;
