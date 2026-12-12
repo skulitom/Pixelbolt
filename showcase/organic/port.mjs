@@ -28,8 +28,8 @@ const drive = [
   [56, 0.05],
   [66, -1]
 ];
-// Counterbend through the fork. In the old drawing both tips stayed on the
-// same side of the fork. Bias gives each lobe a neutral, nearly level reach.
+// Keep the rejected split as a control. Both lobes reversed, but the last
+// stalk segment pointed up at every exposure.
 const keys = {
   tail: { bias: [0, 0, 0, 1, 3, 9, 13], swing: [0, 6, 15, 18, 22, 28, 34], delay: [0, 0, 3, 6, 9, 10, 11] },
   right: { bias: [21, 29, 33, 38], swing: [-17, 5, 22, 35], delay: [11, 12, 15, 18] },
@@ -45,30 +45,47 @@ const firstTrial = {
   right: { swing: [0, 7, 10, 14], delay: [0, 9, 10, 12] },
   left: { swing: [0, -4, -10, -13], delay: [0, 12, 15, 17] }
 };
+const sweep = [
+  [0, -0.67], [4, 0.01], [11, 1], [14, 0.92], [22, -0.13], [29, -0.94],
+  [36, -0.54], [40, 0.09], [47, 0.97], [50, 0.86], [58, -0.18], [66, -1]
+];
+// Give the stalk the whole turn. The flukes define a spread relative to
+// its tangent. Both narrow together as the tip passes through horizontal.
+const fan = {
+  tail: {
+    headings: [[-4, -4], [-6, -2], [-9, 4], [-16, 20], [-32, 47], [-64, 75], [-88, 92]],
+    delay: [0, 0, 1.5, 3, 4, 5, 6]
+  },
+  left: { headings: [[12, 4], [48, 34], [58, 58], [29, 4]], edgeOn: 0 },
+  right: { headings: [[-12, -5], [-49, -33], [-57, -59], [-20, -6]], edgeOn: 0 }
+};
 function sourceFor(style) {
-  const adjusted = ['directed', 'spring', 'deep'].includes(style);
+  const adjusted = ['split', 'deep'].includes(style),
+    guided = ['directed', 'spring'].includes(style);
   const branches = shapes.map(({ spine, points, paint, ...shape }) => {
-    const angles =
-      style === 'rigid'
-        ? { swing: spine.map(() => (shape.parent ? 0 : 11)), delay: spine.map(() => 7) }
-        : shape.parent && style === 'single'
-          ? {}
-          : (style === 'deep' ? deep : adjusted ? keys : firstTrial)[shape.name];
-    // Shorten the rest span once to leave room for a level, edge-on pass.
-    // The near lobe must occlude the stalk on the downstroke.
-    const place = ([x, y]) =>
-      adjusted && shape.parent
-        ? [100 + Math.round((x - 264) * (shape.name === 'left' ? 0.85 : 0.78)), 72 + Math.round((y - 72) * 0.93)]
-        : local([x, y]);
+    let angles;
+    if (guided) angles = fan[shape.name];
+    else if (style === 'rigid') angles = { swing: spine.map(() => (shape.parent ? 0 : 11)), delay: spine.map(() => 7) };
+    else if (shape.parent && style === 'single') angles = {};
+    else angles = (style === 'deep' ? deep : adjusted ? keys : firstTrial)[shape.name];
+    // Leave room for both blades reaching backwards at the same time.
+    const place = ([x, y]) => {
+      if (!shape.parent || (!adjusted && !guided)) return local([x, y]);
+      const sx = guided ? 0.7 : shape.name === 'left' ? 0.85 : 0.78;
+      return [100 + Math.round((x - 264) * sx), 72 + Math.round((y - 72) * (guided ? 0.76 : 0.93))];
+    };
     const follow =
-      style === 'spring' && shape.parent ? { follow: { inertia: 1, damping: 0.83, stiffness: 330, falloff: 0.45 } } : {};
-    // The old hidden top of the stalk pokes through on the new downstroke.
-    // Tuck that small cap under the flukes. Keep the measurement stations.
+      style === 'spring' ? { follow: { inertia: 1, damping: 0.83, stiffness: 330, falloff: 0.45 } } : {};
+    // Taper only the overhanging ink at the joint, once in the rest drawing.
     const ink = (p) => {
       const [x, y] = place(p);
-      return adjusted && style !== 'deep' && !shape.parent && x >= 95 && y < 70
-        ? [100 + Math.round((x - 100) * 0.65), 69]
-        : [x, y];
+      if (shape.parent) return [x, y];
+      if (style === 'split' && x >= 95 && y < 70) return [100 + Math.round((x - 100) * 0.65), 69];
+      if (guided && x >= 94 && y < 80) {
+        const m = 0.38 * Math.min(1, (80 - y) / 10);
+        return [x + Math.round((100 - x) * m), y + Math.round((70 - y) * m)];
+      }
+      return [x, y];
     };
     return {
       ...shape,
@@ -76,21 +93,22 @@ function sourceFor(style) {
       ...angles,
       ...follow,
       points: {
-        ...Object.fromEntries(Object.entries(points).map(([k, p]) => [k, place(p)])),
-        ...(!shape.parent && { joint: [100, 72] })
+        ...Object.fromEntries(Object.entries(points).map(([k, p]) => [k, guided ? ink(p) : place(p)])),
+        ...(!shape.parent && { root: local(spine[0]), neck: local(spine.at(-2)), joint: local(spine.at(-1)) })
       },
       paint: paint.map((item) => ({ ...item, points: item.points.map(ink) }))
     };
   });
   if (adjusted) branches.reverse();
+  if (guided) [branches[0], branches[1]] = [branches[1], branches[0]];
   return {
     version: 1,
     format: 'pixelforge-poses',
     name: 'flukes',
     width: 156,
-    height: 164,
+    height: guided ? 180 : 164,
     palette: original.palette,
-    stroke: { name: 'passage', frames: 72, duration: 80, origin: [15, 100], drive, branches }
+    stroke: { name: 'passage', frames: 72, duration: 80, origin: [15, 100], drive: guided ? sweep : drive, branches }
   };
 }
 const size = (x) => Buffer.byteLength(JSON.stringify(x));
@@ -115,6 +133,9 @@ function compare(style) {
     const ref = cropped.frames[i],
       got = placed.frames[i];
     assert.equal(got.duration, ref.duration);
+    if (style === 'directed' || style === 'spring')
+      for (const [name, [x, y]] of Object.entries(ref.points))
+        assert.ok(ref.data[(y * recipe.width + x) * 4 + 3], `${name} outside painted tail at frame ${i}`);
     for (let y = 0; y < recipe.height; y++)
       for (let x = 0; x < recipe.width; x++) {
         const u = x + x0 + dx,
@@ -138,9 +159,10 @@ function compare(style) {
       recipeBytes: size(revised),
       tailOperations: 72,
       retimeBytes: size({
-        drive,
+        drive: source.stroke.drive,
         keys: Object.fromEntries(
-          source.stroke.branches.map(({ name, bias, swing, delay, follow }) => [name, { bias, swing, delay, follow }])
+          source.stroke.branches.map(({ name, bias, swing, headings, edgeOn, delay, follow }) =>
+            [name, { bias, swing, headings, edgeOn, delay, follow }])
         )
       })
     }
@@ -189,11 +211,31 @@ const gif = (file, { frames, width, height }) => write(file, encodeGIF(frames, w
 gif('original.gif', control.full);
 json('original-tracked.json', original);
 json('original-tail-local.json', cached.recipe);
-for (const style of ['rigid', 'single', 'upward', 'deep', 'directed', 'spring']) {
+let split;
+for (const style of ['rigid', 'single', 'upward', 'deep', 'split', 'directed', 'spring']) {
   const r = compare(style);
   results[style] = r.report;
   gif(style + '.gif', r.full);
+  if (style === 'split') {
+    split = r;
+    assert.ok(r.report.stroke.stalk.max < 0);
+    assert.equal(r.report.stroke.down.length, 0);
+  }
   if (style === 'directed') {
+    assert.deepEqual(r.report.warnings, []);
+    assert.ok(r.report.stroke.stalk.crosses);
+    // Check two whole strokes, including the stalk before the split, both
+    // tips on the same exposure and a sustained, nearly vertical low pose.
+    for (const start of [0, 36]) {
+      const beat = (i) => i >= start && i < start + 36;
+      for (const side of ['up', 'down']) assert.ok(r.report.stroke[side].filter(beat).length >= 10);
+      const low = r.report.stroke.down.filter(beat).filter((i) => {
+        const { root, neck, joint, left, right } = r.revised.frames[i].points;
+        return joint[1] - root[1] >= 24 && Math.abs(joint[0] - neck[0]) <= 4 &&
+          left[0] < joint[0] && joint[0] < right[0] && Math.min(left[1], right[1]) - joint[1] >= 24;
+      });
+      assert.ok(low.some((i, n) => low[n + 2] === i + 2), 'hold the downward curve for at least three frames');
+    }
     for (const p of Object.values(r.report.pitch)) {
       assert.ok(p.min <= -20 && p.max >= 20 && p.crossings.length === 4);
     }
@@ -206,6 +248,17 @@ for (const style of ['rigid', 'single', 'upward', 'deep', 'directed', 'spring'])
     playback.takes[0].name = 'Original';
     playback.takes[1].name = 'Revised';
     write('review.html', reviewFiles(playback).get('review.html'));
+    const previous = inspectMotion(
+      split.full,
+      { animation: 'passage', track: { chain: ['root', 'neck', 'joint', 'right'], relative: 'body' } },
+      split.revised,
+      r.revised
+    );
+    previous.playback.takes[0].name = 'Previous split';
+    previous.playback.takes[1].name = 'Whole stroke';
+    write('stroke-review.html', reviewFiles(previous.playback).get('review.html'));
+    json('stroke-review.json', previous.motion);
+    gif('stroke-comparison.gif', { frames: pair(split.full, r.full), width: 640, height: 180 });
     write('passage.gif', encodeGIF(r.full.frames, r.full.width, r.full.height, { scale: 4, loop: true }).data);
     json('review.json', motion);
     json('tail.poses.json', r.source);

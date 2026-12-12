@@ -1,6 +1,7 @@
 // Measure an ordered chain of named points at actual exposure starts. A reference
 // removes translation only. Missing data breaks a trail. Findings are invitations
-// to look at a pair of frames, never a quality score. No file or player state.
+// to look at a pair of frames, never a quality score. Compare both sides of
+// each joint at the same occurrence. No file or player state.
 import { fail } from './core.js';
 import { cosDeg } from './craft.js';
 import { angleDelta } from './pose-geometry.js';
@@ -175,9 +176,16 @@ export function measureTrail(project, animation, chain, relative, mask) {
         valid = 0,
         pair;
       const at = (s) => bend(s.points[chain[k - 1]], s.points[name], s.points[chain[k + 1]]);
+      const continuationY = { up: 0, down: 0 };
       for (const s of samples) {
         const q = at(s);
         if (q == null) continue;
+        // Separate signed ranges can both cross zero on different beats.
+        const y = s.points[name][1],
+          before = s.points[chain[k - 1]][1],
+          after = s.points[chain[k + 1]][1];
+        if (before < y && y < after) continuationY.down++;
+        if (before > y && y > after) continuationY.up++;
         if (base === null) base = q;
         valid++;
         range = Math.max(range, Math.abs(angleDelta(base, q)));
@@ -194,6 +202,7 @@ export function measureTrail(project, animation, chain, relative, mask) {
         joints.push({
           name,
           valid,
+          continuationY,
           excursion: range,
           maxChange: angle,
           ...(pair && { from: pair[0].position, to: pair[1].position })

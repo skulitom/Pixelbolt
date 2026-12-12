@@ -28,7 +28,18 @@ export function measure(source) {
       ];
     })
   );
-  return { full, report: { ...report, left: left.traces.at(-1), pitch, work: full.work }, samples };
+  let stroke;
+  if (source.frames[0].points.neck) {
+    const path = ['root', 'neck', 'joint', 'right'];
+    const { report } = measureTrail(full, 'passage', path, 'body');
+    const through = (sign) => source.frames.flatMap(({ points: p }, i) => {
+      const y = (a, b) => sign * (p[b][1] - p[a][1]);
+      return y('root', 'neck') > 0 && y('neck', 'joint') > 0 &&
+        y('joint', 'left') > 0 && y('joint', 'right') > 0 ? [i] : [];
+    });
+    stroke = { stalk: report.traces[2].fromPreviousY, up: through(-1), down: through(1) };
+  }
+  return { full, report: { ...report, left: left.traces.at(-1), pitch, stroke, work: full.work }, samples };
 }
 export function readPort(folder) {
   const get = (file) => readFileSync(join(folder, file), 'utf8');

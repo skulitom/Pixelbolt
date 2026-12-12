@@ -1,7 +1,7 @@
-// A rest drawing binds once to a sampled 2D centreline. Bend angles are offsets
-// from its rest tangents, in degrees. Integrating rotated rest chords preserves
-// their lengths. Paint and points share the same map until final pixel rounding.
-import { cosDeg, sinDeg } from './craft.js';
+// A rest drawing binds once to a sampled 2D centreline. Integrate chord
+// lengths with either turns from rest or explicitly directed tangents.
+// Transport paint and markers by the very same rotations until final rounding.
+import { atan2Deg, cosDeg, sinDeg } from './craft.js';
 
 const sub = ([x, y], [u, v]) => [x - u, y - v];
 const add = ([x, y], [u, v]) => [x + u, y + v];
@@ -49,12 +49,23 @@ export function restPath(points) {
     }
     return result;
   }
-  function pose(angles, root = points[0], parent = 0) {
+  const [dx, dy] = sub(points.at(-1), points.at(-2)),
+    restTip = atan2Deg(dy, dx);
+  let directions;
+  function pose(angles, root = points[0], parent = 0, directed = false) {
+    // Subtract each rest chord's own direction *after* interpolating the
+    // targets. Interpolating corrections would retain kinks from the drawing
+    // and could spin through 360 degrees where the rest tangent wraps.
+    if (directed) directions ??= chords.map(([x, y]) => atan2Deg(y, x));
     const centers = [root],
       turns = curve.map((_, i) => parent + sample(angles, i));
-    for (let i = 0; i < chords.length; i++) centers.push(add(centers[i], rotate(chords[i], (turns[i] + turns[i + 1]) / 2)));
+    const rotation = (i, t) => turns[i] + t * (turns[i + 1] - turns[i]) - (directed ? directions[i] : 0);
+    for (let i = 0; i < chords.length; i++) {
+      const angle = directed ? rotation(i, 0.5) : (turns[i] + turns[i + 1]) / 2;
+      centers.push(add(centers[i], rotate(chords[i], angle)));
+    }
     const move = ({ i, t, offset }) =>
-      add(add(centers[i], scale(sub(centers[i + 1], centers[i]), t)), rotate(offset, turns[i] + t * (turns[i + 1] - turns[i])));
+      add(add(centers[i], scale(sub(centers[i + 1], centers[i]), t)), rotate(offset, rotation(i, t)));
     function outline(widths) {
       const left = [],
         right = [];
@@ -67,7 +78,9 @@ export function restPath(points) {
       }
       return left.concat(right.reverse());
     }
-    return { centers, turns, move, outline, tip: centers.at(-1), angle: turns.at(-1) };
+    // A child may use either convention regardless of its parent's choice.
+    const angle = turns.at(-1) - (directed ? restTip : 0);
+    return { centers, turns, move, outline, tip: centers.at(-1), angle, heading: directed ? turns.at(-1) : restTip + angle };
   }
   return { bind, pose };
 }

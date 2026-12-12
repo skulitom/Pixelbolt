@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dust } from './reactions.mjs';
 import { activity, smokeClip, stars } from './sky.mjs';
 import { join } from 'node:path';
-import { subjects, village } from './models.mjs';
+import { fan, subjects, village } from './models.mjs';
 import { compilePoses } from '../../src/authoring.js';
 import { renderProject, scalePixels } from '../../src/core.js';
 import { compileScene } from '../../src/scene-bake.js';
@@ -59,6 +59,9 @@ function montage(name, clips, cols) {
   write(name + '.png', encodePNG(scalePixels(frames[6].data, width, height, 3), width * 3, height * 3));
 }
 montage('subjects', projects, 3);
+const folding = fan();
+json('fan.poses.json', folding);
+gif('fan', renderProject(compilePoses(folding).recipe));
 for (const [name, patch] of Object.entries({
   rigid: { swing: Array(7).fill(15), delay: Array(7).fill(0) },
   inPhase: { delay: Array(7).fill(0) },

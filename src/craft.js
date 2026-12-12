@@ -116,6 +116,23 @@ export function sinDeg(degrees) {
 }
 export const cosDeg = degrees => sinDeg(degrees + 90);
 
+// The angle of (x, y) in degrees clockwise from +x (y points down), in [0, 360). Two half-angle steps bring the
+// tangent under 0.2, where the Taylor series to t^21 is exact to double precision: + − × ÷ and sqrt only.
+export function atan2Deg(y, x) {
+  if (x === 0 && y === 0) return 0;
+  const ax = Math.abs(x), ay = Math.abs(y), small = ay <= ax;
+  let t = small ? ay / ax : ax / ay;
+  t = t / (1 + Math.sqrt(1 + t * t));
+  t = t / (1 + Math.sqrt(1 + t * t));
+  const t2 = t * t;
+  const series = t * (1 + t2 * (-1 / 3 + t2 * (1 / 5 + t2 * (-1 / 7 + t2 * (1 / 9 + t2 * (-1 / 11 + t2 * (1 / 13 + t2 * (-1 / 15 + t2 * (1 / 17 + t2 * (-1 / 19 + t2 / 21))))))))));
+  let a = 4 * series * 180 / PI;
+  if (!small) a = 90 - a;
+  if (x < 0) a = 180 - a;
+  if (y < 0) a = 360 - a;
+  return a >= 360 ? a - 360 : a;
+}
+
 // Easing presets for authored motion that is later rounded to whole pixels. Polynomials only, for the same reason.
 export const EASINGS = ['linear', 'hold', 'in', 'out', 'inOut', 'overshoot', 'bounce'];
 export function ease(name, t) {

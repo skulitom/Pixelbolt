@@ -9,12 +9,8 @@ import { EASINGS, ease, rotateRows, draftTurn, rasterizeBone, rasterizeMass } fr
 import { turn, angleDelta, solveReach } from './pose-geometry.js';
 import { expandMotions, validateRig, MOTION_TEMPLATES } from './motions.js';
 
-import { fields, point, number, integer, boolean, identifier } from './source-fields.js';
-export { fields, point, number, integer, boolean };
-export function pair(value, path, min, max) {
-  if (!Array.isArray(value) || value.length !== 2) fail(path, 'expected [x, y]');
-  return [number(value[0], `${path}[0]`, min, max), number(value[1], `${path}[1]`, min, max)];
-}
+import { fields, point, number, integer, boolean, identifier, pair } from './source-fields.js';
+export { fields, point, number, integer, boolean, pair };
 // A number, or [min, max] sampled per particle.
 export function range(value, path, min, max, whole = false) {
   const check = whole ? integer : number;

@@ -18,6 +18,10 @@ export function number(value, path, min, max) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) fail(path, `expected a number from ${min} to ${max}`);
   return value;
 }
+export function pair(value, path, min, max) {
+  if (!Array.isArray(value) || value.length !== 2) fail(path, 'expected [x, y]');
+  return [number(value[0], `${path}[0]`, min, max), number(value[1], `${path}[1]`, min, max)];
+}
 export function boolean(value, path) {
   if (typeof value !== 'boolean') fail(path, 'expected true or false');
   return value;

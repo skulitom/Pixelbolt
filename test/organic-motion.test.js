@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { subjects, study } from '../showcase/organic/models.mjs';
+import { fan, subjects, study } from '../showcase/organic/models.mjs';
 import { compilePoses, expandPoses } from '../src/authoring.js';
 import { renderProject } from '../src/core.js';
 import { restPath } from '../src/spine.js';
@@ -121,6 +121,72 @@ test('branch order controls paint only, the two sides cross their common joint i
   s.stroke.branches.at(-1).parent = 'gold';
   assert.throws(() => compilePoses(s), /cycle/);
 });
+test('an upturned drawing can drive a whole fork down and fold both blades along the moving tangent', () => {
+  const s = fan(),
+    { recipe, warnings } = compilePoses(s),
+    p = renderProject(recipe);
+  assert.equal(warnings, undefined);
+  assert.deepEqual(compilePoses(expandPoses(s)).recipe, recipe);
+  const mirror = draw({ ...s, stroke: { ...s.stroke, mirror: true, branches: s.stroke.branches.slice().reverse() } });
+  for (const [i, frame] of p.frames.entries()) {
+    const { width, height } = p;
+    const mask = Array.from({ length: width * height }, (_, j) => !!frame.data[j * 4 + 3]);
+    assert.equal(connected(mask, width, height, mask.indexOf(true), true), mask.filter(Boolean).length);
+    for (const [key, [x, y]] of Object.entries(frame.points)) {
+      assert.ok(mask[y * width + x]);
+      assert.deepEqual(mirror.frames[i].points[key], [width - 1 - x, y]);
+    }
+  }
+  for (const [i, sign] of [[3, -1], [21, 1]]) {
+    const { base, neck, joint, left, right } = p.frames[i].points;
+    assert.deepEqual(base, [9, 40]);
+    assert.ok(sign * (neck[1] - base[1]) > 0 && sign * (joint[1] - neck[1]) >= 7);
+    assert.ok(left[0] < joint[0] && joint[0] < right[0]);
+    for (const tip of [left, right]) assert.ok(sign * (tip[1] - joint[1]) >= 10);
+  }
+  for (const i of [12, 30]) {
+    const { left, right, joint } = p.frames[i].points;
+    assert.deepEqual(left, right);
+    assert.deepEqual(left, [joint[0] + 16, joint[1]]);
+  }
+  // Pin the support at the opposite pressure extreme. Spread must use the
+  // solved tangent even when it disagrees with the pressure or free spring.
+  Object.assign(s.stroke.branches[0], { follow: {}, pins: [{ joint: 4, at: 3, angle: 0, blend: 1 }] });
+  const { left, right } = draw(s).frames[3].points;
+  assert.deepEqual(left, right);
+});
+
+test('directed children inherit the actual tangent, relative children inherit the turn from rest', () => {
+  const s = fan();
+  const [stem, left, right] = s.stroke.branches;
+  delete stem.headings;
+  stem.bias = [0, 0, 0, 0, 90];
+  delete right.headings;
+  delete right.edgeOn;
+  const p = draw(s).frames[0].points;
+  assert.deepEqual(p.left, [p.joint[0] + 16, p.joint[1]]);
+  assert.deepEqual(p.right, [p.joint[0] + 11, p.joint[1] + 11]);
+  delete stem.bias;
+  stem.headings = stem.spine.map(() => [0, 0]);
+  const flat = draw(s).frames[0].points;
+  assert.deepEqual(flat.right, [flat.joint[0] + 11, flat.joint[1] + 11]);
+  assert.equal(flat.neck[1], flat.base[1]);
+  assert.equal(flat.joint[1], flat.base[1]);
+  for (const [branch, patch, error] of [
+    [stem, { edgeOn: 0 }, /edgeOn/],
+    [left, { swing: [0, 0, 0] }, /headings/],
+    [left, { bias: [0, 0, 0] }, /headings/],
+    [left, { headings: [[1, 2]] }, /headings/],
+    [left, { headings: [[1], [1, 2], [1, 2]] }, /headings/],
+    [left, { edgeOn: 181 }, /edgeOn/],
+    [right, { edgeOn: 0 }, /edgeOn/]
+  ]) {
+    const bad = structuredClone(s);
+    Object.assign(bad.stroke.branches[s.stroke.branches.indexOf(branch)], patch);
+    assert.throws(() => compilePoses(bad), error);
+  }
+});
+
 test('springs converge to a periodic response, lag increases with inertia and a pin spans the seam', () => {
   const run = (follow, extra = {}) => {
     const s = subjects().eel;
@@ -233,6 +299,18 @@ test('point trails respect holds, gaps, repeated occurrences, local translation 
   assert.equal(alwaysUp.y.range, 41);
   assert.equal(alwaysUp.fromPreviousY.crosses, false);
 });
+test('separate pitch reversals do not prove that adjacent links continue together', () => {
+  const p = clip([-4, 4, null, 4]);
+  const measure = () => measureTrail(p, 'play', ['a', 'joint', 'tip'], 'root').report;
+  for (const [i, f] of p.frames.entries()) f.points.a[1] += [-1, 1, 1, 0][i];
+  assert.ok(measure().traces.slice(1).every((t) => t.fromPreviousY.crosses));
+  assert.deepEqual(measure().joints[0].continuationY, { up: 0, down: 0 });
+  p.frames[0].points.a[1] = 1;
+  p.frames[1].points.a[1] = 0;
+  p.animations.play.frames.push(1);
+  assert.deepEqual(measure().joints[0].continuationY, { up: 1, down: 2 });
+});
+
 test('a one-exposure area change, uncovered point and rigid arm are advisory and separate', () => {
   const p = clip([0, 0, 0, 0]),
     mask = structuredClone(p);

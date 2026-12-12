@@ -196,9 +196,14 @@ const strokeBranch = { ...object({
   name: id, parent: id, spine: { ...array(strokePoint, 24), minItems: 2 }, widths: stationValues(1, 128), fill: strokeInk,
   paint: array(strokePaint, 256), points: { type: 'object', propertyNames: id, additionalProperties: strokePoint, maxProperties: 64 },
   bias: stationValues(-180, 180), swing: stationValues(-180, 180), delay: stationValues(0, 256),
+  headings: { ...array(pairOf(num(-360, 360)), 24), minItems: 2, description: 'Station tangent pairs at pressure -1 and +1, clockwise from +X or the parent tangent.' },
+  edgeOn: num(-180, 180, 'Parent heading at which a fan closes. Child headings scale with the sine of the angle from here.'),
   follow: object({ stiffness: num(4, 2500), damping: num(.05, 2), inertia: num(.25, 4), falloff: num(0, 4) }),
   pins: array(object({ joint: int(0, 23), at: int(0, 255), angle: num(-180, 180), hold: int(1, 256), blend: int(1, 256) }, ['joint', 'at', 'angle', 'blend']), 32)
-}, ['name', 'spine']), if: { anyOf: [{ required: ['widths'] }, { required: ['fill'] }] }, then: { required: ['widths', 'fill'] },
+}, ['name', 'spine']),
+  dependentRequired: { edgeOn: ['parent', 'headings'] },
+  dependentSchemas: { headings: { not: { anyOf: [{ required: ['bias'] }, { required: ['swing'] }] } } },
+  if: { anyOf: [{ required: ['widths'] }, { required: ['fill'] }] }, then: { required: ['widths', 'fill'] },
   else: { required: ['paint'], properties: { paint: { minItems: 1 } } } };
 const stroke = object({ name: fileId, frames: int(1, 256), duration: int(1, 60000), loop: bool, origin: strokePoint,
   mirror: bool, outline: strokeInk,

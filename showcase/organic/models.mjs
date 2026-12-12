@@ -45,6 +45,34 @@ export function study(name, branches, extra = {}) {
     }
   };
 }
+// The rest drawing hooks up. Both leaves must still sweep through level,
+// following the end of the stem even when it is held or delayed.
+export function fan() {
+  const stem = {
+    name: 'stem',
+    spine: [[9, 40], [30, 40], [43, 38], [51, 32], [51, 23]],
+    widths: [14, 12, 8, 6, 5],
+    fill: 'a',
+    headings: [[0, 0], [-3, 3], [-19, 19], [-57, 57], [-90, 90]],
+    delay: [0, 0, 1, 2, 3],
+    points: { base: [9, 40], neck: [51, 32], joint: [51, 23] },
+    paint: [paint('line', 'c', [[9, 38], [30, 38], [43, 36], [50, 32], [50, 23]])]
+  };
+  const blade = (name, sign) => ({
+    name,
+    parent: 'stem',
+    spine: [[51, 23], [51 - sign * 5, 17], [51 - sign * 11, 12]],
+    widths: [5, 8, 2],
+    fill: sign > 0 ? 't' : 'o',
+    headings: [[0, 0], [sign * 56, sign * 56], [sign * 20, sign * 20]],
+    edgeOn: 0,
+    points: { [name]: [51 - sign * 11, 12] }
+  });
+  return study('fan', [stem, blade('left', 1), blade('right', -1)], {
+    drive: [[0, -1], [9, 0], [18, 1], [27, 0]]
+  });
+}
+
 const ribbon = {
   name: 'stem',
   spine: [

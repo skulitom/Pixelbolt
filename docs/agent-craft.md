@@ -72,7 +72,7 @@ Run `inspect --diagnostics` or set `diagnostics: true` for [MCP inspection](#mcp
 
 1. Draw at native scale. Mark a body reference, root, first bend, middle, fork and each tip. Read `help guide "Organic motion"` for the stroke template and review controls.
 2. Block the timing with one silhouette and a fixed camera. Key an intentional power stroke, recovery and pause. Let a bend arrive later at each station. Vary the second beat. Keep the root attached.
-3. Review one branch per chain. Measure each tip **from its joint**. A large vertical range can stay entirely above it. When a flip is intended, check both signs of `fromPreviousY`, then watch it happen at speed. Adjust the resting angle, swing and lag separately.
+3. Review one branch per chain. Include the last centerline station before the joint. A tip can cross its joint while the stem still points up. For a full reversal check `continuationY` at the joint, then watch both tips and the stem **on the same frames**. Use `headings` to set the direction through the whole bend. For two lobes turning edge-on together, give both children the same `edgeOn` angle and opposite spreads. Keep independent swings for a loose split ribbon.
 4. Compare a keyed pass with a sprung one. Keep the quieter solution if it reads more clearly. Add paint after the silhouette works. Check highlights, fork overlap and attachment points through each turn, then review the seam at quarter speed and the whole scene at game size.
 
 ## Colour variants

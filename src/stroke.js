@@ -4,8 +4,8 @@
 // so markers, mirrors, palette edits, exports and scene attachments stay shared.
 import { fail, FRAME_AREA, POSE_SIDE, sourceVersion, isObject } from './core.js';
 import { polygonSpans } from './recipe.js';
-import { fields, integer, number, boolean, point, identifier } from './source-fields.js';
-import { traceLine } from './craft.js';
+import { fields, integer, number, boolean, point, pair, identifier } from './source-fields.js';
+import { sinDeg, traceLine } from './craft.js';
 import { TAIL } from './motions.js';
 import { restPath } from './spine.js';
 
@@ -141,7 +141,10 @@ function animate(b, clock, work) {
 
 function prepareBranch(b, i, source, clock, work, names) {
   const path = `poses.stroke.branches[${i}]`;
-  fields(b, ['name', 'parent', 'spine', 'widths', 'fill', 'paint', 'points', 'bias', 'swing', 'delay', 'pins', 'follow'], path);
+  fields(b, [
+    'name', 'parent', 'spine', 'widths', 'fill', 'paint', 'points',
+    'bias', 'swing', 'headings', 'edgeOn', 'delay', 'pins', 'follow'
+  ], path);
   const name = identifier(b.name, path + '.name');
   if (b.parent !== undefined) identifier(b.parent, path + '.parent');
   const spine = array(b.spine, path + '.spine', 2, 24).map((p, j) => {
@@ -156,8 +159,21 @@ function prepareBranch(b, i, source, clock, work, names) {
   function track(key, min, max) {
     return array(b[key], path + '.' + key, n, n).map((v, j) => number(v, `${path}.${key}[${j}]`, min, max));
   }
-  const swing = b.swing === undefined ? Array(n).fill(0) : track('swing', -180, 180);
-  const bias = b.bias === undefined ? Array(n).fill(0) : track('bias', -180, 180);
+  const directed = b.headings !== undefined;
+  let bias, swing, edgeOn;
+  if (directed) {
+    if (b.swing !== undefined || b.bias !== undefined) fail(path + '.headings', 'choose headings or bias and swing');
+    const aims = array(b.headings, path + '.headings', n, n).map((v, j) => pair(v, `${path}.headings[${j}]`, -360, 360));
+    bias = aims.map(([a, z]) => (a + z) / 2);
+    swing = aims.map(([a, z]) => (z - a) / 2);
+  } else {
+    swing = b.swing === undefined ? Array(n).fill(0) : track('swing', -180, 180);
+    bias = b.bias === undefined ? Array(n).fill(0) : track('bias', -180, 180);
+  }
+  if (b.edgeOn !== undefined) {
+    if (!directed || b.parent === undefined) fail(path + '.edgeOn', 'expected a child with headings');
+    edgeOn = number(b.edgeOn, path + '.edgeOn', -180, 180);
+  }
   const delay = b.delay === undefined ? Array(n).fill(0) : track('delay', 0, 256);
   const pins = readPins(b.pins ?? [], path + '.pins', clock.count, clock.loop, n);
   let follow;
@@ -202,7 +218,7 @@ function prepareBranch(b, i, source, clock, work, names) {
     names.add(key);
     return [key, bind(p, where)];
   });
-  return { name, parent: b.parent, path, spine, swing, bias, delay, pins, follow, widths, fill: b.fill, paint, markers, rest };
+  return { name, parent: b.parent, path, spine, swing, bias, directed, edgeOn, delay, pins, follow, widths, fill: b.fill, paint, markers, rest };
 }
 
 function orderOf(branches) {
@@ -288,7 +304,12 @@ export function expandStroke(input) {
       posed = new Map();
     for (const b of order) {
       const parent = posed.get(b.parent);
-      posed.set(b.name, b.rest.pose(b.keys[f], parent?.tip, parent?.angle));
+      // A fan folds along its actual support, including spring lag and pins.
+      // At edge-on all blades continue along that tangent. Signed spread
+      // reopens them on the same screen sides after the reversal.
+      const spread = b.edgeOn === undefined ? 1 : sinDeg(parent.heading - b.edgeOn);
+      const keys = spread === 1 ? b.keys[f] : b.keys[f].map((a) => a * spread);
+      posed.set(b.name, b.rest.pose(keys, parent?.tip, b.directed ? parent?.heading : parent?.angle, b.directed));
     }
     for (const b of branches) {
       const pose = posed.get(b.name),
