@@ -456,7 +456,7 @@ export function briefCheck(check) {
 // `scale`, when the call set one (CLI --scale, MCP scale, which `call` names), is the scale the call put over the
 // recipe's own sheet.scale (`recipeScale`, 1 when it has none): a fix to the export's scale then says the call's option,
 // since a patch of sheet.scale would not change what the same call exports.
-export function checkDelivery(project, { recipe, gifs, expect, animation, call, scale: called, recipeScale = 1, getRevision, gridFaults } = {}) {
+export function checkDelivery(project, { recipe, gifs, expect, animation, call, scale: called, recipeScale = 1, getRevision, gridFaults, early } = {}) {
   const { name, width, height, sheet, animations } = project, scale = sheet.scale, stills = project.stills === true;
   const cli = call === 'cli', edit = cli ? '' : 'pixel_patch ';
   const inspectExport = `pixelbolt inspect ${name}.pixel.json`, inspect = cli ? 'pixelbolt inspect revised.json' : 'pixel_inspect';
@@ -554,7 +554,8 @@ export function checkDelivery(project, { recipe, gifs, expect, animation, call, 
   const findings = grid.length ? briefPixelFaults(grid) : undefined;
   if (!expect) return { ...(blank && { ok: false }), delivered, ...(findings && { findings }), ...(motion && { motion }), ...(blank && { problems: [blank] }), ...(notes.length && { notes }), hint: `Pass ${cli ? '--expect' : 'expect'} with what the user asked for (${fields}) to check every file against it.` };
 
-  const problems = [], named = recipe?.animations !== undefined;
+  // early: what the caller found of a new animation's drafts (actions.js), the first thing a delivery is told.
+  const problems = early ? [{ file: frameFiles, ...early }] : [], named = recipe?.animations !== undefined;
   const asked = { ...(expect.width !== undefined && { width: expect.width }), ...(expect.height !== undefined && { height: expect.height }) };
   if ((expect.width !== undefined && expect.width !== width * scale) || (expect.height !== undefined && expect.height !== height * scale)) {
     const k = wholeScale([[expect.width, width], [expect.height, height]], 16);

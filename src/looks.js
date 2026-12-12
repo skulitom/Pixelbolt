@@ -28,7 +28,7 @@ export function lookOf(head) {
   if (head.toString('latin1', AFTER_HEADER + 8, AFTER_HEADER + 9 + KEYWORD.length) !== `${KEYWORD}\0` || crc32(head.subarray(AFTER_HEADER + 4, end)) !== head.readUInt32BE(end)) return null;
   try {
     const look = JSON.parse(head.toString('latin1', AFTER_HEADER + 9 + KEYWORD.length, end));
-    return look !== null && typeof look === 'object' && typeof look.name === 'string' && Array.isArray(look.drafts) && look.drafts.every(key => typeof key === 'string' && /^[a-f0-9]{12}$/.test(key)) ? { name: look.name, drafts: look.drafts } : null;
+    return look !== null && typeof look === 'object' && typeof look.name === 'string' && Array.isArray(look.drafts) && look.drafts.every(key => typeof key === 'string' && /^[a-f0-9]{18}$/.test(key)) ? { name: look.name, drafts: look.drafts } : null;
   } catch { return null; }
 }
 

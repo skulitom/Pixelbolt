@@ -115,7 +115,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
   // are, so servers sharing a directory never drop each other's, and a damaged line is skipped. What pixel_inspect
   // counts drafts by, and pixel_render: the CLI reads the same from the look images in a folder. The last 4,096 looks
   // are read (each append is its line and the empty one before it).
-  const looksFile = path.join(output, '.revisions', 'looks'), LOOK_LINE = /^([a-f0-9]{12}) ([A-Za-z][A-Za-z0-9_-]{0,127})$/;
+  const looksFile = path.join(output, '.revisions', 'looks'), LOOK_LINE = /^([a-f0-9]{18}) ([A-Za-z][A-Za-z0-9_-]{0,127})$/;
   const storedLooks = async () => {
     let text;
     try { text = await readFile(looksFile, 'utf8'); } catch (error) { if (error.code === 'ENOENT') return []; storageFailure(error); }
