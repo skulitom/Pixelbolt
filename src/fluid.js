@@ -820,11 +820,12 @@ export function createLiveFluid(source, options = {}) {
       return live;
     },
     // Figures for the current frame, as the metadata's per-frame figures give them for a compiled effect. With
-    // { moved: true }, also `moved`: how many pixels of the drawn fluid the last step changed (a palette key that
-    // differs, or fluid that appeared or left), measured as the figures are, without sparks, bodies or obstacles. Read it
-    // as 0, a few or many: a pool that has come to rest, one that still rocks a pixel here and there, a flow or a plume
-    // that still moves, without diffing frames. It counts what is drawn, not particles or cells of gas: fluid that moves
-    // under one unchanged colour isn't counted. Before the first step it is 0.
+    // { moved: true }, also `moved`: how many pixels of the fluid's own drawing the last step changed (a palette key
+    // that differs, or fluid that appeared or left), its outline, glow, ice and vapour included; like the figures, it
+    // leaves out the sparks, whitewater, light, bodies and obstacles drawn over it. Read it as 0, a few or many: a pool
+    // that has come to rest, one that still rocks a pixel here and there, a flow or a plume that still moves, without
+    // diffing frames. It counts what is drawn, not particles or cells of gas: fluid that moves under one unchanged colour
+    // isn't counted. After a warm-up it is the last warm-up step's; with `warmup: 0` it is 0 until the first step.
     measure(options = {}) {
       fields(options, ['moved'], 'measure');
       if (options.moved !== undefined) boolean(options.moved, 'measure.moved');
