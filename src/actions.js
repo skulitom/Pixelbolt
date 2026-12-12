@@ -25,7 +25,7 @@ import { testMapScale } from './terrain.js';
 import { prepareScene, renderScene, sceneImage, sceneColors } from './scene.js';
 import { importPNG } from './import.js';
 import { importCutoutPNG } from './cutout-import.js';
-import { compilePreset, COMPILERS } from './presets.js';
+import { compilePreset, COMPILERS, frameShape } from './presets.js';
 import { recolorRecipe } from './recolor.js';
 
 // One render's GIFs hold 67,108,864 pixels in all, a GIF frame per played frame: checked before any is encoded,
@@ -385,20 +385,30 @@ export const effectNext = (project, look) => look && effectPlays(project) !== un
 // against what was asked for (expect), which is how a delivery is told from a look at a GIF, lists an early draft,
 // or one that was not looked at, as a problem of that check (earlyProblem); without expect it says so in `weak`
 // (renderWeak).
-// What nothing here can see is whether an animation is new: a shipped preset or example tuned to a request it
-// covers, under a name of its own, is the same to it, and takes two drafts, not eight. So one is taken for new only
-// once three drafts of it that differ in more than colour have been looked at (NEW_SHAPES: a draft's key ends in a
-// key of what it draws whatever the colours, so a preset recoloured any number of times is one shape). Until then
-// nothing is said of drafts in `weak`, by a look or by a render (told there what each kind takes, an agent tuning
-// a preset called it nagging); from then on the line is there and the check fails. And only a recipe that plays
-// one animation is counted: a sheet of a character's several is no draft of one.
+// Whether an animation is new is told by its frames. `shipped` is every frame of every shipped preset by shape
+// (frameShape in presets.js: its opaque pixels cut to their box, so whatever the colours, the timing, which frames
+// are kept and how much canvas is round them; the interface's to hand over), and a draft is held against it
+// (shippedShare). One whose every frame that draws something is a shipped frame is that preset: it is counted as
+// no draft and told nothing of drafts. (An agent tuning a preset under a name of its own, told at each look what
+// each kind takes, called it nagging; all fourteen recipes of the agents given such requests were of this kind.)
+// One that keeps three frames and a quarter of them is a preset cut by a smaller canvas or changed in part, which
+// takes two drafts and not eight, unless it is on its way to a new animation: its line says what each kind takes,
+// and so does its render in `weak`, until three drafts of it that differ in more than colour have been looked at
+// (NEW_SHAPES: a draft's key ends in a key of what it draws whatever the colours, so one recoloured any number of
+// times is one shape). Any other is a new animation's from its first look: of 799 drafts of new animations none
+// kept more than two shipped frames, by chance or for a frame as plain as a dot. Its line is flat, says once that
+// a render checked against the request fails until the eighth, and that check fails from the first draft looked
+// at. (Before the frames were held against anything, the first two looks of
+// every animation said what each kind takes, or nothing, and one agent in five delivered a new animation there:
+// one had looked at one draft of its five beside others, one stopped at its second, "the render check only
+// nudges".) Where the shipped shapes are not known, every animation is told what each kind takes until its third
+// such draft. And only a recipe that plays one animation is counted: a sheet of a character's several is no draft
+// of one.
 // With that check four of five agents reached eight drafts, and three of the four said what the later ones were:
 // "small tweaks just to raise the counter", looks "run with output discarded". Where the same routine had lifted
 // the marks, the job had the agent hand in the sentence it wrote of each draft's weakest part, so each draft had
 // to have one. So the line and `next` say that those sentences are handed over with the animation, and the render
-// of the one delivered says how many there are (handover), in the notes of its check, which go to the user. One
-// not taken for a new animation says there how few drafts were looked at and what that is in order for: with
-// nothing in `weak` an agent whose second draft "already looked right" would deliver it unremarked.
+// of the one delivered says how many there are (handover), in the notes of its check, which go to the user.
 // The count is the interface's to keep, since nothing here touches a disk: `looks` is what earlier looks recorded,
 // each { name, drafts }, and the look that comes back is what this one records (the CLI keeps it in the look
 // images themselves, the MCP server in its store). A draft is known by its canvas and the pixels of the frames it
@@ -408,8 +418,10 @@ export const effectNext = (project, look) => look && effectPlays(project) !== un
 // (sameAnimation): fourteen of twenty agents rendered what they delivered from a copy named for the sheet the
 // request asked for (clover_pickup, then clover_pickup_sheet), and one went from wave-crash to wave_crash halfway.
 // Without `looks` nothing is counted and the replies are as they were.
-const DRAFTS = 8, DRAFTS_WORD = 'eight', DRAFTS_ORDINAL = 'eighth', DRAFT_KEYS = 64, NEW_SHAPES = 3;
+const DRAFTS = 8, DRAFTS_WORD = 'eight', DRAFTS_ORDINAL = 'eighth', DRAFT_KEYS = 64, NEW_SHAPES = 3, SHIPPED_FRAMES = 3, SHIPPED_SHARE = 4;
 const DRAFT_MARKS = 'of twenty requests for one, each made three times over, blind judges marked those stopped at about four drafts 5.6 of 10, those stopped at about six 6.0 and those taken past eight 6.4';
+const TUNED = 'a shipped preset changed for a request it covers takes two';
+const draftCount = count => `${count} draft${count === 1 ? '' : 's'}`;
 const draftKey = (project, plays) => {
   const size = project.width * project.height, canvas = `${project.width}x${project.height}`, mask = Buffer.alloc(size);
   const pixels = createHash('sha256').update(canvas), shape = createHash('sha256').update(canvas);
@@ -424,35 +436,55 @@ const draftKey = (project, plays) => {
 const shapesOf = drafts => new Set(drafts.map(key => key.slice(12))).size;
 const plainName = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '');
 const sameAnimation = (one, other) => { const a = plainName(one), b = plainName(other); return a && b ? a.startsWith(b) || b.startsWith(a) : one === other; };
-function draftsSeen(project, plays, looks, name) {
+// fresh: the draft is no shipped preset's in any part (shippedShare 'none'), so its animation is new.
+function draftsSeen(project, plays, looks, name, fresh) {
   const key = draftKey(project, plays), shown = looks.find(look => look.drafts.includes(key))?.name;
   const earlier = [...new Set(looks.filter(look => sameAnimation(look.name, name) || (shown !== undefined && sameAnimation(look.name, shown))).flatMap(look => look.drafts))];
   const drafts = [...earlier.filter(each => each !== key), key].slice(-DRAFT_KEYS);
-  return { name, key, drafts, count: drafts.length, looked: earlier.includes(key), earlier: earlier.length, isNew: shapesOf(drafts) >= NEW_SHAPES, wasNew: shapesOf(earlier) >= NEW_SHAPES };
+  return { name, key, drafts, count: drafts.length, looked: earlier.includes(key), earlier: earlier.length, isNew: fresh || shapesOf(drafts) >= NEW_SHAPES, wasNew: (fresh && earlier.length > 0) || shapesOf(earlier) >= NEW_SHAPES };
+}
+// How much of what an animation plays is a shipped preset's drawing, by the frames of it that draw something:
+// 'all' where every one is a shipped frame, 'part' where a quarter of them or more are, and three at least either
+// way; 'none' otherwise. Undefined where the shipped shapes are not known.
+function shippedShare(project, plays, shipped) {
+  if (!shipped?.size || plays === undefined) return undefined;
+  let drawn = 0, found = 0;
+  for (const index of project.animations[plays].frames) {
+    const shape = frameShape(project.width, project.height, project.frames[index].data);
+    if (shape === undefined) continue;
+    drawn++;
+    if (shipped.has(shape)) found++;
+  }
+  return found < SHIPPED_FRAMES || found * SHIPPED_SHARE < drawn ? 'none' : found === drawn ? 'all' : 'part';
 }
 function draftWeak(weak, row, seen, call, closer) {
-  if (!seen?.isNew || seen.count >= DRAFTS) return weak;
-  const of = `draft ${seen.count} of the ${DRAFTS_WORD} or more a new animation takes`;
-  if (weak) return `${weak} It is ${of} before it is delivered.`;
-  // Said once, by the look that first takes it for a new one.
-  const once = seen.wasNew ? '' : ` That holds whatever it shows and however it is drawn${call === 'cli' ? ' (the look images in its folder keep the count)' : ''}: ${DRAFT_MARKS}.`;
-  return `${row === seen.name ? 'This' : row} is ${of}, and not yet one to deliver: its numbers clear only the floor (size, weight, light).${once} Now look at ${closer ? `${closer.what} enlarged (${closer.command})` : 'its frames enlarged'}, write down the part a stranger would point at first (one sentence a draft, handed over with it), and fix that in draft ${seen.count + 1}.`;
+  if (!seen || seen.count >= DRAFTS) return weak;
+  const takes = `the ${DRAFTS_WORD} or more a new animation takes`, of = seen.isNew ? `draft ${seen.count} of ${takes}` : `draft ${seen.count} looked at beside others, of ${takes} before it is delivered (${TUNED})`;
+  // Said once, by the look that first takes it for a new animation: what its render is held to. ("The gate is only
+  // discoverable by hitting it", wrote one who met it at a seventh draft.)
+  const first = seen.isNew && !seen.wasNew, held = 'a render checked against the request fails that check';
+  if (weak) return `${weak} It is ${of}${seen.isNew ? ' before it is delivered' : ''}${first ? `; until the ${DRAFTS_ORDINAL}, ${held}` : ''}.`;
+  // Said once, by the first look of the animation.
+  const once = seen.earlier ? '' : ` ${seen.isNew ? 'No shipped preset draws these frames, so that' : 'That'} holds whatever it shows and however it is drawn${call === 'cli' ? ' (the look images in its folder keep the count)' : ''}: ${DRAFT_MARKS}.`;
+  return `${row === seen.name ? 'This' : row} is ${of}${seen.isNew ? ', and not yet one to deliver' : ''}: its numbers clear only the floor (size, weight, light).${once}${first ? ` Until the ${DRAFTS_ORDINAL}, ${held}.` : ''} Now look at ${closer ? `${closer.what} enlarged (${closer.command})` : 'its frames enlarged'}, write down the part a stranger would point at first (one sentence a draft, handed over with it), and fix that in draft ${seen.count + 1}.`;
 }
 // What a render to deliver is told of a new animation's drafts, as a problem of its check.
 const earlyProblem = (seen, look) => !seen?.wasNew || (seen.looked && seen.count >= DRAFTS) ? undefined : seen.looked
-  ? { asked: `a new animation delivered after ${DRAFTS_WORD} drafts or more looked at beside others`, got: `${seen.count} drafts looked at`, fix: `go on from the reply of this draft's look: draft ${seen.count + 1} fixes the part it points at and is looked at the same way, and the ${DRAFTS_ORDINAL} or a later one is rendered to deliver (${DRAFT_MARKS})` }
-  : { asked: 'the draft delivered to be one that was looked at beside shipped effects', got: `not looked at, where ${seen.earlier} earlier drafts of it were`, fix: `${look ?? 'look at it beside shipped effects'}, and do what its reply says before it is rendered again` };
+  ? { asked: `a new animation delivered after ${DRAFTS_WORD} drafts or more looked at beside others`, got: `${draftCount(seen.count)} looked at`, fix: `go on from the reply of this draft's look: draft ${seen.count + 1} fixes the part it points at and is looked at the same way, and the ${DRAFTS_ORDINAL} or a later one is rendered to deliver (${DRAFT_MARKS})` }
+  : { asked: 'the draft delivered to be one that was looked at beside shipped effects', got: `not looked at, where ${seen.earlier === 1 ? 'an earlier draft of it was' : `${seen.earlier} earlier drafts of it were`}`, fix: `${look ?? 'look at it beside shipped effects'}, and do what its reply says before it is rendered again` };
 function renderWeak(weak, seen, look) {
-  if (!seen?.wasNew) return weak;
-  if (!seen.looked) return weak ?? (look ? `${seen.name} as it is rendered here has not been looked at beside shipped effects, where ${seen.earlier} earlier drafts of it have: ${look}.` : undefined);
+  if (!seen?.earlier) return weak;
+  if (!seen.looked) return weak ?? (look ? `${seen.name} as it is rendered here has not been looked at beside shipped effects, where ${seen.earlier === 1 ? 'an earlier draft of it has' : `${seen.earlier} earlier drafts of it have`}: ${look}.` : undefined);
   if (seen.count >= DRAFTS) return weak;
-  return `${weak ? `${weak} ` : ''}${seen.name} is rendered after ${seen.count} drafts looked at beside others, of the ${DRAFTS_WORD} or more that an animation no preset covers takes before it is delivered (${DRAFT_MARKS}). Rendered to deliver, it is early: the reply of its look says what the next draft fixes.`;
+  const after = `${weak ? `${weak} ` : ''}${seen.name} is rendered after ${draftCount(seen.count)} looked at beside others, `;
+  return seen.wasNew ? `${after}of the ${DRAFTS_WORD} or more that an animation no preset covers takes before it is delivered (${DRAFT_MARKS}). Rendered to deliver, it is early: the reply of its look says what the next draft fixes.`
+    : `${after}where a new animation takes ${DRAFTS_WORD} or more before it is delivered and ${TUNED}: the reply of its look says what the next draft fixes.`;
 }
-// What goes to the user with the one rendered, as a note of its check: of a new animation how many drafts there
-// were, each with its sentence, and of one not taken for new how few, and what that is in order for.
-const handover = seen => !seen?.looked ? undefined : seen.wasNew
-  ? seen.count >= DRAFTS ? `A new animation, ${seen.count} drafts of it looked at beside shipped effects: the sentence written of each draft's weakest part is handed over with it, and what the weakest part of this one still is.` : undefined
-  : seen.count >= DRAFTS ? undefined : `Rendered after ${seen.count} draft${seen.count === 1 ? '' : 's'} looked at beside shipped effects: in order for a shipped preset or example tuned to a request it covers, where an animation no preset covers takes ${DRAFTS_WORD} or more before it is delivered.`;
+// What goes to the user with a new animation delivered, as a note of its check: how many drafts there were, each
+// with its sentence.
+const handover = seen => seen?.wasNew && seen.looked && seen.count >= DRAFTS
+  ? `A new animation, ${seen.count} drafts of it looked at beside shipped effects: the sentence written of each draft's weakest part is handed over with it, and what the weakest part of this one still is.`
+  : undefined;
 // The frames a closer look starts from, four of what it plays, and what they are: by turns its middle, how it
 // starts, how it ends (the turn of a loop: its last two frames and its first two), the four that change least
 // among frames that all draw something, and the four round its fullest, so that each draft is looked at somewhere
@@ -485,17 +517,22 @@ function closeFrames(project, plays, draft = 1) {
   const positions = !project.frames.some(frame => /^\d+(?:-\d+)?$/.test(frame.name)), run = four.every((index, at) => !at || index === four[at - 1] + 1);
   return { frames: !positions ? four.map(index => project.frames[index].name) : run ? [`${four[0]}-${four.at(-1)}`] : four.map(String), scale: Math.max(2, Math.min(8, Math.floor(STRIP_WIDTH / (4 * project.width)))), what };
 }
-function stripNext(call, seen, closer) {
+function stripNext(call, seen, closer, known, lined) {
+  if (known) return 'Its frames are a shipped preset\'s, whatever the colours, timing or canvas, so it is no draft of a new animation: compare it with what the request names (the subject, how it moves, its size and colours), and tune what differs.';
   const reader = 'someone would who does not have the request and is not told which row is new', points = 'specks, a grey lump, a muddy fade, a frame that jumps, something cut off, frames that barely change';
   const rows = `The rows under yours are what it is held to for size, weight and finish, whatever they show: ${call === 'cli' ? '--beside <name>,<name>:<animation> puts others of its kind there (pixelbolt presets --find <word> lists them)' : 'pixel_compile with "preset": "<name>" gives another of its kind as a revision to put in "beside" (pixel_help with topic "presets" and find lists them)'}.`;
   if (seen && seen.count >= DRAFTS) return `Draft ${seen.count} of ${seen.name} looked at beside others. Read the image as ${reader}: where your row is the weakest here, or has a part that person would point at first (${points}), write that part down and fix it in the next draft, looked at this way again; where it has none, this one is ready to deliver, with the sentence written of each draft. ${rows}`;
-  return `Read the image as ${reader}: shapes that read at this size, beats, colour and finish. Then write down one sentence${seen ? ' to hand over with it' : ''}, "The weakest part of my row is ..." (the part that person would point at first: ${points})${closer ? `, and look at that part enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}. ${seen ? `Draft ${seen.count + 1}` : 'The next draft'}, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again${seen ? `. The one delivered, from the ${DRAFTS_ORDINAL} on (the second of a preset tuned to a request it covers), is` : ': eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is'} not the weakest row here, or has no part left that such a person would point at. ${rows}`;
+  // In full at an animation's first look. After it, a sentence of what `weak` does not say: where that holds the
+  // draft's line (lined), how the image is read and where the next draft goes.
+  if (seen?.earlier) return lined ? `As at its first look, read the image as ${reader}; draft ${seen.count + 1} goes in files of its own.`
+    : `As at its first look: read the image as ${reader}, write down the weakest part of your row in one sentence${closer ? ` and look at it enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}, and fix that part in draft ${seen.count + 1}, in files of its own.`;
+  return `Read the image as ${reader}: shapes that read at this size, beats, colour and finish. Then write down one sentence${seen ? ' to hand over with it' : ''}, "The weakest part of my row is ..." (the part that person would point at first: ${points})${closer ? `, and look at that part enlarged (${closer.command} shows ${closer.what}; give it the frames the part is in)` : ''}. ${seen ? `Draft ${seen.count + 1}` : 'The next draft'}, in files of its own, fixes that part or replaces it with a piece of a shipped effect, and is looked at this way again${seen ? `. The one delivered, from the ${DRAFTS_ORDINAL} on${seen.isNew ? '' : ' (the second of a shipped preset changed for a request it covers)'}, is` : ': eight drafts or more of an animation no preset covers (the shipped effects each took more) before one is delivered, and the one delivered is'} not the weakest row here, or has no part left that such a person would point at. ${rows}`;
 }
 const stripLook = ({ options: { maxCells, scale }, first, line, length, ground }) => `${first === undefined ? `Each row is up to ${maxCells} frames of what it plays, evenly spaced, every row at scale ${scale}.` : `The first is ${first === length ? `every frame it plays (${length})` : `${first} of the ${length} frames it plays, evenly spaced`}, ${first > line ? `${line} to a line` : 'in one line'}; each of the others is one row of up to ${maxCells} of its frames, evenly spaced; all at scale ${scale}.`}${ground ? ' They are on a dark ground, where most effects are seen and a dark one must still show; background gives another.' : ''} draws: the pixels its fullest frame draws; fills: that frame as a share of its canvas; thickest: the side in pixels of the largest square it fills; holds: that side in half of its frames or more; loose: the share of all it draws that is bits of ${LOOSE_PIECE} pixels or fewer${ground ? `; stands: how far its strongest colours are from the ground's, of 255; shows: the most of its canvas that is ${FAINT} or more from it in one frame` : ''}.`;
 
 // Renders a recipe and runs one of the four inspection modes (walks, poseSheet, motion, or contact sheet),
 // with optional beside stacking, reference comparison, diagnostics briefing and palette usage report.
-export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, besideLook, looks, closeLook, formatBesideName, formatBesideError } = {}, pixelFaults) {
+export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, besideLook, looks, shipped, closeLook, formatBesideName, formatBesideError } = {}, pixelFaults) {
   const layerOptions = layers === undefined ? {} : { layers };
   const owners = walks || inspection.view === 'parts' || Boolean(motion) || palette === true;
   const project = renderProject(recipe, { ...layerOptions, ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
@@ -529,18 +566,19 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
       const bodies = drawn.stack.map((row, index) => rowBody(index ? peers[index - 1].other : project, rows.plays[index], rows.ground));
       const stack = drawn.stack.map((row, index) => ({ ...row, ...bodies[index].row })), edges = stripEdges(stack[0].name, rowCut(project, rows.plays[0]));
       // Which draft of its animation this is, where the interface keeps count (`looks`), and what this look adds to it.
-      const seen = Array.isArray(looks) && wholeAnimations(project).length === 1 ? draftsSeen(project, rows.plays[0], looks, project.name) : undefined, measured = stripWeak(stack, call, bodies[0]);
+      const share = shippedShare(project, rows.plays[0], shipped), known = share === 'all';
+      const seen = Array.isArray(looks) && wholeAnimations(project).length === 1 && !known ? draftsSeen(project, rows.plays[0], looks, project.name, share === 'none') : undefined, measured = stripWeak(stack, call, bodies[0]);
       const close = seen && closeLook ? closeFrames(project, rows.plays[0], seen.count) : undefined, closer = close && { what: close.what, command: closeLook(close) };
       const weak = draftWeak(measured, stack[0].name, seen, call, closer);
       if (seen) look = { name: seen.name, key: seen.key, drafts: seen.drafts };
-      drawn = { ...drawn, stack, ...(weak && { weak }), next: stripNext(call, seen, measured || !seen?.isNew || seen.count >= DRAFTS ? closer : undefined), ...(edges && { edges }), look: stripLook(rows) };
+      drawn = { ...drawn, stack, ...(weak && { weak }), next: stripNext(call, seen, measured || seen?.count >= DRAFTS ? closer : undefined, known, !measured), ...(edges && { edges }), look: stripLook(rows) };
     }
   } else if (layers === undefined && !walks && poseSheet === undefined && !motion) {
     // Alone, an effect is told what it lacks whatever it would be put beside.
     const weak = effectWeak(project, call, besideLook);
     if (weak) drawn = { ...drawn, weak };
     // And how it is worked on, where the look is a plain one: not a region, a grid, chosen frames or a comparison.
-    const next = !inspection.grid && !palette && reference === undefined && ['frames', 'stack', 'region', 'under'].every(key => inspection[key] === undefined) ? effectNext(project, besideLook) : undefined;
+    const next = !inspection.grid && !palette && reference === undefined && ['frames', 'stack', 'region', 'under'].every(key => inspection[key] === undefined) && shippedShare(project, effectPlays(project), shipped) !== 'all' ? effectNext(project, besideLook) : undefined;
     if (next) drawn = { ...drawn, next };
   }
   if (drawn.diagnostics && !full) drawn.diagnostics = briefDiagnostics(drawn.diagnostics);
@@ -553,7 +591,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget
 // before encoding any), optional contact-sheet view, delivery check and what an effect lacks alone (`weak`) — all in
 // memory before writing files.
-export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
+export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, shipped, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
   // name: the export's own files under another name than the recipe's, so the sheet is <name>.png and its atlas says
   // so. Frames and animations keep their names: a game plays them by those, whatever the sheet's file is called.
   const sourceRecipe = name !== undefined && isObject(givenRecipe) ? { ...givenRecipe, name: portableName(name, optionName(call, 'name')) } : givenRecipe;
@@ -597,12 +635,14 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
   // name the recipe came with, which the looks went by, whatever this export is called. A render checked against
   // what was asked for is a delivery, and an early one is a problem of that check (earlyProblem); any other says
   // it in `weak` (renderWeak).
-  const plays = effectPlays(bundle.project), seen = Array.isArray(looks) && plays !== undefined && typeof givenRecipe?.name === 'string' ? draftsSeen(bundle.project, plays, looks, givenRecipe.name) : undefined;
+  // A shipped preset's drawing, in whatever colours, is no draft, and is not sent to the look a built animation is.
+  const plays = effectPlays(bundle.project), share = shippedShare(bundle.project, plays, shipped), known = share === 'all';
+  const seen = Array.isArray(looks) && plays !== undefined && !known && typeof givenRecipe?.name === 'string' ? draftsSeen(bundle.project, plays, looks, givenRecipe.name, share === 'none') : undefined;
   const early = expect ? earlyProblem(seen, besideLook) : undefined;
   const check = checkDelivery(bundle.project, { recipe, gridFaults, gifs: (call === 'mcp' || wantsGif) && !bundle.still ? gifs : undefined, expect, animation, call, scale, recipeScale, early, handover: handover(seen),
     getRevision: () => revisionIdFromText(JSON.stringify(recipe)) });
   // What an effect lacks alone, said where every recipe passes on its way out, whether or not it was ever looked at.
-  const weak = renderWeak(effectWeak(bundle.project, call, besideLook), early ? undefined : seen, besideLook), next = seen?.wasNew || seen?.looked ? undefined : effectNext(bundle.project, besideLook);
+  const weak = renderWeak(effectWeak(bundle.project, call, besideLook), early ? undefined : seen, besideLook), next = known || seen?.earlier ? undefined : effectNext(bundle.project, besideLook);
   return { recipe, bundle, view, gifs, gifNotes, check, ...(weak && { weak }), ...(next && { next }) };
 }
 

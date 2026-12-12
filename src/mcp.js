@@ -20,7 +20,7 @@ import { createSceneBundle, sceneGIF } from './scene-export.js';
 import { resolveReferences, assertInside } from './resolve.js';
 import { RECOLOR_FORMATS } from './recolor.js';
 import { PNG_BYTES } from './import.js';
-import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, COMPILERS } from './presets.js';
+import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, shippedShapes, COMPILERS } from './presets.js';
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
 import { validateAction, compileAction, patchAction, inspectCommand, renderAction, sceneViewAction, importAction, sequenceAction } from './actions.js';
@@ -490,6 +490,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           palette: palette === true,
           call: 'mcp',
           besideLook: BESIDE_LOOK,
+          shipped: await shippedShapes(),
           ...(looks && { looks, closeLook: ({ frames, scale }) => `pixel_inspect with this revision, "frames": ${JSON.stringify(frames)} and "scale": ${scale}` }),
           formatBesideName: (item, other) => item.animation === undefined ? `${other.name} ${item.id}` : item.id,
           formatBesideError: (item, other, error) => new PixelError(error.path ?? 'beside', `${item.animation === undefined ? `revision ${item.id} (${other.name})` : `the shipped effect ${item.id}`}: ${error.message}`)
@@ -542,6 +543,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         const { recipe, bundle, view, gifs, gifNotes, check, weak, next } = await renderAction(from.recipe, {
           reportGrid: true,
           besideLook: BESIDE_LOOK,
+          shipped: await shippedShapes(),
           ...(typeof from.recipe?.name === 'string' && !await isPresetName(from.recipe.name) && { looks: await storedLooks() }),
           scale: options.scale,
           columns: options.columns,

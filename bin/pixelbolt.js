@@ -897,6 +897,7 @@ try {
         call: 'cli',
         label: positional[0] === '-' ? undefined : path.basename(positional[0]),
         besideLook: besideLook(positional[0], options.force),
+        shipped: await (await import('../src/presets.js')).shippedShapes(),
         // What the look images beside this one and beside the recipe say of the drafts already looked at: counted
         // where this look is written to a file, which then says it of this draft too. A shipped preset, by its
         // name, is no draft of a new animation.
@@ -1090,6 +1091,7 @@ try {
         const { recipe, bundle, gifs, gifNotes: notes, check, weak, next } = await renderAction(input.document, {
           reportGrid: true,
           besideLook: besideLook(positional[0], options.force),
+          shipped: await (await import('../src/presets.js')).shippedShapes(),
           ...(positional[0] !== '-' && !await (await import('../src/presets.js')).isPresetName(input.document?.name) && { looks: await looksIn([path.dirname(path.resolve(positional[0]))]) }),
           ...(options.scale !== undefined && { scale: Number(options.scale) }),
           ...(options.columns !== undefined && { columns: Number(options.columns) }),

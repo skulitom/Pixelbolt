@@ -308,15 +308,32 @@ async function prepare(entry, store, shipped) {
 export function measurePreset(entry, source, indexed) {
   // The supervised worker verifies its own resolved input before returning packaged measurements.
   if (indexed && indexed.id === factsKey(entry, source) && isFacts(indexed.facts)) return indexed.facts;
+  return measured(entry, source).facts;
+}
+function measured(entry, source) {
   const recipe = compilePreset(source).recipe, project = renderProject(recipe), colors = new Set();
   for (const frame of project.frames) for (let i = 0; i < frame.data.length; i += 4) if (frame.data[i + 3]) colors.add(((frame.data[i] << 24) | (frame.data[i + 1] << 16) | (frame.data[i + 2] << 8) | frame.data[i + 3]) >>> 0);
   const animations = Object.entries(project.animations), shown = animations.slice(0, 12);
-  return {
+  return { project, facts: {
     for: about(entry, source, animations),
     size: `${project.width}x${project.height}`, frames: project.frames.length, plays: plays(animations), colors: colors.size,
     animations: Object.fromEntries(shown.map(([name, item]) => [name, `${item.frames.length} frames, ${item.loop ? 'loop' : 'one-shot'}`])),
     ...(animations.length > shown.length && { moreAnimations: animations.length - shown.length })
-  };
+  } };
+}
+
+// A frame by what it draws, whatever its colours and wherever on a canvas it sits: its opaque pixels cut to their
+// box. Undefined for a frame that draws nothing. A shipped preset recoloured, retimed, compiled with fewer frames
+// or on a larger canvas keeps the shapes of its frames, so they tell its drawing from a new one (shippedShapes;
+// shippedShare in actions.js).
+const SHAPE_HEX = 5;
+export function frameShape(width, height, data) {
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0, at = 3; y < height; y++) for (let x = 0; x < width; x++, at += 4) if (data[at]) { if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; bottom = y; }
+  if (right < 0) return undefined;
+  const w = right - left + 1, h = bottom - top + 1, mask = Buffer.alloc(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[y * w + x] = data[((y + top) * width + x + left) * 4 + 3] ? 1 : 0;
+  return createHash('sha256').update(`${w}x${h}`).update(mask).digest('hex').slice(0, SHAPE_HEX);
 }
 
 // The engine a listing is measured with: the package version and every file that can change a preset's facts (the
@@ -344,14 +361,28 @@ const factsKey = (entry, source) => digest(JSON.stringify([entry.kind, entry.bas
 
 // The generator always compiles and renders the actual files, even when a previous index is installed.
 export async function buildPresetFacts() {
-  const engine = await LOADED_ENGINE, facts = {};
+  const engine = await LOADED_ENGINE, facts = {}, shapes = new Set();
   for (const entry of await presetEntries()) {
-    const { source } = await loadPreset(entry);
-    facts[factsKey(entry, source)] = measurePreset(entry, source);
+    const { source } = await loadPreset(entry), { project, facts: found } = measured(entry, source);
+    facts[factsKey(entry, source)] = found;
+    for (const frame of project.frames) { const shape = frameShape(project.width, project.height, frame.data); if (shape) shapes.add(shape); }
   }
   if (!engine || engine !== await engineFingerprint()) throw new Error('The preset engine changed or could not be read. Run the generator again.');
-  return { engine, checksum: digest(JSON.stringify(facts)), facts };
+  // shapes: every frame of every preset by shape, sorted, end to end.
+  return { engine, checksum: digest(JSON.stringify(facts)), facts, shapes: [...shapes].sort().join('') };
 }
+
+// The shapes of every shipped preset's frames, from the facts shipped with this engine: what a draft is held
+// against to tell a shipped drawing from a new one (`shipped` in actions.js). Empty where the facts are missing,
+// damaged or measured with another engine: then no drawing is taken for shipped, nor for new before its third draft.
+let shapesRead;
+export const shippedShapes = () => shapesRead ??= (async () => {
+  try {
+    const { engine, shapes } = JSON.parse(await readFile(new URL('./preset-facts.json', import.meta.url), 'utf8'));
+    if (engine === await LOADED_ENGINE && typeof shapes === 'string' && shapes.length % SHAPE_HEX === 0 && /^[a-f0-9]*$/.test(shapes)) return new Set(shapes.match(new RegExp(`.{${SHAPE_HEX}}`, 'g')) ?? []);
+  } catch { /* none */ }
+  return new Set();
+})();
 
 // Reuse the measurements shipped with this engine for exactly the resolved sources they describe.
 // An edited source or engine still takes the normal measurement path. Each listing owns its returned facts.

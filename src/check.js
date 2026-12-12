@@ -549,7 +549,7 @@ export function checkDelivery(project, { recipe, gifs, expect, animation, call, 
   const notes = unexpected.length && !blank ? [`Frame${unexpected.length === 1 ? '' : 's'} ${list(unexpected)} ${unexpected.length === 1 ? 'is' : 'are'} fully transparent; if that is not intended, draw ${unexpected.length === 1 ? 'it' : 'them'}${cli ? ' in the recipe' : ' (pixel_patch)'} or ${still ? 'remove' : 'take'} ${unexpected.length === 1 ? 'it' : 'them'}${still ? '' : ' out of the animation'}.`] : [];
   const { motion, notes: moves } = still ? { notes: [] } : reviewMotion(project, names.slice(0, 16), boxes, drawn, recipe, cli);
   notes.push(...moves);
-  // handover: what the caller says of an animation's drafts, for the user (actions.js).
+  // handover: what the caller says goes to the user with a new animation (actions.js).
   if (handover) notes.push(handover);
   // Stills have no loop or GIF to ask for, and a still tile set no loop.
   const fields = `width, height, frames, colors, transparent, ${still ? '' : 'loop, '}${stills || gifs === undefined ? '' : 'gifScale, '}sheet`;
