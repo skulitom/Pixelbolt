@@ -2,7 +2,7 @@
 import { RECIPE_LIMIT } from './share.js';
 import { advancePlayback, editGuard, engineOverride, filterExamples, fitScale, formatSize, framePNGScale, safeName, timeLimit } from './lib.js';
 
-export const PINNED_VERSION = '0.23.0';
+export const PINNED_VERSION = '0.24.0';
 const REQUEST_TIMEOUT = timeLimit(location.href);
 const $ = id => document.getElementById(id);
 const editor = $('recipe'), canvas = $('preview'), context = canvas.getContext('2d');
@@ -171,7 +171,19 @@ function draw() {
   if (!rendered) return;
   const frame = rendered.frames[frameIndex()], zoom = $('zoom').value === 'fit' ? fittedScale() : Number($('zoom').value);
   canvas.width = rendered.width; canvas.height = rendered.height;
+  const ratio = globalThis.devicePixelRatio || 1, round = $('zoom').value === 'fit' ? Math.floor : Math.round;
+  const display = zoom < 1 ? zoom : Math.max(1, round(zoom * ratio)) / ratio;
   canvas.style.width = `${rendered.width * zoom}px`; canvas.style.height = `${rendered.height * zoom}px`;
+  canvas.style.left = canvas.style.top = canvas.style.transform = '';
+  if (zoom >= 1 && !Number.isInteger(ratio)) {
+    // Align in document coordinates so scrolling cannot change the raster phase.
+    const rect = canvas.getBoundingClientRect(), x = rect.x + window.scrollX, y = rect.y + window.scrollY;
+    canvas.style.position = 'relative';
+    canvas.style.left = (Math.round(x / 4) * 4 - x) + 'px';
+    canvas.style.top = (Math.round(y / 4) * 4 - y) + 'px';
+    canvas.style.transformOrigin = '0 0';
+    canvas.style.transform = 'scale(' + (display / zoom) + ')';
+  }
   canvas.classList.toggle('smooth', zoom < 1);
   context.imageSmoothingEnabled = false;
   context.putImageData(new ImageData(new Uint8ClampedArray(frame.data), rendered.width, rendered.height), 0, 0);
@@ -358,7 +370,7 @@ $('step-back').addEventListener('click', () => step(-1));
 $('step-forward').addEventListener('click', () => step(1));
 $('animation').addEventListener('change', () => { position = 0; nextAt = 0; draw(); });
 $('zoom').addEventListener('change', () => { zoomChosen = true; draw(); });
-addEventListener('resize', () => { if (!rendered) return; fitZoom(); if (!zoomChosen || $('zoom').value === 'fit') draw(); });
+addEventListener('resize', () => { if (!rendered) return; fitZoom(); draw(); });
 $('gif-scale').addEventListener('change', gifSize);
 canvas.addEventListener('keydown', event => {
   if ([' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
