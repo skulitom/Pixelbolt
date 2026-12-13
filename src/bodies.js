@@ -769,13 +769,18 @@ export function createBodyWorld(effect, context) {
 export function createPrivateBodyWorld(effect, context) {
   return bodyWorld(effect, context, true);
 }
-function bodyWorld(effect, context, privateIndices, packPoints = false, breaks) {
+function bodyWorld(effect, context, privateIndices, packPoints = false, breaks, hits) {
   const { width, height } = context, { substeps, iterations, gravity } = effect, dt = 1 / substeps, invDt = substeps;
   let world = traceObstacles(effect, width, height);
   const bodies = effect.bodies.map((b, index) => ({
     ...b, index, c: cosDeg(b.angle), s: sinDeg(b.angle), w: b.spin * RADIANS, x0: b.anchor ? b.anchor[0] : b.x, y0: b.anchor ? b.anchor[1] : b.y, angle0: b.angle,
     gone: false, sleepy: 0, hit: false, struck: false, colour: 0, hits: 0, history: [], poses: [], extent: Math.max(b.size[0], b.size[1]) / 2
   }));
+  // Slot numbers may be reused by compact(). Observation ids belong to
+  // objects for their whole lifetime, including copies and new fragments.
+  const ids = breaks || hits ? new WeakMap() : null;
+  let serial = 0;
+  if (ids) for (const b of bodies) ids.set(b, serial++);
   // Joints and ropes resolve their body indices to this world's bodies; cloths start at their authored places.
   const joints = (effect.joints ?? []).map(joint => {
     const a = joint.aIndex >= 0 ? bodies[joint.aIndex] : null, b = joint.bIndex >= 0 ? bodies[joint.bIndex] : null;
@@ -813,6 +818,7 @@ function bodyWorld(effect, context, privateIndices, packPoints = false, breaks) 
   const copy = b => {
     if (bodies.length >= most) return null;
     const twin = { ...b, index: bodies.length, name: null, path: `${b.path} (split ${bodies.length})`, history: [], poses: [], held: undefined, hits: 0, hit: false, struck: false, sleepy: 0, asleep: false };
+    if (ids) ids.set(twin, serial++);
     place(twin); bodies.push(twin);
     return twin;
   };
@@ -907,14 +913,17 @@ function bodyWorld(effect, context, privateIndices, packPoints = false, breaks) 
       });
     });
     if (pieces.length < 2) return 0;
-    pieces.forEach((piece, k) => { piece.index = bodies.length; piece.path = `${b.path} (piece ${k})`; place(piece); bodies.push(piece); });
+    pieces.forEach((piece, k) => {
+      if (ids) ids.set(piece, serial++);
+      piece.index = bodies.length; piece.path = `${b.path} (piece ${k})`; place(piece); bodies.push(piece);
+    });
     b.gone = true;
     // Observe only a completed split, before the old body disappears from
     // later drawings. Coordinates stay in world pixels with eight fraction bits.
     if (breaks) {
       if (breaks.length === 255) fail('recordBreaks', 'more than 255 splits, shorten the effect');
-      breaks.push({ sequence: breaks.length, body: b.name ?? b.path, id: b.index, frame: current, pieces: pieces.length,
-        at256: [Math.round(at[0] * 256), Math.round(at[1] * 256)] });
+      breaks.push({ sequence: breaks.length, body: b.name ?? b.path, id: ids.get(b), frame: current, pieces: pieces.length,
+        at256: [contactUnit(at[0]), contactUnit(at[1])] });
     }
     stats.broken.push({ body: b.name ?? b.path, frame: current, pieces: pieces.length });
     rouse([b]);
@@ -1438,7 +1447,11 @@ function bodyWorld(effect, context, privateIndices, packPoints = false, breaks) 
     }
     for (const contact of contacts) for (const point of contact.points) {
       next.set(warmKey(contact, point.id), contact.face ? [point.normal, point.tangent, contact.face.nx, contact.face.ny] : [point.normal, point.tangent]);
-      if (point.approach < -impact && point.most > 0) { contact.a.hit = contact.a.struck = true; if (contact.b) contact.b.hit = contact.b.struck = true; }
+      if (point.approach < -impact && point.most > 0) {
+        if (hits) hits.point(current, contact, point, ids);
+        contact.a.hit = contact.a.struck = true;
+        if (contact.b) contact.b.hit = contact.b.struck = true;
+      }
       // A strike's body strikes what it pushes, a hit or not: a blade that sweeps a ball along a wall keeps striking it.
       if (turf && contact.b && point.most > 0) turf.strike(contact.a, contact.b);
     }
@@ -1492,6 +1505,7 @@ function bodyWorld(effect, context, privateIndices, packPoints = false, breaks) 
       rouse(bodies.filter((b, k) => k < was.length && b.gone && !was[k]));
       if (stirred.length) { rouse(stirred.filter(b => !b.gone)); stirred.length = 0; }
     }
+    if (hits) hits.flush();
     // Hits change colour once a frame (a fill list that steps with time doesn't); slow bodies fall
     // asleep; bodies far outside the canvas are gone. A named body's path has a place for every frame: null once it is gone.
     for (const b of bodies) {
@@ -1571,6 +1585,7 @@ function bodyWorld(effect, context, privateIndices, packPoints = false, breaks) 
       index: bodies.length, gone: false, sleepy: 0, hit: false, struck: false, colour: 0, hits: 0, history: [], poses: []
     };
     body.x0 = body.x; body.y0 = body.y; body.angle0 = 0; body.extent ??= Math.max(body.size[0], body.size[1]) / 2;
+    if (ids) ids.set(body, serial++);
     place(body); bodies.push(body);
     return body;
   };
@@ -1609,8 +1624,50 @@ function breakLog(enabled, effects) {
   return [];
 }
 
-function simulate(effect, context, breaks) {
-  const world = bodyWorld(effect, context, true, true, breaks), drawn = [], loop = effect.loop ? world.settle() : null;
+// Read identities for binding validation before spending any simulation work.
+export function bodyEventInfo(source) {
+  const { effects, n } = readSource(source, LIMITS.frames);
+  if (effects.length !== 1 || effects[0].effect.loop) fail('bodies.effects', 'choose one non-looping effect');
+  const { name, effect } = effects[0];
+  return { animation: name, subpixels: n, names: effect.bodies.map(b => b.name).filter(n => n != null) };
+}
+
+const contactUnit = value => Math.round(256 * value) || 0;
+// Keep the strongest point per normalized pair and displayed frame before
+// applying any author's threshold or cooldown. Static scenery has id -1.
+function hitLog(enabled, effects) {
+  boolean(enabled, 'recordHits');
+  if (!enabled) return;
+  if (effects.length !== 1 || effects[0].effect.loop) fail('recordHits', 'choose one non-looping effect');
+  const pending = new Map(), events = [];
+  let points = 0;
+  const better = (a, b) => b.speed256 - a.speed256 || a.at256[1] - b.at256[1] || a.at256[0] - b.at256[0] ||
+    a.normal256[1] - b.normal256[1] || a.normal256[0] - b.normal256[0];
+  return {
+    point(frame, { a, b, nx, ny }, p, ids) {
+      if (++points > 1000000) fail('recordHits', `over a million contacts at frame ${frame}`);
+      const swap = b && ids.get(a) > ids.get(b);
+      if (swap) [a, b] = [b, a];
+      const first = ids.get(a), second = b ? ids.get(b) : -1, key = first + '/' + second;
+      const old = pending.get(key);
+      if (!old && (pending.size >= 4096 || events.length + pending.size >= 65536))
+        fail('recordHits', `over 4096 pairs per frame or 65536 total at frame ${frame}`);
+      const e = { frame, first, second, body: a.name ?? a.path, other: b ? b.name ?? b.path : null,
+        speed256: contactUnit(-p.approach), at256: [contactUnit(p.x), contactUnit(p.y)],
+        normal256: [contactUnit(swap ? -nx : nx), contactUnit(swap ? -ny : ny)] };
+      if (!old || better(e, old) < 0) pending.set(key, e);
+    },
+    flush() {
+      for (const e of [...pending.values()].sort((a, b) => a.first - b.first || a.second - b.second))
+        events.push({ sequence: events.length, ...e });
+      pending.clear();
+    },
+    snapshot: () => ({ points, events: events.map(e => ({ ...e, at256: [...e.at256], normal256: [...e.normal256] })) })
+  };
+}
+
+function simulate(effect, context, breaks, hits) {
+  const world = bodyWorld(effect, context, true, true, breaks, hits), drawn = [], loop = effect.loop ? world.settle() : null;
   for (let f = 0; f < effect.frames; f++) { world.advance(f); drawn.push(drawFrame(world, context.width, context.height, context, f, effect.hud)); }
   if (world.cloths.length) world.stats.cloths = clothFigures(world.cloths).cloths;
   return { drawn, stats: world.stats, turf: world.turf, steps: ((loop ? loop.warmed : 0) + effect.frames - 1) * effect.substeps, copies: copiesOf(world, effect), loop };
@@ -2476,9 +2533,9 @@ function bodyWarnings(path, effect, stats, loop, empty = false) {
 /** A version-1 pixelforge-bodies source → { recipe, metadata, warnings? }. One-shot: bodies don't loop. The exception
  * is an effect with `loop`, cloth in a wind that repeats, whose frames start once the cloth has settled into it.
  * With `stats`, work.estimatedUpdates reports the same estimate the simulator checks before stepping. */
-export function compileBodies(source, { stats = false, recordBreaks = false } = {}) {
+export function compileBodies(source, { stats = false, recordBreaks = false, recordHits = false } = {}) {
   const { shell, width, height, n, symbols, effects } = readSource(source, LIMITS.frames);
-  const breaks = breakLog(recordBreaks, effects);
+  const breaks = breakLog(recordBreaks, effects), hits = hitLog(recordHits, effects);
   const frames = [], animations = {}, metadata = { format: 'pixelforge-bodies-metadata', version: 1, effects: {} }, warnings = [];
   let total = 0;
   for (const { name, path, effect } of effects) {
@@ -2486,7 +2543,7 @@ export function compileBodies(source, { stats = false, recordBreaks = false } = 
     framesFit(frames.length + effect.frames, width, height, n, 'bodies');
     total += work(effect, { width, height, n, symbols });
     if (total > LIMITS.work) fail(path, `the simulations need about ${Math.round(total / 1e6)} million updates, more than ${LIMITS.work / 1e6} million; lower frames, substeps, iterations, the number or size of the bodies, the obstacle faces near them (a checkerboard has one on every pixel edge) or subpixels`);
-    const run = simulate(effect, { width, height, symbols, subpixels: n }, breaks), names = [];
+    const run = simulate(effect, { width, height, symbols, subpixels: n }, breaks, hits), names = [];
     run.drawn.forEach((frame, i) => {
       const ops = frameOps(effect, frame, width, height, n);
       frames.push({ name: `${name}-${i}`, duration: effect.duration, ...(ops.length && { ops }) });
@@ -2505,7 +2562,7 @@ export function compileBodies(source, { stats = false, recordBreaks = false } = 
   }
   const recipe = { ...shell, frames, animations, ...(source.sheet !== undefined && { sheet: source.sheet }) };
   validateCompiledGrids(recipe);
-  return JSON.parse(JSON.stringify({ recipe, metadata, ...(breaks && { breaks }), ...(warnings.length && { warnings }), ...(stats && { work: { estimatedUpdates: total } }) }));
+  return JSON.parse(JSON.stringify({ recipe, metadata, ...(breaks && { breaks }), ...(hits && { hits: hits.snapshot() }), ...(warnings.length && { warnings }), ...(stats && { work: { estimatedUpdates: total } }) }));
 }
 
 /** One effect of a pixelforge-bodies source stepped a frame at a time, for numbered video frames: a match may run up
@@ -2515,7 +2572,7 @@ export function compileBodies(source, { stats = false, recordBreaks = false } = 
  * `scale` (1 by default; a whole number, or a function of the match's width and height that returns one) is how many
  * times the frames will be enlarged for video: the image is then that many times larger each way, with the bodies
  * and ropes drawn at its own pixels (fineImage), so a picture turns and moves without losing a pixel. */
-export function bodiesFrames(source, effectName, { scale = 1, recordBreaks = false } = {}) {
+export function bodiesFrames(source, effectName, { scale = 1, recordBreaks = false, recordHits = false } = {}) {
   const { shell, width, height, n, palette, symbols, effects } = readSource(source, MATCH_FRAMES);
   const k = integer(typeof scale === 'function' ? scale(width * n, height * n) : scale, 'sequence.scale', 1, 256);
   if (width * n * k > STILL_SIDE || height * n * k > STILL_SIDE) fail('sequence.scale', `a ${width * n}×${height * n} match drawn ${k} times larger is ${width * n * k}×${height * n * k}, above ${STILL_SIDE} a side; lower the scale`);
@@ -2525,13 +2582,14 @@ export function bodiesFrames(source, effectName, { scale = 1, recordBreaks = fal
   const needs = work(effect, { width, height, n, symbols });
   if (needs > MATCH_WORK) fail(path, `the match needs about ${Math.round(needs / 1e6)} million updates, more than ${MATCH_WORK / 1e6} million; lower frames, substeps, iterations, the number or size of the bodies, the obstacle faces near them (a checkerboard has one on every pixel edge) or subpixels`);
   // The world gets the symbols too: a symbol body that breaks cuts its picture into the pieces.
-  const breaks = breakLog(recordBreaks, effects);
-  const context = { width, height, symbols, subpixels: n }, world = bodyWorld(effect, context, true, true, breaks);
+  const breaks = breakLog(recordBreaks, effects), hits = hitLog(recordHits, effects);
+  const context = { width, height, symbols, subpixels: n }, world = bodyWorld(effect, context, true, true, breaks, hits);
   const loop = effect.loop ? world.settle() : null;
   let at = -1, image = null;
   const fine = k > 1 ? new Uint16Array(width * n * k * height * n * k) : null;
   return {
     ...(breaks && { recordedBreaks: () => breaks.map(b => ({ ...b, at256: [...b.at256] })) }),
+    ...(hits && { recordedHits: hits.snapshot }),
     name: source.name, effect: name, width: width * n * k, height: height * n * k, scale: k, palette, frames: effect.frames, duration: effect.duration, loop: effect.loop,
     image: f => {
       if (!Number.isInteger(f) || f < 0 || f < at || f >= effect.frames) fail('sequence', `frame ${f} is not ahead of frame ${at} within the match's ${effect.frames}`);

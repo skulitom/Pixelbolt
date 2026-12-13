@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { renderProject, PixelError } from '../src/core.js';
 import { prepareScene } from '../src/scene.js';
+import { planScene } from '../src/scene-plan.js';
 import { compilePoses, compileAutotile, compileNormals, point } from '../src/authoring.js';
 import { compileEffects } from '../src/fx.js';
 import { compileFluid } from '../src/fluid.js';
@@ -57,12 +58,17 @@ test('every operation field the schema lists is one the renderer accepts, and no
   assert.deepEqual(Object.keys(schema.properties).sort(), ['$schema', 'anchor', 'animations', 'background', 'frames', 'headings', 'height', 'name', 'palette', 'parts', 'ramps', 'scaleTracks', 'sheet', 'symbols', 'version', 'width']);
 });
 
-test('scene fields in the schema match what prepareScene accepts', async () => {
+test('scene schema covers authoring rules and the ordinary scenes consumed by prepareScene', async () => {
   const schema = await read('scene.schema.json');
   const tiny = { version: 1, name: 't', width: 1, height: 1, palette: { k: '#000' }, frames: [{ name: 'f', ops: [{ op: 'pixel', color: 'k' }] }] };
   const scene = extra => ({ format: 'pixelforge-scene', version: 1, name: 's', width: 2, height: 2, assets: { t: tiny }, instances: [], ...extra });
   const instance = schema.properties.instances.items, lighting = schema.properties.lighting, tilemap = instance.properties.tilemap, cue = instance.properties.sequence.items;
-  for (const key of Object.keys(schema.properties)) assert.equal(unknown(() => prepareScene({ ...scene(), [key]: scene()[key] ?? 0 }), `scene.${key}`), false, `scene.${key}`);
+  for (const key of [...Object.keys(schema.properties),'notAField']) {
+    const input = { ...scene(), [key]: scene()[key] ?? 0 };
+    assert.equal(unknown(() => planScene(input), `scene.${key}`), key === 'notAField', `scene.${key}`);
+    const authoring = ['reactions','scatter','fieldRoutes'].includes(key);
+    assert.equal(unknown(() => prepareScene(input), `scene.${key}`), authoring || key === 'notAField', `prepared.${key}`);
+  }
   for (const key of Object.keys(instance.properties)) assert.equal(unknown(() => prepareScene(scene({ instances: [{ asset: 't', at: [0, 0], [key]: 0 }] })), `scene.instances[0].${key}`), false, `instance.${key}`);
   for (const key of Object.keys(lighting.properties)) assert.equal(unknown(() => prepareScene(scene({ lighting: { [key]: 0 } })), `scene.lighting.${key}`), false, `lighting.${key}`);
   const light = lighting.properties.lights.items;

@@ -18,8 +18,10 @@ Edit `ribbon.poses.json`, save a second recipe and use the first with `--referen
 - `fan.poses.json` and `fan.gif` show how an upward rest drawing can bend all the way down. Inspect `["base","neck","joint","left"]`, then replace the last point with `"right"`. At indices 12 and 30 the tips meet edge-on. Compare indices 3 and 21 for the full reversal. Change the parent's final `headings` to vary both blades together.
 - `controls.gif` shows rigid rotation, simultaneous bending and a travelling bend above a stiff spring, a loose one and an angle held across the seam. `controls.html` compares the travelling and rigid versions on one clock.
 - `cloudship.scene.json` and `cloudship.json` are a moving carrier, house, smoke, beacon and cloth before and after a finite bake. Change `assets.house.frames[0].points.chimney` once to move every smoke cycle. `measurements.json` records work, reuse, ranges and findings. `night.scene.json` adds seeded stars with a seven-pixel exclusion radius. The same stars appear on either side of a crop boundary.
-- `reaction-36.scene.json` and `reaction-45.scene.json` use the same split rules after moving one pane. Open their GIFs side by side. `reactions.mjs` shows the optional JS calls `compileBodies(source,{recordBreaks:true})` and a pure scene planner. The planner uses fresh events, 1/256 world-pixel positions, authored child anchors and finite one-shot cues. A rule without a body is the fallback. It reports possible edge clipping. The streaming recorder is available as `bodiesFrames(source, effect, {recordBreaks:true}).recordedBreaks()` after advancing. Recording accepts a single non-looping effect and at most 255 successful splits.
-- `puffs.json` records 14 activity clusters from 120 ticks of the shipped burning hut. `smoke.gif` replays those inputs in an independent gas field. `sky.mjs` uses a rise in burning occupancy. Moving fuel can count. The two solvers never feed back into one another.
+- `reaction-36.source.json` and `reaction-45.source.json` contain the editable simulation, particles and bindings. Their `.scene.json` counterparts contain ordinary resolved placements. Compare the GIFs, then move the pane again in the source and rebuild. `compileBodies(source,{recordBreaks:true})` returns up to 255 successful splits from one non-looping effect. Call `recordedBreaks()` after stepping `bodiesFrames` with the same option for a sparse stream.
+- `hut.scene.json` uses `fieldRoutes` to drive smoke from 120 ticks of burning fuel. `puffs.json` holds 14 requests. `smoke.gif` replays just those requests. `hut.gif` shows the plume vented above the roof. Change `burn-enter` to `ignite` to distinguish a new ignition from moving fuel.
+- `glade.scene.json` writes six bushes and stones across two existing layers. Compare `glade-objects.json` with the result of editing the seed or protecting the first row. The original trees, shadows and water remain in place.
+- Run `pixelbolt sequence organic-study/reaction-36.source.json --fps 12 --events --out pane-frames`. Inspect the two events at 520 ms in `events.json`. Their source time and the next available video sample differ.
 
 ## Private benchmark
 
@@ -35,13 +37,6 @@ The adapter reads the original JSON and the specific literal outlines in `paint.
 
 ## Paper2D sockets
 
-This optional experiment uses an existing licensed Unreal Editor with Paper2D and Python enabled. Put [the guide importer](https://skulitom.github.io/Pixelbolt/guides/unreal-paper2d-sprite-sheets/pixelbolt_paper2d.py) beside [paper2d_sockets.py](paper2d_sockets.py). Render the compiled ribbon to an atlas, keep the colour PNG beside it and choose a fresh content folder. In the editor Python console, with the study folder on the Python path, call the wrapper with the actual paths.
-
-```python
-import paper2d_sockets
-paper2d_sockets.main(["pb", "C:/study/ribbon.atlas.json", "/Game/Study/Ribbon"])
-```
-
-The wrapper checks the destination, anchor, frame rotation and name collisions. It calls the guide importer, then assigns local sockets from exported points on the complete canvas. A failed editor save can leave a partial import. Use a fresh folder after inspection. There is no update-in-place path. Reopening the 36-frame ribbon in Unreal 5.8.4 reproduced all 216 checked component-space positions. The check used a headless editor, with no materials or rendered appearance under test.
+Use `pixelbolt render organic-study/edited.json --out ribbon-export --paper2d` for the compiled ribbon. Follow [the editor instructions](../../docs/game-integration.md#paper2d-editor-delivery) with `--sockets` in a new folder. The importer ships in that folder. The old `paper2d_sockets.py` entry now delegates to the bundled importer.
 
 Read [the results and limitations](../../docs/reports/organic-motion-results.md) before choosing a stroke or using the work counts as a performance estimate.

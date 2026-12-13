@@ -8,6 +8,8 @@ import { embedRecipe, recipeKind } from './share.js';
 import { spriteFrames, tileSets, canvasTexture, normalsYUp } from './godot.js';
 import { tiledTileset } from './tiled.js';
 import { autotileFrames } from './autotile.js';
+import { createHash } from 'node:crypto';
+import { clipTrack } from './clip-track.js';
 
 const json = value => JSON.stringify(value, null, 2) + '\n';
 // Compact, deterministic JSON for generated recipes: any object or array that fits within `width` columns stays on one
@@ -63,7 +65,10 @@ export function generateCSS(project, atlas) {
 // makes one). Its sheet is written beside the colour sheet on the same grid, as authored (+Y down) and with green
 // flipped as Godot and Unity read a normal map, with a Godot CanvasTexture pairing the two that the SpriteFrames then
 // draws through, so an AnimatedSprite2D with it takes light from Light2D nodes.
-export async function createBundle(spec, { normal, origins } = {}) {
+export async function createBundle(spec, { normal, origins, motionTrack, paper2d = false, emissive } = {}) {
+  if (typeof paper2d !== 'boolean') throw new PixelError('paper2d','expected true or false');
+  if (emissive !== undefined && (!paper2d || normal === undefined))
+    throw new PixelError('emissive','supply paper2d and a normal map before emission in slot 1');
   const project = renderProject(spec, {}, origins);
   const { width, height, sheet, frames, name } = project;
   const atlas = buildAtlas(project);
@@ -90,6 +95,13 @@ export async function createBundle(spec, { normal, origins } = {}) {
   const files = new Map();
   files.set(`${name}.png`, encodePNG(atlas.data, atlas.width, atlas.height));
   files.set(`${name}.atlas.json`, Buffer.from(json(atlas.metadata)));
+  if (motionTrack !== undefined) {
+    const track = clipTrack(project, motionTrack);
+    if (track.fallback) project.warnings.push('motionTrack uses time: ' + track.fallback.join(', '));
+    track.binding = { source: digest(JSON.stringify([1, spec, motionTrack])) };
+    writeTrack(files, name, track);
+    files.set('clip-player.js', await readFile(new URL('./clip-player.js', import.meta.url)));
+  }
   if (tiles) files.set(`${name}.tileset.tres`, Buffer.from(tiles.text));
   if (tiles?.tiled) files.set(`${name}.tsx`, Buffer.from(tiles.tiled));
   if (normal !== undefined) {
@@ -118,6 +130,20 @@ export async function createBundle(spec, { normal, origins } = {}) {
     files.set(`${name}.normal.png`, encodePNG(lit.data, lit.width, lit.height));
     files.set(`${name}.normal_y_up.png`, encodePNG(normalsYUp(lit.data), lit.width, lit.height));
     files.set(`${name}.canvas.tres`, Buffer.from(canvasTexture({ diffuse: `${name}.png`, normal: `${name}.normal_y_up.png` })));
+  }
+  if (paper2d) {
+    if (still) throw new PixelError('paper2d','choose an animated sprite sheet');
+    if (emissive !== undefined) {
+      if (sheet.trim) throw new PixelError('emissive','set sheet.trim to false so every pass has a full, independent frame');
+      const glow = renderProject({ ...emissive, sheet: { scale:1, trim:false } });
+      if (glow.width !== width || glow.height !== height || glow.frames.length !== frames.length ||
+          glow.frames.some((f,i) => f.name !== frames[i].name))
+        throw new PixelError('emissive','match the colour canvas and ordered frame names');
+      const aligned = buildAtlas({ ...glow, sheet });
+      files.set(name + '.emissive.png', encodePNG(aligned.data, aligned.width, aligned.height));
+    }
+    files.set('pixelbolt_paper2d.py', await readFile(new URL('./pixelbolt_paper2d.py', import.meta.url)));
+    writePaper(files,name);
   }
   const godot = still ? null : spriteFrames(atlas.metadata, normal !== undefined ? { image: `${name}.canvas.tres` } : {});
   if (godot) files.set(`${name}.tres`, Buffer.from(godot.text));
@@ -165,6 +191,35 @@ export async function createBundle(spec, { normal, origins } = {}) {
 // sprite's in the folder, so it goes only when no other export is there. A normal pass's CanvasTexture and normal maps
 // are never removed: a TileSet, SpriteFrames or scene an editor saved, which stays, may draw through them, and left
 // behind they are files nothing this export writes names.
+const digest = data => createHash('sha256').update(data).digest('hex');
+function writePaper(files,name) {
+  const layers = ['.atlas.json','.png','.normal.png','.emissive.png'].map(ext=>name+ext).filter(f=>files.has(f));
+  const hashes = Object.fromEntries(layers.map(f=>[f,digest(files.get(f))]));
+  files.set(name+'.paper2d.json',Buffer.from(json({ version:1, atlas:layers[0], hashes, slots:layers.slice(2),
+    normal:'RGB +X right, +Y down, +Z toward camera', emission:'sRGB, straight alpha', geometry:'colour' })));
+}
+function writeTrack(files, name, track) {
+  track.binding.atlas = digest(files.get(name + '.atlas.json'));
+  track.binding.sheet = digest(files.get(name + '.png'));
+  const bytes = Buffer.from(json(track));
+  if (bytes.length > 8388608) throw new PixelError('motionTrack', 'over 8 MiB of occurrences and markers');
+  files.set(name + '.motion.json', bytes);
+  files.set(name + '.motion.sha256', Buffer.from(digest(bytes) + '\n'));
+}
+
+// Rebuild from the known inputs. Identical frame pixels alone cannot
+// authorize a contact list, animation reorder or changed travel settings.
+export function verifyMotionTrack(files, spec, settings) {
+  const name = spec.name, project = renderProject(spec), desired = clipTrack(project, settings);
+  const copy = new Map(files);
+  writeTrack(copy, name, { ...desired, binding: { source: digest(JSON.stringify([1, spec, settings])) } });
+  for (const ext of ['.motion.json', '.motion.sha256']) {
+    if (!files.has(name + ext) || !copy.get(name + ext).equals(files.get(name + ext)))
+      throw new PixelError('motionTrack', 'stale or altered motion delivery');
+  }
+  return JSON.parse(copy.get(name + '.motion.json'));
+}
+
 const bundleResources = name => {
   const sheet = image => `\n[ext_resource type="Texture2D" path="${image}" id="1_sheet"]\n`, tileset = /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<tileset version="[\d.]+" name="([^"]*)" /;
   return [
@@ -342,6 +397,10 @@ export async function embedBundleRecipe(bundle, recipe, version) {
     if (!embedded.has(bytes)) embedded.set(bytes, await embedRecipe(bytes, recipe, version));
     bundle.files.set(name, embedded.get(bytes));
   }
+  const key = bundle.project?.name;
+  if (key && bundle.files.has(key + '.motion.json'))
+    writeTrack(bundle.files, key, JSON.parse(bundle.files.get(key + '.motion.json')));
+  if (key && bundle.files.has(key + '.paper2d.json')) writePaper(bundle.files,key);
 }
 // Windows and macOS file systems ignore case by default, so `Hero.pixel.json` and `hero.pixel.json` are one file there.
 const folded = process.platform === 'win32' || process.platform === 'darwin';

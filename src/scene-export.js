@@ -10,6 +10,7 @@ import { PixelError, errorAt, buildAtlas, inspectProject, namesAnimations, large
 import { spriteFrames, canvasTexture, normalsYUp, tileSets, parallaxScene } from './godot.js';
 import { tileSource } from './export.js';
 import { tiledTileset, tiledMap } from './tiled.js';
+import { needsPlan, lowerScene } from './scene-plan.js';
 
 // A prepared scene as one looping GIF: the scene at each frame's start, through its duration once, `fps` frames a
 // second (25 unless given, which GIF's 10 ms steps hold exactly), each enlarged `scale` times and, with `background`
@@ -129,7 +130,12 @@ function evenRate(scene, rate) {
   return `At ${rate.label} fps (${Math.round(own * 100) / 100} ms a GIF frame) frames of ${listed} are held for uneven numbers of GIF frames, so their animation stutters; fps ${label}${step === shared ? '' : ` (${step} ms a frame)`} holds each for a whole number.`;
 }
 
-export async function createSceneBundle(source, options) {
+export async function createSceneBundle(source, options = {}) {
+  if (needsPlan(source)) {
+    const { document, warnings, plan } = lowerScene(source);
+    options = { ...options, plan, sourceWarnings: [...(options.sourceWarnings ?? []), ...warnings] };
+    source = document;
+  }
   const scene = prepareScene(source, options), view = renderScene(scene), files = new Map();
   files.set('scene.json', Buffer.from(JSON.stringify(source, null, 2) + '\n'));
   files.set('scene.png', encodePNG(view.data, view.width, view.height));
@@ -201,6 +207,7 @@ export async function createSceneBundle(source, options) {
   const objects = wholeDraws(scene, unlit.draws), map = tiledMap(scene, objects.draws, { tilesets: tiledSets });
   tileWarnings.push(...map.warnings.map(warning => `scene.tmx: ${warning}`), ...(objects.covered.length ? [`scene.tmx: ${pieced(objects.covered)}`] : []));
   files.set('scene.tmx', Buffer.from(map.text));
+  if (options.plan) alignment.authoring = options.plan;
   alignment.tiled = 'scene.tmx';
   // The same planes as images, hazed, for engines that scroll images, and a Godot scene scrolling them with Parallax2D
   // nodes. A plane is a run of draws on one plane, so it holds what one or more of the map's layers hold. A placement

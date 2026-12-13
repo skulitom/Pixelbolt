@@ -68,7 +68,7 @@ function checkOptionType(value, schema, path) {
   }
 }
 
-const sequenceSummary = info => ({ directory: 'sequence', pattern: info.pattern, first: info.first, frames: info.frames, fps: info.fps.label, seconds: info.seconds, width: info.width, height: info.height, alpha: info.alpha, placement: info.placement, loop: info.loop, notes: info.notes, ffmpeg: info.commands });
+const sequenceSummary = info => ({ directory: 'sequence', pattern: info.pattern, first: info.first, frames: info.frames, fps: info.fps.label, seconds: info.seconds, width: info.width, height: info.height, alpha: info.alpha, placement: info.placement, loop: info.loop, ...(info.events && { events:info.events }), notes: info.notes, ffmpeg: info.commands });
 // An MCP call writes at most this much sequence: the studio's download cap. Longer or larger shots go through
 // `pixelbolt sequence`, which a person runs on purpose.
 const SEQUENCE_BYTES = 512 * 1048576;
@@ -554,6 +554,8 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           scale: options.scale,
           columns: options.columns,
           normal: normalDoc,
+          motionTrack: options.motionTrack,
+          paper2d: options.paper2d, emissive: options.emissive,
           animation,
           gif: impliedGif ? {} : options.gif,
           expect: options.expect,
@@ -561,7 +563,8 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           checkStillsAnimation: true,
           previewView: true
         });
-        const frames = sequence === undefined ? null : checkSequenceSize(createSequence(bundle.project, { ...(animation !== undefined && { animation }), ...(sequence !== null && typeof sequence === 'object' ? sequence : { fps: undefined }) }));
+        const frames = sequence === undefined ? null : checkSequenceSize(createSequence(bundle.project, { ...(options.motionTrack && sequence?.events && { animation:options.motionTrack.animation }), ...(animation !== undefined && { animation }), ...(sequence !== null && typeof sequence === 'object' ? sequence : { fps: undefined }) },
+          undefined, options.motionTrack && sequence?.events ? JSON.parse(bundle.files.get(bundle.project.name + '.motion.json')) : undefined));
         let shared;
         if (share === true) {
           try { const link = await shareLink(recipe, version); shared = { link, characters: link.length }; }
@@ -611,8 +614,9 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
       } else if (name === 'pixel_compile') {
         if ((args.source === undefined) === (args.preset === undefined)) throw new PixelError('arguments', 'send either source or preset');
         // A preset compiles exactly as its file does; its files are the package's, so none is recorded as a source.
-        const referenced = [], { document, files: sourceFiles } = args.preset !== undefined ? { document: (await loadPreset(await findPreset(args.preset))).source, files: [] }
+        const referenced = [], resolution = args.preset !== undefined ? { document: (await loadPreset(await findPreset(args.preset))).source, files: [] }
           : await resolveReferences(args.source, { baseDir: root, root, revisions: id => { referenced.push(id); return read(id); }, compilers: COMPILERS });
+        const { document, files: sourceFiles } = resolution;
         const format = document?.format;
         if (args.preset === undefined && format !== 'pixelforge-scene' && !Object.hasOwn(COMPILERS, format ?? '')) throw new PixelError('source.format', 'expected pixelforge-poses, pixelforge-scene, pixelforge-autotile, pixelforge-fx, pixelforge-fluid, pixelforge-wave, pixelforge-crystal, pixelforge-powder, pixelforge-bodies, pixelforge-stack or pixelforge-normals');
         for (const key of ['size', 'frames', 'animation', 'slices', 'recolor']) if (args[key] !== undefined && (args.draftViews !== undefined || args.sequence !== undefined)) throw new PixelError(key, `${key} goes with a compile that returns a recipe; leave out draftViews and sequence (a sequence has its own size and length)`);
@@ -637,6 +641,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           return { content: [textContent({ ok: true, name: document.name, directory: out, sequence: sequenceSummary(frames.info), figures: figuresSummary(frames.info.figures), ended: frames.info.ended })] };
         }
         const { recipe, project, made, metadata, testMap: map, tilemap, margins, kept, recolored, warnings: compiledWarnings, projectWarnings } = compileAction(document, {
+          resolution,
           preset: args.preset,
           slices: args.slices,
           frames: args.frames,
@@ -653,13 +658,13 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         const judged = args.preset === undefined && RECOLOR_FORMATS.includes(format) && yardsticksOf(recipe);
         return { content: [textContent({ ok: true, revision: await keep(recipe, inputs), ...(((format === 'pixelforge-stack' && (document.sockets || document.paths || document.poses)) || (format === 'pixelforge-poses' && (document.walkCycles || document.walkReview))) && { sourceRevision: await keep(document, inputs) }), ...made, preview: viewSummary(view), ...(map && { testMap: 'the second image: every tile of the set over a test map', ...(tilemap && { tilemap }) }), ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), warnings: [...compiledWarnings, ...projectWarnings], ...(judged && { hint: `Look at it with pixel_inspect: this revision and "beside": ["shipped"] draw its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject, at one scale, with what each draws in numbers. That is the look for anything built or changed by hand, after every draft (eight drafts or more of what no preset covers, two of a preset tuned to a request it covers): its reply says what to do with it, and pixel_help with topic "craft" and name "New effects" (step 7) what to look for.` }), ...(args.metadata === true && { metadata }) }), imageContent(view.sheet), ...(map ? [imageContent(map.sheet)] : [])], ...(preview && preview(project)) };
       } else if (name === 'pixel_scene') {
-        const { document, files: sources, warnings: sourceWarnings } = await resolveReferences(args.scene, { baseDir: root, root, revisions: read, compilers: COMPILERS });
+        const { document, files: sources, warnings: sourceWarnings, plan } = await resolveReferences(args.scene, { baseDir: root, root, revisions: read, compilers: COMPILERS });
         const { scene, frame, image, summary: baseSummary } = sceneViewAction(document, { sourceWarnings, time: args.time ?? 0, lit: args.lit ?? true, density: args.density ?? false, view: args.view ?? 'color', scale: args.scale, guides: args.guides });
-        const summary = { ok: true, ...baseSummary, tilemaps: frame.placements.filter(p => p.tilemap).map(p => ({ name: p.name, tiles: p.tiles })), ...(sources.length && { resolved: sources.map(file => path.relative(root, file).split(path.sep).join('/')) }) };
+        const summary = { ok: true, ...baseSummary, ...(plan && { authoring: plan }), tilemaps: frame.placements.filter(p => p.tilemap).map(p => ({ name: p.name, tiles: p.tiles })), ...(sources.length && { resolved: sources.map(file => path.relative(root, file).split(path.sep).join('/')) }) };
         // The sequence is built before anything is written, so a refused one leaves no folder behind.
-        const frames = args.sequence === undefined ? null : checkSequenceSize(createSceneSequence(scene, document.name, args.sequence));
+        const frames = args.sequence === undefined ? null : checkSequenceSize(createSceneSequence(scene, document.name, args.sequence, plan));
         // One new folder holds whatever the call writes: the scene bundle, the sequence, or both.
-        const bundle = args.export === true ? await createSceneBundle(document, { sourceWarnings }) : null;
+        const bundle = args.export === true ? await createSceneBundle(document, { sourceWarnings, plan }) : null;
         if (args.gif !== undefined && (args.gif === null || typeof args.gif !== 'object' || Array.isArray(args.gif))) throw new PixelError('gif', 'expected an object such as {} or { "scale": 4 }');
         if (args.gif !== undefined) {
           const allowed = Object.keys(properties.gif.properties);

@@ -1,8 +1,8 @@
 // Two optional scene studies. Keep the particle and field solvers independent
 // and use global coordinates for decorations, including the margin of a crop.
 import { hash } from '../../src/craft.js';
-import { createLivePowder } from '../../src/powder.js';
-import { createLiveFluid } from '../../src/fluid.js';
+import { renderProject } from '../../src/core.js';
+import { compileFluid } from '../../src/fluid.js';
 
 export function stars(seed, x0, y0, w, h) {
   if (![seed, x0, y0, w, h].every(Number.isSafeInteger) || w < 1 || h < 1 || w > 256 || h > 256)
@@ -29,75 +29,28 @@ export function stars(seed, x0, y0, w, h) {
   return dots;
 }
 
-// A rise in visible burning cells is activity. Fuel can also move between
-// cells. Save the actual sampled inputs for replay without the powder world.
-export function activity(source) {
-  const world = createLivePowder(source),
-    { width: w, height: h } = world;
-  if (w !== 192 || h !== 108) throw Error('the study uses a 192 by 108 source at 3 pixels per gas cell');
-  const hot = new Uint8Array(w * h),
-    last = new Map(),
-    events = [];
-  for (let i = 0; i < hot.length; i++) hot[i] = Number(world.at(i % w, Math.floor(i / w)).burning);
-  for (let tick = 1; tick <= 120; tick++) {
-    world.step();
-    const buckets = new Map();
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x,
-          burning = Number(world.at(x, y).burning);
-        if (burning && !hot[i]) {
-          const id = (y >> 3) * 24 + (x >> 3);
-          const g = buckets.get(id) ?? { id, n: 0, x: 0, y: 0 };
-          g.n++;
-          g.x += x;
-          g.y += y;
-          buckets.set(id, g);
-        }
-        hot[i] = burning;
-      }
-    const eligible = [...buckets.values()].filter((g) => g.n >= 2 && tick - (last.get(g.id) ?? -6) >= 6);
-    eligible.sort((a, b) => b.n - a.n || a.id - b.id);
-    for (const g of eligible.slice(0, 3)) {
-      last.set(g.id, tick);
-      events.push({ tick, x: (g.x / g.n + 0.5) / 3, y: (g.y / g.n + 0.5) / 3 });
-    }
-  }
-  return events;
+const puff = { radius: 1.8, density: 1, temperature: 0.9 };
+function receiver(source) {
+  const gas = { ...structuredClone(source), width: 64, height: 36 };
+  const effect = gas.effects['smoke-puff'];
+  delete effect.emitters;
+  Object.assign(effect, { receiver: true, frames: 120, buoyancy: 0.18, residue: true });
+  return gas;
 }
-export function smokeClip(source, events) {
-  if (
-    !Array.isArray(events) ||
-    events.length > 360 ||
-    events.some(
-      (e) =>
-        !Number.isInteger(e.tick) ||
-        e.tick < 1 ||
-        e.tick > 120 ||
-        !Number.isFinite(e.x) ||
-        !Number.isFinite(e.y) ||
-        e.x < 0 ||
-        e.x >= 64 ||
-        e.y < 0 ||
-        e.y >= 36
-    )
-  )
-    throw Error('invalid replay');
-  const gas = structuredClone(source);
-  gas.width = 64;
-  gas.height = 36;
-  Object.assign(gas.effects['smoke-puff'], {
-    frames: 120,
-    emitters: [{ name: 'pilot', at: [16, 16], radius: 1, rate: 1, density: 1 }],
-    buoyancy: 0.18
-  });
-  const sim = createLiveFluid(gas, { warmup: 0 }),
-    frames = [];
-  sim.boost('pilot', 0, 120);
-  for (let tick = 1; tick <= 120; tick++) {
-    for (const e of events) if (e.tick === tick) sim.puff({ x: e.x, y: e.y, radius: 1.8, density: 1, temperature: 0.9 });
-    sim.step();
-    frames.push({ data: new Uint8ClampedArray(sim.render().rgba), duration: 60 });
-  }
-  return { frames, width: 64, height: 36 };
+
+export function hut(source, smoke) {
+  const fire = { ...source, clips: { burn: { start: 1, frames: 120, every: 1, duration: 60 } } };
+  return {
+    format: 'pixelforge-scene', version: 1, name: 'hut', width: 192, height: 108, duration: 7200,
+    assets: { fire, gas: receiver(smoke) },
+    fieldRoutes: [{ id: 'rise', from: 'fire', to: 'gas', signal: 'burn-enter', puff }],
+    instances: [
+      { asset: 'fire', at: [0, 0], animation: 'burn' },
+      { asset: 'gas', at: [0, 0], animation: 'smoke-puff', scale: 3 }
+    ]
+  };
+}
+
+export function smokeClip(source, puffs) {
+  return renderProject(compileFluid(receiver(source), { puffs }).recipe);
 }

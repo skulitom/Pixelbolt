@@ -904,7 +904,16 @@ export function createLivePowder(source, options = {}) {
     const d = roll < 2 ? (y > 0 ? c - W : -1) : roll === 2 ? (x > 0 ? c - 1 : -1) : (x < W - 1 ? c + 1 : -1);
     if (d >= 0 && mat[d] === 0) born(d, m, temp[c]);
   };
-  const light = c => { flag[c] = BURNING; life[c] = burnMin[mat[c]] + rand() % (burnMax[mat[c]] - burnMin[mat[c]] + 1); touch(c); };
+  let lit;
+  const light = c => {
+    if (lit) {
+      if (lit.length >= 65536) fail('recordActivity', 'over 65,536 ignitions in one step');
+      lit.push(c);
+    }
+    flag[c] = BURNING;
+    life[c] = burnMin[mat[c]] + rand() % (burnMax[mat[c]] - burnMin[mat[c]] + 1);
+    touch(c);
+  };
 
   // A reaction between c (material m) and its neighbour d.
   const react = (c, d, index) => {
@@ -2143,6 +2152,7 @@ export function createLivePowder(source, options = {}) {
   });
   PLANS.set(live, {
     script, tumble: TUMBLE,
+    observe(buffer) { lit = buffer; return flag; },
     falling: () => { let n = 0; for (let c = 0; c < N; c++) if (falls[mat[c]]) n++; for (const entry of script) if (entry.falls) n += entry.area; return n < N ? n / N : 1; }
   });
   return live;
@@ -2212,21 +2222,61 @@ function readClips(source, only) {
   }
   // A scripted input played only after the last step a clip samples changes no frame.
   const warnings = plan.script.filter(entry => entry.from >= steps).map(entry => `${entry.path} is played ${entry.from === entry.to ? 'on' : 'from'} step ${entry.from}, so it first shows on step ${entry.from + 1}, after the last step a clip samples (${steps}): no frame shows it; play it earlier, or sample later (a clip's start, frames and every)`);
-  return { name, live, W, H, clips: played, steps, warnings };
+  return { name, live, W, H, clips: played, steps, warnings, work: grid + inputs };
+}
+
+function activityInfo({ W, H, clips, steps, work }) {
+  if (clips.length !== 1) fail('powder.clips', 'record one finite clip');
+  const scans = W * H * steps;
+  if (scans > 64 * 1024 * 1024) fail('powder.clips', 'over 64 Mi cell comparisons for burn entries');
+  return { width: W, height: H, clip: clips[0], work, scans };
+}
+
+export function powderRouteInfo(source) {
+  return activityInfo(readClips(source));
+}
+
+// The solver owns its buffers. Reading live.cells would disable sleeping.
+// An ignition happens inside a step. A burning grain can enter another
+// cell without igniting, or leave its ignition site before publication.
+function recordBurn(run) {
+  const { live, W, H } = run, { scans, clip } = activityInfo(run);
+  const lit = [], entries = [], ignitions = [];
+  const flags = PLANS.get(live).observe(lit), last = new Uint8Array(W * H);
+  for (let c = 0; c < last.length; c++) last[c] = flags[c] & BURNING;
+  function add(to, c) {
+    if (entries.length + ignitions.length >= 65536) fail('recordActivity', 'over 65,536 burn events, shorten the recording');
+    to.push({ tick: live.frame, x: c % W, y: Math.floor(c / W) });
+  }
+  return { activity: { clip, scans, entries, ignitions }, advance(time) {
+    while (live.frame < time) {
+      live.step();
+      for (const c of lit) add(ignitions, c);
+      lit.length = 0;
+      for (let c = 0; c < last.length; c++) {
+        const hot = flags[c] & BURNING;
+        if (hot && !last[c]) add(entries, c);
+        last[c] = hot;
+      }
+    }
+  } };
 }
 // Bakes a source into an ordinary recipe: the grid runs from its scene, playing its scripted inputs, and each clip
 // samples it every `every` steps from `start` (60 steps a second), drawn exactly as render() draws it. Pixels that never
 // change in any sampled frame are drawn once, as the symbol `still`, stamped under every frame; each frame draws the
 // rest as one palette grid per 16-row band, cropped to where anything changes. Returns { recipe, metadata, warnings? }:
 // warnings (only when there are any) name scripted inputs played after the last step a clip samples.
-export function compilePowder(source) {
-  const { name, live, W, H, clips, steps, warnings } = readClips(source);
+export function compilePowder(source, { recordActivity = false } = {}) {
+  const run = readClips(source);
+  const { name, live, W, H, clips, steps, warnings } = run;
+  const recording = boolean(recordActivity, 'recordActivity') ? recordBurn(run) : undefined;
 
   // Every sampled moment, in time order, then each clip's frames from them.
   const times = [...new Set(clips.flatMap(c => Array.from({ length: c.frames }, (_, k) => c.start + k * c.every)))].sort((a, b) => a - b);
   const keys = new Map(), summaries = {};
   for (const time of times) {
-    live.step(time - live.frame);
+    if (recording) recording.advance(time);
+    else live.step(time - live.frame);
     keys.set(time, live.render().keys.join(''));
     for (const c of clips) if (c.last === time) {
       const { counts, chunks } = live.measure();
@@ -2280,7 +2330,8 @@ export function compilePowder(source) {
   const background = live.backgroundColor;
   const recipe = { version: 1, name, width: W, height: H, ...(background && { background }), palette, ...(anyStill && { symbols: { still } }), frames, animations };
   validateCompiledGrids(recipe);
-  return JSON.parse(JSON.stringify({ recipe, metadata: { format: 'pixelforge-powder-metadata', version: 1, steps, clips: summaries }, ...(warnings.length && { warnings }) }));
+  return JSON.parse(JSON.stringify({ recipe, metadata: { format: 'pixelforge-powder-metadata', version: 1, steps, clips: summaries },
+    ...(recording && { activity: recording.activity }), ...(warnings.length && { warnings }) }));
 }
 
 /** One clip of a pixelforge-powder source stepped as it is shown, for numbered video frames: the clip may run up to

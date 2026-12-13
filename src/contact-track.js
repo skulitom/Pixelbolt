@@ -17,7 +17,7 @@ export function contactTrack(entries, loop, duration, speed, options) {
   if (entries.some((e) => !e.contacts)) fail('track.contacts', 'every pose needs explicit contacts, including [] when airborne');
   let total = 0,
     air = 0,
-    conflicts = 0;
+    conflicts = 0, clamps = 0;
   for (const [i, e] of entries.entries()) {
     const prev = i ? entries[i - 1] : loop ? entries.at(-1) : null;
     if (prev)
@@ -34,13 +34,14 @@ export function contactTrack(entries, loop, duration, speed, options) {
     const estimate = observed.length ? (Math.max(...observed) + Math.min(...observed)) / 2 : nominal;
     if (!observed.length) air++;
     else if (Math.max(...observed) !== Math.min(...observed)) conflicts++;
+    if (estimate < nominal * 0.5 || estimate > nominal * 1.5) clamps++;
     const delta = Math.round(256 * Math.max(nominal * 0.5, Math.min(nominal * 1.5, estimate)));
     if (!delta) fail('track.travel', 'travel is below 1/256 pixel precision, increase speed or duration');
     steps.push(delta);
     total += delta;
   }
   const result = { loop, duration, cues };
-  if (options.travel) result.travel = { direction, unitsPerPixel: 256, steps, total, air, conflicts };
+  if (options.travel) result.travel = { direction, unitsPerPixel: 256, steps, total, air, conflicts, clamps };
   if (options.fps !== undefined)
     result.grid = cueGrid(
       entries.map((e) => ({ ms: e.start, position: e.position, hold: e.frame.duration })),

@@ -202,13 +202,25 @@ function toolDefinitions() {
   // for the same reason: pixel_help's guide topic explains every option, and the listing has a byte cap (see the test).
   const source = {
     project: { type: 'object', description: 'A version-1 Pixelbolt recipe: {"version": 1, "name", "width", "height", "palette", "symbols"?, "frames": [{"name", "duration"?, "from"?, "ops"?, "layers"?}], "animations"?}; see pixel_help.' },
-    revision: { type: 'string', pattern: '^[a-f0-9]{12}$', description: 'Revision id from an earlier response, sent instead of project.' }
+    revision: { type: 'string', pattern: '^[a-f0-9]{12}$', description: 'Earlier revision instead of project.' }
   };
   const projectInput = { type: 'object', properties: source, additionalProperties: false };
   const renderInput = {
     ...projectInput, properties: {
-      ...source, animation: { type: 'string', description: 'Preview this animation in playback order; every animation is exported either way.' }, listFiles: { type: 'boolean', default: false, description: 'List every exported file, not only the key ones.' }, scale: { type: 'integer', minimum: 1, maximum: 16, description: 'Enlarge every exported pixel this many times (a PNG at 4x): the recipe\'s sheet.scale, set for this export and kept in the revision returned.' }, columns: { type: 'integer', minimum: 1, maximum: 256, description: 'Frames across the sheet, 1 to the frame count (sheet.columns, for this export): a one-row strip is the frame count.' }, normal: { type: 'object', description: 'A normal recipe aligned with this one, {"revision": id} of one, or a pixelforge-normals source: exported beside the sheet with a Godot CanvasTexture that lights the sprite.' }, gif: { type: 'object', properties: { scale: { type: 'integer', minimum: 1, maximum: 16, default: 1, description: 'Default 1, the frames\' own size; enlarge only for posting.' }, background: { type: 'string', description: 'Palette name or opaque hex to blend onto. Default: 1-bit transparency.' } }, additionalProperties: false, description: 'Also write each animation as a GIF in gifs/ ({} for defaults): exact colours, at most 256 per frame.' }, sequence: {
-        type: 'object', required: ['fps'], additionalProperties: false, description: 'Also write numbered PNG frames with alpha for a video editor into sequence/, with the ffmpeg command for a .mov.', properties: {
+      motionTrack: { type: 'object', description: 'Clip player. Give animation, metadata or contacts, travel and cues.' },
+      paper2d: { type: 'boolean', description: 'Add the optional Unreal editor importer and pass hashes.' },
+      emissive: { type: 'object', description: 'Aligned emission recipe for paper2d with normal.' },
+      ...source, animation: { type: 'string', description: 'Preview one, export all.' },
+      listFiles: { type: 'boolean', default: false, description: 'List all paths.' },
+      scale: { type: 'integer', minimum: 1, maximum: 16, description: 'Set sheet.scale in export and revision.' },
+      columns: { type: 'integer', minimum: 1, maximum: 256, description: 'Frames per row, up to frame count.' },
+      normal: { type: 'object', description: 'Aligned recipe, {"revision":id} or pixelforge-normals. Includes Godot CanvasTexture.' },
+      gif: { type: 'object', properties: {
+        scale: { type: 'integer', minimum: 1, maximum: 16, default: 1, description: 'GIF magnification.' },
+        background: { type: 'string', description: 'Opaque palette key or hex. Default binary alpha.' }
+      }, additionalProperties: false, description: 'GIFs in gifs/ ({} for defaults). Up to 256 colours per frame.' }, sequence: {
+        type: 'object', required: ['fps'], additionalProperties: false, description: 'Numbered PNGs and ffmpeg instructions in sequence/.', properties: {
+          events: { type: 'boolean', description: 'Write events.json with omitted occurrences, cue delays and terminal cues.' },
           fps: { type: ['number', 'string'], description: '24, 25, 30, 60, "23.976", "29.97", "59.94" or a fraction such as "30000/1001".' },
           animation: { type: 'string', description: 'Default: the previewed animation, or the first.' }, step: { type: 'integer', minimum: 1, maximum: 60, default: 1, description: 'Video frames per sampled frame; 2 animates on twos.' },
           size: { type: 'string', description: '720p, 1080p, 1440p, 4k, vertical, square or WIDTHxHEIGHT. Default: the sprite at scale.' },

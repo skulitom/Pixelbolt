@@ -14,7 +14,12 @@ export { compilePoses, expandPoses, draftViews, compileAutotile, compileNormals,
 export { inspectMotion } from './motion.js';
 export { measureTrail } from './trace.js';
 export { crossedContacts } from './contact-track.js';
+export { clipTrack } from './clip-track.js';
+export { bakeEvents, eventCursor, readEvents } from './bake-events.js';
+export { createClipPlayer, readClipTrack } from './clip-player.js';
+export { verifyMotionTrack } from './export.js';
 export { compileScene } from './scene-bake.js';
+export { planScene } from './scene-plan.js';
 export { inspectWalks } from './walk-scan.js';
 export { compileEffects } from './fx.js';
 export { compileStack, stackSide } from './stack.js';

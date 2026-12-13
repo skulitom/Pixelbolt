@@ -61,21 +61,27 @@ This saves 98.7% of tail operations, 33.4% overall and 6.0% of renderer drawing 
 
 ## Unreal research integration in Pixelbolt
 
-**Partial, as of this implementation.** These are the paths available in the checkout. A working experiment proves a narrower result than a supported authoring and export workflow.
+The six paths are optional. [Scene authoring and playback](../agent-guide.md#scene-reactions-and-motion-delivery) documents the inputs. [Game integration](../game-integration.md#footsteps-in-a-canvas-game) covers the player and editor import. The examples use Pixelbolt simulations and ordinary recipes. The only part that needs Unreal is running the optional Paper2D script in its editor.
 
-| Research question | What works now | Remaining integration |
+| Question | Supported path | What the checks show |
 | --- | --- | --- |
-| Can a break trigger artwork at the right time and place? | [The simulation](../../src/bodies.js) records successful splits on request, including across skipped draws. [The example planner](../../showcase/organic/reactions.mjs) maps breaks to finite scene overlays. | Expose a supported binding in the source format and CLI/MCP. Validate saved plans against the source, test capacity and clipping, and keep dense contacts separate. |
-| Can an external player use footfalls and travel? | [Contact tracks](../../src/contact-track.js) give contact starts, forward event dispatch and optional travel estimates in 1/256 pixel steps via motion inspection. | Validate reusable tracks against their source clip and support seeking and dispatch by distance in the player. |
-| Can we see which frames and cues disappear in a bake? | [Motion inspection](../../src/trail-view.js) reports missed exposures, late contact samples, terminal events and loop closure at a requested rate. | Connect those results to the [sequence writer](../../src/sequence.js), including an optional event file and tested final dispatch. |
-| Can fire drive smoke? | [The field example](../../showcase/organic/sky.mjs) replays 14 puffs from 120 ticks of burning-cell activity. | Generalize the fixed-size example into validated one-way routes. Distinguish moving fuel from ignition and verify spray separately. |
-| Do sprite markers survive import? | [The optional Paper2D wrapper](../../showcase/organic/paper2d_sockets.py) writes sockets to a fresh destination. A headless 5.8.4 editor check verified 216 positions after reopening. | Integrate the wrapper with the guide importer. Materials, rendered appearance and safe updates to existing assets remain unverified. |
-| Can seeded scenery cross region boundaries? | [The star placement example](../../showcase/organic/sky.mjs) uses global coordinates and checks neighbours beyond the crop. | Terrain eligibility, protected cells, footprint clearance and regional rebuilds still need an authoring pass and map export checks. |
+| Does a burst follow an edit? | [Reactions](../../src/reactions.js) lower a split, filtered impact or spray birth into a finite placement. | Two events at 520 ms survive independently. The unmodified body output, sparse sampling and reverse scene queries agree. Hits use separate speed and pair filters. |
+| Can a player use footfalls? | [Motion delivery](../../src/clip-track.js) and the [standalone player](../../src/clip-player.js) use source-bound occurrences. | Nine moving loops have zero fitted horizontal onset drift and one pixel of vertical pivot variation. The walking hero still travels two pixels over a held exposure. The player distinguishes a seek from an advance. |
+| Which cues disappear in delivery? | [Event reports](../../src/bake-events.js) accompany numbered frames on request. | Thirty rate and timing combinations agree with integer reference sampling. A 4 ms flash disappears even at 60 fps. A 100 ms cue on a 141 ms clip at 12 fps arrives in the final flush. |
+| Can a fire drive smoke? | [Field routes](../../src/field-routes.js) feed a second, finite gas pass. | 107 new burning cells in 120 steps yield 14 puffs. The control replay matches every live frame. The showcase moves the outlet up five cells to clear the flame. The water fixture gives 23 matching live and offline spray births. |
+| Do sockets survive import? | [Paper2D importer](../../src/pixelbolt_paper2d.py) ships with opted-in bundles. | Unreal 5.8.4 wrote and reopened 113 sprites, 22 flipbooks and 213 sockets. Per process, 666 component samples covered three pixels-per-unit settings. A read-only comparison preserves artist edits. Occupied folders cannot be updated. |
+| Do placements agree across regions? | [Scatter](../../src/scatter.js) resolves logical cells before isometric draw order. | 36 grid comparisons and 32 glade seeds agree. Seed 7 gives six additions. Existing trees, shadow cells, region boundaries and raised Tiled objects are covered. |
 
-The first product step is to finish the break-to-effect path. A source edit should move a burst without manual retiming. Keep the existing [regression cases](../../test/reactions.test.js) for simultaneous breaks, independent replay and the original simulation.
+Dense feedback between simulations, automatic frame retiming and in-place editor reimport remain outside these features. Material inputs are aligned and saved in order. Lighting, texture compression on a target device and cooked builds require separate validation.
 
 ## Verification
 
-The split recorder and example planner moved the first glass burst from (33,46) at 200 ms to (42,47) at 240 ms after a single pane edit. All nine original splits were retained, including two on frame 13.
+The comparison with Pixelbolt `326dc255` found no output changes across 65 existing cases. The 137 pinned body, fluid, powder, effect, terrain and pose examples also matched. These comparisons cover ordinary inputs with the new options off.
+
+All 2,212 tests and 81 Studio checks passed. In Edge, the exported hero player verified the motion, atlas and sheet bytes, then drew 32 nonempty samples across a 16-pixel stride. Advancing through the stride with a root starting at (32,55) gave two footfalls at (44,53) and (52,53). Seeking back to the beginning gave none.
+
+Run `node scripts/verify-paper2d.mjs <UnrealEditor-Cmd.exe> --render` to create a disposable project, check saved assets in a second process and compare two offscreen renders in a third. On Windows with Unreal 5.8.4, the untrimmed 32 × 36 frame and the packed 64 × 72 frame matched all 5,760 unlit RGB pixels. Two earlier trials returned a Windows access violation on exit after writing valid results. The final run passed all three stages with clean exits after changes to test cleanup. A successful report alone is insufficient. These results cover one editor version and two views of one pose.
+
+The split recorder and scene planner moved the first glass burst from (33,46) at 200 ms to (42,47) at 240 ms after a single pane edit. All nine original splits were retained, including two on frame 13.
 
 The [portable fan](../../showcase/organic/models.mjs) reproduces the turn on a separate upturned drawing. Tests cover connected masks, marker coverage, reflection, pinning a sprung parent, mixed child conventions and out-of-phase reversals. Chrome and Node produced the same SHA-256 over 72 consecutive raw whale tail frames, `2fb62dbf314bf920d2432074d5e5cf54560aa38528cbabbf74c41ea09eef3e84`. Independent GIF decoding confirmed the holds. The comparison was reviewed at normal and quarter speed.

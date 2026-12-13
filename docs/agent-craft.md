@@ -231,6 +231,12 @@ For a sprite or a tile that an engine's 2D lights shade (Godot's `PointLight2D`,
 - `pixelbolt render barrel.json --normal barrel.normals.json --out <new folder>` (MCP `pixel_render` with `normal`) writes the sheet, `barrel.normal.png`, `barrel.normal_y_up.png` and `barrel.canvas.tres` in one go. In Godot 4 keep them together: an `AnimatedSprite2D` takes `barrel.tres`, a `Sprite2D` takes `barrel.canvas.tres` as its texture, and a `PointLight2D` then shades it with no import setting to change. Unity takes `barrel.normal_y_up.png` as the sprite's `_NormalMap` secondary texture.
 - Look before you deliver: compile the source (`compile barrel.normals.json --out <new.json>`) and read `inspect <it> --grid`, where `5` faces you, the digits round it lean 30° the way they sit on a keypad and `q w e a d z x c` lean 60°. A lit scene shows it under a light you can move (`help workflow "Aligned material passes"`).
 
+### Check the cause of a motion cue
+
+Move one object and replay the same rule. A good glass burst follows the new collision in both space and time. Compare source-only, overlay-only and combined views on a light and a dark background at native size. Scrub backwards through the break, including its last visible hold and the next exposure. Check the edge of the canvas. Use the binding's `behind` option when particles belong behind a silhouette.
+
+For a fire, separate newly lit fuel from embers drifting into new cells. View the gas alone and above the fire. If smoke hides the source, move its outlet up in gas cells or soften the density ramp. For footsteps, compare a frame held at one root position with a root sliding smoothly underneath it. Read horizontal drift, vertical pivot change and held travel separately. A zero at pose changes can still hide sliding feet. Check both sides of a wrap. Use `sequence --events` to catch flashes that disappear between samples. Change the artwork or the requested cadence deliberately.
+
 ## Exports and delivery
 
 - Put in `--expect` (MCP `expect`) what the user asked for, such as `{"width":24,"height":24,"frames":6}`, or frame counts per animation, `{"frames": {"idle": 4, "walk": 8}}`. Read the `check`, fix every mismatch it lists, and render again.

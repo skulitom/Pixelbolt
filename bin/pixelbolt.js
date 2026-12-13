@@ -42,16 +42,15 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
   pixelbolt patch <file.json|-> --changes <changes.json|-> [--out new.json] [--image diff.png]
                                            Preview edits; writes only --out and --image
   pixelbolt render <file.json|-> --out dir [--scale 1-16] [--columns n] [--look] [--gif | --gif-scale 1-16] [--name hero_sheet]
-                    [--normal <file>]      Export a complete asset bundle. --scale enlarges every exported pixel that
-                                           many times (the recipe's sheet.scale, for this export; the largest depends
-                                           on frame size and count); --columns n lays the sheet out n frames across,
-                                           1 to the frame count (sheet.columns, for this export: a one-row strip is
-                                           --columns <frame count>); --look also writes look.png there, a contact
-                                           sheet to look at, enlarged when the frames are small (inspect --region
-                                           zooms into a big one); --gif a GIF of each animation in gifs/, at the
-                                           frames' own size or --gif-scale times it; --normal a normal recipe or a
-                                           pixelforge-normals source of this recipe, exported beside the sheet with a
-                                           Godot CanvasTexture that lights it
+                    [--motion-track settings.json --metadata poses.json] [--paper2d] [--emissive <file>]
+                    [--normal <file>]      Export a full bundle. --scale enlarges each pixel (the recipe's
+                                           sheet.scale, for this export; the largest depends on frame size and count).
+                                           --columns sets the row length up to the frame count.
+                                           --look adds an enlarged contact sheet.
+                                           --gif writes each animation in gifs/ at native size or --gif-scale.
+                                           --normal adds a matching normal recipe or pixelforge-normals source and
+                                           a Godot CanvasTexture. --motion-track adds timing and footfalls.
+                                           --paper2d includes the editor importer and optional --emissive pass.
                                            --expect '{"width":32,"height":32,"frames":8}' (or a .json file) checks it against the request;
                                            --animation <name> checks only that animation; --name <name> names the sheet and its atlas
   pixelbolt share <file.json|->           Print a playground link for the resolved source recipe
@@ -71,7 +70,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            One recipe frame as a PNG; writes only --out
   pixelbolt sequence <recipe|source|scene.json> --out folder --fps 30 [--size 1080p|WxH] [--scale n]
                     [--fit contain|cover] [--align center] [--offset x,y] [--background color] [--animation name]
-                    [--loops n | --seconds s] [--step n]
+                    [--loops n | --seconds s] [--step n] [--events] [--motion-track settings.json]
                                            Numbered PNG frames for a video editor, at a constant frame rate
   pixelbolt compile <source.json> --out recipe.json [--metadata meta.json]
   pixelbolt compile <assembly.scene.json> --out recipe.json [--metadata plan.json]
@@ -235,18 +234,18 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 
 // The options each command takes: the one place an option is listed. One named in FLAGS takes no value; every other
 // takes the argument after it.
-const FLAGS = new Set(['force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
+const FLAGS = new Set(['paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
 const OPTIONS = {
   build: ['check', 'force', 'only', 'keep', 'init', 'adopt'],
   init: ['force'],
   validate: ['fps'],
   inspect: ['pin', 'rotate', 'pose-sheet', 'frames', 'animation', 'region', 'grid', 'scale', 'background', 'out', 'force', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'step', 'offset', 'every', 'layers', 'reference', 'beside', 'palette', 'guides', 'motion', 'speed', 'ground', 'metadata', 'track', 'stack', 'under'],
   patch: ['changes', 'out', 'image', 'force'],
-  render: ['out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'name'],
+  render: ['out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive'],
   gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps'],
   'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
   still: ['out', 'frame', 'scale', 'force'],
-  sequence: ['out', 'fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'force'],
+  sequence: ['events', 'motion-track', 'out', 'fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'force'],
   preview: ['port', 'open'],
   mcp: ['out', 'root', 'time-limit', 'no-skill'],
   schema: [],
@@ -733,6 +732,7 @@ try {
         if (options.preview !== undefined && !/\.png$/i.test(options.preview)) throw new Error('--preview must name a new .png file');
         const { compileAction } = await import('../src/actions.js');
         const compiled = compileAction(input.document, {
+          resolution: input.resolution,
           preset: options.preset,
           slices: options.slices === true,
           frames: options.frames === undefined ? undefined : frameCount(options.frames),
@@ -816,13 +816,13 @@ try {
       const { sceneViewAction } = await import('../src/actions.js');
       const { image, summary: viewSummary } = sceneViewAction(input.document, { time, view: mode, sourceWarnings: input.resolution.warnings, ...(options.scale !== undefined && { scale: Number(options.scale) }), ...(options.guides !== undefined && { guides: await readGuidesOption(options.guides) }) });
       const written = await writeOutputs({ image: [options.image, encodePNG(image.data, image.width, image.height), '--image'] }, options.force, [...inputsOf(input), ...filesRead(options.guides?.trimStart().startsWith('{') ? undefined : options.guides)]);
-      print({ ok: true, ...viewSummary, view: mode, ...(image.guides && { guides: image.guides }), ...written, ...referenced(input) });
+      print({ ok: true, ...viewSummary, ...(input.resolution.plan && { authoring: input.resolution.plan }), view: mode, ...(image.guides && { guides: image.guides }), ...written, ...referenced(input) });
     } else if (command === 'scene') {
       if (!options.out) throw new Error('scene requires --out <directory>, or --image <file.png> for one view');
       folderOut('scene', options.out, 'for one image of the scene use --image <file.png>; --out writes a bundle folder');
       for (const key of ['time', 'view', 'scale', 'guides']) if (options[key] !== undefined) throw new Error(`--${key} goes with --image, which writes one view of the scene`);
       const { createSceneBundle } = await import('../src/scene-export.js');
-      const input = await readResolved(positional[0]), bundle = await createSceneBundle(input.document, { sourceWarnings: input.resolution.warnings });
+      const input = await readResolved(positional[0]), bundle = await createSceneBundle(input.document, { sourceWarnings: input.resolution.warnings, plan: input.resolution.plan });
       if (options['embed-recipe']) await embedBundleRecipe(bundle, input.document, await engineVersion());
       const files = await writeBundle(bundle, options.out, { force: options.force, inputs: inputsOf(input) });
       print({ ok: true, ...bundleFiles(path.resolve(options.out), files, options), warnings: bundle.warnings, ...referenced(input) });
@@ -947,12 +947,15 @@ try {
       if (options.fps === undefined) throw new Error('sequence requires --fps, for example 24, 25, 29.97, 30 or 60');
       const input = await readResolved(positional[0]);
       const numeric = key => options[key] === undefined ? {} : { [key]: strictNumber(options[key]) }, text = key => options[key] === undefined ? {} : { [key]: options[key] };
-      const settings = { ...text('fps'), ...text('animation'), ...text('size'), ...numeric('scale'), ...text('fit'), ...text('align'), ...(options.offset !== undefined && { offset: options.offset.split(',').map(strictNumber) }), ...text('background'), ...numeric('loops'), ...numeric('seconds'), ...numeric('step') };
+      const settings = { ...(options.events && { events: true }), ...text('fps'), ...text('animation'), ...text('size'), ...numeric('scale'), ...text('fit'), ...text('align'), ...(options.offset !== undefined && { offset: options.offset.split(',').map(strictNumber) }), ...text('background'), ...numeric('loops'), ...numeric('seconds'), ...numeric('step') };
       // A match or a clip is simulated, drawn and written a frame at a time, so its length isn't bounded by memory.
       const { sequenceAction } = await import('../src/actions.js');
       const measurements = await import('../src/pixel-faults.js');
-      const sequence = sequenceAction(input.document, settings, { stream: true, measurements, animationPath: '--animation', sourceWarnings: input.resolution.warnings });
-      const files = await writeBundle(sequence, options.out, { force: options.force, inputs: inputsOf(input) }), { timing, figures, matchFrames, clipFrames, ...info } = sequence.info;
+      const track = options['motion-track'];
+      const motionTrack = track === undefined ? undefined : await readJSONOption(track,'motion-track','{"animation":"walk"}');
+      const sequence = sequenceAction(input.document, settings, { stream: true, measurements, motionTrack, plan:input.resolution.plan, animationPath: '--animation', sourceWarnings: input.resolution.warnings });
+      const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
+      const files = await writeBundle(sequence, options.out, { force: options.force, inputs: [...inputsOf(input),...trackFiles] }), { timing, figures, matchFrames, clipFrames, ...info } = sequence.info;
       // A match's every-frame figures and a match's or clip's frame map stay in sequence.json; the reply carries the
       // figures' summary, after where the files went.
       const { figuresSummary } = await import('../src/sequence.js');
@@ -1096,6 +1099,11 @@ try {
         if (options.columns !== undefined && !/^[1-9]\d{0,2}$/.test(options.columns)) throw new Error('--columns expects a whole number from 1 to the frame count: how many frames across the sheet');
         const expect = options.expect === undefined ? undefined : await readJSONOption(options.expect);
         const lit = options.normal === undefined ? null : await readResolved(options.normal, '--normal');
+        const glow = options.emissive === undefined ? null : await readResolved(options.emissive, '--emissive');
+        const track = options['motion-track'];
+        if (options.metadata && !track) throw new Error('render --metadata needs --motion-track');
+        const motionTrack = track === undefined ? undefined : await readJSONOption(track, 'motion-track', '{"animation":"walk"}');
+        if (options.metadata) motionTrack.metadata = await readProject(options.metadata, '--metadata');
         const gifScale = options['gif-scale'] === undefined ? undefined : Number(options['gif-scale']);
         const askedGif = options.gif || gifScale !== undefined;
         const { renderAction } = await import('../src/actions.js');
@@ -1107,7 +1115,8 @@ try {
           ...(options.scale !== undefined && { scale: Number(options.scale) }),
           ...(options.columns !== undefined && { columns: Number(options.columns) }),
           name: options.name,
-          normal: lit?.document,
+          normal: lit?.document, paper2d: options.paper2d, emissive: glow?.document,
+          motionTrack,
           animation: options.animation,
           ...(askedGif && { gif: gifScale === undefined ? {} : { scale: gifScale }, gifScalePath: gifScale === undefined ? '--gif' : '--gif-scale' }),
           expect,
@@ -1122,7 +1131,9 @@ try {
         if (look && bundle.files.has('look.png')) throw new Error('--look writes look.png, which this export already has (the sprite sheet of a recipe named "look"): rename the recipe, or get the enlarged sheet with pixelbolt inspect <file.json> --out <new.png>');
         if (look) bundle.files.set('look.png', encodePNG(look.sheet.data, look.sheet.width, look.sheet.height));
         const expectFile = options.expect !== undefined && !String(options.expect).trimStart().startsWith('{') ? filesRead(options.expect) : [];
-        const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile, ...(lit ? inputsOf(lit) : [])] });
+        const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
+        const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,
+          ...trackFiles, ...(glow ? inputsOf(glow) : []), ...(options.metadata ? filesRead(options.metadata) : []), ...(lit ? inputsOf(lit) : [])] });
         print({ ok: true, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
       }
     }

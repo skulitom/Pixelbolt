@@ -309,6 +309,73 @@ Use `pixelbolt compile ship.scene.json --out ship.json --metadata plan.json` or 
 
 Choose fixed sprites, constant lift, point attachments and state cues. Use the scene player for camera motion, animated lift, trajectories, tilemaps, repeats, shading, haze, lighting, shadows or extra texture passes. The bake allows 64 placement layers, 256 exposures and 4,194,304 total frame pixels. Choose a shorter window if the union is too large. A finite sequence or a window that cuts a loop produces a one-shot.
 
+## Scene reactions and motion delivery
+
+### Trigger a one-shot from a simulation
+
+Give a finite scene a `duration` in milliseconds. Put a `pixelforge-bodies` source under `assets.sim` and a compiled spark recipe under `assets.spark`. Files resolve relative to the scene. The named instance plays the simulation's one non-looping animation. A reaction identifies that **instance** and a child **asset**. For example, these two fields belong in the scene.
+
+```json
+{
+  "instances": [{"name":"glass","asset":"sim","animation":"crate-smash","at":[0,0]}],
+  "reactions": [{"id":"chips","source":"glass","on":"break","body":"pane",
+                 "asset":"spark","animation":"flash","anchor":[4,4]}]
+}
+```
+
+Choose `body` or a nonempty `except` list of names. Omit both for every successful split. For `on:"hit"` give `minSpeed` in pixels per simulation frame. One strongest point per body pair and displayed frame competes. A `cooldown` of 2 suppresses the next two frames of that pair. A hit can involve either body. For `on:"spray"` use one non-looping liquid with surface whitewater and omit body filters and hit settings. Bubbles and emitter sparks do not count.
+
+Place the parent at fixed `at` with a fixed anchor, no phase or sequence. An event snapshots its position, taking account of simulation subpixels, anchor, lift and scale. Set child `anchor` in child pixels. Optional `offset` uses scene pixels. `behind:true` puts the child immediately before its parent. The one-shot hides when its final hold ends. Moving the glass and rebuilding moves both the time and location of its burst. Up to 32 rules and 256 placements in total. Overflows fail with a field and frame.
+
+Use `pixel_scene` or the `scene` command for preview and export. The bundle contains ordinary placements in `scene.json` and the plan in `alignment.json` under `authoring`. Use `compile` with `--metadata` or `pixel_compile` with `metadata:true` for a fixed sprite assembly. JavaScript `planScene(resolvedSource, {expected: savedPlan})` rejects stale results. Use `renderScene(result.scene,{time})` for arbitrary seeks. Rebuild from the original source when editing.
+
+### Drive smoke with fire
+
+In a scene, bind direct **asset** names with `fieldRoutes`. The donor is a powder source with a single clip. The receiver is a single non-looping gas effect with `receiver:true`. It may omit `emitters`. Both can be placed in the scene. Use congruent grids or enlarge the smaller placement to cover the same area.
+
+```json
+[{"id":"rise","from":"fire","to":"gas","signal":"burn-enter","bin":8,
+  "threshold":2,"cooldown":6,"limit":3,"offset":[0,-5],
+  "puff":{"radius":1.8,"density":1,"temperature":0.9}}]
+```
+
+`burn-enter` counts newly occupied burning cells at the end of each powder step. `ignite` counts lighting events inside that step. Moving fuel can produce only the former. Defaults above except offset, which defaults to [0,0] in receiver cells. Each bin that meets the threshold and has cooled down competes by count, then row and column. A losing bin can compete again next step. A cooldown of 6 admits a bin again six raw steps after its last accepted request.
+
+The bin centroid is mapped between cell centers. The request reaches the first gas boundary **strictly after** publication, even with unequal holds. Events before the clip, beyond the receiver or off its grid are counted. Inspect `authoring.fields` for those counts and the exact receiver `puffs`. Replay with `compileFluid(gas,{puffs})`. This is one way, limited to 16 routes, 4096 requests and 256 puffs per receiver frame. No water or momentum is exchanged.
+
+### Space props on tilemaps
+
+Add `scatter` to a scene with named tilemap placements of the same dimensions. This example adds rocks and bushes, writing identical keys on the art and shadow layers. Use existing legend entries.
+
+```json
+{"ground":"ground","layers":["things","shadows"],"allow":"g","variants":"rb",
+ "seed":7,"density":[2,3],"radius":1.5,"origin":[0,0]}
+```
+
+`density` is the fraction of eligible cells offered before spacing. A cell must beat all eligible neighbours within the radius, even neighbours that lose elsewhere. `footprint:[left,top,right,bottom]` extends clearance around the cell. `protect` lists local [x,y,width,height] boxes. Blank target keys are space and dot. Existing decoration and placements standing on the map stay protected. `origin` gives the signed global cell of the top left. `region` is a local [x,y,width,height] write window. Rebuild each window from the same original full map, keeping its surrounding cells for competition. Merge `authoring.scatter.picks` by local x and y before drawing. Reusing already scattered rows treats those marks as hand-painted blockers.
+
+### Footfalls and distance
+
+For a pose source, save the compiled recipe and its metadata. When rendering, supply the metadata file with `--metadata` and the settings file with `--motion-track`. In `pixel_render` pass the same settings as `motionTrack` with `metadata` inside it. For build bundles use `motionTrack` on the output. A pose entry supplies its own metadata.
+
+```json
+{"animation":"walk","travel":true,"cues":[{"name":"swish","position":2}]}
+```
+
+Each position is a zero-based occurrence. Supply `contacts` as one array of point names per occurrence for manual art, using [] for flight. A foot starting a plant generates a cue. A one-shot starts silently, and a loop compares its last pose with its first. Optional artist cues can specify a `marker`. Add `until` for a visible interval ending just before that occurrence. A missing point hides the attachment.
+
+Request `travel:true` only for a horizontal loop with signed `speed` in native pixels per second, either explicit or in pose metadata. The fit uses consecutive planted offsets relative to the current pivot. It measures drift, rounding, held travel, disagreements and cycle length. Check `fallback` if the track stays time-only. For explicit travel give positive integer `steps` in units of 1/256 native pixel, one per occurrence, and `direction` 1 or -1. Omit `travel` in that case. See the game integration guide for player code.
+
+### Video events
+
+Use `sequence --events` or `sequence.events:true` on an MCP export. Keep `events.json` beside `sequence.json`. Compare `occurrences` with `omitted`, both counting repeated occurrences across passes. `events` gives source time `at`, zero-based sample, `lateMs` and first unheld `visual` sample. The terminal list holds crossings inside the requested interval after the last picture. Flush once on completion. The event clock advances on every video frame even on twos. The baked picture always evaluates the source at its real age.
+
+An ordinary recipe reports exposure starts. Pose sources with complete contacts report plants. Supply `--motion-track` to include explicit artist cues. A single one-shot body simulation reports breaks. Scenes report accepted reactions and gas requests. Powder sequences report the visual grid. Use `sequence.json` to verify the source and event file hashes. Exact frame counts, cycle closure and held phase describe timing only. Review the seam visually.
+
+### Paper2D
+
+`render --paper2d` or `pixel_render` with `paper2d:true` adds the optional importer and a hash manifest. Add `normal` for an aligned data pass. `emissive` takes a matching recipe with the same ordered frame names, an untrimmed grid and a normal pass in slot zero. Only the colour pass determines sprite geometry. The editor script defaults to unlit materials. Run it explicitly inside the editor with a new destination and `--sockets` to convert anchored points. See the game integration guide for the console command and read-only comparison.
+
 ## Efficient workflow
 
 1. Use a 16×16 or 24×24 canvas and 4–8 colors. Establish the silhouette as a readable grid.
@@ -700,6 +767,10 @@ Shell `render` · MCP `pixel_render`
 | `--scale` | integer | `scale` | integer (1–16) | Use the recipe’s sheet scale. |
 | `--columns` | integer | `columns` | integer (1–256) | Use the recipe’s sheet column setting or automatic packing. |
 | `--normal` | JSON file | `normal` | object | No normal pass. |
+| `--motion-track` | JSON or file | `motionTrack` | object | No playback sidecar. |
+| `--metadata` | JSON file | — | — | Use contacts or metadata in the track settings. |
+| `--paper2d` | flag | `paper2d` | boolean | No Unreal editor files. |
+| `--emissive` | JSON file | `emissive` | object | No emission pass. |
 | `--name` | name | — | — | Export under the recipe's name. |
 | — | — | `sequence` | object | No numbered video frames. |
 | — | — | `share` | boolean | `false` |
@@ -780,6 +851,8 @@ The same sequence fields apply inside pixel_compile for bodies and powder, and i
 | `--loops` | integer | `sequence.loops` | integer (1–1000) | `1` |
 | `--seconds` | number | `sequence.seconds` | number (>0, ≤3600) | Play the requested number of passes. |
 | `--step` | integer | `sequence.step` | integer (1–60) | `1` |
+| `--events` | flag | `sequence.events` | boolean | No event sidecar. |
+| `--motion-track` | JSON or file | — | — | Use source timing and contacts when present. |
 | `--force` | flag | — | — | Refuse to replace existing files. |
 
 ### Preview server options

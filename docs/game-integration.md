@@ -243,6 +243,53 @@ player.destroy();
 
 Use an HTTP server for module imports/fetch. The separate `preview.html` and APNGs work directly from disk. APNGs follow the [PNG specification](https://www.w3.org/TR/png-3/) and use full-frame source replacement, preserving transparency without motion trails.
 
+## Footsteps in a Canvas game
+
+Compile a pose source and keep its metadata with the recipe. For the hero, save `{"animation":"walk","travel":true}` in `walk.json`. In an empty working folder with these two inputs, run the following commands.
+
+```sh
+pixelbolt compile hero.poses.json --out hero.json --metadata hero-meta.json
+pixelbolt render hero.json --motion-track walk.json --metadata hero-meta.json --out hero-game
+pixelbolt render hero.json --out unreal-hero --paper2d
+```
+
+The output includes `hero.motion.json`, its SHA-256, the atlas, the sheet, `player.js` and `clip-player.js`. Save the digest in your build's trusted asset index. In a secure browser context, pass the original bytes and that digest to `readClipTrack`. In Node, `verifyMotionTrack(bundle.files, recipe, settings)` also reconstructs the track from your recipe and motion settings. A crop, pose change, retimed hold or changed contact invalidates the old binding.
+
+```js
+import { createClipPlayer, readClipTrack } from './hero-game/clip-player.js';
+import { drawFrame } from './hero-game/player.js';
+
+const track = await readClipTrack(motionBytes, atlasBytes, sheetBytes, trustedDigest);
+const player = createClipPlayer(track, { mode: track.travel ? 'distance' : 'time' });
+const initial = player.start();
+
+function drawAt(value) {
+  const pose = player.advance(value);
+  for (const cue of pose.events) {
+    if (cue.kind === 'plant') dustAt(...cue.world);
+  }
+  drawFrame(context, sheet, pose.frame, ...pose.drawn);
+}
+```
+
+Supply whole elapsed milliseconds or total absolute **distance** in 1/256 native pixel units. Pass a monotone cumulative value, including across wraps. `start()` returns optional zero-time events once. Calling `advance` directly skips them. `sample` reads any pose and `seek` restores a pose and cursor without historical pulses. An advance through more than 256 cues fails before changing progress. Use smaller intervals. Avoid treating one occurrence as one foot. A jump can land two feet simultaneously. Use `occurrence` to group one sound and `id` for separate particles.
+
+For a moving actor pass `root: value => [x,y]`. It must return the position **at the crossed value**, including between the last draw and this one. A burst keeps that snapshot. For an attachment, consult `pose.points` at every draw and hide it when missing. `flipX` mirrors marker offsets about the actor. `holdRoot:true` holds the visual pivot through a planted exposure. `pose.actor` still follows the smooth path. Keep gameplay movement independent. Positions use native units. At atlas scale 2, multiply positions by 2 when drawing in exported pixels and set the same flip on `drawFrame`.
+
+## Paper2D editor delivery
+
+The last command above creates the `unreal-hero` bundle. The editor script ships alongside the atlas, texture and `hero.paper2d.json`. To use auxiliary data, add `--normal normal.json` and optionally `--emissive glow.json` at export. All passes must have the same canvas and frame order. Use an untrimmed colour sheet with emission, so a glow outside a frame's ink survives packing. The normal sheet in slot 0 encodes +X right, +Y down and +Z toward the viewer. Slot 1 carries straight-alpha sRGB emission. Check colour geometry before relying on glow beyond the silhouette. The default unlit material does not consume these inputs. They are available for your own material.
+
+Enable Paper2D and Python Editor Script Plugin in Unreal Editor. In the Output Log command box select Cmd. Use actual absolute paths without spaces. For example, use the following command for the first import.
+
+```text
+py C:/art/unreal-hero/pixelbolt_paper2d.py C:/art/unreal-hero/hero.atlas.json /Game/Sprites/Hero --sockets
+```
+
+`--sockets` requires explicit integer `anchorPx` on frames with points. Stored translation is (point.x − anchor.x, 0, anchor.y − point.y) in full-frame exported pixels. Neither trim nor atlas position changes it. The editor divides by pixels per unit on the component. Set `--ppu` to 2 when doubling resolution without changing the intended world size. Supported overrides are 0.5, 1 and 2. Hide an attachment where its socket is missing. For one-shot animations turn off looping on the Paper Flipbook Component before playing from the start.
+
+The importer requires a new folder. Add `--plan` to inspect an existing destination without writing. Save the baseline from `Saved/Pixelbolt` with the project. The report compares socket translations, scale, regions, ordered texture references, texture settings and timed keys. Local edits may be preserved, changed inputs may be candidates, and ambiguous changes are conflicts. A changed file hash still needs review even if field values converge. A failed import leaves an incomplete marker. Inspect the partial folder and choose a new destination. No automatic updates, rollback or deletion run in the user's project.
+
 ## Build every asset from a manifest
 
 A project with more than one recipe lists them, and what each one makes, in one file beside them: `pixelbolt.build.json`. `pixelbolt build` then renders only what changed and writes only the files whose bytes differ, and `pixelbolt build --check` writes nothing and fails when an output is missing or out of date, so CI catches a recipe changed without its sprites. It takes the place of a script that runs `render` and `gif` for each recipe and copies the results into the game. Basic sprite outputs use the same bytes as `render` or `gif`, with `compile` first for a source or preset.

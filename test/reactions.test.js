@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { compileBodies, bodiesFrames } from '../src/bodies.js';
 import { prepareScene, renderScene } from '../src/scene.js';
 import { dust, reactions } from '../showcase/organic/reactions.mjs';
-import { activity, stars, smokeClip } from '../showcase/organic/sky.mjs';
+import { hut, stars, smokeClip } from '../showcase/organic/sky.mjs';
+import { planScene } from '../src/scene-plan.js';
 
 const fixture = (name) => JSON.parse(readFileSync(new URL('../examples/' + name + '.bodies.json', import.meta.url)));
 test('field activity replays independently and sparse decoration agrees across crops', () => {
   const read = (name) => JSON.parse(readFileSync(new URL('../examples/' + name + '.json', import.meta.url)));
-  const events = activity(read('hut-fire.powder')),
-    gas = read('smoke-puff.fluid');
+  const gas = read('smoke-puff.fluid');
+  const events = planScene(hut(read('hut-fire.powder'), gas)).plan.fields.receivers[0].puffs;
   assert.equal(events.length, 14);
   const puff = smokeClip(gas, events);
   assert.ok(puff.frames.some((f) => f.data.some((v, i) => i % 4 === 3 && v)));

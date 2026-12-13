@@ -366,11 +366,34 @@ const normalsFields = {
   faces: { type: 'object', minProperties: 1, additionalProperties: { enum: NORMAL_KEYS }, description: 'Flat faces by colour: maps the colour recipe\'s palette keys to one direction each, so a box, wall or building gets flat planes instead of a cushion. Pixels drawn in that key\'s colour take the direction; all others are rounded as usual. Side view: tops w, fronts 5. 3/4 top-down: tops w or 8, south faces 2 or 5. Isometric 2:1: tops w, left faces z, right faces c.' }
 };
 const sceneNormals = object(normalsFields, ['format', 'version']);
-const stackAsset = { oneOf: [...sceneAssetRef.oneOf, ref('stack')] };
+const stackAsset = { oneOf: [...sceneAssetRef.oneOf, ref('stack'), ref('bodies'), ref('powder'), ref('fluid')] };
+const fieldRoute = object({
+  id, from: id, to: id, signal: { enum: ['burn-enter','ignite'] }, bin: int(1,256), threshold: int(1,65536),
+  cooldown: int(0,20000), limit: int(1,256), offset: point,
+  puff: object({ radius: num(0.5,32), density: num(0,16), temperature: num(-16,16) }, ['radius','density','temperature'])
+}, ['id','from','to','signal','puff']);
+const scatterRect = { ...array(int(0,256), 4), minItems: 4 };
+const scatterKeys = { type: 'string', minLength: 1, maxLength: 64 };
+const sceneScatter = object({
+  ground: id, layers: { ...array(id, 8), minItems: 1, uniqueItems: true }, allow: scatterKeys, variants: scatterKeys,
+  seed: int(0,2147483647), radius: num(0,32), density: pairOf(int(0,65536)),
+  origin: pairOf(int(-1000000000,1000000000)), region: scatterRect, protect: array(scatterRect,256),
+  footprint: { ...array(int(0,32),4), minItems: 4 }
+}, ['ground','layers','allow','variants','seed','radius']);
+const sceneReaction = {
+  ...object({ id, source: id, on: { enum: ['break','hit','spray'] }, body: id,
+    except: { ...array(id,256), minItems: 1 }, asset: id, animation: id, anchor: point, offset: point, behind: bool,
+    minSpeed: num(0,4096), cooldown: int(0,255) }, ['id','source','on','asset','animation','anchor']),
+  not: { required: ['body','except'] },
+  if: { properties: { on: { const: 'hit' } } }, then: { required: ['minSpeed'] },
+  else: { not: { anyOf: [{ required: ['minSpeed'] }, { required: ['cooldown'] }] } }
+};
 const normalAsset = { oneOf: [...assetRef.oneOf, ref('normals')] };
 const scene = {
   $schema: schema.$schema, title: 'Pixelbolt scene review',
   ...object({ format: { const: 'pixelforge-scene' }, version: { const: 1 }, name: fileId, width: { ...int(1, 1024), description: 'The view, up to 1024 a side and 262,144 pixels in all.' }, height: int(1, 1024), background: color, duration: int(1, 60000),
+    reactions: { ...array(sceneReaction,32), minItems: 1 }, scatter: sceneScatter,
+    fieldRoutes: { ...array(fieldRoute,16), minItems: 1 },
     palette: themePalette('A theme for every asset: colours for palette keys the recipes share (keys a recipe lacks are ignored), or a palette file resolved by the CLI and MCP.'),
     cues: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: int(0, 60000), description: 'Named times in milliseconds; sequence and trajectory times may say "name", "name+90" or "name-20".' },
     assets: { type: 'object', maxProperties: 64, description: 'Together at most 4,194,304 pixels, every frame of every pass, so an overlay over a still backdrop of its size gets one frame fewer: 71 of 320×180, 31 of 480×270.', additionalProperties: { oneOf: [stackAsset, object({ recipe: stackAsset, normal: normalAsset, emissive: assetRef, palette: themePalette('A theme for this asset, applied after the scene palette.') }, ['recipe'])] } },
@@ -802,7 +825,8 @@ const fluid = {
       fill: { ...array(fluidShape, 64), description: 'Liquid: water at frame 0 in discs or ellipses (at, radius), boxes (x, y, w, h) or their overlap (both): a disc cut by a box is a dome.' },
       walls: { ...array({ enum: FLUID_WALLS }, 4), uniqueItems: true, description: 'Closed canvas edges. Open edges (the default) let gas and water out.' },
       obstacles: { ...array(object({ symbol: id, x: int(-256, 128, "Left edge; it may hang off the canvas by up to the symbol's width, and what hangs off is clipped."), y: int(-128, 128, "Top edge; it may hang off the canvas by up to the symbol's height, and what hangs off is clipped."), draw: { enum: ['over', 'under', 'none'], description: 'over (default): stamped in front of the fluid, its outline and sparks; under: behind its outline and sparks (the fluid itself never enters a solid obstacle); none: an invisible wall.' }, surface: { enum: ['pixels', 'smooth'], description: 'pixels (default): the fluid meets every pixel step. smooth: it meets an outline traced through the steps, so a liquid slides down a drawn slope, roof or chute (a 1:1 staircase acts as a straight 45° slope; draw lines at least 2 pixels thick to smooth both sides), and a liquid can fall away from it instead of hanging on by suction (adhesion still holds it on). The obstacle is drawn as it is either way.' }, solid: { type: 'boolean', description: 'false: a decoration, drawn over or under the fluid as draw says but never met by it (a net, a candle flame, a label, a background); with a voltage, an electrode the gas flows through (a cloud\'s charge, unseen with draw none). Default true.' }, voltage: { oneOf: [volts, { ...array(object({ frame: int(0, 255), voltage: volts, over: int(0, 256, 'Frames to move to it in a straight line; default 0, at once.') }, ['frame', 'voltage']), 16), minItems: 1 }], description: 'An electrode at this many volts, or keys that change it on cue (strikes, pulses); a loop repeats them. Arcs run between electrodes at different voltages, through a gas or the air over a liquid with heat and vapour.' }, resistance: num(0, 10000, 'The electrode supply\'s own resistance, so its voltage sags as current flows: a long arc starves, a shorter path takes over, and one strike stops the others. Default 0, an ideal supply.'), charge: num(0, 10000, 'Charge the electrode stores (current × frames per volt), refilled through its resistance: strikes drain it and come in bursts. Default 0.'), conductor: { type: 'boolean', description: 'Metal at no set voltage, which arcs jump to and through (a gas, or a liquid with heat and vapour).' }, adhesion: num(0, 4, 'Liquid: this obstacle\'s own adhesion, in place of the effect\'s, for liquid touching it: a sticky spoon (4) beside a non-stick pan (0).'), temperature: num(-16, 16, 'A hot plate or a cold window: the obstacle keeps this temperature and warms or chills what touches it, a gas\'s air, or a liquid\'s water and ice and the air over them (the liquid needs heat). Obstacles without one take no part in the heat\'s flow.'), keys: { ...array(object({ frame: int(0, 255, 'The frame (within the cycle, for a loop) the change starts on.'), over: int(0, 256, 'Frames to move to the new place in a straight line, in whole pixels; default 0, at once.'), x: int(-256, 128), y: int(-128, 128), show: { type: 'boolean', description: 'false takes the obstacle away (not drawn, not solid) from this frame on; true brings it back.' } }, ['frame']), 16), minItems: 1, description: 'Move the obstacle or take it away on cue: a dam that vanishes, a gate that lifts, a plunger, a paddle. Each key starts from where the obstacle is on its frame, and may take it partly or wholly off the canvas (up to its own size past an edge), where it is clipped: a rod reaching in, a load leaving. While a key\'s over runs, the obstacle pushes the fluid ahead of it (its faces carry its speed) and shoves fluid in cells it now covers to the first open cell, never through another solid; liquid flows in behind it, a viscous liquid is dragged along its sides, and with adhesion liquid touching it moves with it. A key with no over is a cut: the obstacle is simply elsewhere, pushes nothing, and fluid where it lands (or where an obstacle appears) is taken away. A loop repeats the keys every cycle.' } }, ['symbol']), 32), description: 'Solid shapes from symbols: their visible pixels block the flow (decorations with solid: false only draw). One may hang off the canvas by up to its own size; what hangs off is clipped, as the edge clips the fluid.' },
-      emitters: { ...array(fluidEmitter, 16), description: '1–16 sources; a liquid with a fill, or a gas with electrodes, may have none (an empty list).' },
+      receiver: { type: 'boolean', description: 'A one-shot gas accepting timed puffs, even without emitters.' },
+      emitters: { ...array(fluidEmitter, 16), description: 'Up to 16 sources. Liquid with a fill and gas with electrodes or receiver may have none.' },
       electric: fluidElectric,
       look: { ...array(fluidLook, 8), minItems: 1, description: 'Layers drawn in order, later over earlier, each mapping one field to palette colours.' },
       whitewater: { ...array(fluidWhitewater, 4), description: 'Liquid: up to four layers of spray or foam thrown off the water where it lands or runs fast, drawn over it like sparks.' },
@@ -865,7 +889,7 @@ const fluid = {
       }, ['from', 'reach', 'thresholds']), description: 'Gas: the light of what shines. It spreads from the pixels where field is at least from through the open pixels, losing 1 / reach a pixel; solid obstacles drink it (1 / depth a pixel) and shadow what is behind them; decorations (solid: false) are flat things it lies on. It moves with the fire, never as a shape of its own. Give at least one of colors, smoke and wall.' },
       outline: { ...key, description: 'Palette key for a one-pixel outline around the fluid.' },
       cleanup: { ...object({ strays: bool, corners: bool }), description: 'De-Stray (specks and pinholes take their surroundings\' colour, the commonest where bands meet; a liquid\'s lone pixel is a drop, and stays) and De-Corner cleanup of the fluid before outline and sparks.' }
-    }, ['frames', 'emitters', 'look']) },
+    }, ['frames', 'look']) },
     sheet: schema.properties.sheet
   }, ['format', 'version', 'name', 'width', 'height', 'effects']), $defs: { rows: smallRows }
 };
@@ -1135,6 +1159,10 @@ function manifestSchema() {
     if: { required: ['entry'] }, then: { not: { anyOf: Object.keys(selection).map(key => ({ required: [key] })) } } };
   const size = int(1, 256);
   const options = { ...selection, scale: int(1, 16), columns: int(1, 999), frame: word, animation: word, godot: bool,
+    paper2d: bool, motionTrack: object({ animation: id, contacts: array({ ...array(id,64), uniqueItems: true },4096),
+      speed: num(-4096,4096), travel: bool, direction: { enum: [1,-1] }, steps: array(int(1,67108864),4096),
+      cues: array(object({ name: id, position: int(0,4095), marker: id, until: int(1,4096) }, ['name','position']),256)
+    }, ['animation']),
     background: { ...color, pattern: '\\S' }, order: ref('names'), blink: ref('names'),
     filename: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\\.png$',
       not: { pattern: fileId.not.pattern.slice(0, -1) + '\\.' } },
@@ -1167,6 +1195,13 @@ function manifestSchema() {
     $defs: { entry, output: { oneOf: outputs }, names, layer, folder: { ...relative,
       allOf: [{ not: { pattern: extension('(?:png|apng|gif|ico|svg|aseprite|jpe?g|webp|json|tres|tsx|tmx|mov|mp4)') } }] } } };
 }
+fluid.properties.effects.additionalProperties.anyOf = [{ required: ['emitters'] }, { required: ['electric'] },
+  { required: ['receiver'], properties: { receiver: { const: true } } }];
+scene.$defs.bodies = bodies;
+scene.$defs.powder = powder;
+scene.$defs.fluid = JSON.parse(JSON.stringify(fluid).replaceAll('#/$defs/rows', '#/$defs/fluidRows'));
+scene.$defs.fluidRows = smallRows;
+scene.dependentRequired = { reactions: ['duration'] };
 export const SCHEMAS = [
   ['pixelbolt.build.schema.json', manifestSchema()],
   ['schema.json', schema], ['stack.schema.json', stack], ['poses.schema.json', poses], ['scene.schema.json', scene],

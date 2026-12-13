@@ -8,6 +8,7 @@ import { bodiesFrames } from './bodies.js';
 import { powderFrames } from './powder.js';
 import { asyncPlacedPNGEncoder, canvasPNGEncoder, enlargedRowPNGEncoder, encodePlacedPNG } from './png.js';
 import { parseFrameRate } from './frame-rate.js';
+import { attachEvents, sceneTimeline } from './bake-events.js';
 export { parseFrameRate, frameGrid } from './frame-rate.js';
 
 // Two concurrent PNGs own their uncompressed scanlines until zlib finishes. Larger
@@ -29,11 +30,17 @@ const integerOption = (value, path, min, max) => { if (!Number.isInteger(value) 
 // pose that is active at the moment the frame starts; `step` holds every sampled frame for that many video frames
 // ("on twos" is step 2). Returns the pose index per frame and what the frame grid did to each pose's length.
 export function planSequence(durations, { fps, loop = true, loops = 1, seconds, step = 1 } = {}, path = 'sequence') {
-  const { numerator, denominator } = fps, pass = durations.reduce((sum, ms) => sum + ms, 0);
+  const { numerator, denominator } = fps ?? {};
+  if (![numerator, denominator].every(x => Number.isInteger(x) && x >= 1 && x <= 9999999) || numerator > 240 * denominator)
+    fail(path + '.fps', 'expected an exact rate up to 240 fps');
+  if (!Array.isArray(durations) || !durations.length || durations.length > 65536 || durations.some(t => !Number.isSafeInteger(t) || t < 1))
+    fail(path, 'expected 1–65,536 positive whole millisecond holds');
+  const pass = durations.reduce((sum, ms) => sum + ms, 0);
   integerOption(loops, `${path}.loops`, 1, 1000); integerOption(step, `${path}.step`, 1, 60);
   if (seconds !== undefined && (typeof seconds !== 'number' || !(seconds > 0) || seconds > 3600)) fail(`${path}.seconds`, 'expected a length in seconds above 0 and up to 3600');
   // Lengths are compared as integers scaled by the frame rate: frame k starts at k * 1000 * denominator / numerator ms.
   const unit = 1000 * denominator, passUnits = pass * numerator, wanted = loops * passUnits;
+  if (!Number.isSafeInteger(wanted)) fail(path, 'timing product exceeds safe integer range');
   const count = seconds === undefined ? Math.ceil(wanted / unit) : Math.max(1, Math.round(seconds * numerator / denominator));
   if (count > MAX_SEQUENCE_FRAMES) fail(path, `${count} frames exceed the limit of ${MAX_SEQUENCE_FRAMES}; lower the frame rate, the loops or the seconds`);
   const starts = []; let elapsed = 0;
@@ -43,7 +50,16 @@ export function planSequence(durations, { fps, loop = true, loops = 1, seconds, 
     const at = Math.floor(frame / step) * step * unit;
     // A looping animation keeps cycling for as long as frames are asked for; one that plays once holds its last pose.
     let pose = durations.length - 1;
-    if (loop || at < wanted) { const within = at % passUnits; pose = 0; while (pose + 1 < starts.length && starts[pose + 1] <= within) pose++; }
+    if (loop || at < wanted) {
+      const within = at % passUnits;
+      let end = starts.length;
+      pose = 0;
+      while (pose + 1 < end) {
+        const mid = (pose + end) >> 1;
+        if (starts[mid] <= within) pose = mid;
+        else end = mid;
+      }
+    }
     poses.push(pose);
     if (at < passUnits) shown[pose]++;
   }
@@ -254,16 +270,17 @@ function finish(sequence, notes, late = () => {}) {
   const name = sequence.info.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return { info: sequence.info, files: sequence.files, owns: { marker: 'sequence.json', folders: ['.'], match: new RegExp(`^${name}_\\d{4,}\\.png$`) } };
 }
-const KEYS = ['fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step'];
+const KEYS = ['fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'events'];
 function common(options, allowed) {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) fail('sequence', 'expected an object of options');
+  if (options.events !== undefined && typeof options.events !== 'boolean') fail('sequence.events','expected true or false');
   for (const key of Object.keys(options)) if (!allowed.includes(key)) fail(`sequence.${key}`, `unknown option; use ${allowed.join(', ')}`);
   if (options.fps === undefined) fail('sequence.fps', 'a frame rate is required, for example 24, 25, 29.97, 30 or 60');
   return parseFrameRate(options.fps);
 }
 
 // One animation of a rendered project as a sequence: { info, files }, where files maps names to bytes.
-export function createSequence(project, options = {}, pitchNote) {
+export function createSequence(project, options = {}, pitchNote, track) {
   const rate = common(options, KEYS), names = Object.keys(project.animations), animation = options.animation ?? names[0];
   if (project.stills || project.stillTiles) fail('sequence', stillsHaveNoAnimation('make video frames of', project.stillTiles));
   if (!Object.hasOwn(project.animations, animation)) fail('sequence.animation', `no animation named "${animation}"; choose one of: ${names.join(', ')}`);
@@ -280,6 +297,13 @@ export function createSequence(project, options = {}, pitchNote) {
   if ((options.step ?? 1) > 1) notes.push(`Animated on ${options.step}s: each sampled frame is held for ${options.step} video frames.`);
   if (built.place.cropped) notes.push(cropNote('sprite', built.info));
   Object.assign(built.info, { loop: { loops: options.loops ?? 1, plays: sequence.loop ? 'loops' : 'once', passFrames: Math.round(plan.exactFrames / (options.loops ?? 1) * 1e6) / 1e6, seamless: sequence.loop && plan.seamless && options.seconds === undefined }, timing });
+  if (options.events) {
+    if (track && track.animation !== animation) fail('sequence.animation','choose the motion track animation');
+    const cues = track?.cues ?? plan.timing.map((_,position) => ({ position, name: frames[position].name, kind:'exposure' }));
+    let ms = 0;
+    if (!track) for (const c of cues) { c.ms = ms; ms += frames[c.position].duration; }
+    attachEvents(built,plan,frames.map(f=>f.duration),{...options,fps:rate,loop:sequence.loop},[project,track],cues,frames.map(f=>f.name));
+  }
   return finish(built, notes);
 }
 
@@ -348,7 +372,9 @@ export async function createBodiesSequenceForCall(source, options = {}, limits) 
 function bodiesSequence(source, options, { budget = Infinity, stream = false, command = 'npx -y pixelbolt' } = {}, batch) {
   const rate = common(options, KEYS.filter(key => key !== 'step')), { loops = 1 } = options;
   let sized = null;
-  const match = bodiesFrames(source, options.animation, { scale: (width, height) => { sized = [width, height]; return fineness(width, height, placeSprite(width, height, options).scale); } }), fine = match.scale;
+  const effects = Object.values(source?.effects ?? {});
+  const recordBreaks = Boolean(options.events && effects.length === 1 && !effects[0]?.loop);
+  const match = bodiesFrames(source, options.animation, { recordBreaks, scale: (width, height) => { sized = [width, height]; return fineness(width, height, placeSprite(width, height, options).scale); } }), fine = match.scale;
   // A match plays once, so one loop is what it does anyway (the help lists --loops for every sequence).
   if (!match.loop && loops !== 1) fail('sequence.loops', 'a match plays once and does not repeat; leave loops out, and end it early with seconds');
   const plan = planSequence(new Array(match.frames).fill(match.duration), { fps: rate, loop: match.loop, loops, seconds: options.seconds });
@@ -382,6 +408,12 @@ function bodiesSequence(source, options, { budget = Infinity, stream = false, co
   // Which match frame (from 0) each video frame shows, so a sound or caption timed to a match frame finds its video
   // frame: a frame rate that doesn't divide the match's frame length skips some (the notes count them) or repeats some.
   built.info.matchFrames = plan.poses;
+  if (options.events) attachEvents(built,plan,Array(match.frames).fill(match.duration),{...options,fps:rate,loop:match.loop},source,()=>{
+    if (!recordBreaks) return [];
+    const end = options.seconds === undefined ? plan.pass : Math.min(plan.pass,Math.ceil(options.seconds*1000));
+    match.image(Math.ceil(end/match.duration)-1);
+    return match.recordedBreaks().map(e=>({...e,kind:'break',name:e.body,ms:e.frame*match.duration,position:e.frame}));
+  });
   return finish(built, notes, () => { built.info.figures = match.figures(); });
 }
 
@@ -415,6 +447,7 @@ export function createPowderSequence(source, options = {}, { budget = Infinity, 
   built.info.loop = { loops, plays: 'once', passFrames: Math.round(plan.exactFrames / loops * 1e6) / 1e6, seamless: false };
   // Which clip frame (from 0) each video frame shows, as a match's matchFrames.
   built.info.clipFrames = plan.poses;
+  if (options.events) attachEvents(built,plan,Array(clip.frames).fill(clip.duration),{...options,fps:rate,loop:false},source,[]);
   return finish(built, notes, () => { built.info.ended = clip.ended(); });
 }
 
@@ -435,9 +468,10 @@ export function figuresSummary(figures) {
 
 // A prepared scene as a sequence. Every video frame is the scene at that frame's start time; the scene repeats after
 // its duration.
-export function createSceneSequence(scene, name, options = {}) {
+export function createSceneSequence(scene, name, options = {}, authoring) {
   const rate = common(options, KEYS.filter(key => key !== 'animation' && key !== 'step'));
   const plan = planSequence([scene.duration], { fps: rate, loop: true, loops: options.loops ?? 1, seconds: options.seconds });
+  const timeline = options.events && sceneTimeline(scene,authoring);
   const unit = 1000 * rate.denominator, span = scene.duration * rate.numerator, warnings = new Set(), moments = new Map(), pictures = new Map();
   const built = build(name, scene.width, scene.height, plan.count, frame => {
     const units = frame * unit % span;
@@ -461,5 +495,9 @@ export function createSceneSequence(scene, name, options = {}) {
   if (!placement.fit && (placement.width !== width || placement.height !== height)) notes.push(`The scene covers ${placement.width}×${placement.height} of the ${width}×${height} canvas${scene.background[3] === 255 && options.background === undefined ? '; the margins take the scene\'s background colour' : ''}. Use fit cover to fill the canvas and crop the overhang${width % placement.scale === 0 && height % placement.scale === 0 && width / placement.scale <= SCENE_SIDE && height / placement.scale <= SCENE_SIDE && width * height / (placement.scale * placement.scale) <= SCENE_AREA ? `, or author the scene at ${width / placement.scale}×${height / placement.scale} to fill it exactly at this scale` : ''}.`);
   if (placement.cropped) notes.push(cropNote('scene', built.info));
   Object.assign(built.info, { loop: { loops: options.loops ?? 1, plays: 'loops', passFrames: Math.round(plan.exactFrames / (options.loops ?? 1) * 1e6) / 1e6, seamless: plan.seamless && options.seconds === undefined }, sceneDuration: scene.duration });
+  if (timeline) {
+    const settings = {...options,fps:rate,loop:true};
+    attachEvents(built,planSequence(timeline.holds,settings),timeline.holds,settings,[scene,authoring],timeline.cues);
+  }
   return finish(built, notes);
 }

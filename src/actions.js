@@ -13,6 +13,7 @@ import { compilePoses, compileAutotile } from './authoring.js';
 import { compileScene } from './scene-bake.js';
 import { frameBody, bodyScratch, LOOSE_PIECE } from './craft.js';
 import { inspectMotion } from './motion.js';
+import { clipTrack } from './clip-track.js';
 import { inspectWalks } from './walk-scan.js';
 import { inspectPoseSheet, compileStackSlices } from './stack.js';
 import { createBundle, describeAnimations } from './export.js';
@@ -59,7 +60,7 @@ function renameRecipe(recipe, name) {
     ...(recipe.animations && { animations: Object.fromEntries(Object.entries(recipe.animations).map(([key, value]) => [to(key), Array.isArray(value?.frames) ? { ...value, frames: value.frames.map(to) } : value])) })
   };
 }
-export function compileAction(document, { preset, slices, frames, animation, size, recolor, name, compiler, call = 'mcp', formatCheck = false, withTestMap = false } = {}) {
+export function compileAction(document, { preset, slices, frames, animation, size, recolor, name, compiler, resolution, call = 'mcp', formatCheck = false, withTestMap = false } = {}) {
   const format = document?.format;
   if (formatCheck && preset === undefined && format !== 'pixelforge-scene' && !Object.hasOwn(COMPILERS, format ?? '')) throw new PixelError('source.format', `expected ${FORMAT_LIST} or pixelforge-scene`);
   if (slices !== undefined && typeof slices !== 'boolean') throw new PixelError('slices', 'expected true or false');
@@ -78,7 +79,8 @@ export function compileAction(document, { preset, slices, frames, animation, siz
       ? compilePreset(document, { frames, animation, ...(call === 'cli' && { animationPath: '--animation' }) })
       : compile(document);
   let recipe = made.recipe, metadata = made.metadata, kept, resized, cut;
-  const warnings = [...(made.warnings ?? [])], preview = made.preview;
+  if (resolution?.plan) metadata = { ...metadata, authoring: resolution.plan };
+  const warnings = [...(made.warnings ?? []), ...(resolution?.plan ? resolution.warnings ?? [] : [])], preview = made.preview;
   let recolored;
   if (recolor !== undefined) {
     // Only palette colours change, so everything after it (the frames kept, the canvas) sees the same drawing.
@@ -672,7 +674,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget
 // before encoding any), optional contact-sheet view, delivery check and what an effect lacks alone (`weak`) — all in
 // memory before writing files.
-export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, shipped, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
+export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, motionTrack, paper2d, emissive, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, shipped, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
   // name: the export's own files under another name than the recipe's, so the sheet is <name>.png and its atlas says
   // so. Frames and animations keep their names: a game plays them by those, whatever the sheet's file is called.
   const sourceRecipe = name !== undefined && isObject(givenRecipe) ? { ...givenRecipe, name: portableName(name, optionName(call, 'name')) } : givenRecipe;
@@ -688,7 +690,7 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
     : sourceRecipe;
   const normal = normalDocument === undefined ? undefined : normalDocument?.format === 'pixelforge-normals' ? COMPILERS['pixelforge-normals'](normalDocument).recipe : normalDocument;
   const measurements = reportGrid ? await import('./pixel-faults.js') : undefined;
-  const bundle = await createBundle(recipe, { normal, origins: measurements?.cellOrigins(recipe) }).catch(error => { throw columns === undefined ? error : columnsOfCall(error, optionName(call, 'columns')); });
+  const bundle = await createBundle(recipe, { normal, motionTrack, paper2d, emissive, origins: measurements?.cellOrigins(recipe) }).catch(error => { throw columns === undefined ? error : columnsOfCall(error, optionName(call, 'columns')); });
   if (checkStillsAnimation && animation !== undefined && bundle.still) throw new PixelError('animation', stillsHaveNoAnimation('choose', bundle.project.stillTiles));
   const view = previewView ? inspectProject(bundle.project, { ...(animation !== undefined && { animation }), maxCells: 256 }) : null;
   if (columns !== undefined && columns > bundle.project.frames.length) {
@@ -775,11 +777,26 @@ export function importAction(bytes, { name, file, atlas, frame, padding, frames,
 }
 
 // Builds a numbered-PNG video frame sequence for a recipe, source format or scene.
-export function sequenceAction(document, settings, { stream = false, budget, command, animationPath, sourceWarnings, measurements } = {}) {
+export function sequenceAction(document, settings, { stream = false, budget, command, animationPath, sourceWarnings, measurements, plan, motionTrack } = {}) {
   const format = document?.format;
+  if (motionTrack !== undefined && format && format !== 'pixelforge-poses')
+    throw new PixelError('motionTrack','choose a pose source or recipe for an explicit track');
   if (format === 'pixelforge-bodies') return createBodiesSequence(document, settings, { ...(stream && { stream }), ...(budget !== undefined && { budget }), ...(command !== undefined && { command }) });
   if (format === 'pixelforge-powder') return createPowderSequence(document, settings, { ...(stream && { stream }), ...(budget !== undefined && { budget }), ...(command !== undefined && { command }) });
-  if (format === 'pixelforge-scene') return createSceneSequence(prepareScene(document, { sourceWarnings }), document.name, settings);
+  if (format === 'pixelforge-scene') return createSceneSequence(prepareScene(document, { sourceWarnings }), document.name, settings, plan);
+  if (motionTrack !== undefined || format === 'pixelforge-poses' && settings.events) {
+    const { recipe, metadata } = format ? COMPILERS[format](document) : { recipe: document };
+    const project = renderProject(recipe, {}, measurements?.cellOrigins(recipe));
+    const animation = settings.animation ?? motionTrack?.animation ?? Object.keys(project.animations)[0];
+    if (motionTrack !== undefined) {
+      if (!isObject(motionTrack)) throw new PixelError('motionTrack','expected track settings');
+      const track = clipTrack(project,{animation,...motionTrack,...(metadata && !motionTrack.contacts && {metadata})});
+      return createSequence(project,{...settings,animation,events:true},measurements?.pitchNote,track);
+    }
+    const track = metadata.animations?.[animation]?.entries?.every(e => Array.isArray(e.contacts))
+      ? clipTrack(project, { metadata, animation }) : undefined;
+    return createSequence(project,settings,measurements?.pitchNote,track);
+  }
   const compiled = format === 'pixelforge-fx'
     ? compilePreset(document, { animation: settings.animation, ...(animationPath && { animationPath }) }).recipe
     : Object.hasOwn(COMPILERS, format ?? '') ? COMPILERS[format](document).recipe : document;

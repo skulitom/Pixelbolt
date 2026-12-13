@@ -116,7 +116,7 @@ function agreement(cli, tools, reference) {
       const cells = line.slice(2, -2).split(' | ');
       assert.equal(cells.length, 5, line);
       const [shell, operand, field, type, omission] = cells;
-      const flag = shell.match(/^`--([a-z][a-z-]*)`$/)?.[1];
+      const flag = shell.match(/^`--([a-z][a-z0-9-]*)`$/)?.[1];
       const member = field.match(/^`([\w.[\]*]+)`$/)?.[1];
       assert.ok(flag || member, line);
       assert.ok(omission.trim(), title + ' missing omission behavior');
@@ -181,9 +181,9 @@ function commandHelp(cli) {
     const reply = runCLI([command, '--help'], dir);
     assert.equal(reply.status, 0, reply.stderr);
     const supported = cli.options[command];
-    const flags = new Set([...reply.stdout.matchAll(/--([a-z][a-z-]*)/g)].map(match => match[1]));
+    const flags = new Set([...reply.stdout.matchAll(/--([a-z][a-z0-9-]*)/g)].map(match => match[1]));
     for (const flag of supported) assert.ok(flags.has(flag), command + ' help lacks --' + flag);
-    for (const match of reply.stdout.matchAll(/--([a-z][a-z-]*)/g)) {
+    for (const match of reply.stdout.matchAll(/--([a-z][a-z0-9-]*)/g)) {
       const flag = match[1];
       const preceding = reply.stdout.slice(0, match.index).match(/\b([a-z][a-z-]*) $/)?.[1];
       const owner = commands.has(preceding) ? preceding : command;

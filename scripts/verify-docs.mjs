@@ -115,6 +115,8 @@ function readmeValidation(line) {
 function remainingCli(page, text, found) {
   const commands = /^(?:autotile|build|compile|gif|gif-frames|help|import|init|inspect|mcp|overlay|patch|presets|preview|render|scene|schema|sequence|share|skill|still|validate)(?:\s|$)/;
   const attachments = [
+    [/^sequence --events$/, 'examples/hero.poses.json', '--animation walk --fps 25 --out walk-frames'],
+    [/^render --paper2d$/, 'examples/forest-spirit.json', '--out paper'],
     [/^render --(?:scale \d+|columns \d+ --expect .+|expect '.+'|gif|name \w+)$/, 'sample-for-options.json', '--out rendered'],
     [/^compile --(?:expand|metadata \S+)$/, 'examples/hero.poses.json', ''],
     [/^compile --frames \d+$/, 'examples/campfire.fluid.json', '--out compiled.json'],
@@ -550,6 +552,7 @@ function patchTableExamples(page, section, text, line) {
 // description of return fields is not a sample invocation. New uses outside these
 // particular passages must have executable examples or an explicit reason to skip.
 const toolReferences = [
+  ['docs/agent-guide.md', /^(?:Use `pixel_scene` or|For a pose source, save the compiled recipe|`render --paper2d` or)/, 'MCP equivalents of the scene, motion and editor export options'],
   ['docs/agent-guide.md', /^Shell \x60[a-z-]+\x60 · MCP \x60pixel_[a-z]+\x60$/, 'command and tool names introducing the option table; verified by verify-option-reference.mjs'],
   ['docs/agent-guide.md', /^The same sequence fields apply inside pixel_compile for bodies and powder, and inside pixel_scene\./, 'cross-reference to the tool schemas that share sequence fields'],
   ['README.md', /^(?:Codex and other Agent Plugins|\x60pixel_patch\x60 also supports)/, 'describes client paths or capabilities without a call payload'],
@@ -596,6 +599,7 @@ function optionFragments(page, line) {
     else if (span.startsWith('--view depth') || span.startsWith('--sheet ') && line.includes('gif <scene.json>')) kind = span.startsWith('--view') ? 'scene' : 'scene-gif';
     else if (span.startsWith('--preview ')) kind = 'autotile';
     else if (span.startsWith('--normal ')) kind = 'normal';
+    else if (span === '--emissive glow.json') kind = 'emissive';
     else if (/^--(?:expect|columns|gif-scale) /.test(span)) kind = 'render';
     else if (/^--(?:only|keep) /.test(span)) kind = 'build';
     else if (/^--(?:pitch|align|names|colors) \S/.test(span) || span === '--frames N' && line.includes('pixelize')) kind = 'pixelize';
@@ -1042,6 +1046,8 @@ async function userInputs(page, text, dir) {
       instances: [{ name: 'background', asset: 'hill', at: [4, 4], frame: 'rest', parallax: 0.25 }] }));
   }
   if (page === 'docs/game-integration.md') {
+    await copyFile(path.join(root,'examples/hero.poses.json'),path.join(dir,'hero.poses.json'));
+    saved.set('walk.json',JSON.stringify({animation:'walk',travel:true}));
     const scene = await jsonFile(path.join(root, 'examples/forest-spirit-lit.scene.json'));
     scene.assets.unlit = 'forest-spirit.json';
     scene.assets.glow = { recipe: 'forest-spirit.json', emissive: 'forest-spirit.json' };
@@ -1876,9 +1882,13 @@ async function runOptionExample(item, cwd) {
     for (const name of ['earlier.json', 'previous.json', 'ground.json', 'blue.json', 'green.json']) {
       if (option.includes(name)) await write(name, { ...project, name: 'variant', palette: { m: '#8ab' } });
     }
-  } else if (kind === 'render' || kind === 'normal') {
+  } else if (kind === 'render' || kind === 'normal' || kind === 'emissive') {
     argv = ['render', sprite, '--out', 'bundle'];
-    if (kind === 'normal') await write('normal.json', { format: 'pixelforge-normals', version: 1, recipe: sprite });
+    if (kind !== 'render') await write('normal.json', { format: 'pixelforge-normals', version: 1, recipe: sprite });
+    if (kind === 'emissive') {
+      await write('glow.json', project);
+      argv.push('--paper2d', '--normal', 'normal.json');
+    }
   } else if (kind.startsWith('scene')) {
     const scene = { format: 'pixelforge-scene', version: 1, name: 'room', width: 32, height: 32, duration: 160,
       assets: { actor: project }, instances: [{ name: 'actor', asset: 'actor', at: [0,0] }] };

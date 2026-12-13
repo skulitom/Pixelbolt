@@ -2,7 +2,9 @@
 // node showcase/organic/build.mjs NEW_DIRECTORY
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { dust } from './reactions.mjs';
-import { activity, smokeClip, stars } from './sky.mjs';
+import { hut, smokeClip, stars } from './sky.mjs';
+import { planScene } from '../../src/scene-plan.js';
+import { renderScene } from '../../src/scene.js';
 import { join } from 'node:path';
 import { fan, subjects, village } from './models.mjs';
 import { compilePoses } from '../../src/authoring.js';
@@ -100,8 +102,9 @@ costs.cloudship = { sourceBytes: bytes(scene), recipeBytes: bytes(recipe), ...me
 const crate = JSON.parse(readFileSync(new URL('../../examples/crate-smash.bodies.json', import.meta.url)));
 for (const x of [36, 45]) {
   Object.values(crate.effects)[0].bodies.find((b) => b.name === 'pane').at[0] = x;
-  const { scene, breaks, diagnostics } = dust(crate);
+  const { scene, authored, breaks, diagnostics } = dust(crate);
   const id = 'reaction-' + x;
+  json(id + '.source.json', authored);
   json(id + '.scene.json', scene);
   costs[id] = { breaks, diagnostics };
   gif(id, renderProject(compileScene(scene).recipe));
@@ -119,7 +122,28 @@ scene.instances.unshift({ name: 'sky', asset: 'sky', at: [0, 0] });
 json('night.scene.json', scene);
 gif('night', renderProject(compileScene(scene).recipe));
 const example = (file) => JSON.parse(readFileSync(new URL('../../examples/' + file + '.json', import.meta.url)));
-const events = activity(example('hut-fire.powder'));
+const house = hut(example('hut-fire.powder'), example('smoke-puff.fluid'));
+// Vent above the fire. Use the source's own oranges for the flame and
+// a narrow ash ramp for the plume so the hottest cells stay legible.
+house.fieldRoutes[0].offset = [0, -5];
+const smoke = house.assets.gas.effects['smoke-puff'];
+delete smoke.outline;
+smoke.look = [{ field:'density', colors:['d','m'], thresholds:[0.12,0.38], dither:0 }];
+const study = planScene(house);
+const events = study.plan.fields.receivers[0].puffs;
+json('hut.scene.json', house);
+gif('hut', renderProject(compileScene(study.document).recipe));
+costs.fields = study.plan.fields;
 json('puffs.json', events);
-gif('smoke', smokeClip(example('smoke-puff.fluid'), events));
+gif('smoke', smokeClip(house.assets.gas, events));
+const glade = example('iso-glade.scene');
+for (const asset of Object.values(glade.assets)) asset.recipe = example(asset.recipe.replace(/\.json$/, ''));
+glade.scatter = {
+  ground: 'ground', layers: ['things', 'shadows'], allow: 'g', variants: 'rb',
+  seed: 7, density: [2, 3], radius: 1.5
+};
+const forest = planScene(glade);
+json('glade.scene.json', glade);
+json('glade-objects.json', forest.plan.scatter);
+write('glade.png', encodePNG(renderScene(forest.scene).data, glade.width, glade.height));
 json('measurements.json', costs);

@@ -320,6 +320,94 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 999
+            },
+            "motionTrack": {
+              "type": "object",
+              "properties": {
+                "animation": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                  "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                },
+                "contacts": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                      "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                    },
+                    "maxItems": 64,
+                    "uniqueItems": true
+                  },
+                  "maxItems": 4096
+                },
+                "speed": {
+                  "type": "number",
+                  "minimum": -4096,
+                  "maximum": 4096
+                },
+                "travel": {
+                  "type": "boolean"
+                },
+                "direction": {
+                  "enum": [
+                    1,
+                    -1
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 67108864
+                  },
+                  "maxItems": 4096
+                },
+                "cues": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                        "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4095
+                      },
+                      "marker": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                        "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                      },
+                      "until": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 4096
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "position"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 256
+                }
+              },
+              "required": [
+                "animation"
+              ],
+              "additionalProperties": false
+            },
+            "paper2d": {
+              "type": "boolean"
             }
           },
           "required": [

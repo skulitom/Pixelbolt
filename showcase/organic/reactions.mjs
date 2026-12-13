@@ -1,73 +1,24 @@
-// A small one-way planner. Both its inputs and the scene it emits are ordinary
-// Pixelbolt documents. Recompile after edits so no stale event file is consumed.
-import { compileBodies } from '../../src/bodies.js';
+// Author a reaction scene and keep the editable simulation beside the
+// ordinary placements returned by the public planning pass.
 import { compileEffects } from '../../src/fx.js';
-import { prepareScene } from '../../src/scene.js';
-import { fail, renderProject } from '../../src/core.js';
-import { fields, point, identifier, boolean } from '../../src/source-fields.js';
+import { planScene } from '../../src/scene-plan.js';
 
 export function reactions(source, children, rules) {
-  const { recipe, breaks, warnings = [] } = compileBodies(source, { recordBreaks: true });
-  const { width, height } = recipe,
-    animation = Object.keys(recipe.animations)[0];
-  const duration = recipe.frames.reduce((sum, f) => sum + f.duration, 0);
-  if (duration > 60000) fail('duration', 'a scene holds 60 seconds');
-  if (!Array.isArray(rules) || !rules.length || rules.length > 16) fail('rules', 'expected 1–16 filters');
-  const assets = { base: recipe },
-    before = [],
-    after = [],
-    diagnostics = [...warnings],
-    clips = new Map();
-  const filters = rules.map((r, i) => {
-    const path = 'rules[' + i + ']';
-    fields(r, ['body', 'asset', 'animation', 'anchor', 'behind'], path);
-    if (r.behind !== undefined) boolean(r.behind, path + '.behind');
-    if (r.body !== undefined) identifier(r.body, path + '.body');
-    const key = identifier(r.asset, path + '.asset');
-    if (!Object.hasOwn(children, key) || key === 'base') fail(path + '.asset', 'expected a named child recipe');
-    if (!clips.has(key)) {
-      assets[key] = children[key];
-      clips.set(key, renderProject(children[key]));
-    }
-    const child = clips.get(key);
-    identifier(r.animation, path + '.animation');
-    if (!Object.hasOwn(child.animations, r.animation)) fail(path + '.animation', 'missing child clip');
-    const clip = child.animations[r.animation];
-    if (clip.loop) fail(path + '.animation', 'choose a one-shot child');
-    point(r.anchor, path + '.anchor');
-    return { ...r, child, clip };
-  });
-  for (const event of breaks)
-    for (const [i, r] of filters.entries()) {
-      if (r.body === undefined ? filters.some((f) => f.body === event.body) : r.body !== event.body) continue;
-      if (before.length + after.length >= 255) fail('rules', 'too many bursts for one scene');
-      const time = event.frame * recipe.frames[0].duration,
-        end = time + r.clip.duration;
-      const at = event.at256.map((v, d) => Math.round((v * (source.subpixels ?? 1)) / 256) - r.anchor[d]);
-      const name = 'split-' + event.sequence + '-' + i;
-      if (end > duration) diagnostics.push(name + ' ends after the clip');
-      if (at[0] < 0 || at[1] < 0 || at[0] + r.child.width > width || at[1] + r.child.height > height)
-        diagnostics.push(name + ' canvas crosses the scene edge');
-      (r.behind ? before : after).push({
-        name,
-        asset: r.asset,
-        at,
-        hidden: true,
-        sequence: [{ time, animation: r.animation }, ...(end < duration ? [{ time: end, hide: true }] : [])]
-      });
-    }
-  const scene = {
-    format: 'pixelforge-scene',
-    version: 1,
-    name: 'reactions',
-    width,
-    height,
-    duration,
-    assets,
-    instances: [...before, { asset: 'base', animation, at: [0, 0] }, ...after]
+  const [animation, effect] = Object.entries(source.effects)[0];
+  const except = rules.flatMap(rule => rule.body ? [rule.body] : []);
+  const authored = {
+    format: 'pixelforge-scene', version: 1, name: 'reactions',
+    width: source.width * (source.subpixels ?? 1), height: source.height * (source.subpixels ?? 1),
+    duration: effect.frames * effect.duration,
+    assets: { base: source, ...children },
+    instances: [{ name: 'world', asset: 'base', animation, at: [0, 0] }],
+    reactions: rules.map((rule, i) => ({
+      id: 'chips-' + i, source: 'world', on: 'break', ...rule,
+      ...(!rule.body && except.length && { except })
+    }))
   };
-  prepareScene(scene);
-  return { scene, breaks, diagnostics };
+  const { document: scene, plan, warnings: diagnostics } = planScene(authored);
+  return { authored, scene, breaks: plan.reactions.events, diagnostics };
 }
 
 export function dust(source) {

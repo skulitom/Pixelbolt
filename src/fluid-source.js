@@ -444,7 +444,7 @@ function readVapour(value, path, context) {
 
 export function readEffect(effect, path, source) {
   const { width, height, palette, symbols } = source;
-  fields(effect, ['kind', 'frames', 'duration', 'loop', 'seed', 'warmup', 'blend', 'substeps', 'iterations', 'buoyancy', 'weight', 'vorticity', 'dissipation', 'cooling', 'drag', 'wind', 'advection', 'viscosity', 'yield', 'slip', 'gravity', 'flip', 'apic', 'tension', 'adhesion', 'fill', 'walls', 'obstacles', 'emitters', 'look', 'whitewater', 'air', 'light', 'outline', 'cleanup', 'keys', 'electric', 'heat', 'vapour', 'ice', 'granular', 'bodies', 'shine', 'residue'], path);
+  fields(effect, ['kind', 'frames', 'duration', 'loop', 'seed', 'warmup', 'blend', 'substeps', 'iterations', 'buoyancy', 'weight', 'vorticity', 'dissipation', 'cooling', 'drag', 'wind', 'advection', 'viscosity', 'yield', 'slip', 'gravity', 'flip', 'apic', 'tension', 'adhesion', 'fill', 'walls', 'obstacles', 'emitters', 'look', 'whitewater', 'air', 'light', 'outline', 'cleanup', 'keys', 'electric', 'heat', 'vapour', 'ice', 'granular', 'bodies', 'shine', 'residue', 'receiver'], path);
   const kind = effect.kind ?? 'gas';
   if (!FLUID_KINDS.includes(kind)) fail(`${path}.kind`, 'expected gas (smoke, fire, steam, magic) or liquid (water, potions)');
   const liquid = kind === 'liquid';
@@ -557,9 +557,12 @@ export function readEffect(effect, path, source) {
     }
     return { inside: readShape(entry, fp, width, height), velocity: entry.velocity === undefined ? [0, 0] : pair(entry.velocity, `${fp}.velocity`, -16, 16), burst, ...(phase && { phase }) };
   });
-  // A gas with electrodes needs no emitter: its arcs are its source.
-  const listedEmitters = effect.emitters ?? (electric ? [] : undefined);
-  if (!Array.isArray(listedEmitters) || listedEmitters.length > LIMITS.emitters || (!listedEmitters.length && !fills.length && !electric)) {
+  // An externally driven gas starts cold and empty. Decorative puffs
+  // cannot add mass to a liquid or feed back into a cyclic simulation.
+  const receiver = boolean(effect.receiver ?? false, path + '.receiver');
+  if (receiver && (loop || liquid)) fail(path + '.receiver', 'choose a one-shot gas for external puffs');
+  const listedEmitters = effect.emitters ?? (electric || receiver ? [] : undefined);
+  if (!Array.isArray(listedEmitters) || listedEmitters.length > LIMITS.emitters || (!listedEmitters.length && !fills.length && !electric && !receiver)) {
     const emptyLiquid = liquid && !fills.length && (listedEmitters === undefined || listedEmitters?.length === 0);
     const help = emptyLiquid ? '. For a live liquid fed by puff, use [{"at":[0,0],"rate":1,"density":0}] as emitters to start with no water.' : '';
     fail(`${path}.emitters`, `expected 1–${LIMITS.emitters} emitters${liquid ? ' (or none, with a fill)' : ' (or none, with electrodes)'}${help}`);
@@ -602,7 +605,7 @@ export function readEffect(effect, path, source) {
   });
   return {
     warnings,
-    kind, liquid, frames, durations, light: [light[0] / reachLight, light[1] / reachLight], loop, stays, seed, emitters, look, whitewater, obstacles, moving, layout, solid, front, smooth, see: layout.see, walls: Object.fromEntries(FLUID_WALLS.map(edge => [edge, walls.includes(edge)])), fills, cleanup,
+    kind, liquid, receiver, frames, durations, light: [light[0] / reachLight, light[1] / reachLight], loop, stays, seed, emitters, look, whitewater, obstacles, moving, layout, solid, front, smooth, see: layout.see, walls: Object.fromEntries(FLUID_WALLS.map(edge => [edge, walls.includes(edge)])), fills, cleanup,
     warmup: loop ? integer(effect.warmup ?? 2, `${path}.warmup`, 1, 8) : 0,
     blend: loop ? integer(effect.blend ?? Math.max(1, Math.min(8, Math.floor(frames / 3))), `${path}.blend`, 1, Math.floor(frames / 2)) : 0,
     substeps: integer(effect.substeps ?? 2, `${path}.substeps`, 1, 16), iterations: integer(effect.iterations ?? (liquid ? 40 : 30), `${path}.iterations`, 1, 200),

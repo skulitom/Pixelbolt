@@ -2,7 +2,8 @@
 // boundaries, never round them onto a video grid. Keep editable placement
 // layers and share cropped stamps. Verify every result before returning it.
 import { fail, FRAME_AREA, renderProject } from './core.js';
-import { prepareScene, renderScene } from './scene.js';
+import { renderScene } from './scene.js';
+import { planScene } from './scene-plan.js';
 
 function timeline(scene) {
   const { duration } = scene,
@@ -61,7 +62,7 @@ function timeline(scene) {
 
 export function compileScene(source) {
   if (source.duration === undefined) fail('scene.duration', 'choose an explicit bake duration in milliseconds');
-  const scene = prepareScene(source),
+  const { scene, plan: authoring } = planScene(source),
     { width, height, duration } = scene;
   for (const k of ['lighting', 'haze', 'camera'])
     if (source[k] !== undefined) fail('scene.' + k, 'an editable sprite bake cannot preserve this pass');
@@ -183,7 +184,7 @@ export function compileScene(source) {
       fail('scene', `layer compositing differs at ${plan.times[i]} ms, keep the original scene`);
   return {
     recipe,
-    metadata: { duration, plan, symbols: interned.size, symbolCells: cells, work: rendered.work },
+    metadata: { duration, plan, symbols: interned.size, symbolCells: cells, work: rendered.work, ...(authoring && { authoring }) },
     warnings: scene.warnings
   };
 }

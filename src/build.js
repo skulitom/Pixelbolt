@@ -92,7 +92,11 @@ function outputSpec(value, where) {
   }
   const options = Object.fromEntries(keys.filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]));
   for (const [key, val] of Object.entries(options)) {
-    if (key === 'swatches') {
+    if (key === 'paper2d') {
+      if (typeof val !== 'boolean') fail(where + '.paper2d', 'expected true or false');
+    } else if (key === 'motionTrack') {
+      checkFields(val, ['animation','contacts','speed','travel','direction','steps','cues'], where + '.motionTrack');
+    } else if (key === 'swatches') {
       if (nonemptyArray(val, where + '.swatches').length > 65535) fail(where + '.swatches', 'choose at most 65535 palette entries');
       val.forEach((color, i) => parseColor(color, {}, where + '.swatches[' + i + ']'));
     } else if (key === 'layers' && kind === 'aseprite') {
@@ -365,7 +369,8 @@ async function compileRecipe(entry, directory, stats) {
   stats.compiled++;
   // A colour the entry's palette sets is the colour asked for, so a theme leaves that key as set.
   const recolor = entry.compile?.recolor !== undefined && set.length ? `${entry.compile.recolor} ${set.map(key => `-${key}`).join(' ')}` : entry.compile?.recolor;
-  let { recipe } = compileAction(input, { ...entry.compile, recolor, ...(entry.kind === 'preset' && { preset: entry.input }), call: 'cli' });
+  let { recipe, metadata } = compileAction(input, { ...entry.compile, recolor, ...(entry.kind === 'preset' && { preset: entry.input }), call: 'cli' });
+  if (metadata?.poses) entry.poseMetadata = metadata;
   if (resolution.palettes.length && !(document.format === 'pixelforge-stack' && !entry.compile && entry.kind !== 'preset')) {
     recipe = linkPalette(recipe, { baseDir, resolution }, path.join(directory, MANIFEST));
     recipe = (await resolveReferences(recipe, { baseDir: directory, compilers: COMPILERS })).document;
@@ -377,6 +382,7 @@ async function compileRecipe(entry, directory, stats) {
 function fingerprint(entry, out, version) {
   const { document, resolution, source } = entry.loaded;
   return sha(JSON.stringify([1, version, entry.kind, entry.input, document,
+    ...(resolution.plan ? [resolution.plan] : []),
     source && resolution.palettes.map(({ shared, sharedRamps }) => [shared, sharedRamps]), entry.compile, out.kind, out.dest, out.options, ...(entry.layerGroups ? [entry.layerGroups] : []),
     ...(entry.metadata ? [{ metadata: entry.metadata }] : []),
     ...(out.references ? [...out.references.values()].map(ref => fingerprint(ref, { kind: 'reference' }, version)) : [])]));
@@ -423,7 +429,7 @@ function knownFiles(out, loaded) {
   return names.map(name => path.posix.join(out.dest, name));
 }
 
-async function renderOutput(recipe, out, cache, stats, map, directory) {
+async function renderOutput(recipe, out, cache, stats, map, directory, poseMetadata) {
   if (['ico', 'svg', 'aseprite'].includes(out.kind)) {
     const { options, where, dest } = out, project = projectFor(recipe, cache, stats);
     if (out.kind === 'svg') {
@@ -461,10 +467,11 @@ async function renderOutput(recipe, out, cache, stats, map, directory) {
     const { data } = animationGIF(cache.get('gif'), animation, { scale, background });
     return new Map([[dest, data]]);
   }
-  const { scale, columns } = options, key = JSON.stringify([scale, columns]);
+  const { scale, columns, motionTrack: track, paper2d } = options, key = JSON.stringify([scale, columns, track, paper2d]);
+  const motionTrack = track && { ...track, ...(poseMetadata && !track.contacts && { metadata: poseMetadata }) };
   if (!cache.has(key)) {
     stats.rendered++;
-    cache.set(key, (await renderAction(recipe, { scale, columns, call: 'cli' })).bundle);
+    cache.set(key, (await renderAction(recipe, { scale, columns, motionTrack, paper2d, call: 'cli' })).bundle);
   }
   const { files, project } = cache.get(key);
   const names = kind === 'sheet' ? sheetNames(project.name) : files.keys();
@@ -672,7 +679,7 @@ async function renderEntry(entry, directory, options, result) {
     const { document, resolution } = entry.loaded;
     const { createSceneBundle, sceneGIF } = await import('./scene-export.js');
     const { prepareScene } = await import('./scene.js');
-    const settings = { sourceWarnings: resolution.warnings };
+    const settings = { sourceWarnings: resolution.warnings, plan: resolution.plan };
     if (options.keep !== undefined) prepareKeep(entry, directory, document);
     const pending = entry.outputs.filter(o => o.inputs);
     let bundle, scene;
@@ -697,7 +704,7 @@ async function renderEntry(entry, directory, options, result) {
     ? layerMap(recipe, entry.layerGroups, entry.where + '.layerGroups') : undefined;
   for (const out of entry.outputs.filter(out => out.inputs)) {
     try {
-      out.bytes = await renderOutput(recipe, out, cache, result.stats, map, directory);
+      out.bytes = await renderOutput(recipe, out, cache, result.stats, map, directory, entry.poseMetadata);
     } catch (error) {
       // Rendering can discover a bad recipe for the first time. Check the unmodified input
       // on this error path so a scale or column override that alone broke export keeps its own path.

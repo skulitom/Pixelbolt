@@ -104,7 +104,9 @@ export function matrix() {
     const layers = ['detail'], background = '#345678', order = [animation];
     const outputs = [
       { sheet: name, filename: 'parts.png', order, godot: true, scale: 2, columns: 2, background, layers, omitColors: ['k'] },
-      { sheet: name, filename: 'ink.png', keepColors: ['k'] }, { bundle: name + '/bundle', columns: 2, scale: 1 },
+      { sheet: name, filename: 'ink.png', keepColors: ['k'] },
+      { bundle: name + '/bundle', columns: 2, scale: 1, paper2d: true,
+        motionTrack: { animation, contacts:[[],[]], cues:[{ name:'lift', position:1 }] } },
       { still: name + '/art.png', frame, scale: 1 }, { still: name + '/mask.png', frame, omitColors: ['k'] },
       { still: name + '/detail.png', frame, keepColors: ['k'], layers, background },
       { gif: name + '/loop.gif', animation, background, scale: 2 },
@@ -156,6 +158,10 @@ async function verify(work) {
     assert.equal(atlas.meta.frameTags[0].loop, Object.values(atlas.animations)[0].loop);
     // A pose compiler supplies per-frame origins which take precedence over the default.
     const recipeName = (await readdir(path.join(dir, name, 'bundle'))).find(file => file.endsWith('.pixel.json'));
+    const artifact = suffix => readFile(path.join(dir,name,'bundle',recipeName.replace('.pixel.json',suffix)));
+    assert.equal(JSON.parse(await artifact('.motion.json')).cues[0].position,1);
+    assert.equal(JSON.parse(await artifact('.paper2d.json')).atlas, recipeName.replace('.pixel.json','.atlas.json'));
+    assert.match(String(await artifact('.motion.sha256')), /^[a-f0-9]{64}\n$/);
     const recipe = JSON.parse(await bytes(name + '/bundle/' + recipeName));
     const [x, y] = recipe.frames[0].anchor ?? recipe.anchor;
     assert.deepEqual(Object.values(atlas.frames)[0].anchorPx, { x: x * 2, y: y * 2 });
