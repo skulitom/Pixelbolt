@@ -3,7 +3,6 @@
 // before children, then paint back to front. Lower to cropped ordinary grid parts
 // so markers, mirrors, palette edits, exports and scene attachments stay shared.
 import { fail, FRAME_AREA, POSE_SIDE, sourceVersion, isObject } from './core.js';
-import { polygonSpans } from './recipe.js';
 import { fields, integer, number, boolean, point, pair, identifier } from './source-fields.js';
 import { sinDeg, paintLine } from './craft.js';
 import { TAIL } from './motions.js';
@@ -210,6 +209,15 @@ function prepareBranch(b, i, source, clock, work, names) {
     const points = array(item.points, p + '.points', op === 'polygon' ? 3 : op === 'line' ? 2 : 1, 128);
     return { op, color: ink(item.color, p + '.color'), points: points.map((q, k) => bind(q, `${p}.points[${k}]`)) };
   });
+  // Decide which details belong to the skin once, in rest space. An
+  // independent shape outside it must remain able to extend the outline.
+  if (source.stableRims && !widths && paint[0].op === 'polygon' && paint.length > 1) {
+    const shell = b.paint[0].points;
+    const base = paint[0];
+    for (let j = 1; j < paint.length; j++)
+      paint[j].nested = b.paint[j].points.every(p => enclosed(p, shell));
+    base.shell = paint.some(p => p.nested && p.op === 'polygon');
+  }
   if (b.points !== undefined && !isObject(b.points)) fail(path + '.points', 'expected named points');
   const markers = Object.entries(b.points ?? {}).map(([key, p]) => {
     const where = path + '.points.' + key;
@@ -241,6 +249,72 @@ function orderOf(branches) {
   return order;
 }
 
+// Rest coordinates name pixel centres. Include a point whose pixel
+// touches the boundary, even on an oblique edge.
+function enclosed([x, y], shell) {
+  let inside = false;
+  for (let i = 0; i < shell.length; i++) {
+    const [a, b] = shell[i], [u, v] = shell[(i + 1) % shell.length];
+    const dx = u - a, dy = v - b;
+    const t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1)));
+    if ((x - a - t * dx) ** 2 + (y - b - t * dy) ** 2 <= 0.5) return true;
+    if ((b > y) !== (v > y) && x < a + dx * (y - b) / dy) inside = !inside;
+  }
+  return inside;
+}
+
+// Follow the actual transformed segment. Snapping both vertices first
+// changes the slope and can move an entire run across the outline.
+function strokeLine([x, y], [u, v], spend, paint) {
+  const steep = Math.abs(v - y) > Math.abs(u - x);
+  if (steep) { [x, y] = [y, x]; [u, v] = [v, u]; }
+  if (x > u) { [x, y, u, v] = [u, v, x, y]; }
+  // Endpoints are shared by adjacent segments. Sample every integer
+  // station *between* them, so a long diagonal cannot skip a row at a join.
+  const first = Math.floor(x) + 1, last = Math.ceil(u) - 1;
+  spend(2 + Math.max(0, last - first + 1));
+  const plot = (a, b) => {
+    if (steep) paint(b, a);
+    else paint(a, b);
+  };
+  plot(Math.round(x), Math.round(y));
+  for (let a = first; a <= last; a++) {
+    const b = Math.floor(y + (a - x) * (v - y) / (u - x) + 0.5 + 1e-9);
+    plot(a, b);
+  }
+  plot(Math.round(u), Math.round(v));
+}
+
+// Resolve a one-cell reversal only on a broad, backed edge of a painted
+// skin. Read the same mask for all decisions. Never round off an anchor,
+// bridge two separate strips or smooth a line drawn across the surface.
+function skinBoundary(mask, width, height, keep, spend) {
+  const edits = new Map();
+  const steps = [-1, 1, -width, width];
+  spend(4 * mask.size);
+  for (const i of mask.keys()) {
+    const x = i % width, y = Math.floor(i / width);
+    if (!x || !y || x === width - 1 || y === height - 1) continue;
+    for (const step of steps) {
+      if (mask.has(i + step) || !mask.has(i - step)) continue;
+      const side = Math.abs(step) === 1 ? width : 1;
+      if (!mask.has(i - step - side) || !mask.has(i - step + side)) continue;
+      const a = mask.has(i - side), b = mask.has(i + side);
+      const c = mask.has(i + step - side), d = mask.has(i + step + side);
+      if (!a && !b && !c && !d && !keep.has(i)) edits.set(i, false);
+      if (a && b && c && d && x > 1 && x < width - 2 && y > 1 && y < height - 2 &&
+          !mask.has(i + 2 * step)) edits.set(i + step, mask.get(i));
+    }
+  }
+  for (const [i, owner] of edits) {
+    if (owner) {
+      owner.add(i);
+      mask.set(i, owner);
+    }
+    else mask.delete(i);
+  }
+}
+
 // A profile describes the two physical edges of a strip. In contrast to
 // painted polygon vertices those edges are not rows of ink themselves.
 // Sample integer centres in [left,right) on the original subpixel curve.
@@ -262,6 +336,14 @@ function band(points, spend, paint) {
       for (let x = lo; x < hi; x++) paint(x,y);
     }
   }
+}
+
+function paintPath(points, closed, spend, draw) {
+  if (closed) {
+    band(points, spend, draw);
+    strokeLine(points.at(-1), points[0], spend, draw);
+  }
+  for (let i = 1; i < points.length; i++) strokeLine(points[i - 1], points[i], spend, draw);
 }
 
 function crosses(points) {
@@ -334,9 +416,9 @@ export function expandStroke(input) {
       const keys = spread === 1 ? b.keys[f] : b.keys[f].map((a) => a * spread);
       posed.set(b.name, b.rest.pose(keys, parent?.tip, b.directed ? parent?.heading : parent?.angle, b.directed));
     }
-    for (const b of branches) {
-      const pose = posed.get(b.name),
-        mask = b.widths ? new Set() : null;
+    const skins = new Map(), unions = [], anchors = new Set();
+    const pixel = (x, y) => y * width + (mirror ? width - 1 - x : x);
+    function painter(b) {
       function warn(reason) {
         const key = b.name + reason;
         if (!warned.has(key)) {
@@ -348,20 +430,46 @@ export function expandStroke(input) {
         work.pixels += amount;
         if (work.pixels > 67108864) fail(b.path, `stroke drawing work exceeds 67 million pixels at frame ${f}`);
       }
-      function put(x, y, c, base = false) {
-        if (x < 0 || y < 0 || x >= width || y >= height) {
-          warn('drawing clipped to the pose canvas');
-          return;
-        }
-        const index = y * width + (mirror ? width - 1 - x : x);
-        if (base) mask.add(index);
-        if (!mask || mask.has(index)) grid[index] = c;
+      function index(x, y) {
+        if (x >= 0 && y >= 0 && x < width && y < height) return pixel(x, y);
+        warn('drawing clipped to the pose canvas');
+        return -1;
       }
-      function fill(vertices, c, base = false) {
-        polygonSpans(vertices, true, spend, (y, l, r) => {
-          spend(r - l + 1);
-          for (let x = l; x <= r; x++) put(x, y, c, base);
-        });
+      return { warn, spend, index };
+    }
+    // Joined branches with the same base ink share one contour. Form it
+    // before any colour passes, without changing their back-to-front order.
+    for (const b of order) {
+      const pose = posed.get(b.name);
+      for (const [key, v] of b.markers) {
+        const [x, y] = snap(pose.move(v));
+        points[key] = [mirror ? width - 1 - x : x, y];
+        if (x >= 0 && x < width && y >= 0 && y < height) anchors.add(pixel(x, y));
+      }
+      const base = b.paint[0];
+      if (!base?.shell) continue;
+      const { spend, index } = painter(b), parent = skins.get(b.parent);
+      const union = parent?.color === base.color ? parent.union : new Map();
+      const mask = new Set();
+      skins.set(b.name, { color: base.color, mask, union });
+      if (parent?.union !== union) unions.push({ union, spend });
+      paintPath(base.points.map(v => pose.move(v)), true, spend, (x, y) => {
+        const i = index(x, y);
+        if (i < 0) return;
+        if (!union.has(i)) union.set(i, mask);
+        mask.add(i);
+      });
+    }
+    for (const { union, spend } of unions) skinBoundary(union, width, height, anchors, spend);
+    for (const b of branches) {
+      const pose = posed.get(b.name), skin = skins.get(b.name);
+      const mask = b.widths ? new Set() : skin?.mask;
+      const { warn, spend, index } = painter(b);
+      function put(x, y, c, base = false) {
+        const i = index(x, y);
+        if (i < 0) return;
+        if (base) mask.add(i);
+        if (!b.widths || mask.has(i)) grid[i] = c;
       }
       if (b.widths) {
         const edge = pose.outline(b.widths);
@@ -377,23 +485,25 @@ export function expandStroke(input) {
           paintLine(x, y, u, v, (x, y) => put(x, y, b.fill, true));
         }
       }
-      for (const { op, color, points: bound } of b.paint) {
-        const p = bound.map((v) => snap(pose.move(v)));
-        if (op === 'polygon') fill(p, color);
-        else if (op === 'pixel') {
-          spend(p.length);
-          for (const [x, y] of p) put(x, y, color);
-        } else
-          for (let j = 1; j < p.length; j++) {
-            const [x, y] = p[j - 1],
-              [u, v] = p[j];
-            spend(1 + Math.max(Math.abs(u - x), Math.abs(v - y)));
-            paintLine(x, y, u, v, (x, y) => put(x, y, color));
+      for (const { op, color, points: bound, shell, nested } of b.paint) {
+        if (shell) {
+          for (const i of mask) {
+            if (!skin.union.has(i)) mask.delete(i);
+            else if (skin.union.get(i)) {
+              grid[i] = color;
+              skin.union.set(i, null); // one ink pass per pixel, in drawing order
+            }
           }
-      }
-      for (const [key, v] of b.markers) {
-        const [x, y] = snap(pose.move(v));
-        points[key] = [mirror ? width - 1 - x : x, y];
+          continue;
+        }
+        const p = bound.map(v => pose.move(v));
+        const draw = (x, y) => {
+          if (!skin || !nested || mask.has(pixel(x, y))) put(x, y, color);
+        };
+        if (op === 'pixel') {
+          spend(p.length);
+          for (const q of p) draw(...snap(q));
+        } else paintPath(p, op === 'polygon', spend, draw);
       }
     }
     const rows = grid.slice();

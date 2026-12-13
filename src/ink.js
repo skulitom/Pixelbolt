@@ -16,6 +16,7 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
     mask = new Uint8Array(cells);
   const runs = report ? new Uint16Array(cells) : null;
   const steps = [-1, 1, -stride, stride];
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
   let area = 0,
     sumSpan = 0,
     max = 0;
@@ -28,12 +29,25 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
         if (learn || rule) max = Math.max(max, light(rgbAt(data, (y + top) * width + x + left)));
         area++;
       } else {
-        if (runs && start < x) runs.fill(x - start, i - x + start, i);
+        if (runs && start < x) {
+          runs.fill(x - start, i - x + start, i);
+          x0 = Math.min(x0, start);
+          x1 = Math.max(x1, x - 1);
+          y0 = Math.min(y0, y);
+          y1 = y;
+        }
         start = x + 1;
       }
     }
   }
   if (!area) return;
+  // Bounded profiles relative to the occupied box. Using canvas
+  // coordinates here would report a translated copy as a width change.
+  const horizontal = x1 - x0 >= y1 - y0;
+  const length = (horizontal ? x1 - x0 : y1 - y0) + 1;
+  const bands = report && length >= 8 ? Array.from({ length: Math.min(8, Math.floor(length / 4)) },
+    () => ({ area: 0, span: 0, edge: 0, rim: 0 })) : null;
+  const band = (x, y) => bands[Math.floor((horizontal ? x - x0 : y - y0) * bands.length / length)];
   if (runs)
     for (let x = 1; x <= w; x++) {
       let n = 0;
@@ -41,7 +55,15 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
         const i = y * stride + x;
         if (mask[i]) n++;
         else {
-          for (let j = 1; j <= n; j++) sumSpan += Math.min(n, runs[i - stride * j]);
+          for (let j = 1; j <= n; j++) {
+            const span = Math.min(n, runs[i - stride * j]);
+            sumSpan += span;
+            if (bands) {
+              const b = band(x - 1, y - j - 1);
+              b.area++;
+              b.span += span;
+            }
+          }
           n = 0;
         }
       }
@@ -85,8 +107,9 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
     const candidate = counts.get(dominant);
     if (candidate.count * 5 >= edge.length) {
       if (!learn.votes.has(dominant))
-        learn.votes.set(dominant, { rgb: dominant, total: [0, 0, 0, 0], hits: [0, 0, 0, 0], frames: 0 });
+        learn.votes.set(dominant, { rgb: dominant, total: [0, 0, 0, 0], hits: [0, 0, 0, 0], frames: 0, peak: 0 });
       const vote = learn.votes.get(dominant);
+      vote.peak = Math.max(vote.peak, max);
       vote.frames++;
       for (let j = 0; j < 4; j++) {
         vote.total[j] += sides[j];
@@ -110,8 +133,11 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
         if (isInk(under) || data[pixel(inside) * 4 + 3] !== 255 || data[pixel(under) * 4 + 3] !== 255) continue;
         if (!isInk(i)) {
           const color = rgbAt(data, pixel(i));
+          // The riser of a lit staircase also exposes its side. One
+          // dark-facing neighbour must not punch holes in a lit run.
+          if (steps.some((s, k) => !mask[i + s] && !rule.sides[k])) continue;
           if (
-            light(color) < light(ink) + (max - light(ink)) * 0.8 ||
+            light(color) < rule.highlight ||
             (counts.size <= 2 && color === rgbAt(data, pixel(inside)) && color === rgbAt(data, pixel(under)))
           )
             writes.set(i, ink);
@@ -138,8 +164,26 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
   let rim = 0,
     doubled = 0;
   const ink = rule?.rgb ?? dominant;
-  for (const i of edge)
-    if (rgbAt(data, pixel(i)) === ink) {
+  let reversals = 0;
+  for (const i of edge) {
+    const dark = rgbAt(data, pixel(i)) === ink;
+    if (bands) {
+      const b = band(i % stride - 1, Math.floor(i / stride) - 1);
+      b.edge++;
+      if (dark) b.rim++;
+    }
+    // A one-cell tooth or notch returns immediately to the same line.
+    // Ordinary diagonal stairs keep going in the same direction.
+    for (const s of steps) {
+      if (mask[i + s] || !mask[i - s]) continue;
+      const t = Math.abs(s) === 1 ? stride : 1;
+      if ((!mask[i - t] && !mask[i + t] && mask[i - s - t] && mask[i - s + t]) ||
+          (mask[i - t] && mask[i + t] && mask[i + s - t] && mask[i + s + t])) {
+        reversals++;
+        break;
+      }
+    }
+    if (dark) {
       rim++;
       if (
         steps.some(
@@ -148,7 +192,9 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
       )
         doubled++;
     }
-  return { area, mean: Math.round((100 * sumSpan) / area) / 100, edge: edge.length, rim, doubled, ink, changed };
+  }
+  return { area, mean: Math.round((100 * sumSpan) / area) / 100, edge: edge.length, rim, doubled, ink, changed,
+    reversals, bands, horizontal, length };
 }
 
 export function rimRules(pools) {
@@ -157,7 +203,10 @@ export function rimRules(pools) {
     if (!pool.painted || !pool.votes.size) continue;
     const [p] = [...pool.votes.values()].sort((a, b) => b.frames - a.frames || a.rgb - b.rgb);
     const sides = p.hits.map((n, j) => n > 0 && n * 3 >= p.total[j]);
-    if (sides.some(Boolean)) rules.set(name, { rgb: p.rgb, sides, cel: pool.cel });
+    // A specular detail appearing in one pose must not change whether
+    // another colour is a highlight. Classify the palette once per clip.
+    const highlight = light(p.rgb) + (p.peak - light(p.rgb)) * 0.75;
+    if (sides.some(Boolean)) rules.set(name, { rgb: p.rgb, sides, cel: pool.cel, highlight });
   }
   return rules;
 }
@@ -181,7 +230,23 @@ export function widthReview(project) {
         const delta = Math.abs(old.mean - next.mean);
         const same = old.ink === next.ink && Math.min(old.edge, next.edge) > 0;
         const rim = same ? Math.abs(old.rim / old.edge - next.rim / next.edge) : 0;
-        const score = Math.max(delta / Math.min(old.mean, next.mean), rim);
+        let score = Math.max(delta / Math.min(old.mean, next.mean), rim);
+        let local;
+        if (old.bands && next.bands && old.horizontal === next.horizontal && old.length === next.length) {
+          for (let j = 0; j < old.bands.length; j++) {
+            const u = old.bands[j], v = next.bands[j];
+            if (Math.min(u.area, v.area) < 4) continue;
+            const x = u.span / u.area, y = v.span / v.area;
+            const edge = same && Math.min(u.edge, v.edge) >= 4 ? Math.abs(u.rim / u.edge - v.rim / v.edge) : 0;
+            const change = Math.max(Math.abs(x - y) / Math.min(x, y), edge);
+            if (change <= score) continue;
+            score = change;
+            local = { axis: old.horizontal ? 'x' : 'y', band: j + 1, of: old.bands.length,
+              meanSpan: [x, y].map(n => Math.round(n * 100) / 100), edgeInk: [u.rim, v.rim], edge: [u.edge, v.edge] };
+          }
+        }
+        const jagged = old.reversals !== next.reversals;
+        if (jagged) score = Math.max(score, 0.15);
         if (score < 0.15 || score <= (widths.get(part)?.score ?? 0)) continue;
         widths.set(part, {
           part,
@@ -191,6 +256,8 @@ export function widthReview(project) {
           meanSpan: [old.mean, next.mean],
           area: [old.area, next.area],
           score,
+          ...(local && { local }),
+          ...(jagged && { reversals: [old.reversals, next.reversals] }),
           ...(same && { edgeInk: [old.rim, next.rim], edge: [old.edge, next.edge], double: [old.doubled, next.doubled] })
         });
       }
