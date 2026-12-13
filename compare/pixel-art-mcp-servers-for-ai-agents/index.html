@@ -12,9 +12,9 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Pixel art and sprite tools for AI agents: Pixelbolt, aseprite-mcp, pixel-mcp, pixscii, pixelart-mcp, pixelforge-mcp and SpriteCook compared",
-  "description": "By the Pixelbolt maintainers: seven of the pixel art and sprite tools an AI agent can call over MCP (Pixelbolt, aseprite-mcp, pixel-mcp, pixscii, pixelart-mcp, pixelforge-mcp and SpriteCook), compared on how each makes the art, what it needs, exports, single-pixel edits, repeatable output and cost. Pixelbolt 0.15.0 measured; the others read from their code and docs. Also: which of five hosted AI sprite generators (SpriteCook, Retro Diffusion, PixelLab, Sprite AI, SpriteFuse) document an effects tool, and Pixelbolt 0.16.0 adding effects to a generator-style PNG sprite sheet, measured.",
+  "description": "By the Pixelbolt maintainers: seven of the pixel art and sprite tools an AI agent can call over MCP (Pixelbolt, aseprite-mcp, pixel-mcp, pixscii, pixelart-mcp, pixelforge-mcp and SpriteCook), compared on how each makes the art, what it needs, exports, single-pixel edits, repeatable output and cost. Pixelbolt 0.15.0 measured; the others read from their code and docs. Also: which of five hosted AI sprite generators (SpriteCook, Retro Diffusion, PixelLab, Sprite AI, SpriteFuse) document an effects tool, and Pixelbolt 0.16.0 adding effects to a generator-style PNG sprite sheet, measured. Added 13 December 2026: Pixelbolt 0.24.0's import --pixelize and build, run on files from its own repository.",
   "datePublished": "2026-10-17",
-  "dateModified": "2026-11-13",
+  "dateModified": "2026-12-13",
   "inLanguage": "en",
   "url": "https://skulitom.github.io/Pixelbolt/compare/pixel-art-mcp-servers-for-ai-agents/",
   "mainEntityOfPage": "https://skulitom.github.io/Pixelbolt/compare/pixel-art-mcp-servers-for-ai-agents/",
@@ -87,8 +87,10 @@ repositories called pixelforge-mcp. If we got something wrong,
 <p class="meta">Last checked: 13 November 2026 (UK time) for <a href="#effects-for-generated-sprites">effects on
 AI-generated sprites</a> and SpriteCook's prices; the rest on 11 November, after Pixelbolt 0.15.0, pixelforge-mcp
 0.3.0 and new aseprite-mcp commits; first checked 17 October, refreshed 29 October · Pixelbolt measured on its
-0.15.0 release (0.16.0 in the effects section) · <a href="#changes-1113">What changed on 13 November</a> · Next check by 11 December 2026, or sooner when one of these tools
-releases.</p>
+0.15.0 release (0.16.0 in the effects section) · <a href="#changes-1113">What changed on 13 November</a> · <a href="#v0240">Added 13 December: two commands of
+Pixelbolt 0.24.0, run</a>; nothing else was measured that day, and of the other tools we looked only at the commit lists,
+release lists and star counts of their five public GitHub repositories, without reading any commit. This line used to promise a check by 11 December 2026: it was not made, and no date is
+set for the next one (<a href="#changes-1213">what changed on 13 December</a>).</p>
 
 <h2>The short answer</h2>
 <ul>
@@ -126,7 +128,7 @@ November 2026, not run by us. Tool counts for the others are counted in their so
 </thead>
 <tbody>
 <tr><th>How the art is made</th>
-<td>Rendered on your CPU from a JSON recipe (palettes, text grids, reusable symbols and drawing operations), or compiled into one from pose, tile-set, particle, fluid, falling-sand, rigid-body, crystal, wave or normal-map sources</td>
+<td>Rendered on your CPU from a JSON recipe (palettes, text grids, reusable symbols and drawing operations), or compiled into one from pose, tile-set, particle, fluid, falling-sand, rigid-body, crystal, wave or normal-map sources. Added 13 December 2026, for 0.24.0 (11 December): <code>import --pixelize</code> also makes a recipe from an enlarged picture of pixel art, and <code>build</code> (since 0.23.0) rebuilds the files a project's manifest lists (<a href="#v0240">what we ran, and its limits</a>)</td>
 <td>Drives Aseprite in batch mode, one Lua script per call</td>
 <td>Drives Aseprite in batch mode, one Lua script per call</td>
 <td>Drawing on in-memory 16-colour canvases with pixel and shape tools, plus a bundled sprite library and procedural characters, creatures and landscapes from a seed</td>
@@ -223,7 +225,7 @@ data). The studio listens on your own machine only</td>
 <td>Sends prompts and reference images to Google's Gemini API</td>
 <td>Runs on SpriteCook's servers and its model providers'</td></tr>
 <tr><th>Licence · stars · latest release</th>
-<td>MIT · 80 · 0.15.0, 10 Nov 2026 (npm and GitHub)</td>
+<td>MIT · 80 · 0.15.0, 10 Nov 2026 (npm and GitHub). On 13 December npm's latest was 0.24.0 (11 Dec 2026); the rest of this column, except the sentence added to its first row, describes 0.15.0, and the star counts in this row are November's</td>
 <td>MIT · 969 · no releases; last commit 3 Nov 2026</td>
 <td>MIT · 160 · 0.5.0, 18 Oct 2025</td>
 <td>MIT · 3 · npm 0.5.0, 28 Oct 2026</td>
@@ -312,6 +314,73 @@ ms) and 10 fluid presets identical; a 225 KB bundle
 <a href="data/pixelbolt-mcp-probe-main-a2420d5.json">main</a>,
 <a href="data/pixelbolt-mcp-probe-v0.8.0.json">0.8.0</a>,
 <a href="data/pixelbolt-determinism-main-a2420d5.json">determinism</a>).</p>
+
+<h3 id="v0240">Added 13 December 2026: <code>import --pixelize</code> and <code>build</code> on Pixelbolt 0.24.0</h3>
+<p><strong>On 13 December 2026 we ran two commands of Pixelbolt 0.24.0 (released 11 December) on files from its own
+repository. <code>import --pixelize</code>, which turns an enlarged picture of pixel art back into its own pixels as a
+recipe, took a sprite sheet enlarged 8 times and 3 times and returned all 6 frames with each of their 138 fully
+opaque pixels in place and in colour. <code>build</code>, which rebuilds the files a project's manifest lists, wrote
+the 7 files of the repository's own branding project byte-identical to the committed ones. Those sheets were
+crisp enlargements that Pixelbolt made itself: on the one sheet we ran that we take to be an image model's work,
+the defaults returned a single wrong 17×17 frame with exit code 0, which we count as a bug, and it took a
+<code>--pitch</code> (we used 4) to get its 15 frames.</strong> More limits are listed below. We used the npm package (<code>npm pack pixelbolt@0.24.0</code>; npm's
+record of it gives <code>gitHead</code> <code>0bdf945</code>, the commit of tag <code>v0.24.0</code>) with Node.js
+24.19.0 on the PC described above. One script ran every command, and we ran it twice on a checkout of the tag; the
+two results were equal apart from their time stamps
+(<a href="data/pixelbolt-0.24.0-2026-12-13.json">results</a>,
+<a href="data/pixelbolt-0.24.0-fixture.mjs">script</a>). Nothing else on this page was measured again that day, and
+no other tool's pages, README or code were read (<a href="#changes-1213">what changed</a>).</p>
+<ul>
+<li><strong><code>import --pixelize</code></strong> is new in 0.24.0 (over MCP it is <code>pixel_import</code> with
+<code>pixelize: true</code>, which we did not run). By its changelog it imports pixel art that is not at its own size,
+such as an image model's sheet or an enlarged export: it finds the pixel grid, takes one colour per art pixel, keeps at
+most 16 colours unless told otherwise, makes every pixel fully opaque or fully clear, and cuts the sprites into equal
+frames. <strong>What we ran:</strong> the repository's example <code>examples/forest-spirit.json</code> (24×24, 6
+frames, 3 animations), rendered as one sheet at 8 times its size (1,248×208) and at 3 times (468×78), and each sheet
+imported with <code>pixelbolt import &lt;sheet.png&gt; --pixelize --out back.json</code> and no other option. Both came
+back as 6 frames of 15×21 in 6 colours. In all 6 frames of both, the 138 pixels that are at least half
+opaque were each in the same place within the sprite and the same colour as in the original, and the frames kept
+their heights against each other (the example moves only up and down, so sideways placement was not tested); the
+script decodes the PNGs with its own reader. <strong>What did not come back:</strong> the frame names
+(<code>rest</code>, <code>rise</code> and the others return as <code>forest-spirit-0</code> to
+<code>forest-spirit-5</code>), the three animations, the frame timings (100 to 240 ms in the example, 100 ms for
+every imported frame), the 24×24 canvas, and the sprite's faint shadow: 16 pixels a frame that are less than half
+opaque, which become fully clear. The same sheet at its own size was refused with exit code 1 and no file written
+("found no pixel grid"). <strong>What this run does not show:</strong> both sheets were crisp, whole-number
+enlargements that Pixelbolt made itself, the easiest case, and we ran no image model. On 12 and 13 December we did
+run one sheet that we take to be an image model's work, from the files beside it in its public game repository: a
+smooth, anti-aliased 1,024×1,024 sheet of 15 frames. It is another project's file, so it is not in the data here. At
+the defaults 0.24.0 reported 64 pixels to an art pixel and returned one 17×17 frame in 2 colours, with exit code 0
+and a note that the grid is faint. Its changelog says a picture with no pixel grid is refused, so we count that as a
+bug in 0.24.0. With <code>--pitch 4</code> the same sheet returned 15 frames of 57×54 in 16 colours, and that reply
+added that the picture has "a clear pixel grid at 64 pixels to an art pixel: leave pitch out to use it", which leads
+back to the wrong frame: don't follow that note. In the 12 December run those 15 frames were recognisable but not
+ready for a game: <code>--frame</code> is refused with <code>--pixelize</code>, so the sheet's own 256-pixel cells
+could not be given, and a sideways lunge inside its cell was flattened; and the sheet's four rows of motion came
+back as one 15-frame loop. At <code>--pitch 8</code> (frames of 29×28), one or both eyes dropped out or smeared in 9
+of 15 frames. Look at the frames before you build on them.</li>
+<li><strong><code>build</code></strong> came in 0.23.0 (1 December 2026). It reads a manifest,
+<code>pixelbolt.build.json</code>, rebuilds the outputs that changed and records what it wrote in
+<code>pixelbolt.build.lock.json</code>; <code>build --check</code> writes nothing and exits 1 when an output is missing
+or out of date. 0.24.0 adds three kinds of output (<code>ico</code>, <code>svg</code> and <code>aseprite</code>), scene
+entries and <code>--adopt</code>, among other options. <strong>What we ran:</strong> the repository's own project,
+<code>showcase/branding</code>, as committed at the tag: 3 recipes and a palette that make 7 files (6
+PNGs and a GIF). As committed, <code>build --check</code> exited 1 with 7 problems, each "built by Pixelbolt
+0.23.0; running 0.24.0": the tag's lock file was written by 0.23.0, the case 0.24.0's changelog describes under "Check
+before upgrading". One <code>build</code> rewrote the lock file and none of the 7 files, and
+<code>build --check</code> then exited 0. With the 7 files deleted, <code>build --check</code> exited 1 with
+7 missing, <code>build</code> wrote all 7, each byte-identical (SHA-256) to the file committed at the tag,
+and a second <code>build</code> wrote none. That project uses none of the three new kinds, so we added a manifest of
+our own for its app-icon recipe: <code>build</code> wrote an <code>.aseprite</code> file (653 bytes, with
+Aseprite's magic number <code>0xA5E0</code> in its header; we did not open it in Aseprite), an <code>.ico</code>
+holding 2 images and an SVG. <strong>Not run:</strong> <code>--adopt</code>, <code>build --init</code>, scene
+entries, sheets and bundles.</li>
+</ul>
+<p class="muted">To repeat it, with Node.js 20 or newer and git, after saving the script from the link above:</p>
+<pre>npm pack pixelbolt@0.24.0
+tar -xzf pixelbolt-0.24.0.tgz
+git clone --branch v0.24.0 https://github.com/skulitom/Pixelbolt
+node pixelbolt-0.24.0-fixture.mjs package Pixelbolt fresh result.json</pre>
 
 <h2>Each tool, and when to choose it over Pixelbolt</h2>
 
@@ -537,8 +606,8 @@ in all 9 frames, and the effect alone drawn over the imported frames gives the h
 <ul>
 <li><strong>PixelLab</strong> when you want an effect made from a sentence and timed to your character by its model,
 with no effects file to write, or one bigger than Pixelbolt allows: its MCP docs give VFX canvases up to 1,024
-pixels a side, and up to 120 frames at 512 pixels or smaller (32 at 1,024), where a Pixelbolt frame stops at 256
-pixels a side.</li>
+pixels a side, and up to 120 frames at 512 pixels or smaller (32 at 1,024), where a Pixelbolt 0.16.0 frame stopped at 256
+pixels a side (corrected 13 December 2026: since 0.18.0, by its changelog, a frame may be up to 1,024 pixels a side and 262,144 pixels in a recipe or an effects source; fluid sources stay at 128).</li>
 <li><strong>Retro Diffusion</strong> when a prompt-made effect, such as an explosion, at 24 to 96 pixels is enough, at
 US$0.07 a request.</li>
 <li><strong>Pixelbolt</strong> when you want the effect made on your machine, free, the same on every run and editable
@@ -548,9 +617,12 @@ doesn't draw one from a sentence.</li>
 
 <h3>Limits of this method</h3>
 <ul>
-<li>The import takes a PNG at its pixel size, up to 256 pixels a side per frame, 8 bits per channel and not interlaced,
-with frames on a regular grid or listed in an atlas. It doesn't shrink an enlarged image back to its pixels or reduce its colours, so
-an export that was scaled up or blurred needs that done first, for example with the generator's own tools.</li>
+<li>On 0.16.0, the release measured in this section, the import took a PNG at its pixel size, up to 256 pixels a side per frame, 8 bits per channel and not interlaced,
+with frames on a regular grid or listed in an atlas. It didn't shrink an enlarged image back to its pixels or reduce its colours, so
+an export that was scaled up or blurred needed that done first, for example with the generator's own tools.
+<strong>Corrected 13 December 2026:</strong> by its changelog, an imported frame may be up to 1,024 pixels a side and 262,144 pixels since 0.18.0, and since 0.24.0
+<code>import --pixelize</code> shrinks an enlarged picture that has a pixel grid and reduces its colours. We measured the shrinking only, on crisp enlargements
+(<a href="#v0240">our run and its limits</a>); the steps above were not run again.</li>
 <li>Our stand-in has 18 colours and hard edges, and was drawn with Pixelbolt. We didn't measure a sprite with hundreds
 of colours or partly transparent edges.</li>
 <li>The effects file places the effect in canvas pixels, so a different sprite needs its slash and hit point moved by
@@ -563,12 +635,18 @@ rendered again before measuring.</li>
 <ul>
 <li>It doesn't generate art from a prompt. The agent (or you) designs every sprite in the recipe, so the result is
 only as good as the drawing; the inspection images and quality diagnostics help the agent judge it.</li>
-<li>Small art only: an animation frame is at most 256×256 pixels, and a project at most 256 frames and 4,194,304
-pixels in all. A single still may be up to 4,096 pixels a side within that total.</li>
+<li>Small art only: on 0.15.0, which we measured, an animation frame was at most 256×256 pixels, and a project at most 256 frames and 4,194,304
+pixels in all. A single still may be up to 4,096 pixels a side within that total. <strong>Corrected 13 December 2026:</strong> since 0.18.0
+(18 November), by its changelog and not measured by us, an animation frame may be up to 1,024 pixels a side and 262,144 pixels
+in a recipe, an effects source, a scene asset or an import; pose, rigid-body, crystal, normal-map and falling-sand sources stay at
+256 pixels a side, and fluid and wave sources at 128.</li>
 <li>It imports PNGs only (RGB, RGBA, greyscale or indexed, up to 8 bits per channel), not GIFs or
-<code>.aseprite</code> files, and it doesn't write <code>.aseprite</code>.</li>
-<li>It speaks the 2025 MCP handshake, not yet the 2026-07-28 one. The clients we ran use it, falling back where
-needed, and see all 8 tools, but a client that accepts only the 2026 handshake sees none (measured above).</li>
+<code>.aseprite</code> files. <strong>Corrected 13 December 2026:</strong> this line said it doesn't write <code>.aseprite</code>.
+Since 0.24.0, <code>build</code> can write one (<a href="#v0240">our run</a>; we did not open the file in Aseprite).</li>
+<li>On 0.15.0 it spoke the 2025 MCP handshake, not yet the 2026-07-28 one. The clients we ran used it, falling back where
+needed, and saw all 8 tools, but a client that accepts only the 2026 handshake saw none (measured above).
+<strong>Corrected 13 December 2026:</strong> since 0.18.0 (18 November), by its changelog, the server also answers the 2026-07-28
+handshake; we have not run a 2026-only client against it since.</li>
 <li>Its own benchmark hasn't shown that it helps Claude yet: on 0.11.0, 32 of 36 runs passed every check with
 Pixelbolt and 31 without, short of the rule we set in advance for saying it helps
 (<a href="../claude-pixel-art-with-and-without-pixelbolt/">the benchmark</a>).</li>
@@ -603,6 +681,28 @@ we couldn't read its code. Glama's npm link for it points at an unrelated packag
 <li>Several other servers are also called aseprite-mcp, and the PyPI package <code>aseprite-mcp</code> (0.6.0, 31
 October 2026) is published by another author, not diivi. On this page the name means diivi/aseprite-mcp, the most
 starred Aseprite MCP server we found.</li>
+</ul>
+
+<h2 id="changes-1213">What changed on 13 December</h2>
+<ul>
+<li><strong>New:</strong> <a href="#v0240">Pixelbolt 0.24.0's <code>import --pixelize</code> and <code>build</code></a>,
+run on files from its own repository, with what the run does not show, including a bug in 0.24.0's
+<code>--pixelize</code> defaults on an image-model sheet. Two sentences were added in Pixelbolt's column of the table:
+one points to the run, and the latest-release cell now says that npm's latest was 0.24.0 and that the rest of the
+column describes 0.15.0.</li>
+<li><strong>Five lines corrected in place, all about Pixelbolt:</strong> each was true of the release measured in
+November and is not true of 0.24.0. The effects section said the import doesn't shrink an enlarged image or reduce its
+colours, and gave Pixelbolt's largest frame as 256 pixels a side in two places. The limits said the same of frames,
+said Pixelbolt doesn't write <code>.aseprite</code>, and said a client that accepts only the 2026-07-28 MCP handshake
+sees no tools. The frame size and the handshake changed in 0.18.0 (18 November); we corrected those two from its
+changelog and did not measure them.</li>
+<li><strong>A promise withdrawn:</strong> the top of the page promised a check by 11 December. It was not made, and no
+date is set for the next one.</li>
+<li><strong>Not re-checked:</strong> the table, Pixelbolt's November measurements, the effects section and every other
+tool. Of the other tools we looked only at the commit lists, release lists and star counts of the five public
+repositories on GitHub: 4 commits on aseprite-mcp after 11 November (the newest on 12 December), which we have not
+read, none on pixel-mcp, pixscii, pixelart-mcp or pixelforge-mcp, and no new GitHub release on any of the five. The star
+counts on this page are still November's. We did not open SpriteCook's pages.</li>
 </ul>
 
 <h2 id="changes-1113">What changed on 13 November</h2>
@@ -701,14 +801,16 @@ whose source is gone, and added aseprite-mcp, the most starred Aseprite server w
 server named in two of the three 17 October summaries. adrianoamaral/pixel-mcp and ssyubix-pixelart-mcp, which also
 draw locally, are summarised under "Also in the same searches" rather than in the table.</li>
 <li><strong>Pixelbolt</strong> was tested as described above: on 11 November (0.15.0) and 29 October (0.9.2) as
-installed from npm, with its tests run from the release tag, and on 17 October from a fresh clone.</li>
+installed from npm, with its tests run from the release tag, and on 17 October from a fresh clone. On 13 December we ran
+only <code>import --pixelize</code> and <code>build</code> of 0.24.0, with <code>render</code> to make their inputs and check their results (<a href="#v0240">above</a>): no tests, no MCP calls and no repeat of the November measurements.</li>
 <li><strong>The other tools were not installed or run.</strong> We run another tool only when it is open source from
 its official source, works offline with no account or key, and can't reach the network or your desktop. None of these
 met all three. The Aseprite servers depend on Aseprite, which is source-available under its own licence rather than
 open source, and we didn't buy or build it for this check; aseprite-mcp can also run any Lua code. pixelforge-mcp and
 SpriteCook need a key or an account and the network, pixscii can download from the web, pixelart-mcp has no licence,
 and pixelsmith's source is gone. We read each README, the files named below and the hosted services' own pages.
-Stars, releases and npm versions come from GitHub and npm on 11 November 2026.</li>
+Stars, releases and npm versions come from GitHub and npm on 11 November 2026, except Pixelbolt's latest release and the commit
+counts under <a href="#changes-1213">What changed on 13 December</a>, read on 13 December.</li>
 <li><strong>The effects section</strong> (13 November): we ran seven searches, among them "add effects to
 AI-generated sprites" and "AI sprite generator effects explosion slash MCP"
 (<a href="data/effects-2026-11-13/searches-2026-11-13.txt">record</a>). Effects tools filled the results:
@@ -844,11 +946,13 @@ MCP round trip (<a href="data/pixelbolt-mcp-probe-npm-0.9.2.json">run 1</a>,
 and this page's data: <a href="data/pixelbolt-node-test-main-a2420d5.txt">tests</a>,
 <a href="data/pixelbolt-mcp-probe-main-a2420d5.json">MCP round trip</a>,
 <a href="data/pixelbolt-determinism-main-a2420d5.json">determinism and timing</a>.</li>
+<li id="sources-v0240">Pixelbolt 0.24.0, read and run on 13 December 2026: the npm package <a href="https://www.npmjs.com/package/pixelbolt/v/0.24.0"><code>pixelbolt@0.24.0</code></a> and tag <a href="https://github.com/skulitom/Pixelbolt/tree/0bdf94590db9383b8e8640443c213f88c4a5f2f0"><code>v0.24.0</code></a> at <code>0bdf945</code>; its <a href="https://github.com/skulitom/Pixelbolt/blob/0bdf94590db9383b8e8640443c213f88c4a5f2f0/CHANGELOG.md">CHANGELOG</a> (the 0.24.0, 0.23.0 and 0.18.0 sections); the command line's help for <code>import</code> and <code>build</code>; and this page's data from that day (<a href="data/pixelbolt-0.24.0-2026-12-13.json">results</a>, <a href="data/pixelbolt-0.24.0-fixture.mjs">script</a>).</li>
 </ul>
 
 <footer class="muted">
 <p>Last checked 13 November 2026 for the effects section and SpriteCook's prices, 11 November for the rest (first
-checked 17 October; refreshed 29 October). A plain static page: no JavaScript, trackers or cookies.
+checked 17 October; refreshed 29 October). On 13 December 2026 we added a run of two commands of Pixelbolt 0.24.0
+and corrected five lines about Pixelbolt; nothing else was measured, and the other tools were not re-read. A plain static page: no JavaScript, trackers or cookies.
 <a href="https://skulitom.github.io/Pixelbolt/">Pixelbolt</a> ·
 <a href="https://skulitom.github.io/Pixelbolt/compare/">All comparisons</a> ·
 <a href="https://github.com/skulitom/Pixelbolt">GitHub</a> ·

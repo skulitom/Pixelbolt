@@ -1,0 +1,918 @@
+{
+ "what": "Pixelbolt 0.24.0: build on showcase/branding and import --pixelize on enlarged exports of examples/forest-spirit.json",
+ "pixelbolt": "0.24.0",
+ "node": "v24.19.0",
+ "os": "Windows_NT 10.0.26200",
+ "cpu": "AMD Ryzen 9 7950X3D 16-Core Processor",
+ "ranAt": "2026-12-13T15:05:36.981Z",
+ "build": {
+  "project": "showcase/branding at the tag",
+  "manifestEntries": 3,
+  "outputs": 7,
+  "committedSha256": {
+   "public/favicon-32.png": "7cd4a325627a2619867e26241b1b3874e8658aefd33d0d5ceb3f150d283b14d2",
+   "public/icon-192.png": "ebd0086de5020f7bde61d04e8615fc0fc1ae6aa8364afef1b507a6dc44475efd",
+   "public/icon-512.png": "b3d8d8c482b78957b027a1985a54f314c2f11da093cf4f4cfa1ee3f6b20d3394",
+   "public/maskable-192.png": "6d95b7c9dcbbc1e1b2b9b4e221c0d6cfc8badee0cb3c1b30c58dabae6a7347d2",
+   "public/maskable-512.png": "e964be45c0a6465aa407999a4d9c0226f1feb85b4987b94b1fa0c64337614838",
+   "public/share-card.png": "b29ac5bcb4fa3071b088a0cbc169043fd8b2f8cffbcc0e1af0f2f626ea5dac04",
+   "docs/banner.gif": "1ba68ca8d9a134f6268fd93d1e083f49e28a8ff1f8a4d3dcf2c51538c788ac6d"
+  },
+  "lockPinsAtTag": [
+   "0.23.0"
+  ],
+  "checkAsCommitted": {
+   "exit": 1,
+   "problems": 7,
+   "reasons": [
+    "version"
+   ]
+  },
+  "firstBuild": {
+   "exit": 0,
+   "skipped": 7,
+   "written": 0,
+   "lockPinsAfter": [
+    "0.24.0"
+   ],
+   "outputsSameAsCommitted": 7
+  },
+  "checkAfterBuild": {
+   "exit": 0,
+   "ok": true,
+   "skipped": 7
+  },
+  "checkWithOutputsDeleted": {
+   "exit": 1,
+   "problems": 7,
+   "reasons": [
+    "missing"
+   ]
+  },
+  "rebuild": {
+   "exit": 0,
+   "written": 7,
+   "rendered": 3,
+   "outputsSameAsCommitted": 7
+  },
+  "buildAgain": {
+   "exit": 0,
+   "skipped": 7,
+   "written": 0
+  }
+ },
+ "pixelize": {
+  "example": "examples/forest-spirit.json",
+  "sameFileAtTagApartFromLineEndings": true,
+  "canvas": [
+   24,
+   24
+  ],
+  "frames": [
+   "rest",
+   "rise",
+   "float",
+   "blink",
+   "fall",
+   "settle"
+  ],
+  "animations": [
+   "idle",
+   "bob",
+   "blink"
+  ],
+  "frameDurationsMs": [
+   240,
+   140,
+   220,
+   100,
+   140,
+   160
+  ],
+  "runs": [
+   {
+    "scale": 8,
+    "sheet": [
+     1248,
+     208
+    ],
+    "exit": 0,
+    "notes": [
+     "pixelize: 8 pixels to an art pixel, a 156×26 canvas; 6 frames of 15×21; 6 colours made 6. Look at the frames (inspect) before building on them"
+    ],
+    "imported": {
+     "canvas": [
+      15,
+      21
+     ],
+     "frames": [
+      "forest-spirit-0",
+      "forest-spirit-1",
+      "forest-spirit-2",
+      "forest-spirit-3",
+      "forest-spirit-4",
+      "forest-spirit-5"
+     ],
+     "animations": [],
+     "frameDurationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+     ],
+     "paletteColours": 6
+    },
+    "frames": [
+     {
+      "imported": "forest-spirit-0",
+      "original": "rest",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-1",
+      "original": "rise",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-2",
+      "original": "float",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-3",
+      "original": "blink",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-4",
+      "original": "fall",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-5",
+      "original": "settle",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     }
+    ],
+    "framesIdentical": 6,
+    "heightsKept": true
+   },
+   {
+    "scale": 3,
+    "sheet": [
+     468,
+     78
+    ],
+    "exit": 0,
+    "notes": [
+     "pixelize: 3 pixels to an art pixel, a 156×26 canvas; 6 frames of 15×21; 6 colours made 6. Look at the frames (inspect) before building on them",
+     "the grid is faint (soft or uneven pixels in the picture): compare the frames with the picture, and give pitch if pixels look doubled or smeared"
+    ],
+    "imported": {
+     "canvas": [
+      15,
+      21
+     ],
+     "frames": [
+      "forest-spirit-0",
+      "forest-spirit-1",
+      "forest-spirit-2",
+      "forest-spirit-3",
+      "forest-spirit-4",
+      "forest-spirit-5"
+     ],
+     "animations": [],
+     "frameDurationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+     ],
+     "paletteColours": 6
+    },
+    "frames": [
+     {
+      "imported": "forest-spirit-0",
+      "original": "rest",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-1",
+      "original": "rise",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-2",
+      "original": "float",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-3",
+      "original": "blink",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-4",
+      "original": "fall",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     },
+     {
+      "imported": "forest-spirit-5",
+      "original": "settle",
+      "drawnPixels": 138,
+      "originalDrawnPixels": 138,
+      "allOpaque": true,
+      "identical": true,
+      "differingPixels": 0,
+      "topMoved": 0
+     }
+    ],
+    "framesIdentical": 6,
+    "heightsKept": true
+   }
+  ],
+  "original": {
+   "drawnPixelsPerFrame": [
+    138,
+    138,
+    138,
+    138,
+    138,
+    138
+   ],
+   "partlyTransparentPixelsPerFrame": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "underHalfOpaquePixelsPerFrame": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "coloursDrawn": 6
+  },
+  "nativeSize": {
+   "exit": 1,
+   "reply": "import: pixelize: found no pixel grid: the picture is smooth, blurred or already at its own size. To shrink it anyway give pitch (--pitch), the picture's width divided by the width of the canvas you want; 1 keeps every pixel and only reduces the colours and cuts the frames apart",
+   "recipeWritten": false
+  }
+ },
+ "newKinds": {
+  "manifest": {
+   "entries": [
+    {
+     "name": "app-icon",
+     "file": "app-icon.pixel.json",
+     "outputs": [
+      {
+       "aseprite": "out/app-icon.aseprite"
+      },
+      {
+       "ico": "out/favicon.ico",
+       "sizes": [
+        32,
+        64
+       ]
+      },
+      {
+       "svg": "out/icon.svg",
+       "frame": "icon"
+      }
+     ]
+    }
+   ]
+  },
+  "exit": 0,
+  "written": [
+   "out/app-icon.aseprite",
+   "out/favicon.ico",
+   "out/icon.svg"
+  ],
+  "aseprite": {
+   "bytes": 653,
+   "first6BytesHex": "8d020000e0a5",
+   "magicA5E0AtByte4": true
+  },
+  "ico": {
+   "bytes": 611,
+   "first6BytesHex": "000001000200",
+   "images": 2
+  },
+  "svg": {
+   "bytes": 8528,
+   "startsWithSvgTag": true
+  },
+  "openedInAseprite": false
+ },
+ "steps": [
+  {
+   "label": "build --check on the project as committed",
+   "command": "pixelbolt build --check",
+   "exit": 1,
+   "reply": {
+    "ok": false,
+    "manifest": "pixelbolt.build.json",
+    "problems": [
+     {
+      "entry": "app-icon",
+      "output": "still public/favicon-32.png",
+      "reason": "version",
+      "message": "built by Pixelbolt 0.23.0; running 0.24.0"
+     },
+     {
+      "entry": "app-icon",
+      "output": "still public/icon-192.png",
+      "reason": "version",
+      "message": "built by Pixelbolt 0.23.0; running 0.24.0"
+     },
+     {
+      "entry": "app-icon",
+      "output": "still public/icon-512.png",
+      "reason": "version",
+      "message": "built by Pixelbolt 0.23.0; running 0.24.0"
+     },
+     {
+      "entry": "app-icon",
+      "output": "still public/maskable-192.png",
+      "reason": "version",
+      "message": "built by Pixelbolt 0.23.0; running 0.24.0"
+     },
+     {
+      "entry": "app-icon",
+      "output": "still public/maskable-512.png",
+      "reason": "version",
+      "message": "built by Pixelbolt 0.23.0; running 0.24.0"
+     },
+     {
+      "entry": "share-card",
+      "output": "still public/share-card.png",
+      "reason": "version",
+      "message": "built by Pixelbolt 0.23.0; running 0.24.0"
+     },
+     {
+      "entry": "banner",
+      "output": "gif docs/banner.gif",
+      "reason": "version",
+      "message": "built by Pixelbolt 0.23.0; running 0.24.0"
+     }
+    ],
+    "record": "pixelbolt.build.lock.json"
+   }
+  },
+  {
+   "label": "build",
+   "command": "pixelbolt build",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "manifest": "pixelbolt.build.json",
+    "skipped": 7,
+    "record": "pixelbolt.build.lock.json"
+   }
+  },
+  {
+   "label": "build --check after one build",
+   "command": "pixelbolt build --check",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "manifest": "pixelbolt.build.json",
+    "skipped": 7,
+    "record": "pixelbolt.build.lock.json"
+   }
+  },
+  {
+   "label": "build --check with the seven outputs deleted",
+   "command": "pixelbolt build --check",
+   "exit": 1,
+   "reply": {
+    "ok": false,
+    "manifest": "pixelbolt.build.json",
+    "problems": [
+     {
+      "entry": "app-icon",
+      "file": "public/favicon-32.png",
+      "reason": "missing",
+      "message": "public/favicon-32.png is missing; run pixelbolt build"
+     },
+     {
+      "entry": "app-icon",
+      "file": "public/icon-192.png",
+      "reason": "missing",
+      "message": "public/icon-192.png is missing; run pixelbolt build"
+     },
+     {
+      "entry": "app-icon",
+      "file": "public/icon-512.png",
+      "reason": "missing",
+      "message": "public/icon-512.png is missing; run pixelbolt build"
+     },
+     {
+      "entry": "app-icon",
+      "file": "public/maskable-192.png",
+      "reason": "missing",
+      "message": "public/maskable-192.png is missing; run pixelbolt build"
+     },
+     {
+      "entry": "app-icon",
+      "file": "public/maskable-512.png",
+      "reason": "missing",
+      "message": "public/maskable-512.png is missing; run pixelbolt build"
+     },
+     {
+      "entry": "share-card",
+      "file": "public/share-card.png",
+      "reason": "missing",
+      "message": "public/share-card.png is missing; run pixelbolt build"
+     },
+     {
+      "entry": "banner",
+      "file": "docs/banner.gif",
+      "reason": "missing",
+      "message": "docs/banner.gif is missing; run pixelbolt build"
+     }
+    ],
+    "record": "pixelbolt.build.lock.json"
+   }
+  },
+  {
+   "label": "build with the seven outputs deleted",
+   "command": "pixelbolt build",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "manifest": "pixelbolt.build.json",
+    "written": [
+     "public/favicon-32.png",
+     "public/icon-192.png",
+     "public/icon-512.png",
+     "public/maskable-192.png",
+     "public/maskable-512.png",
+     "public/share-card.png",
+     "docs/banner.gif"
+    ],
+    "rendered": [
+     "app-icon",
+     "share-card",
+     "banner"
+    ],
+    "record": "pixelbolt.build.lock.json"
+   }
+  },
+  {
+   "label": "build again",
+   "command": "pixelbolt build",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "manifest": "pixelbolt.build.json",
+    "skipped": 7,
+    "record": "pixelbolt.build.lock.json"
+   }
+  },
+  {
+   "label": "render the example at its own size",
+   "command": "pixelbolt render forest-spirit.json --out native --scale 1",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "name": "forest-spirit",
+    "width": 24,
+    "height": 24,
+    "frames": 6,
+    "animations": {
+     "idle": {
+      "frames": 7,
+      "duration": 1220,
+      "loop": true
+     },
+     "bob": {
+      "frames": 4,
+      "duration": 740,
+      "loop": true
+     },
+     "blink": {
+      "frames": 3,
+      "duration": 580,
+      "loop": false
+     }
+    },
+    "warnings": [],
+    "directory": "native",
+    "sheet": "forest-spirit.png",
+    "atlas": "forest-spirit.atlas.json",
+    "files": [
+     "forest-spirit.png",
+     "forest-spirit.atlas.json",
+     "forest-spirit.tres",
+     "forest-spirit.pixel.json",
+     "forest-spirit.css",
+     "frames/<frame name>.png",
+     "animations/idle.png",
+     "animations/bob.png",
+     "animations/blink.png",
+     "preview.html"
+    ],
+    "check": {
+     "delivered": {
+      "size": [
+       24,
+       24
+      ],
+      "animations": {
+       "idle": {
+        "frames": 7,
+        "loop": true
+       },
+       "bob": {
+        "frames": 4,
+        "loop": true
+       },
+       "blink": {
+        "frames": 3,
+        "loop": false
+       }
+      },
+      "colors": 7,
+      "transparent": true,
+      "partlyTransparent": true
+     },
+     "hint": "Pass --expect with what the user asked for (width, height, frames, colors, transparent, loop, sheet) to check every file against it."
+    }
+   }
+  },
+  {
+   "label": "render the example enlarged 8 times",
+   "command": "pixelbolt render forest-spirit.json --out enlarged-x8 --scale 8",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "name": "forest-spirit",
+    "width": 24,
+    "height": 24,
+    "frames": 6,
+    "animations": {
+     "idle": {
+      "frames": 7,
+      "duration": 1220,
+      "loop": true
+     },
+     "bob": {
+      "frames": 4,
+      "duration": 740,
+      "loop": true
+     },
+     "blink": {
+      "frames": 3,
+      "duration": 580,
+      "loop": false
+     }
+    },
+    "warnings": [],
+    "directory": "enlarged-x8",
+    "sheet": "forest-spirit.png",
+    "atlas": "forest-spirit.atlas.json",
+    "files": [
+     "forest-spirit.png",
+     "forest-spirit.atlas.json",
+     "forest-spirit.tres",
+     "forest-spirit.pixel.json",
+     "forest-spirit.css",
+     "frames/<frame name>.png",
+     "animations/idle.png",
+     "animations/bob.png",
+     "animations/blink.png",
+     "preview.html"
+    ],
+    "check": {
+     "delivered": {
+      "size": [
+       192,
+       192
+      ],
+      "canvas": [
+       24,
+       24
+      ],
+      "scale": 8,
+      "animations": {
+       "idle": {
+        "frames": 7,
+        "loop": true
+       },
+       "bob": {
+        "frames": 4,
+        "loop": true
+       },
+       "blink": {
+        "frames": 3,
+        "loop": false
+       }
+      },
+      "colors": 7,
+      "transparent": true,
+      "partlyTransparent": true
+     },
+     "hint": "Pass --expect with what the user asked for (width, height, frames, colors, transparent, loop, sheet) to check every file against it."
+    }
+   }
+  },
+  {
+   "label": "import --pixelize the 8x sheet",
+   "command": "pixelbolt import enlarged-x8/forest-spirit.png --pixelize --out back-x8.json",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "recipe": "back-x8.json",
+    "notes": [
+     "pixelize: 8 pixels to an art pixel, a 156×26 canvas; 6 frames of 15×21; 6 colours made 6. Look at the frames (inspect) before building on them"
+    ]
+   }
+  },
+  {
+   "label": "render the imported recipe (8x) at its own size",
+   "command": "pixelbolt render back-x8.json --out back-x8 --scale 1",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "name": "forest-spirit",
+    "width": 15,
+    "height": 21,
+    "frames": 6,
+    "animations": {
+     "default": {
+      "frames": 6,
+      "duration": 600,
+      "loop": true,
+      "fps": 10
+     }
+    },
+    "warnings": [],
+    "directory": "back-x8",
+    "sheet": "forest-spirit.png",
+    "atlas": "forest-spirit.atlas.json",
+    "files": [
+     "forest-spirit.png",
+     "forest-spirit.atlas.json",
+     "forest-spirit.tres",
+     "forest-spirit.pixel.json",
+     "forest-spirit.css",
+     "frames/<frame name>.png",
+     "animations/default.png",
+     "preview.html"
+    ],
+    "check": {
+     "delivered": {
+      "size": [
+       15,
+       21
+      ],
+      "animations": {
+       "default": {
+        "frames": 6,
+        "loop": true
+       }
+      },
+      "colors": 6,
+      "transparent": true
+     },
+     "hint": "Pass --expect with what the user asked for (width, height, frames, colors, transparent, loop, sheet) to check every file against it."
+    }
+   }
+  },
+  {
+   "label": "render the example enlarged 3 times",
+   "command": "pixelbolt render forest-spirit.json --out enlarged-x3 --scale 3",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "name": "forest-spirit",
+    "width": 24,
+    "height": 24,
+    "frames": 6,
+    "animations": {
+     "idle": {
+      "frames": 7,
+      "duration": 1220,
+      "loop": true
+     },
+     "bob": {
+      "frames": 4,
+      "duration": 740,
+      "loop": true
+     },
+     "blink": {
+      "frames": 3,
+      "duration": 580,
+      "loop": false
+     }
+    },
+    "warnings": [],
+    "directory": "enlarged-x3",
+    "sheet": "forest-spirit.png",
+    "atlas": "forest-spirit.atlas.json",
+    "files": [
+     "forest-spirit.png",
+     "forest-spirit.atlas.json",
+     "forest-spirit.tres",
+     "forest-spirit.pixel.json",
+     "forest-spirit.css",
+     "frames/<frame name>.png",
+     "animations/idle.png",
+     "animations/bob.png",
+     "animations/blink.png",
+     "preview.html"
+    ],
+    "check": {
+     "delivered": {
+      "size": [
+       72,
+       72
+      ],
+      "canvas": [
+       24,
+       24
+      ],
+      "scale": 3,
+      "animations": {
+       "idle": {
+        "frames": 7,
+        "loop": true
+       },
+       "bob": {
+        "frames": 4,
+        "loop": true
+       },
+       "blink": {
+        "frames": 3,
+        "loop": false
+       }
+      },
+      "colors": 7,
+      "transparent": true,
+      "partlyTransparent": true
+     },
+     "hint": "Pass --expect with what the user asked for (width, height, frames, colors, transparent, loop, sheet) to check every file against it."
+    }
+   }
+  },
+  {
+   "label": "import --pixelize the 3x sheet",
+   "command": "pixelbolt import enlarged-x3/forest-spirit.png --pixelize --out back-x3.json",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "recipe": "back-x3.json",
+    "notes": [
+     "pixelize: 3 pixels to an art pixel, a 156×26 canvas; 6 frames of 15×21; 6 colours made 6. Look at the frames (inspect) before building on them",
+     "the grid is faint (soft or uneven pixels in the picture): compare the frames with the picture, and give pitch if pixels look doubled or smeared"
+    ]
+   }
+  },
+  {
+   "label": "render the imported recipe (3x) at its own size",
+   "command": "pixelbolt render back-x3.json --out back-x3 --scale 1",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "name": "forest-spirit",
+    "width": 15,
+    "height": 21,
+    "frames": 6,
+    "animations": {
+     "default": {
+      "frames": 6,
+      "duration": 600,
+      "loop": true,
+      "fps": 10
+     }
+    },
+    "warnings": [],
+    "directory": "back-x3",
+    "sheet": "forest-spirit.png",
+    "atlas": "forest-spirit.atlas.json",
+    "files": [
+     "forest-spirit.png",
+     "forest-spirit.atlas.json",
+     "forest-spirit.tres",
+     "forest-spirit.pixel.json",
+     "forest-spirit.css",
+     "frames/<frame name>.png",
+     "animations/default.png",
+     "preview.html"
+    ],
+    "check": {
+     "delivered": {
+      "size": [
+       15,
+       21
+      ],
+      "animations": {
+       "default": {
+        "frames": 6,
+        "loop": true
+       }
+      },
+      "colors": 6,
+      "transparent": true
+     },
+     "hint": "Pass --expect with what the user asked for (width, height, frames, colors, transparent, loop, sheet) to check every file against it."
+    }
+   }
+  },
+  {
+   "label": "import --pixelize the sheet at its own size (no enlargement)",
+   "command": "pixelbolt import native/forest-spirit.png --pixelize --out back-native.json",
+   "exit": 1,
+   "reply": {
+    "ok": false,
+    "error": "import: pixelize: found no pixel grid: the picture is smooth, blurred or already at its own size. To shrink it anyway give pitch (--pitch), the picture's width divided by the width of the canvas you want; 1 keeps every pixel and only reduces the colours and cuts the frames apart",
+    "path": "import"
+   }
+  },
+  {
+   "label": "build a manifest of ours with aseprite, ico and svg outputs",
+   "command": "pixelbolt build",
+   "exit": 0,
+   "reply": {
+    "ok": true,
+    "manifest": "pixelbolt.build.json",
+    "written": [
+     "out/app-icon.aseprite",
+     "out/favicon.ico",
+     "out/icon.svg"
+    ],
+    "rendered": [
+     "app-icon"
+    ],
+    "record": "pixelbolt.build.lock.json"
+   }
+  }
+ ]
+}
