@@ -48,7 +48,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Import fixes
 
-- `import --pixelize` refuses a smooth sheet laid out in cells, as the guide says it does, where it read the cells as a pixel grid: a 1024-pixel sheet of soft, painted creatures, one to each 256-pixel cell, came back as one blob of 17 × 17 art pixels with exit 0, and every `--pitch` run on it said to leave pitch out and go back to that grid. A grid now needs eight art pixels across one sprite, not across the whole sheet, and a sheet whose sprites are too small to look in names its largest sprite in the refusal.
+- `import --pixelize` refuses a smooth sheet laid out in cells, as the guide says it does, where it read the cells as a pixel grid: a 1024-pixel sheet of soft, painted creatures, one to each 256-pixel cell, came back as one blob of 17 × 17 art pixels with exit 0, and every `--pitch` run on it said to leave pitch out and go back to that grid. A grid that only fits how the sprites are spaced, reading each as three or four art pixels with gutters of one, is no longer believed: the search goes on below it, and the refusal names the pitch it set aside. Enlarged pixel art is read as before.
 
 ### Playground fixes
 

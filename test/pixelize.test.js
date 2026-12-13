@@ -122,22 +122,33 @@ test('a smooth sheet laid out in cells is refused, not read on a grid that divid
   for (let n = 0; n < count; n++) {
     const cx = (n % 4) * cell + cell / 2 + (n % 3 - 1) * cell / 32, cy = Math.floor(n / 4) * cell + cell * 0.55, rx = cell * (0.36 + (n % 4) * 0.01), ry = cell * 0.3;
     for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
-      const edge = (1 - Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)) * ry;
+      const across = (x + 0.5 - cx) / rx, down = (y + 0.5 - cy) / ry, edge = (1 - Math.sqrt(across * across + down * down)) * ry;
       if (edge <= -1) continue;
-      const eye = cell / 24 - Math.min(Math.hypot(x - cx + rx / 3, y - cy + ry / 3), Math.hypot(x - cx - rx / 3, y - cy + ry / 3));
+      const up = y - cy + ry / 3, eye = cell / 24 - Math.sqrt(Math.min((x - cx + rx / 3) ** 2, (x - cx - rx / 3) ** 2) + up * up);
       const dark = Math.min(1, Math.max(0, (cell / 32 - edge) / 2, eye)), shade = (y - cy + ry) / (2 * ry);
       sheet.data.set([(180 - 60 * shade) * (1 - dark) + 24 * dark, (190 - 50 * shade) * (1 - dark) + 28 * dark, 90 * (1 - dark) + 20 * dark, 255 * Math.min(1, edge + 1)], (y * sheet.width + x) * 4);
     }
   }
-  assert.throws(() => pixelize(sheet), /found no pixel grid: the picture is smooth, blurred or already at its own size/);
+  assert.throws(() => pixelize(sheet), /found no pixel grid: the picture is smooth, blurred or already at its own size \(32 pixels to an art pixel fits how its sprites are spaced, not their pixels: no sprite comes out 8 art pixels long\)\. To shrink it anyway give pitch/);
   // Shrunk at a pitch given, every creature is a frame, and the notes send nobody back to the false grid.
   const { notes, recipe } = importPNG(encodePNG(sheet.data, sheet.width, sheet.height), { pixelize: true, pitch: 4 });
   assert.equal(recipe.frames.length, count);
   assert.ok(!notes.some(note => /clear pixel grid/.test(note)), notes.join('\n'));
-  // Sprites too small to look in are named as sprites, not as the whole picture.
-  const dots = { width: 200, height: 40, data: new Uint8ClampedArray(200 * 40 * 4) };
-  for (let n = 0; n < 20; n++) for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) dots.data.set([200, 60 + n * 5, 40, 255], ((y + 4 + (n >> 1 & 1) * 20) * 200 + (n >> 1) * 20 + 4 + x) * 4);
-  assert.throws(() => pixelize(dots), /the largest sprite drawn is 12×12 pixels, too small to find a pixel grid in \(it takes 16 each way\)/);
+  // Real grids on small sprites are still read: four 8×8 chequered sprites at a pitch of 3.5, and four 12×12 ones split
+  // by an empty middle row and column, which belong to one sprite each, at 8.
+  const chequer = (side, split) => {
+    const art = { width: 4 + 2 * side + 6 + 4, height: 4 + 2 * side + 6 + 4 };
+    art.data = new Uint8ClampedArray(art.width * art.height * 4);
+    for (let n = 0; n < 4; n++) for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+      if (split && (x === side >> 1 || y === side >> 1)) continue;
+      art.data.set((x + y) % 2 ? [40, 90, 200, 255] : [230, 200, 60, 255], ((4 + (n >> 1) * (side + 6) + y) * art.width + 4 + (n & 1) * (side + 6) + x) * 4);
+    }
+    return art;
+  };
+  for (const [side, split, at] of [[8, false, 3.5], [12, true, 8]]) {
+    const result = pixelize(enlarge(chequer(side, split), at));
+    assert.deepEqual([result.grid.pitch, result.frames, result.frame], [at, 4, [side + 2, side + 2]], `${side}×${side} at ${at}`);
+  }
 });
 
 test('pixelize keeps at most the colours asked for, gathering the near-equal ones first', async () => {
