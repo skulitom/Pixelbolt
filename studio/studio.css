@@ -1121,6 +1121,8 @@ dialog code{
 .depth-track span { background: #484b55; width: 100%; height: 4px; border-radius: 2px; }
 #depth-cover .hit { background: var(--warm); }
 #depth-clip .hit { background: var(--accent); }
+#depth-jitter-count { color: #c6b0ff; }
+#depth-jitter .hit { background: #c6b0ff; }
 .depth-track .here, .depth-track button:hover { outline: 1px solid white; outline-offset: -1px; }
 .depth-track .depth-flag span { background: #f8da71; height: 10px; }
 #depth-status { margin-top: 12px; padding: 9px 12px; background: var(--raised); border-radius: 5px; overflow-wrap: anywhere; }

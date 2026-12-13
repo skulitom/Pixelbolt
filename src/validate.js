@@ -29,7 +29,7 @@ export function validateAction(recipe, { fps } = {}) {
   const project = renderProject(recipe);
   return {
     project,
-    summary: projectSummary(project, recipe),
+    summary: { ...projectSummary(project, recipe), ...(project.jitter && { jitter: project.jitter }) },
     ...(fps !== undefined && { frameGrid: frameGrid(project, fps) })
   };
 }

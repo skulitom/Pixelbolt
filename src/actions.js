@@ -614,7 +614,7 @@ const stripLook = ({ options: { maxCells, scale }, first, line, own, length, gro
 export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, besideLook, looks, shipped, closeLook, formatBesideName, formatBesideError } = {}, pixelFaults) {
   const layerOptions = layers === undefined ? {} : { layers };
   const owners = walks || inspection.view === 'parts' || Boolean(motion) || palette === true;
-  const project = renderProject(recipe, { ...layerOptions, ...(inspection.diagnostics && { widths: true }), ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
+  const project = renderProject(recipe, { ...layerOptions, ...(inspection.diagnostics && { widths: true, jitter: true }), ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
   const comparison = reference === undefined || motion?.track?.chain !== undefined ? null : compareProjects(renderProject(reference, layerOptions), project);
   let share = beside.length ? { sheets: Math.min(9, beside.length + 1) } : undefined;
   // native gives the first recipe's own cells at 1x beside the stacked image; a grid is one recipe's pixels as text.

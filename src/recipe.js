@@ -3,6 +3,7 @@
 import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf, idsOf, ruleVariants, rewriteIds, ease } from './craft.js';
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
+import { motionPlan, sampleMotion, settlePaint } from './temporal.js';
 import { sampleInk, rimRules } from './ink.js';
 import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
 export class PixelError extends Error {
@@ -103,8 +104,9 @@ export function point(value, path) {
 }
 // Layers in a frame group take its translation on top of their own. The compositor, canvas
 // resize and canvas-space patch advice all need the same effective offset.
-export function layerOffset(layer, groups, path = 'layer') {
-  const x = integer(layer.x ?? 0, `${path}.x`), y = integer(layer.y ?? 0, `${path}.y`);
+export function layerOffset(layer, groups, path = 'layer', fractional = false) {
+  const read = fractional ? number : integer;
+  const x = read(layer.x ?? 0, `${path}.x`, -4096,4096), y = read(layer.y ?? 0, `${path}.y`, -4096,4096);
   if (layer.group === undefined) return [x, y];
   const group = name(layer.group, `${path}.group`);
   if (!groups || !own(groups, group)) fail(`${path}.group`, `unknown layer group "${group}"; declare it in this frame's groups`);
@@ -316,7 +318,8 @@ const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither'
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
 // smaller canvas its own (pose sources compile to animations at most POSE_SIDE a side).
 function readProject(spec, { stills = true, side: most = CANVAS_SIDE } = {}) {
-  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims', 'depth']);
+  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims', 'stableMotion', 'depth']);
+  if (spec.stableMotion !== undefined) boolean(spec.stableMotion, 'project.stableMotion');
   if (spec.stableRims !== undefined) boolean(spec.stableRims, 'project.stableRims');
   if (spec.version !== 1) fail('project.version', 'expected 1');
   const projectName = name(spec.name, 'project.name');
@@ -592,8 +595,9 @@ function compositeLayer(data, origins, pixels, layerOrigins, bounds, width, heig
   }
 }
 
-function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null) {
-  object(options, 'render', ['layers', 'stats', 'owners', 'widths', 'depth']);
+function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null, motion = null) {
+  object(options, 'render', ['layers', 'stats', 'owners', 'widths', 'depth', 'jitter']);
+  if (options.jitter !== undefined) boolean(options.jitter, 'render.jitter');
   if (options.depth !== undefined) boolean(options.depth, 'render.depth');
   if (options.widths !== undefined) boolean(options.widths, 'render.widths');
   if (options.stats !== undefined) boolean(options.stats, 'render.stats');
@@ -622,16 +626,40 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     return renderProject(isolated, { ...options, layers: undefined }, Origins);
   }
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
+  if (!learning && (spec.stableMotion || options.jitter)) {
+    let count = 0;
+    const frames = spec.frames.map((f,i) => {
+      const path = `project.frames[${i}]`;
+      object(f, path);
+      for (const key of ['groups','points']) if (f[key] !== undefined) {
+        object(f[key], path+'.'+key);
+        if (Object.keys(f[key]).length > 64) fail(path+'.'+key, 'at most 64 entries per frame');
+      }
+      list(f.layers ?? [], path+'.layers', 64);
+      const check = (item,p) => {
+        object(item,p);
+        list(item.ops ?? [],p+'.ops');
+        count += item.ops?.length ?? 0;
+        if (count > 20000) fail(p, 'project exceeds 20,000 drawing operations');
+      };
+      check(f,path);
+      (f.layers ?? []).forEach((l,j) => check(l,`${path}.layers[${j}]`));
+      return { name: name(f.name, path+'.name'), duration: integer(f.duration ?? 100, path+'.duration',1,60000) };
+    });
+    const playback = isStills(spec) ? {} : readAnimations(spec, frames);
+    motion = motionPlan(spec, playback, fail);
+    spec = motion.spec;
+  }
   const depthRules = readDepth(spec), visibility = [];
   const capture = options.depth || (depthRules?.watch && !learning) || depthRules?.protectedBy.size;
-  // The first render collects colour and direction votes, never pixels from
-  // another frame. Every subsequent lookup is independent of playback order.
+  // Learn rims and optional local motion samples once, before any playback.
+  // All frames read the same immutable reference, including at the loop seam.
   const linePixels = spec.stableRims ? paintLine : traceLine;
   const rules = new Map(), inkSamples = options.widths ? [] : null;
-  if (spec.stableRims && !learning && !checkGrids) {
+  if ((spec.stableRims || spec.stableMotion) && !learning && !checkGrids) {
     const pools = new Map();
-    renderFrames(spec, {}, null, false, BlendOrigins, pools);
-    for (const [part,rule] of rimRules(pools)) rules.set(part,rule);
+    renderFrames(spec, {}, null, false, BlendOrigins, pools, spec.stableMotion ? motion : null);
+    if (spec.stableRims) for (const [part,rule] of rimRules(pools)) rules.set(part,rule);
   }
   const parts = definitions(spec.parts, 'project.parts', (value, path) => readPart(value, path, palette));
   const tracks = definitions(spec.scaleTracks, 'project.scaleTracks', readTrack);
@@ -735,7 +763,10 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       for (const shape of shapes) {
         if (++operationCount > 20000) fail(instance.path, 'project exceeds 20,000 drawing operations');
         const c = color(shape.color, instance.path);
-        const points = shape.points.map(([x, y]) => [Math.round(x * scale[0]), Math.round(y * scale[1])]);
+        const points = shape.points.map(([x,y]) => instance.residual
+          ? [signX * Math.round(signX * x * scale[0] + instance.residual[0]),
+             signY * Math.round(signY * y * scale[1] + instance.residual[1])]
+          : [Math.round(x * scale[0]), Math.round(y * scale[1])]);
         const paint = (x, y) => {
           if (c[3]) touch(x, y);
           origins.paint(data, (y * width + x) * 4, c);
@@ -1344,7 +1375,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           if (layer.delay !== undefined) fail(`${lp}.delay`, 'delay needs a named scale track');
           scale = scalePair(layer.scale ?? 1, `${lp}.scale`);
         }
-        instance = { shapes, scale, dx: lx, dy: ly, signX, signY, path: `${lp}.part` };
+        instance = { shapes, scale, dx: lx, dy: ly, signX, signY, residual: motion?.residuals.get(layer), path: `${lp}.part` };
         lx = 0; ly = 0;
       } else for (const key of ['flipX', 'flipY', 'scale', 'delay']) {
         if (layer[key] !== undefined) fail(`${lp}.${key}`, `${key} needs a polygon part on this layer`);
@@ -1355,7 +1386,9 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (visible && opacity > 0 && bounds[2] >= 0) {
         const area = (bounds[2] - bounds[0] + 1) * (bounds[3] - bounds[1] + 1);
         layerPixels += area; spend(area);
-        if (learning || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
+        if (motion && spec.stableMotion && learning) sampleMotion(motion,index,layer,bounds,pixels,width);
+        if ((learning && spec.stableRims) || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
+        if (motion && spec.stableMotion && !learning) settlePaint(motion,index,layer,pixels,width,layerOrigins);
         if (depth) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
         compositeLayer(data, origins, pixels, layerOrigins, bounds, width, height, lx, ly, opacity, clip, lp);
         if (owner || origins.sizes) {
@@ -1393,7 +1426,10 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     activePalette = palette;
     const result = { name: frameName, duration, data, ...(owner && { owners: owner }), ...(frameAnchor && { anchor: frameAnchor }), ...(points && { points }), ...(tile && { tile }), ...(overrides && { palette: overrides }), ...(layerPalettes.length && { layerPalettes }), ...(taken.size && { inherited: [...taken] }) };
     if (depth && !learning && (options.depth || depthRules?.watch)) measureDepth(depth, depthRules, frameName, visibility);
-    if (options.depth) result.depth = depth;
+    if (options.depth) {
+      if (motion) for (const l of depth.layers) l.jitter = motion.rows[index].get(frame.layers[l.index]) ?? 0;
+      result.depth = depth;
+    }
     if (visit) {
       visit(data, index);
       borrowed = data;
@@ -1431,6 +1467,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     ...(options.stats && { work: { pixels: work, layerPixels, operations: operationCount } }),
     ...(ownerNames && { ownerNames }),
     ...(inkSamples && { inkSamples }),
+    ...(motion && !learning && { jitter: motion.report }),
     ...(depthRules?.watch && { visibility }),
     sheet,
     warnings, ...(clipping.length && { clipping: clipping.slice(0, 16), ...(clipping.length > 16 && { clippingOmitted: clipping.length - 16 }) })

@@ -157,6 +157,10 @@
       },
       "description": "Layer order, visibility checks and selective masks keyed by unique layer names."
     },
+    "stableMotion": {
+      "type": "boolean",
+      "description": "Compose fractional placement before snapping and stabilize recurring layer details across playback. Off by default."
+    },
     "stableRims": {
       "type": "boolean",
       "description": "Use direction-independent line ties, round outline widths and stabilize dark painted rims before compositing. Off by default."
@@ -571,6 +575,106 @@
     "frames"
   ],
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stableMotion": {
+            "const": true
+          }
+        },
+        "required": [
+          "stableMotion"
+        ]
+      },
+      "else": {
+        "properties": {
+          "frames": {
+            "items": {
+              "properties": {
+                "points": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "groups": {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "ops": {
+                  "items": {
+                    "properties": {
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      },
+                      "x2": {
+                        "type": "integer"
+                      },
+                      "y2": {
+                        "type": "integer"
+                      },
+                      "points": {
+                        "items": {
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "layers": {
+                  "items": {
+                    "properties": {
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      },
+                      "ops": {
+                        "items": {
+                          "properties": {
+                            "x": {
+                              "type": "integer"
+                            },
+                            "y": {
+                              "type": "integer"
+                            },
+                            "x2": {
+                              "type": "integer"
+                            },
+                            "y2": {
+                              "type": "integer"
+                            },
+                            "points": {
+                              "items": {
+                                "items": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "if": {
     "properties": {
       "frames": {
@@ -682,13 +786,12 @@
           "additionalProperties": {
             "type": "array",
             "items": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "maxItems": 2,
-            "minItems": 2,
-            "description": "[x, y] in unscaled canvas pixels; the top-left corner of that pixel."
+            "minItems": 2
           },
           "description": "Named frame positions (hands, hit points, glyph advance), exported in the atlas in exported pixels."
         },
@@ -779,13 +882,12 @@
           "additionalProperties": {
             "type": "array",
             "items": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "maxItems": 2,
-            "minItems": 2,
-            "description": "[x, y] in unscaled canvas pixels; the top-left corner of that pixel."
+            "minItems": 2
           },
           "description": "Shared [dx, dy] translations for layers in this frame. A layer refers to one by group."
         },
@@ -867,12 +969,12 @@
           "maximum": 1
         },
         "x": {
-          "type": "integer",
+          "type": "number",
           "minimum": -4096,
           "maximum": 4096
         },
         "y": {
-          "type": "integer",
+          "type": "number",
           "minimum": -4096,
           "maximum": 4096
         },
@@ -999,12 +1101,12 @@
               "const": "pixel"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1032,12 +1134,12 @@
               "const": "rect"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1082,12 +1184,12 @@
               "const": "ellipse"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1132,12 +1234,12 @@
               "const": "line"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1148,12 +1250,12 @@
               "description": "In a layer with sort \"ground\": the row this stands on, which orders the drawing far to near. Default: the lowest row it draws (a line's lower end). Text needs it."
             },
             "x2": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y2": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1177,12 +1279,12 @@
               "const": "polygon"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1197,13 +1299,12 @@
               "items": {
                 "type": "array",
                 "items": {
-                  "type": "integer",
+                  "type": "number",
                   "minimum": -4096,
                   "maximum": 4096
                 },
                 "maxItems": 2,
-                "minItems": 2,
-                "description": "[x, y] in unscaled canvas pixels; the top-left corner of that pixel."
+                "minItems": 2
               },
               "maxItems": 256,
               "minItems": 3,
@@ -1316,12 +1417,12 @@
               "const": "grid"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1379,12 +1480,12 @@
               "const": "stamp"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1524,12 +1625,12 @@
               "const": "copy"
             },
             "x": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
             "y": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },

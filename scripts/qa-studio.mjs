@@ -459,8 +459,10 @@ try {
     await click('#depth-list .chosen input'); await click('#depth-list .chosen button:last-child');
     assert.equal(await evaluate("document.querySelector('#depth-list .chosen button:last-child').textContent"),'Exit');
     await click('#depth-reset'); await choose('depth-other', 'nearThigh'); await choose('depth-action','inFrontOf');
+    await click('#depth-jitter button:first-child'); await click('#depth-stabilize');
     await click('#depth-watch');
     const preview = JSON.parse(await readFile(await download(() => click('#depth-download')), 'utf8'));
+    assert.equal(preview.stableMotion, true);
     assert.deepEqual(preview.depth.head, { inFrontOf: ['nearThigh'], requireVisible: true });
     assert.ok(renderProject(preview).visibility);
     await studio.shot('layers'); await studio.size(390, 844);

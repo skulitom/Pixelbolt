@@ -463,6 +463,10 @@
       "maximum": 359,
       "description": "Clockwise light direction: 0 right, 225 top left (default)."
     },
+    "stableMotion": {
+      "type": "boolean",
+      "description": "Compose fractional placement before snapping and stabilize recurring layer details across playback. Off by default."
+    },
     "stableRims": {
       "type": "boolean",
       "description": "Preserve colour counts during rotation cleanup and enable stable rims on the compiled recipe."
@@ -1522,7 +1526,7 @@
           "origin": {
             "type": "array",
             "items": {
-              "type": "integer",
+              "type": "number",
               "minimum": -4096,
               "maximum": 4096
             },
@@ -1606,7 +1610,7 @@
                 "at": {
                   "type": "array",
                   "items": {
-                    "type": "integer",
+                    "type": "number",
                     "minimum": -4096,
                     "maximum": 4096
                   },
@@ -1847,6 +1851,46 @@
       "description": "Equal-width text rows. Every character is a palette key; dot and space skip a pixel."
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stableMotion": {
+            "const": true
+          }
+        },
+        "required": [
+          "stableMotion"
+        ]
+      },
+      "else": {
+        "properties": {
+          "poses": {
+            "items": {
+              "properties": {
+                "origin": {
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "parts": {
+                  "items": {
+                    "properties": {
+                      "at": {
+                        "items": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "if": {
     "required": [
       "stroke"

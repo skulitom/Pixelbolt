@@ -367,7 +367,7 @@ function crosses(points) {
 }
 
 export function expandStroke(input) {
-  fields(input, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'sheet', 'stableRims', 'stroke'], 'poses');
+  fields(input, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'sheet', 'stableRims', 'stableMotion', 'stroke'], 'poses');
   sourceVersion(input, 'poses');
   const { stroke, width, height, palette } = input,
     path = 'poses.stroke';

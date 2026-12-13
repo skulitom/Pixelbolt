@@ -5,6 +5,7 @@
 // animation, playing as long as before. Browser-compatible.
 import { CANVAS_SIDE, FRAME_AREA, frameAreaProblem, frameTotalProblem, isObject, layerOffset, parseColor, renderProject, fail } from './core.js';
 import { frameParts } from './fx.js';
+import { snapFrame } from './temporal.js';
 
 
 // "32x32", "32×32" or [32, 32]: an animation frame's size, at most CANVAS_SIDE a side and FRAME_PIXELS in all.
@@ -158,6 +159,10 @@ export function resizeRecipe(recipe, size, path = 'size') {
   if (background[3]) margins.push(...margins.map(clear => ({ ...clear, op: 'rect', color: `#${background.map(value => value.toString(16).padStart(2, '0')).join('')}` })));
   const point = ([x, y]) => [x + dx, y + dy], canvas = { width, height, symbols: recipe.symbols };
   const frames = recipe.frames.map((frame, index) => {
+    // Cropping grids and stamps needs actual texels. Project part pivots only
+    // after scaling their vertices, so keep their fractional translation.
+    const residuals = new Map();
+    if (recipe.stableMotion) frame = snapFrame(frame,index,fail,residuals);
     const p = `frames[${index}]`, ops = moveOps(frame.ops ?? [], dx, dy, canvas);
     // A layer is drawn on a canvas of its own, cut by it, then moved by the layer's x and y and cut by the frame.
     // Here its operations take that move as well, so its canvas is the new one, and what either cut took is cleared.
@@ -179,7 +184,8 @@ export function resizeRecipe(recipe, size, path = 'size') {
         moved[li].push(...beyond[li]);
       }
       // The part pivot already includes the group move; post-part operations use canvas coordinates.
-      return { ...layer, ...(layer.part && { x: offsets[li][0] + dx, y: offsets[li][1] + dy }), ...((layer.ops || moved[li].length > 0) && { ops: moved[li] }) };
+      const [rx,ry] = residuals.get(frame.layers[li]) ?? [0,0];
+      return { ...layer, ...(layer.part && { x: offsets[li][0] + dx + rx, y: offsets[li][1] + dy + ry }), ...((layer.ops || moved[li].length > 0) && { ops: moved[li] }) };
     });
     const { groups, ...resizedFrame } = frame;
     return {

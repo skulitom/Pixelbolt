@@ -17,7 +17,10 @@ export function openLayerReview(recipe, animation, start) {
   const hidden = new Set(), events = new AbortController();
   const listen = (element, name, handler) => element.addEventListener(name, handler, { signal: events.signal });
   const on = (id, name, handler) => listen(el(id), name, handler);
-  const initial = renderProject(recipe, { depth: true });
+  const review = spec => renderProject(spec, { depth: true, jitter: true });
+  const initial = review(recipe);
+  el('stabilize').checked = !!recipe.stableMotion;
+  el('stabilize').disabled = !!recipe.stableMotion || initial.stills;
   const sequence = initial.animations[animation].frames;
   const keys = new Set(), named = new Set(), ambiguous = new Set();
   for (const [index, f] of initial.frames.entries()) {
@@ -93,15 +96,17 @@ export function openLayerReview(recipe, animation, start) {
     if (el('watch').checked) rule.requireVisible = true;
     else { delete rule.requireVisible; delete rule.allowCoverBy; }
     const changed = action || !!recipe.depth?.[name]?.requireVisible !== el('watch').checked;
-    draft = changed ? { ...recipe, depth: { ...recipe.depth, [name]: rule } } : recipe;
+    const depth = changed ? { ...recipe.depth, [name]: rule } : recipe.depth;
+    const stable = el('stabilize').checked && !recipe.stableMotion;
+    draft = stable || changed ? { ...recipe, ...(changed && { depth }), ...(stable && { stableMotion:true }) } : recipe;
     try {
-      const result = changed ? renderProject(draft, { depth: true }) : initial;
+      const result = draft === recipe ? initial : review(draft);
       frames = sequence.map(i => result.frames[i]);
       el('download').disabled = false;
-      put('note', (changed ? 'Preview only. Save a copy to keep this rule. ' : 'Click a pixel to see all paint beneath it. ') +
+      put('note', (draft !== recipe ? 'Preview only. Save a copy to keep these settings. ' : 'Click a pixel to see all paint beneath it. ') +
         'Hide and Solo affect only the preview. Counts and the pixel stack describe the full composite.' +
         (rule.allowCoverBy?.length ? ' Allowed overlaps with ' + rule.allowCoverBy.join(', ') + '.' : ''));
-      put('code', JSON.stringify({ depth: draft.depth ?? {} }, null, 2) + '\n\npixelbolt validate ' + draft.name + '.pixel.json');
+      put('code', JSON.stringify({ depth: draft.depth ?? {}, ...(draft.stableMotion && { stableMotion:true }) }, null, 2) + '\n\npixelbolt validate ' + draft.name + '.pixel.json');
       refresh();
     } catch (error) {
       el('download').disabled = true;
@@ -121,14 +126,15 @@ export function openLayerReview(recipe, animation, start) {
       const original = old?.blockers.find(b => filter ?
         filter === (b.order === 255 ? 'frame.pixels' : key(source.layers[b.order-1])) : !allowed.includes(b.name));
       const focus = blocks[0]?.at ?? original?.at ?? l?.sample;
-      return { l, blocks, cover, clip, focus, empty, issue: !!(cover || clip || empty || l?.masked) };
+      const jitter = l?.jitter ?? 0;
+      return { l, blocks, cover, clip, jitter, focus, empty, issue: !!(cover || clip || jitter || empty || l?.masked) };
     });
     el('next-issue').disabled = !stats.some(row => row.issue);
-    for (const kind of ['cover','clip']) {
+    for (const kind of ['cover','clip','jitter']) {
       const max = Math.max(...stats.map(s => s[kind]), 1);
       el(kind).replaceChildren(...stats.map((s, i) => {
         const bar = node('button',''), mark = node('span','');
-        bar.title = `${i+1} · ${frames[i].name} · ${s[kind]} ${kind === 'cover' ? 'covered' : 'clipped'}`;
+        bar.title = `${i+1} · ${frames[i].name} · ${s[kind]} ${kind === 'cover' ? 'covered' : kind === 'clip' ? 'clipped' : 'one-pixel reversals'}`;
         if (kind === 'cover' && (s.empty || s.l?.masked)) {
           bar.className = 'depth-flag'; bar.title += s.empty ? ' · absent or empty' : ' · masked';
         }
@@ -198,7 +204,7 @@ export function openLayerReview(recipe, animation, start) {
     list.scrollTop = scroll;
     put('frame',`${position+1} / ${sequence.length}`);
     el('time').value = position + 1;
-    for (const kind of ['cover','clip']) {
+    for (const kind of ['cover','clip','jitter']) {
       put(kind+'-count',`${s[kind]} now · ${stats.filter(v => v[kind]).length} frames`);
       Array.from(el(kind).children).forEach((b,i) => b.classList.toggle('here', i === position));
     }
@@ -208,12 +214,13 @@ export function openLayerReview(recipe, animation, start) {
     if (s.cover) notes.push(...s.blocks.map(b => `${b.name} covers ${b.pixels} px`));
     if (l?.masked) notes.push(`${l.masked} px masked`);
     if (s.clip) notes.push(`${l.localClip} samples clipped before translation, ${l.canvasClip} px after`);
-    if (notes.length === 1) notes.push('No overlap or clipping for this selection');
+    if (s.jitter) notes.push('One-pixel reversals can be intentional. Step through the neighbouring frames to check.');
+    if (notes.length === 1) notes.push('No overlap, clipping or detected reversals');
     put('status',notes.join(' · '));
   }
   on('target','change',choose);
   on('by','change',() => { stop(); pin = null; refresh(); });
-  for (const id of ['action','other','watch']) on(id,'change',preview);
+  for (const id of ['action','other','watch','stabilize']) on(id,'change',preview);
   on('tint','change',paint);
   on('follow','click',() => { pin = null; paint(); });
   on('image','click',event => {
@@ -236,7 +243,7 @@ export function openLayerReview(recipe, animation, start) {
   $('layers-close').onclick = () => dialog.close();
   listen(dialog,'close',() => {
     stop(); events.abort();
-    for (const id of ['cover','clip','list','stack']) el(id).replaceChildren();
+    for (const id of ['cover','clip','jitter','list','stack']) el(id).replaceChildren();
   });
   dialog.showModal();
   choose(); fit();

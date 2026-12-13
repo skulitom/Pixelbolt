@@ -92,6 +92,11 @@ const depthRule = {
   }),
   if: { required: ['allowCoverBy'] }, then: { required: ['requireVisible'], properties: { requireVisible: { const: true } } }
 };
+const stableMotion = { type:'boolean', description:'Compose fractional placement before snapping and stabilize recurring layer details across playback. Off by default.' };
+const continuous = { properties:{ stableMotion:{const:true} }, required:['stableMotion'] };
+const fractionalPoint = { ...array(num(-4096,4096),2), minItems:2 };
+const wholePoint = { items:{ type:'integer' } };
+const wholeOps = { items:{ properties:{ x:{type:'integer'}, y:{type:'integer'}, x2:{type:'integer'}, y2:{type:'integer'}, points:{items:wholePoint} } } };
 const schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'Pixelbolt project',
@@ -102,6 +107,7 @@ const schema = {
     ramps: { ...array({ ...array({ type: 'string', minLength: 1, maxLength: 64 }, 32), minItems: 2 }, 64), description: 'Palette keys from dark to light, one list per material. shade and scene ramp lighting move a colour along its ramp instead of inventing one. A key belongs to one ramp. A shared palette file ({"palette": {...}, "ramps": [...]}) can supply them.' },
     background: color, symbols: { type: 'object', propertyNames: id, additionalProperties: ref('rows') },
     depth: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: depthRule, description: 'Layer order, visibility checks and selective masks keyed by unique layer names.' },
+    stableMotion,
     stableRims: { type:'boolean', description:'Use direction-independent line ties, round outline widths and stabilize dark painted rims before compositing. Off by default.' },
     parts: definitions(object({ pivot: { ...point, description: 'Local pixel placed at the instance position. Defaults to [0, 0].' },
       ops: array({ oneOf: [
@@ -123,18 +129,22 @@ const schema = {
     animations: { type: 'object', maxProperties: 65524, description: 'Named animations; left out, one plays every frame in order. {} says the frames are stills (icons, UI states, tiles), exported with no animation. ZIP32 bundle budget: animation count + frame count + 10 support files must not exceed 65,535.', propertyNames: fileId, additionalProperties: object({ frames: { ...array(fileId, 1024), minItems: 1 }, direction: { enum: ['forward', 'reverse', 'pingpong'] }, loop: bool }, ['frames']) },
     sheet: object({ columns: int(1, 256), padding: int(0, 16), scale: int(1, 16), trim: { type: 'boolean', description: 'Pack each frame by its visible bounds; the atlas reports trimmed rectangles with spriteSourceSize. Ignores columns. Frames whose visible pictures are the same (a hold, a frame moved whole) share one rectangle.' } })
   }, ['version', 'name', 'width', 'height', 'frames']),
+  allOf: [{ if:continuous, else:{properties:{ frames:{items:{properties:{
+    points:{additionalProperties:wholePoint}, groups:{additionalProperties:wholePoint}, ops:wholeOps,
+    layers:{items:{properties:{x:{type:'integer'}, y:{type:'integer'}, ops:wholeOps}}}
+  }}}}} }],
   if: { properties: { frames: { minItems: 2 } }, required: ['frames'] },
   then: { properties: { width: { maximum: 1024 }, height: { maximum: 1024 } } },
   $defs: {
     rows: rowsOf(1024),
     frame: object({ name: fileId, duration: int(1, 60000, 'Frame duration in milliseconds; default 100.'), time: { ...trackTime, description: 'Scale track sample time in ms. Defaults to total duration of preceding source frames.' }, from: id, translate: { ...array(int(-4096, 4096), 2), minItems: 2 }, wrap: { type: 'boolean', description: 'Translation wraps around the canvas instead of clipping (scrolling tiles).' }, flipX: bool, flipY: bool,
       palette: { type: 'object', maxProperties: 256, additionalProperties: color, description: 'Recolor project palette keys for this frame only (palette cycling). Keys must exist in the project palette.' },
-      anchor: point, points: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: point, description: 'Named frame positions (hands, hit points, glyph advance), exported in the atlas in exported pixels.' },
+      anchor: point, points: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: fractionalPoint, description: 'Named frame positions (hands, hit points, glyph advance), exported in the atlas in exported pixels.' },
       tile: { ...object({ terrain: { ...id, description: 'The autotile set this frame belongs to; default the recipe name. Each terrain is a Godot terrain set of its own.' },
         corners: { ...array(id, 4), minItems: 4, description: 'A layered set\'s tile: the terrains at its NW, NE, SW and SE corners, instead of terrain. The recipe\'s layered tiles are one Godot corner terrain set, its terrains in order of first appearance, the first the ground under the others.' }, weight: int(1, 1000, 'How often this frame is picked against the other frames for the same cell; default 1.'),
         collision: { oneOf: [{ ...array(point, 32), minItems: 3 }, { ...array({ ...array(point, 32), minItems: 3 }, 8), minItems: 1 }], description: 'Polygon around the solid part in canvas pixels (pixel corners from [0, 0] to [width, height]), in order around the shape; or a list of up to 8 for separate parts.' }, oneWay: { type: 'boolean', description: 'Bodies pass up through the collision polygon and land on top (a platform).' } }),
         description: 'This frame as a tile in the Godot TileSet: its terrain, weight and collision. A frame with tile makes the export write a TileSet.' },
-      groups: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: point, description: 'Shared [dx, dy] translations for layers in this frame. A layer refers to one by group.' },
+      groups: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: fractionalPoint, description: 'Shared [dx, dy] translations for layers in this frame. A layer refers to one by group.' },
       ops: array(ref('op')), layers: array(ref('layer'), 64), pixels: { ...array(ref('pixel'), 262144), description: 'Final canvas-coordinate RGBA replacements after ops and layers. Coordinates must be inside this canvas. Later entries win; transparent erases.' } }, ['name']),
     pixel: object({ x: int(0, 4095), y: int(0, 4095), color }, ['x', 'y', 'color']),
     layer: { ...object({ name: fileId, group: { ...id, description: 'Name in this frame’s groups. Its translation adds to this layer’s x and y.' }, visible: bool, opacity: { type: 'number', minimum: 0, maximum: 1 }, ...xy,
@@ -179,6 +189,14 @@ const schema = {
     ] }
   }
 };
+// The autotile compiler still consumes ordinary integer ops outside a recipe.
+const gridOps = structuredClone(schema.$defs.op);
+for (const k of ['x','y']) schema.$defs.layer.properties[k] = num(-4096,4096);
+for (const {properties:p} of schema.$defs.op.oneOf) {
+  if (!['pixel','line','polygon','rect','ellipse','grid','stamp','copy'].includes(p.op.const)) continue;
+  for (const k of ['x','y','x2','y2']) if (p[k]) p[k] = num(-4096,4096);
+  if (p.points) p.points.items = fractionalPoint;
+}
 // Sidecar formats evolve independently; compiled sprite recipes remain version 1.
 const structuralColor = {
   ramp: int(0, 63, 'Index of a source ramp; structural parts use one-character palette keys.'),
@@ -228,6 +246,7 @@ const poses = {
   ...object({ format: { const: 'pixelforge-poses' }, version: { const: 1 }, name: fileId, width: int(1, 256), height: int(1, 256), palette: schema.properties.palette,
     stroke,
     ramps: schema.properties.ramps, light: int(0, 359, 'Clockwise light direction: 0 right, 225 top left (default).'),
+    stableMotion,
     stableRims: { type: 'boolean', description: 'Preserve colour counts during rotation cleanup and enable stable rims on the compiled recipe.' },
     innerLines: { enum: ['shade', 'outline'], description: 'Where a bone or mass outline falls inside the figure (an arm across the chest, the near leg over the far one): shade (default) draws it one ramp step below the part\'s base colour, so the figure keeps one outline round its silhouette; outline keeps the outline colour.' },
     rig: { ...object({ ground: int(0, 255, 'Canvas pixel row touched by planted markers; must be below height.'), body: id, head: id, rest: id,
@@ -265,12 +284,12 @@ const poses = {
       object({ bone: bonePart, points: { type: 'object', propertyNames: id, additionalProperties: { oneOf: [structuralPoint, { const: 'end' }] } } }, ['bone']),
       object({ mass: massPart, points: { type: 'object', propertyNames: id, additionalProperties: structuralPoint } }, ['mass'])
     ] } },
-    poses: { ...array({ ...object({ name: id, duration: int(1, 60000), origin: { ...point, description: 'The canvas point the pose stands on (often where the feet meet the ground), exported as the frame anchor. Parts without attach are placed from it. Default [0, 0].' },
+    poses: { ...array({ ...object({ name: id, duration: int(1, 60000), origin: { ...fractionalPoint, description: 'The canvas point the pose stands on (often where the feet meet the ground), exported as the frame anchor. Parts without attach are placed from it. Default [0, 0].' },
       mirror: { ...id, description: 'Reflect an earlier pose (parts, points and markers) around its origin corner: pixel column c becomes 2 × originX − 1 − c, as drawFrame\'s flipX does. Omit parts, markers and origin.' },
       relight: { type: 'boolean', description: 'Mirror poses only: redraw structural parts with the source light unchanged; false/omitted preserves exact runtime-flipped pixels.' },
       palette: posePalette,
       tween: { ...object({ from: id, to: id, t: num(0, 1, 'Position between the two poses.'), ease }, ['from', 'to', 't']), description: 'An in-between of two earlier authored or tweened poses with the same part instances: origin, offsets and angles interpolate and round; part definitions and flips switch at the eased halfway point. Omit parts and origin; markers are not inherited.' },
-      parts: array(object({ name: id, part: id, at: { ...point, description: 'Offset [x, y] of the part anchor from the pose origin, or with attach from the named point; not a canvas position. Default [0, 0].' }, attach: object({ part: id, point: id }, ['part', 'point']), flipX: { type: 'boolean', description: 'Mirror this part, its anchor and its points inside the part.' },
+      parts: array(object({ name: id, part: id, at: { ...fractionalPoint, description: 'Offset [x, y] of the part anchor from the pose origin, or with attach from the named point; not a canvas position. Default [0, 0].' }, attach: object({ part: id, point: id }, ['part', 'point']), flipX: { type: 'boolean', description: 'Mirror this part, its anchor and its points inside the part.' },
         rotate: int(-360, 360, 'Whole degrees clockwise around the part anchor pixel, after any flip. The rotated grid is baked into an editable symbol named <part>-r<degrees> (-fr when flipped); points turn with it; right angles are exact.'),
         angle: int(-360, 360, 'Clockwise degrees relative to the parent world angle, or world degrees at a root. Mutually exclusive with rotate. Relative-angle tweens take the shorter arc.'),
         reach: { ...point, description: 'Canvas target [x, y] for the last bone of a two-bone chain. Replaces angle/rotate; attach to a named end point with zero at offset. Both bones are solved at whole degrees.' },
@@ -282,6 +301,7 @@ const poses = {
       contacts: { ...array(id, 64), uniqueItems: true, description: 'Markers planted on the ground in this pose. Mirrors inherit contacts; tweens must declare their own.' }
     }, ['name']), anyOf: [{ required: ['parts'] }, { required: ['mirror'] }, { required: ['tween'] }] }, 256), minItems: 1 }, animations: schema.properties.animations, sheet: schema.properties.sheet
   }, ['format', 'version', 'name', 'width', 'height']), $defs: { rows: smallRows },
+  allOf: [{if:continuous, else:{properties:{poses:{items:{properties:{origin:wholePoint, parts:{items:{properties:{at:wholePoint}}}}}}}}}],
   if: { required: ['stroke'] },
   then: { required: ['palette'], not: { anyOf: ['parts','poses','animations','rig','motions','walkCycles','walkReview','motionInfo','light','innerLines'].map(key => ({ required: [key] })) } },
   else: { required: ['parts','poses'] }
@@ -508,7 +528,7 @@ const autotile = {
     sheet: schema.properties.sheet
   }, ['format', 'version', 'name', 'tile', 'frame']), anyOf: [{ required: ['template'] }, { required: ['terrain'] }, { required: ['ops'] }],
   // The recipe's definitions that operations use; frames, layers and pixel corrections have no place here.
-  $defs: Object.fromEntries(Object.entries(schema.$defs).filter(([key]) => !['frame', 'layer', 'pixel'].includes(key)))
+  $defs: { ...Object.fromEntries(Object.entries(schema.$defs).filter(([key]) => !['frame', 'layer', 'pixel'].includes(key))), op:gridOps }
 };
 const range = (minimum, maximum, description) => ({ oneOf: [num(minimum, maximum), pairOf(num(minimum, maximum))], description: `${description} [min, max] picks per particle.` });
 const vector = (minimum, maximum, description) => ({ ...pairOf(num(minimum, maximum)), ...(description && { description }) });

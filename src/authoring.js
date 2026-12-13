@@ -148,8 +148,10 @@ export function compilePoses(source, within) {
   let written = within?.[WITHIN]?.written ?? null;
   const motions = source?.motions;
   if (motions !== undefined || source?.walkCycles !== undefined) { const input = source; source = expandPoses(source); written = writtenPoses(input, source); }
-  fields(source, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'light', 'innerLines', 'stableRims', 'rig', 'motionInfo', 'walkReview', 'parts', 'poses', 'animations', 'sheet'], 'poses');
+  fields(source, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'light', 'innerLines', 'stableRims', 'stableMotion', 'rig', 'motionInfo', 'walkReview', 'parts', 'poses', 'animations', 'sheet'], 'poses');
   sourceVersion(source, 'poses');
+  if (source.stableMotion !== undefined) boolean(source.stableMotion, 'poses.stableMotion');
+  const offset = source.stableMotion ? (v, p) => pair(v, p, -4096, 4096) : point;
   if (source.stableRims !== undefined) boolean(source.stableRims, 'poses.stableRims');
   // Before anything is sized by it: the pass that shades inner lines made its arrays from a width nothing had checked.
   for (const side of ['width', 'height']) if (!Number.isInteger(source[side]) || source[side] < 1 || source[side] > POSE_SIDE) fail(`project.${side}`, `${source[side] === undefined ? 'missing; ' : ''}expected an integer from 1 to ${POSE_SIDE}`);
@@ -347,23 +349,26 @@ export function compilePoses(source, within) {
         if (typeof t !== 'number' || !Number.isFinite(t) || t < 0 || t > 1) fail(`${path}.tween.t`, 'expected a number from 0 to 1');
         if (!EASINGS.includes(easing)) fail(`${path}.tween.ease`, `expected one of ${EASINGS.join(', ')}`);
         if (a.parts.length !== b.parts.length || a.parts.some((part, i) => part.name !== b.parts[i].name)) fail(`${path}.tween`, 'both poses must list the same part instances in the same order');
-        const e = ease(easing, t), mix = (u, v) => Math.round(u + (v - u) * e);
-        spec = { origin: a.origin.map((v, axis) => mix(v, b.origin[axis])), parts: a.parts.map((p, i) => {
+        const e = ease(easing, t), interpolate = (u, v) => u + (v - u) * e;
+        const mix = (u, v) => Math.round(interpolate(u, v)), position = source.stableMotion ? interpolate : mix;
+        spec = { origin: a.origin.map((v, axis) => position(v, b.origin[axis])), parts: a.parts.map((p, i) => {
           const q = b.parts[i], near = e < 0.5 ? p : q, rotate = mix(p.rotate, q.rotate);
           if ((p.attach?.part ?? null) !== (q.attach?.part ?? null) || (p.attach?.point ?? null) !== (q.attach?.point ?? null)) fail(`${path}.tween`, `part ${p.name} must attach the same way in both poses`);
           const squash = Math.max(.5, Math.min(2, Math.round(((p.squash ?? 1) + ((q.squash ?? 1) - (p.squash ?? 1)) * e) * 20) / 20));
           if ((p.angle !== undefined) !== (q.angle !== undefined) || Boolean(p.reach) !== Boolean(q.reach)) fail(`${path}.tween`, `part ${p.name} must use the same angle or reach mode in both poses`);
           const angle = p.angle !== undefined ? angleDelta(0, Math.round(p.angle + angleDelta(p.angle, q.angle) * e)) : undefined;
-          return { name: p.name, part: near.part, ...(p.attach && { attach: p.attach }), at: p.at.map((v, axis) => mix(v, q.at[axis])),
+          return { name: p.name, part: near.part, ...(p.attach && { attach: p.attach }), at: p.at.map((v, axis) => position(v, q.at[axis])),
             ...(near.flipX && { flipX: true }), ...(angle !== undefined ? { angle } : rotate ? { rotate } : {}),
             ...(p.reach && { reach: p.reach.map((v, axis) => mix(v, q.reach[axis])), ...(near.bend && { bend: near.bend }) }),
             ...(!near.cleanup && { cleanup: false }), ...(source.parts[near.part].mass && { squash }) };
         }) };
         partsPath = `${path}.tween`; tween = { from: pose.tween.from, to: pose.tween.to, t, ...(pose.tween.ease !== undefined && { ease: easing }) };
       }
-      origin = point(spec.origin ?? [0, 0], `${path}.origin`); placed = Object.create(null);
+      const rawOrigin = offset(spec.origin ?? [0, 0], `${path}.origin`);
+      origin = rawOrigin.map(Math.round); placed = Object.create(null);
       if (!Array.isArray(spec.parts) || spec.parts.length > 64) fail(partsPath, 'expected at most 64 parts in back-to-front order');
-      inputs = { origin, parts: [] };
+      inputs = { origin: rawOrigin, parts: [] };
+      const remainder = new Map();
       const instances = new Map(), owners = new Map(), worldAngles = new Map(), solved = new Map(), resolvedShapes = new Map();
       // How every error and warning addresses a part of this pose. A pose the author wrote lists its parts, so a part
       // goes by its index there (poses.poses[2].parts[0]: the path a patch of the source takes). A pose made from
@@ -435,7 +440,13 @@ export function compilePoses(source, within) {
           parent = part.points[instance.attach.point];
           parentAngle = worldAngles.get(instance.attach.part);
         }
-        const at = point(instance.at ?? [0, 0], `${ip}.at`), anchor = [parent[0] + at[0], parent[1] + at[1]];
+        // Keep the parent's fractional placement through the entire attachment chain.
+        // The socket is an actual raster joint. A zero-offset child always meets it exactly.
+        const at = offset(instance.at ?? [0, 0], `${ip}.at`);
+        const residual = remainder.get(instance.attach?.part);
+        const raw = parent.map((v, a) => (residual ? v + residual[a] : rawOrigin[a]) + at[a]);
+        const anchor = raw.map(Math.round);
+        remainder.set(instance.name,raw.map((v,a) => v-anchor[a]));
         let rotate = instance.angle !== undefined ? turn(parentAngle + instance.angle) : instance.rotate ?? 0;
         if (owners.has(instance.name)) {
           const child = owners.get(instance.name);
@@ -532,7 +543,7 @@ export function compilePoses(source, within) {
   // When every pose shares one origin, it is declared once as the recipe anchor.
   const shared = frames.every(frame => frame.anchor[0] === frames[0].anchor[0] && frame.anchor[1] === frames[0].anchor[1]);
   if (shared) for (const frame of frames) delete frame.anchor;
-  const recipe = { version: 1, name: source.name, width: source.width, height: source.height, palette: source.palette ?? {}, ...(source.ramps !== undefined && { ramps: source.ramps }), ...(source.stableRims && { stableRims: true }), ...(shared && { anchor: compiled[frames[0].name].origin }), symbols, frames, ...(source.animations !== undefined && { animations: source.animations }), ...(source.sheet !== undefined && { sheet: source.sheet }) };
+  const recipe = { version: 1, name: source.name, width: source.width, height: source.height, palette: source.palette ?? {}, ...(source.ramps !== undefined && { ramps: source.ramps }), ...(source.stableRims && { stableRims: true }), ...(source.stableMotion && { stableMotion: true }), ...(shared && { anchor: compiled[frames[0].name].origin }), symbols, frames, ...(source.animations !== undefined && { animations: source.animations }), ...(source.sheet !== undefined && { sheet: source.sheet }) };
   if (source.rig?.rest !== undefined) {
     const rest = compiled[source.rig.rest];
     if (!rest) fail('poses.rig.rest', 'unknown rest pose');
