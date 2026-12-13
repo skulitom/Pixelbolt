@@ -1504,6 +1504,41 @@ test('per-frame figures measure where the fluid is, how much there is and in how
   for (let f = 0; f < 12; f++) { live.step(); assert.deepEqual(live.measure(), Object.fromEntries(Object.keys(compiled).map(key => [key, compiled[key][f]])), `frame ${f}`); }
 });
 
+test('a live runner counts the drawn pixels its last step changed, on request', async () => {
+  // A pool dropped into a box: many pixels change while it falls and spreads, then none, or a pixel or two as it rocks.
+  const source = goo({ frames: 12 }, [{ at: [24, 8], radius: 6 }]), pool = createLiveFluid(source, { warmup: 0 });
+  assert.equal(pool.measure({ moved: true }).moved, 0, 'nothing has changed before the first step');
+  const moved = [];
+  for (let f = 0; f < 240; f++) { pool.step(); moved.push(pool.measure({ moved: true }).moved); }
+  assert.ok(Math.max(...moved.slice(0, 20)) > 40, `falling: ${moved.slice(0, 20)}`);
+  const rest = moved.slice(-40);
+  assert.ok(rest.every(n => n <= 3) && rest.filter(n => n === 0).length >= 30, `resting: ${rest}`);
+  // The count is the pixels whose drawn key differs from the frame before (this pool draws no sparks or obstacles).
+  const keys = live => live.render().keys.join(''), check = createLiveFluid(source, { warmup: 0 });
+  for (let f = 0; f < 8; f++) {
+    const before = keys(check), { moved: count } = check.step().measure({ moved: true }), after = keys(check);
+    assert.equal(count, [...after].filter((key, c) => key !== before[c]).length, `step ${f + 1}`);
+  }
+  // After a one-frame warm-up there is no earlier frame: every drawn pixel counts, as fluid that appeared.
+  const once = createLiveFluid(source, { warmup: 1 });
+  assert.equal(once.measure({ moved: true }).moved, [...keys(once)].filter(key => key !== '.').length);
+  assert.ok(once.measure({ moved: true }).moved > 0);
+  // A campfire never comes to rest.
+  const fire = createLiveFluid(await read('examples/campfire.fluid.json'));
+  for (let f = 0; f < 12; f++) assert.ok(fire.step().measure({ moved: true }).moved > 0, `campfire step ${f + 1}`);
+  // Without the option the reply is as it was, and asking for the count changes nothing in the run.
+  const asked = createLiveFluid(source), plain = createLiveFluid(source);
+  for (let f = 0; f < 30; f++) {
+    asked.step(); plain.step();
+    const { moved: count, ...figures } = asked.measure({ moved: true });
+    assert.ok(Number.isInteger(count));
+    assert.deepEqual(figures, plain.measure());
+    assert.deepEqual(plain.measure({ moved: false }), plain.measure());
+  }
+  assert.deepEqual(asked.render(), plain.render());
+  for (const bad of [{ moved: 1 }, { cells: true }, null, 'moved']) assert.throws(() => pool.measure(bad), PixelError, JSON.stringify(bad));
+});
+
 test('a bursting fill flies apart in mid-air in pieces, keeping its volume', () => {
   const ball = burst => compileFluid({ ...gas(null), width: 64, height: 64, effects: { e: { kind: 'liquid', frames: 9, seed: 2, gravity: [0, 0.05], fill: [{ at: [32, 30], radius: 8, ...(burst && { burst }) }], emitters: [], look: [{ field: 'density', colors: ['s'], thresholds: [0.5], dither: 0 }] } } }).recipe;
   const blobs = cells => { const set = new Set(cells.map(([x, y]) => y * 64 + x)), seen = new Set(); let n = 0; for (const c of set) { if (seen.has(c)) continue; n++; const stack = [c]; seen.add(c); while (stack.length) { const d = stack.pop(); for (const e of [d - 1, d + 1, d - 64, d + 64]) if (set.has(e) && !seen.has(e) && Math.abs((e % 64) - (d % 64)) <= 1) { seen.add(e); stack.push(e); } } } return n; };

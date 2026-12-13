@@ -7,7 +7,7 @@
 // createLiveFluid runs the same simulation a frame at a time for interactive pages, with pushes, puffs and boosts.
 import { parseColor, fail, isObject, sameWidth, sourceVersion } from './core.js';
 import { validateCompiledGrids } from './recipe.js';
-import { fields, number, integer } from './authoring.js';
+import { fields, number, integer, boolean } from './authoring.js';
 import { random } from './craft.js';
 import { atan2Deg } from './shapes.js';
 import { electricWork } from './electric.js';
@@ -696,7 +696,8 @@ export function createLiveFluid(source, options = {}) {
   const run = createRun(own, width, height, path), { state } = run, boosts = emitters.map(() => ({ factor: 1, frames: 0 }));
   const crowd = own.bodies ? createPrivateBodyWorld({ substeps: 8, iterations: 6, gravity: own.gravity, walls: own.walls, obstacles: own.bodies.statics, bodies: own.bodies.list }, { width, height }) : null;
   if (crowd) crowd.advance(0);
-  let t = 0, queue = [], overlay = [], frame = null;
+  // `last` is the frame before `frame`, kept for measure({ moved: true }).
+  let t = 0, queue = [], overlay = [], frame = null, last = null;
   const put = (x, y, code) => { if (x >= 0 && y >= 0 && x < width && y < height && !run.view.front[y * width + x]) overlay.push(y * width + x, code); };
   // One frame: the emitters (boosted), then the queued pushes and puffs in the order they were made, the solver, the
   // fields and the sparks. Live runs never stop at a limit: particles, sparks and droplets beyond it are not added, and
@@ -721,6 +722,7 @@ export function createLiveFluid(source, options = {}) {
     // only when rendered they came out differently with how often a page renders.
     // Measured without them, as a compiled frame's figures are.
     const fluidOnly = crowd ? Uint16Array.from(chars) : chars;
+    last = frame;
     frame = { chars, drawn, fluidOnly, bodies: crowd ? bodiesOver(crowd.bodies, chars, width, height, own.bodies.symbols) : null };
     overlay = [];
     drawSparks(run, put);
@@ -817,9 +819,24 @@ export function createLiveFluid(source, options = {}) {
       emitters.forEach((e, index) => { if (e.name === name) boosts[index] = { factor, frames: count }; });
       return live;
     },
-    // Figures for the current frame, as the metadata's per-frame figures give them for a compiled effect.
-    measure() {
-      return measureFrame(frame.fluidOnly, run.base, run.view.solid, width, height, liquid ? state.n : null);
+    // Figures for the current frame, as the metadata's per-frame figures give them for a compiled effect. With
+    // { moved: true }, also `moved`: how many pixels of the fluid's own drawing the last step changed (a palette key
+    // that differs, or fluid that appeared or left), its outline, glow, ice and vapour included; like the figures, it
+    // leaves out the sparks, whitewater, light, bodies and obstacles drawn over it. Read it as 0, a few or many: a pool
+    // that has come to rest, one that still rocks a pixel here and there, a flow or a plume that still moves, without
+    // diffing frames. It counts what is drawn, not particles or cells of gas: fluid that moves under one unchanged colour
+    // isn't counted. After a warm-up it is the last warm-up step's (after a one-frame warm-up, every drawn pixel, as
+    // fluid that appeared); with `warmup: 0` it is 0 until the first step.
+    measure(options = {}) {
+      fields(options, ['moved'], 'measure');
+      if (options.moved !== undefined) boolean(options.moved, 'measure.moved');
+      const figures = measureFrame(frame.fluidOnly, run.base, run.view.solid, width, height, liquid ? state.n : null);
+      if (!options.moved) return figures;
+      // A first step with no frame drawn before it (a warm-up starts from none) is compared with an empty one.
+      let moved = 0;
+      const now = frame.fluidOnly, before = last ? last.fluidOnly : null;
+      if (t > 0) for (let c = 0; c < N; c++) if (now[c] !== (before ? before[c] : 0)) moved++;
+      return { ...figures, moved };
     },
     // The current frame: the look layers, cleanup and outline over the fields, sparks and whitewater over them, and the
     // obstacles stamped under or over, as a compiled frame draws them. `keys` names the topmost palette key drawn at each
