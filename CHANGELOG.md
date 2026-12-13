@@ -46,6 +46,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - `pixelbolt render <recipe.json> --out <folder> --name hero_sheet` exports under that name instead of the recipe's: the sheet is `hero_sheet.png` and `hero_sheet.atlas.json` names it as its image. Frames and animations keep their names, so the code that plays them is the same whatever the file is called. Asked for `land_dust_sheet.png` with `land_dust_sheet.json` beside it, all 13 agents in two rounds of trials had renamed the rendered files by hand: nine edited the atlas's `image` to match, and four delivered an atlas naming a PNG that was no longer there.
 - A colour option (`--background` on `inspect`, `gif`, `gif-frames` and `sequence`, and `background` over MCP) may leave out the `#` that a shell reads as a comment: six or eight hex digits that are no palette name are the colour. A recipe's own colours keep their `#`.
 
+### Import fixes
+
+- `import --pixelize` refuses a smooth sheet laid out in cells, as the guide says it does, where it read the cells as a pixel grid: a 1024-pixel sheet of soft, painted creatures, one to each 256-pixel cell, came back as one blob of 17 × 17 art pixels with exit 0, and every `--pitch` run on it said to leave pitch out and go back to that grid. A grid now needs eight art pixels across one sprite, not across the whole sheet, and a sheet whose sprites are too small to look in names its largest sprite in the refusal.
+
 ### Playground fixes
 
 - Returning to the playground resumes an interrupted render or file load. Switching a replay to the pinned engine updates the version in its address.

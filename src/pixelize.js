@@ -87,6 +87,31 @@ function place({ over, from, to }, pitch) {
   return best;
 }
 
+// The largest separate thing drawn in `box`, as [width, height]: the picture cut at its empty rows, each row of it at
+// the columns empty all down that row, as `sprites` cuts frames apart below, and each piece as tall as its own drawn
+// rows. A picture drawn edge to edge is one piece, the size of the box.
+function largest(solid, width, box) {
+  const runs = (from, to, filled) => {
+    const out = [];
+    for (let at = from, start = -1; at <= to + 1; at++) {
+      const on = at <= to && filled(at);
+      if (on && start < 0) start = at;
+      if (!on && start >= 0) { out.push([start, at - 1]); start = -1; }
+    }
+    return out;
+  };
+  let best = [0, 0];
+  for (const [top, bottom] of runs(box.y0, box.y1, y => { for (let x = box.x0; x <= box.x1; x++) if (solid[y * width + x]) return true; return false; })) {
+    for (const [left, right] of runs(box.x0, box.x1, x => { for (let y = top; y <= bottom; y++) if (solid[y * width + x]) return true; return false; })) {
+      let first = bottom, last = top;
+      for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) if (solid[y * width + x]) { if (y < first) first = y; if (y > last) last = y; break; }
+      const size = [right - left + 1, last - first + 1];
+      if (Math.min(...size) > Math.min(...best)) best = size;
+    }
+  }
+  return best;
+}
+
 // The pixel grid of what is drawn in `box`: the whole picture, or one sprite. `found` is the grid it shows best,
 // { pitch, sure, clear } (pitch 0 when what is drawn is too small to look in); `at(pitch)` is a grid of that pitch
 // placed where it fits: { pitch, sure, clear, x, y }. A grid shows across and down alike, so each score is the weaker
@@ -99,10 +124,13 @@ function findGrid(image, solid, box, near) {
     return { pitch, sure, clear: sure >= SURE || sure >= CLEAN.sure && share >= CLEAN.share };
   };
   const at = pitch => ({ ...measure(pitch), x: place(x, pitch), y: place(y, pitch) });
-  // A comb with only a few lines fits by chance, so a pitch needs eight art pixels across what is drawn.
-  const widest = Math.min(COARSEST, Math.floor(Math.min(box.x1 + 1 - box.x0, box.y1 + 1 - box.y0) / 8));
+  // A comb with only a few lines fits by chance, so a pitch needs eight art pixels across what is drawn: across one
+  // sprite, not the sheet. A sheet lays its sprites out in cells, and the cells repeat as gridlines do, so a pitch
+  // that divides a cell (64 of a 256-pixel cell) lines up with every sprite's edges whether or not anything inside
+  // them is drawn on a grid; across one sprite the layout is not there to find.
+  const piece = largest(solid, image.width, box), widest = Math.min(COARSEST, Math.floor(Math.min(...piece) / 8));
   const first = Math.ceil((near ? Math.max(FINEST, near / OWN.reach) : FINEST) * STEPS), last = Math.floor((near ? Math.min(widest, near * OWN.reach) : widest) * STEPS);
-  if (last < first) return { found: { pitch: 0, sure: 0, clear: false }, at };
+  if (last < first) return { found: { pitch: 0, sure: 0, clear: false }, at, piece };
   // Three and five times the pitch land on gridlines too, with a third and a fifth of the lines, and so score less:
   // the grid is the pitch that stands out most.
   let found = measure(first / STEPS);
@@ -120,7 +148,7 @@ function findGrid(image, solid, box, near) {
     const fit = measure(pitch);
     if (fit.sure >= found.sure * 0.9 && (exact === found || fit.sure > exact.sure)) exact = fit;
   }
-  return { found: exact, at };
+  return { found: exact, at, piece };
 }
 
 // The grid a sprite is read on. An image model that draws a sheet of separate things (eight icons) draws each on a
@@ -324,7 +352,8 @@ export function pixelize(image, { colors = PIXELIZE_COLORS, pitch, frames: count
   if (pitch === undefined && !found.clear) {
     const wide = [512, 384, 256, 128].find(w => width / w >= FINEST);
     const advice = `give pitch (--pitch), the picture's width divided by the width of the canvas you want${wide ? ` (${width} ÷ ${wide} is ${size(width / wide)})` : ''}; 1 keeps every pixel and only reduces the colours and cuts the frames apart`;
-    if (!found.pitch) fail(`pixelize: what is drawn is ${box.x1 - box.x0 + 1}×${box.y1 - box.y0 + 1} pixels, too small to find a pixel grid in (it takes 16 each way). To import it anyway ${advice}`);
+    const drawn = [box.x1 - box.x0 + 1, box.y1 - box.y0 + 1], piece = seen.piece;
+    if (!found.pitch) fail(`pixelize: ${Math.min(...drawn) >= 16 ? `the largest sprite drawn is ${piece[0]}×${piece[1]} pixels` : `what is drawn is ${drawn[0]}×${drawn[1]} pixels`}, too small to find a pixel grid in (it takes 16 each way). To import it anyway ${advice}`);
     fail(`pixelize: found no pixel grid: the picture is smooth, blurred or already at its own size${found.sure >= CLEAN.sure + 1 ? ` (the nearest to one is ${size(found.pitch)} pixels to an art pixel, too faint to trust)` : ''}. To shrink it anyway ${advice}`);
   }
   const grid = pitch === 1 ? { pitch: 1, sure: 0, clear: true, x: 0, y: 0 } : seen.at(pitch ?? found.pitch);

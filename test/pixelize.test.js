@@ -112,6 +112,34 @@ test('pixelize refuses a picture with no pixel grid and names the nearest pitch,
   for (const [options, message] of [[{ colors: 1 }, /colors: expected the most colours to keep, a whole number from 2 to 256/], [{ colors: 2.5 }, /colors:/], [{ pitch: 0.5 }, /pitch: expected .* a number from 1 to 64/], [{ pitch: '4' }, /pitch:/], [{ frames: 0 }, /frames: expected a whole number from 1 to 256/]]) assert.throws(() => pixelize(sheet, options), message);
 });
 
+test('a smooth sheet laid out in cells is refused, not read on a grid that divides its cells', () => {
+  // As an image model paints a sheet: soft, anti-aliased creatures with dark rims and eyes, one to each 128-pixel
+  // cell. The cells repeat as gridlines do, so a pitch of 32 met every creature's edge, and the sheet came back as one
+  // blob of 17×16 art pixels (PIXELBOLT-BUGS P-263). Each creature is a few art pixels across at such a pitch, too
+  // few to have shown a grid of its own.
+  const cell = 128, count = 15, sheet = { width: cell * 4, height: cell * 4 };
+  sheet.data = new Uint8ClampedArray(sheet.width * sheet.height * 4);
+  for (let n = 0; n < count; n++) {
+    const cx = (n % 4) * cell + cell / 2 + (n % 3 - 1) * cell / 32, cy = Math.floor(n / 4) * cell + cell * 0.55, rx = cell * (0.36 + (n % 4) * 0.01), ry = cell * 0.3;
+    for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
+      const edge = (1 - Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)) * ry;
+      if (edge <= -1) continue;
+      const eye = cell / 24 - Math.min(Math.hypot(x - cx + rx / 3, y - cy + ry / 3), Math.hypot(x - cx - rx / 3, y - cy + ry / 3));
+      const dark = Math.min(1, Math.max(0, (cell / 32 - edge) / 2, eye)), shade = (y - cy + ry) / (2 * ry);
+      sheet.data.set([(180 - 60 * shade) * (1 - dark) + 24 * dark, (190 - 50 * shade) * (1 - dark) + 28 * dark, 90 * (1 - dark) + 20 * dark, 255 * Math.min(1, edge + 1)], (y * sheet.width + x) * 4);
+    }
+  }
+  assert.throws(() => pixelize(sheet), /found no pixel grid: the picture is smooth, blurred or already at its own size/);
+  // Shrunk at a pitch given, every creature is a frame, and the notes send nobody back to the false grid.
+  const { notes, recipe } = importPNG(encodePNG(sheet.data, sheet.width, sheet.height), { pixelize: true, pitch: 4 });
+  assert.equal(recipe.frames.length, count);
+  assert.ok(!notes.some(note => /clear pixel grid/.test(note)), notes.join('\n'));
+  // Sprites too small to look in are named as sprites, not as the whole picture.
+  const dots = { width: 200, height: 40, data: new Uint8ClampedArray(200 * 40 * 4) };
+  for (let n = 0; n < 20; n++) for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) dots.data.set([200, 60 + n * 5, 40, 255], ((y + 4 + (n >> 1 & 1) * 20) * 200 + (n >> 1) * 20 + 4 + x) * 4);
+  assert.throws(() => pixelize(dots), /the largest sprite drawn is 12×12 pixels, too small to find a pixel grid in \(it takes 16 each way\)/);
+});
+
 test('pixelize keeps at most the colours asked for, gathering the near-equal ones first', async () => {
   const spirit = await example('forest-spirit'), sheet = sheetOf(spirit.frames, spirit.width, spirit.height), noisy = enlarge(sheet, 4, 3);
   const colours = image => { const seen = new Set(); for (let at = 0; at < image.data.length; at += 4) if (image.data[at + 3] >= 128) seen.add(image.data.subarray(at, at + 3).join()); return seen.size; };
