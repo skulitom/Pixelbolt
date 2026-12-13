@@ -138,6 +138,62 @@ test('pose tweens and child sockets carry the remainder, while anchors stay inte
   assert.equal(red(renderProject(recipe),2,3,3),254);
 });
 
+test('fractional strokes sample the actual slope in both directions and on a resized canvas', () => {
+  const points = [[1,1.4],[9,3.4],[1,6.4]];
+  const line = (a,b) => ({ op:'line',x:a[0],y:a[1],x2:b[0],y2:b[1],color:'a' });
+  const draw = op => stable({ ...base, frames:[{name:'pose',ops:[op]}] });
+  const p = draw(line(points[0],points[1]));
+  assert.deepEqual(p.frames[0].data,draw(line(points[1],points[0])).frames[0].data);
+  assert.equal(red(p,0,2,2),254);
+  assert.equal(red(p,0,2,1),0);
+  const s = { ...base, stableMotion:true, frames:[{name:'pose',groups:{root:[0,.2]},layers:[
+    {name:'joint',group:'root',y:.2,ops:[line([1,1],[9,3])]}]}] };
+  assert.deepEqual(renderProject(s).frames[0].data,p.frames[0].data);
+  const {recipe,resized:{offset:[x,y]}} = resizeRecipe(s,[16,12]);
+  const resized = renderProject(recipe);
+  for (let i=0;i<12;i++) for (let j=0;j<8;j++) assert.equal(red(resized,0,i-x,j-y),red(p,0,i,j));
+  const polygon = { op:'polygon',points,color:'#ed001280' };
+  const shape = draw(polygon).frames[0].data;
+  assert.deepEqual(shape,draw({ ...polygon,points:points.slice().reverse() }).frames[0].data);
+  assert.equal(shape[(12+2)*4+3],0);
+  assert.equal(shape[(24+2)*4+3],128);
+  for (let i=3;i<shape.length;i+=4) assert.ok(shape[i]===0 || shape[i]===128);
+  const part = { ...base,parts:{stroke:{ops:[line([0,0],[4,2])]}},
+    frames:[{name:'pose',layers:[{part:'stroke',x:9,y:1.4,scale:[2,1],flipX:true}]}] };
+  assert.deepEqual(stable(part).frames[0].data,draw(line([9,1.4],[1,3.4])).frames[0].data);
+});
+
+test('each fractional line keeps both endpoints and one cell per major step', () => {
+  const from = [5.3,3.6], to = [19.7,14.4];
+  for (const horizontal of [true,false]) for (const mirror of [true,false]) {
+    const transform = ([x,y]) => horizontal ? [mirror ? 22-x : x,y] : [y,mirror ? 22-x : x];
+    const [x,y] = transform(from), [x2,y2] = transform(to);
+    const s = { ...base,width:24,height:24,frames:[{name:'pose',ops:[{op:'line',x,y,x2,y2,color:'a'}]}] };
+    const p = stable(s);
+    assert.equal(red(p,0,Math.round(x),Math.round(y)),254);
+    assert.equal(red(p,0,Math.round(x2),Math.round(y2)),254);
+    assert.equal(new Uint32Array(p.frames[0].data.buffer).filter(Boolean).length,16);
+  }
+});
+
+test('settle an interior colour boundary in canvas space while protecting isolated accents', () => {
+  const s = series([0,0,0]);
+  for (const [i,f] of s.frames.entries()) {
+    const shift = i===1 ? 0 : 1;
+    const box = (left,top,right,bottom,color) => ({op:'polygon',color,
+      points:[[left,top],[right,top],[right,bottom],[left,bottom]].map(([x,y])=>[x-shift,y])});
+    f.groups={ body:[shift,0] };
+    f.layers=[{name:'joint',group:'body',ops:[box(1,1,8+i,6,'a'),box(2,2,i===1?5:4,5,'b'),pixel(3-shift,3)]}];
+  }
+  const p=stable(s);
+  assert.equal(red(renderProject(s),1,5,4),0);
+  assert.equal(red(p,1,5,4),254);
+  assert.equal(red(p,1,3,3),254);
+  assert.ok(p.jitter.boundaryPixels>0);
+  s.frames[1].duration=150;
+  assert.equal(red(stable(s),1,5,4),0);
+});
+
 test('motion leaves dimensions, replacement pixels and unsupported ops on the integer grid', () => {
   const s = series([1]);
   assert.throws(() => renderProject({...s,stableMotion:1}),/boolean/);

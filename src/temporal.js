@@ -1,5 +1,5 @@
 // Motion is measured at playback occurrences, never in declaration order. Resolve fractional
-// placements into ordinary integer drawing instructions before rasterization. Keep shared,
+// placements to native pixels. Keep the original slope between snapped vertices. Keep shared,
 // held and turnaround poses fixed. No mutable state survives a render or depends on seek order.
 const positions = new Set(['pixel', 'line', 'polygon', 'rect', 'ellipse', 'grid', 'stamp', 'copy']);
 const editable = new Set(['pixel', 'line', 'polygon', 'rect', 'ellipse']);
@@ -36,29 +36,44 @@ function pair(point, path, fail) {
 
 // Retain the fractional remainder after translating the layer. A polygon's own x/y is
 // another transform, so each vertex gets that remainder too. Never round a width or a crop.
-function snapDrawing(ops, shift, path, fail) {
+function snapDrawing(ops, shift, path, fail, paths) {
   if (!Array.isArray(ops) || ops.length > 2048) return;
   for (const [i, op] of ops.entries()) {
     if (!positions.has(op?.op)) continue;
     const p = `${path}[${i}]`;
+    const polygon = op.op === 'polygon' && Array.isArray(op.points) && op.points.length <= 256;
+    const curve = polygon ? op.points.map(() => []) : op.op === 'line' ? [[],[]] : null;
     for (const [axis, k] of ['x','y'].entries()) {
       const offset = shift[axis] - Math.round(shift[axis]);
       const value = coordinate(op[k] === undefined ? 0 : op[k], `${p}.${k}`, fail) + offset;
       const base = Math.round(value);
       if (op[k] !== undefined || base) op[k] = base;
-      if (op.op === 'line') op[k+'2'] = Math.round(coordinate(op[k+'2'], `${p}.${k}2`, fail) + offset);
-      if (op.op === 'polygon' && Array.isArray(op.points) && op.points.length <= 256) {
+      if (op.op === 'line') {
+        curve[0][axis] = value;
+        curve[1][axis] = coordinate(op[k+'2'], `${p}.${k}2`, fail) + offset;
+        op[k+'2'] = Math.round(curve[1][axis]);
+      }
+      if (polygon) {
         for (const [j, pt] of op.points.entries()) {
           const place = `${p}.points[${j}]`;
           if (!Array.isArray(pt) || pt.length !== 2) fail(place, 'expected [x, y]');
-          pt[axis] = Math.round(coordinate(pt[axis], place, fail) + value) - base;
+          const at = coordinate(pt[axis], place, fail) + value;
+          curve[j][axis] = at - base;
+          pt[axis] = Math.round(at) - base;
         }
       }
+    }
+    if (curve?.some(([x,y]) => !Number.isInteger(x) || !Number.isInteger(y))) {
+      // Review, sorting and diagnostics use snapped positions. A canvas resize
+      // writes a new recipe, so give it the continuous path to move intact.
+      if (paths) paths.set(op,curve);
+      else if (polygon) op.points = curve;
+      else [[op.x,op.y],[op.x2,op.y2]] = curve;
     }
   }
 }
 
-export function snapFrame(frame, index, fail, residuals = new Map()) {
+export function snapFrame(frame, index, fail, residuals = new Map(), paths) {
   // Copy only mutable geometry. The same source op, layer or point can legitimately
   // occur twice with different transforms. Each use needs its own pixel decision.
   const copyOps = ops => ops.map(op => {
@@ -80,7 +95,7 @@ export function snapFrame(frame, index, fail, residuals = new Map()) {
       frame[key][name] = raw.map(Math.round);
     }
   }
-  snapDrawing(frame.ops, [0,0], path+'.ops', fail);
+  snapDrawing(frame.ops, [0,0], path+'.ops', fail,paths);
   if (!frame.layers) return frame;
   for (const [i, layer] of frame.layers.entries()) {
     if (!layer || typeof layer !== 'object') continue;
@@ -92,7 +107,7 @@ export function snapFrame(frame, index, fail, residuals = new Map()) {
     });
     if (layer.part !== undefined) residuals.set(layer, shift.map(v => v - Math.round(v)));
     // Part operations are in canvas space. Only the part itself uses the layer offset.
-    snapDrawing(layer.ops, layer.part === undefined ? shift : [0,0], p+'.ops', fail);
+    snapDrawing(layer.ops, layer.part === undefined ? shift : [0,0], p+'.ops', fail,paths);
   }
   return frame;
 }
@@ -107,7 +122,7 @@ function layersOf(frame) {
 }
 
 const reversal = (a,b,c) => a === c && Math.abs(a-b) === 1;
-function review(spec, links, layers, adjust, rows) {
+function review(spec, links, layers, adjust, rows, paths) {
   const report = { before: 0, reversals: 0, adjusted: 0, examples: [] };
   // Only edit a repeated one-pixel backtrack. A single up/down gesture, a key,
   // or a detail blinking for one exposure is evidence for inspection, not permission to erase it.
@@ -178,6 +193,8 @@ function review(spec, links, layers, adjust, rows) {
                 if (!coords.some((p,j) => p && p[axis]-delta[j][axis] !== coords[2][axis]-delta[2][axis])) return false;
                 if (vertex !== undefined) op.points[vertex][axis] += by;
                 else { const field = 'xy'[axis]+suffix; op[field] = (op[field] ?? 0) + by; }
+                const curve = paths.get(op);
+                if (curve) curve[vertex ?? (suffix ? 1 : 0)][axis] += by;
                 return true;
               }), layer);
           };
@@ -203,19 +220,20 @@ function review(spec, links, layers, adjust, rows) {
 
 export function motionPlan(source, animations, fail) {
   const adjust = !!source.stableMotion;
-  const residuals = new Map(), rows = source.frames.map(() => new Map());
-  const spec = adjust ? { ...source, frames: source.frames.map((f,i) => snapFrame(f,i,fail,residuals)) } : source;
+  const paths = new Map(), residuals = new Map(), rows = source.frames.map(() => new Map());
+  const spec = adjust ? { ...source, frames: source.frames.map((f,i) => snapFrame(f,i,fail,residuals,paths)) } : source;
 
   const links = neighbours(spec.frames,animations);
   const layers = spec.frames.map(layersOf);
-  const report = review(spec,links,layers,adjust,rows);
-  return { spec, report, links, layers, rows, residuals, samples: spec.frames.map(() => new Map()) };
+  const report = review(spec,links,layers,adjust,rows,paths);
+  return { spec, report, links, layers, rows, paths, residuals, samples: spec.frames.map(() => new Map()) };
 }
 
 // Keep native, uncomposited colors for animated painted parts. Transparent samples
-// and explicit palette changes are never candidates. Movement of a whole layer is
-// already factored out in this space. A fixed stamp should always move as one piece.
-export function sampleMotion(plan, index, layer, bounds, pixels, width) {
+// and explicit palette changes are never candidates. Keep the layer translation
+// alongside the crop so painted shapes compare the same canvas position.
+// A stamp carries a complete cel. Camera travel must never rearrange its texels.
+export function sampleMotion(plan, index, layer, bounds, pixels, width, dx, dy) {
   const key = layer.name, ops = layer.ops;
   if (!key || !ops?.length || !plan.layers[index].get(key) || layer.palette || layer.part || layer.sort ||
       plan.spec.frames[index].from || plan.spec.frames[index].pixels?.length ||
@@ -228,39 +246,67 @@ export function sampleMotion(plan, index, layer, bounds, pixels, width) {
     const k = (j+y)*width + x;
     data.set(source.subarray(k,k+w),j*w);
   }
-  plan.samples[index].set(key, { x,y,w,h,data,stamp, shape:stamp ? ops[0].symbol : JSON.stringify(ops[0].points) });
+  plan.samples[index].set(key, { x,y,dx:stamp ? 0 : dx,dy:stamp ? 0 : dy,w,h,data,stamp, shape:stamp ? ops[0].symbol : JSON.stringify(ops[0].points) });
 }
 
 function lookup(sample,x,y) {
-  x -= sample.x; y -= sample.y;
+  x -= sample.x + sample.dx; y -= sample.y + sample.dy;
   return x < 0 || y < 0 || x >= sample.w || y >= sample.h ? 0 : sample.data[y*sample.w+x];
 }
 
-// Two adjacent colors exchanged for exactly one exposure, in a moving drawing.
-// Require agreement on both sites from both sides. Swap only fully opaque paint
-// within the same edge class. Neither the silhouette nor color counts can change.
+// A cell on a moving colour boundary may choose either side for a single frame.
+// Require an unbroken run of each colour in the surrounding ring, each touching
+// a face and at least one other site. This excludes dots, split lines and holes.
+function joins(paint, pixels, at, ring, from, to) {
+  let a = 0, b = 0, faces = 0, starts = 0, previous = paint[at + ring[7]];
+  for (let k = 0; k < 8; k++) {
+    const color = paint[at + ring[k]];
+    if (color === from || color === to) {
+      if (previous !== color && ++starts > 2) return false;
+      if (color === to && pixels[(at + ring[k])*4+3] !== 255) return false;
+      if (k % 2 === 0) faces |= color === from ? 1 : 2;
+      if (color === from) a++;
+      else b++;
+    }
+    previous = color;
+  }
+  return faces === 3 && a >= 2 && b >= 2;
+}
+
+// Require agreement from both neighbouring drawings before changing a pixel.
+// Stamps retain exact colour counts. A layered polygon painting may also settle
+// a one-pixel interior boundary without touching its silhouette or mixing colours.
 export function settlePaint(plan, index, layer, pixels, width, origins) {
   const link = plan.links.get(index), key = layer.name;
   if (!link) return;
   const prev = plan.samples[link.left].get(key), curr = plan.samples[index].get(key), next = plan.samples[link.right].get(key);
   if (!prev || !curr || !next || curr.stamp !== prev.stamp || curr.stamp !== next.stamp) return;
   if (prev.shape === curr.shape || next.shape === curr.shape || prev.shape === next.shape) return;
-  const { x,y,w,h,data } = curr, paint = new Uint32Array(pixels.buffer);
+  const { x,y,dx,dy,w,h,data } = curr, paint = new Uint32Array(pixels.buffer);
+  const boundary = !curr.stamp && layer.ops[1]?.op === 'polygon' && [link.left,link.right].every(k => {
+    const ops = plan.layers[k].get(key).ops;
+    return ops.length === layer.ops.length && ops.every((o,i) => o.op === layer.ops[i].op && o.color === layer.ops[i].color);
+  });
+  const ring = [1,1+width,width,width-1,-1,-1-width,-width,1-width];
   const edge = (i,j) => i === 0 || j === 0 || i === w-1 || j === h-1 ||
     !data[j*w+i-1] || !data[j*w+i+1] || !data[(j-1)*w+i] || !data[(j+1)*w+i];
   for (let j=0; j<h; j++) for (let i=0; i<w; i++) {
     const a = (j+y)*width + x+i, c = data[j*w+i];
     if (!c || pixels[a*4+3] !== 255 || paint[a] !== c || origins.mask?.[a]) continue;
-    const other = lookup(prev,x+i,y+j);
-    if (!other || c === other || other !== lookup(next,x+i,y+j)) continue;
+    const other = lookup(prev,x+dx+i,y+dy+j);
+    if (!other || c === other || other !== lookup(next,x+dx+i,y+dy+j)) continue;
     for (let axis=0; axis<2; axis++) {
       const u = i+1-axis, v = j+axis, b = a+(axis ? width : 1);
       if (u >= w || v >= h || data[v*w+u] !== other || paint[b] !== other ||
           pixels[b*4+3] !== 255 || origins.mask?.[b] || edge(i,j) !== edge(u,v)) continue;
-      if (lookup(prev,x+u,y+v) !== c || lookup(next,x+u,y+v) !== c) continue;
+      if (lookup(prev,x+dx+u,y+dy+v) !== c || lookup(next,x+dx+u,y+dy+v) !== c) continue;
       paint[a] = other; paint[b] = c;
       plan.report.paintSwaps = (plan.report.paintSwaps ?? 0)+1;
       break;
+    }
+    if (boundary && paint[a] === c && !edge(i,j) && joins(paint,pixels,a,ring,c,other)) {
+      paint[a] = other;
+      plan.report.boundaryPixels = (plan.report.boundaryPixels ?? 0)+1;
     }
   }
 }

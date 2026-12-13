@@ -386,6 +386,42 @@ export function inlineSharedPalette(document, { palette, ramps = null }) {
   return { ...document, palette: { ...palette, ...local }, ...(inherit && { ramps }) };
 }
 
+// Trace a continuous segment through pixel centres. Only the endpoints must land
+// on their snapped positions. Between them sample the original slope, constrained
+// to a connected one-pixel staircase. Consume rows once, from the top down.
+function sampledEdge(x, y, endX, endY) {
+  if (y > endY) { [x,endX] = [endX,x]; [y,endY] = [endY,y]; }
+  const top = Math.round(y), bottom = Math.round(endY);
+  const first = Math.round(x), last = Math.round(endX), step = Math.sign(last - first);
+  const dx = Math.abs(last - first), dy = bottom - top;
+  if (!dy) return { top, bottom, span: () => [Math.min(first,last),Math.max(first,last)] };
+  if (dy > dx) return { top, bottom, span(row) {
+    const at = Math.round(x + (row-y) * (endX-x) / (endY-y));
+    const col = Math.max(first-(row-top), last-(bottom-row), Math.min(at, first+(row-top), last+(bottom-row)));
+    return [col,col];
+  }};
+  let k = 0;
+  return { top, bottom, span(row) {
+    const start = first + step*k;
+    while (k < dx) {
+      const at = Math.round(y + (first+step*(k+1)-x) * (endY-y) / (endX-x));
+      if (Math.max(bottom-(dx-k-1), Math.min(at,top+k+1,bottom)) > row) break;
+      k++;
+    }
+    const end = first + step*k;
+    k++;
+    return [Math.min(start,end),Math.max(start,end)];
+  }};
+}
+
+function sampledLine([start,end], visit) {
+  const trace = sampledEdge(...start,...end);
+  for (let row = trace.top; row <= trace.bottom; row++) {
+    const [left,right] = trace.span(row);
+    for (let col = left; col <= right; col++) visit(col,row);
+  }
+}
+
 // Emit disjoint inclusive spans, so translucent edges and shared vertices paint each pixel once.
 // Vertices and the traced boundary sit on pixel centres, so the interior must be sampled on the
 // same grid: crossings are taken on the row itself (each side counts from its upper end up to,
@@ -396,16 +432,25 @@ export function inlineSharedPalette(document, { palette, ramps = null }) {
 // the boundary and interior meet with no gap. Trace each boundary from its upper endpoint so a
 // Bresenham tie selects the same pixel when the vertex order is reversed.
 export function polygonSpans(points, filled, spend, visit) {
-  const ys = points.map(([, y]) => y), top = Math.min(...ys), bottom = Math.max(...ys);
+  const ys = points.map(([, y]) => Math.round(y)), top = Math.min(...ys), bottom = Math.max(...ys);
   const sides = points.map(([x, y], i) => {
     let [endX, endY] = points[(i + 1) % points.length];
     if (y > endY || (y === endY && x > endX)) { [x, endX] = [endX, x]; [y, endY] = [endY, y]; }
+    if (![x,y,endX,endY].every(Number.isInteger)) {
+      spend(Math.abs(Math.round(endX)-Math.round(x)) + 1);
+      return { x, y, endX, endY, trace: sampledEdge(x,y,endX,endY) };
+    }
     return { x, y, endX, endY, dx: Math.abs(endX - x), dy: endY - y, step: Math.sign(endX - x) };
   });
   spend((bottom - top + 1) * sides.length);
   for (let row = top; row <= bottom; row++) {
     const edges = [], crossings = [];
-    for (const { x, y, endX, endY, dx, dy, step } of sides) {
+    for (const { x, y, endX, endY, dx, dy, step, trace } of sides) {
+      if (trace) {
+        if (row >= trace.top && row <= trace.bottom) edges.push(trace.span(row));
+        if (filled && row >= y && row < endY) crossings.push(x + (row-y) * (endX-x) / (endY-y));
+        continue;
+      }
       if (row < y || row > endY) continue;
       if (!dy) { edges.push([x, endX]); continue; }
       const k = row - y;
@@ -438,7 +483,7 @@ export function polygonSpans(points, filled, spend, visit) {
 }
 
 // A part keeps its original vertices, including negative coordinates. Its instance scales around
-// the local pivot, rasterizes on an unbounded integer grid, then reflects spans into canvas space.
+// the local pivot. Fractional placement reflects the path before sampling the pixel grid.
 const partFields = { pixel: [], line: ['x2', 'y2'], polygon: ['points', 'filled'] };
 const trackEases = ['linear', 'hold', 'in', 'out', 'inOut'];
 const trackLimit = 256 * 60000;
@@ -759,21 +804,25 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (y > bounds[3]) bounds[3] = y;
     };
     if (instance) {
-      const { shapes, scale, dx, dy, signX, signY } = instance;
+      const { shapes, scale, dx, dy, signX, signY, residual } = instance;
+      const projected = residual && (residual.some(Boolean) || !scale.every(Number.isInteger));
       for (const shape of shapes) {
         if (++operationCount > 20000) fail(instance.path, 'project exceeds 20,000 drawing operations');
         const c = color(shape.color, instance.path);
-        const points = shape.points.map(([x,y]) => instance.residual
-          ? [signX * Math.round(signX * x * scale[0] + instance.residual[0]),
-             signY * Math.round(signY * y * scale[1] + instance.residual[1])]
+        const points = shape.points.map(([x,y]) => projected
+          ? [signX * x * scale[0] + residual[0], signY * y * scale[1] + residual[1]]
           : [Math.round(x * scale[0]), Math.round(y * scale[1])]);
         const paint = (x, y) => {
           if (c[3]) touch(x, y);
           origins.paint(data, (y * width + x) * 4, c);
         };
-        const span = (row, left, right) => paintSpan(dy + signY * row, dx + (signX > 0 ? left : -right), dx + (signX > 0 ? right : -left), instance.path, paint);
-        if (points.length === 1) span(points[0][1], points[0][0], points[0][0]);
-        else if (points.length === 2) linePixels(...points[0], ...points[1], (x, y) => span(y, x, x));
+        const span = projected
+          ? (row, left, right) => paintSpan(dy + row, dx + left, dx + right, instance.path, paint)
+          : (row, left, right) => paintSpan(dy + signY * row, dx + (signX > 0 ? left : -right), dx + (signX > 0 ? right : -left), instance.path, paint);
+        const dot = (x,y) => span(y,x,x);
+        if (points.length === 1) dot(Math.round(points[0][0]), Math.round(points[0][1]));
+        else if (points.length === 2 && projected) sampledLine(points,dot);
+        else if (points.length === 2) linePixels(...points[0], ...points[1], dot);
         else polygonSpans(points, shape.filled, spend, span);
       }
     }
@@ -969,12 +1018,15 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       } else if (op.op === 'line') {
         const x2 = integer(op.x2, `${p}.x2`), y2 = integer(op.y2, `${p}.y2`), c = color(op.color, `${p}.color`);
         spend(Math.max(Math.abs(x2 - x), Math.abs(y2 - y)) + 1);
-        linePixels(x, y, x2, y2, (px, py) => put(px, py, c));
+        const curve = motion?.paths.get(op);
+        const mark = (px,py) => put(px,py,c);
+        if (curve) sampledLine(curve,mark);
+        else linePixels(x,y,x2,y2,mark);
       } else if (op.op === 'polygon') {
         const points = polygonPoints(op, p);
         const c = color(op.color, `${p}.color`), filled = boolean(op.filled ?? true, `${p}.filled`);
         const paint = (px, py) => put(px, py, c);
-        polygonSpans(points, filled, spend, (row, left, right) => paintSpan(row + y, left + x, right + x, p, paint));
+        polygonSpans(motion?.paths.get(op) ?? points, filled, spend, (row, left, right) => paintSpan(row + y, left + x, right + x, p, paint));
       } else if (op.op === 'grid' || op.op === 'stamp') {
         if (op.op === 'stamp' && typeof op.symbol !== 'string') fail(`${p}.symbol`, 'expected a string naming a symbol');
         const grid = op.op === 'grid' ? readRows(op.rows, `${p}.rows`, palette) : symbols[op.symbol];
@@ -1386,7 +1438,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (visible && opacity > 0 && bounds[2] >= 0) {
         const area = (bounds[2] - bounds[0] + 1) * (bounds[3] - bounds[1] + 1);
         layerPixels += area; spend(area);
-        if (motion && spec.stableMotion && learning) sampleMotion(motion,index,layer,bounds,pixels,width);
+        if (motion && spec.stableMotion && learning) sampleMotion(motion,index,layer,bounds,pixels,width,lx,ly);
         if ((learning && spec.stableRims) || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
         if (motion && spec.stableMotion && !learning) settlePaint(motion,index,layer,pixels,width,layerOrigins);
         if (depth) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
