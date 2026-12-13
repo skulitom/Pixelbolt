@@ -825,14 +825,17 @@ export function createLiveFluid(source, options = {}) {
     // leaves out the sparks, whitewater, light, bodies and obstacles drawn over it. Read it as 0, a few or many: a pool
     // that has come to rest, one that still rocks a pixel here and there, a flow or a plume that still moves, without
     // diffing frames. It counts what is drawn, not particles or cells of gas: fluid that moves under one unchanged colour
-    // isn't counted. After a warm-up it is the last warm-up step's; with `warmup: 0` it is 0 until the first step.
+    // isn't counted. After a warm-up it is the last warm-up step's (after a one-frame warm-up, every drawn pixel, as
+    // fluid that appeared); with `warmup: 0` it is 0 until the first step.
     measure(options = {}) {
       fields(options, ['moved'], 'measure');
       if (options.moved !== undefined) boolean(options.moved, 'measure.moved');
       const figures = measureFrame(frame.fluidOnly, run.base, run.view.solid, width, height, liquid ? state.n : null);
       if (!options.moved) return figures;
+      // A first step with no frame drawn before it (a warm-up starts from none) is compared with an empty one.
       let moved = 0;
-      if (last) for (let c = 0; c < N; c++) if (frame.fluidOnly[c] !== last.fluidOnly[c]) moved++;
+      const now = frame.fluidOnly, before = last ? last.fluidOnly : null;
+      if (t > 0) for (let c = 0; c < N; c++) if (now[c] !== (before ? before[c] : 0)) moved++;
       return { ...figures, moved };
     },
     // The current frame: the look layers, cleanup and outline over the fields, sparks and whitewater over them, and the

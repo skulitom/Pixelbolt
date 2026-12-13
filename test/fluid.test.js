@@ -1519,6 +1519,10 @@ test('a live runner counts the drawn pixels its last step changed, on request', 
     const before = keys(check), { moved: count } = check.step().measure({ moved: true }), after = keys(check);
     assert.equal(count, [...after].filter((key, c) => key !== before[c]).length, `step ${f + 1}`);
   }
+  // After a one-frame warm-up there is no earlier frame: every drawn pixel counts, as fluid that appeared.
+  const once = createLiveFluid(source, { warmup: 1 });
+  assert.equal(once.measure({ moved: true }).moved, [...keys(once)].filter(key => key !== '.').length);
+  assert.ok(once.measure({ moved: true }).moved > 0);
   // A campfire never comes to rest.
   const fire = createLiveFluid(await read('examples/campfire.fluid.json'));
   for (let f = 0; f < 12; f++) assert.ok(fire.step().measure({ moved: true }).moved > 0, `campfire step ${f + 1}`);
