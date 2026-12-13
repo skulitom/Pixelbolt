@@ -22,6 +22,7 @@ const routes = new Map([
   ['/recipe.js', ['./recipe.js', 'text/javascript; charset=utf-8']],
   ['/inspect.js', ['./inspect.js', 'text/javascript; charset=utf-8']],
   ['/craft.js', ['./craft.js', 'text/javascript; charset=utf-8']],
+  ['/ink.js', ['./ink.js', 'text/javascript; charset=utf-8']],
   ['/font.js', ['./font.js', 'text/javascript; charset=utf-8']],
   ['/gif.js', ['./gif.js', 'text/javascript; charset=utf-8']],
   ['/draft.js', ['../studio/draft.js', 'text/javascript; charset=utf-8']],

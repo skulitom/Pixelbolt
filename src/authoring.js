@@ -148,8 +148,9 @@ export function compilePoses(source, within) {
   let written = within?.[WITHIN]?.written ?? null;
   const motions = source?.motions;
   if (motions !== undefined || source?.walkCycles !== undefined) { const input = source; source = expandPoses(source); written = writtenPoses(input, source); }
-  fields(source, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'light', 'innerLines', 'rig', 'motionInfo', 'walkReview', 'parts', 'poses', 'animations', 'sheet'], 'poses');
+  fields(source, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'light', 'innerLines', 'stableRims', 'rig', 'motionInfo', 'walkReview', 'parts', 'poses', 'animations', 'sheet'], 'poses');
   sourceVersion(source, 'poses');
+  if (source.stableRims !== undefined) boolean(source.stableRims, 'poses.stableRims');
   // Before anything is sized by it: the pass that shades inner lines made its arrays from a width nothing had checked.
   for (const side of ['width', 'height']) if (!Number.isInteger(source[side]) || source[side] < 1 || source[side] > POSE_SIDE) fail(`project.${side}`, `${source[side] === undefined ? 'missing; ' : ''}expected an integer from 1 to ${POSE_SIDE}`);
   if (source.light !== undefined && (!Number.isInteger(source.light) || source.light < 0 || source.light > 359)) fail('poses.light', 'expected whole degrees from 0 to 359');
@@ -266,7 +267,7 @@ export function compilePoses(source, within) {
       const symbol = `${name}-${flipX ? 'f' : ''}r${angle}${tidy || angle % 90 === 0 ? '' : '-raw'}`;
       if (Object.hasOwn(source.parts, symbol) || symbol.length > 64) fail(where, `a rotated part needs the symbol name ${symbol}; rename that part definition or shorten ${name}`);
       const rows = flipX ? definition.rows.map(row => [...row].reverse().join('')) : definition.rows;
-      const turned = rotateRows(rows, angle, local(anchor), { cleanup: tidy });
+      const turned = rotateRows(rows, angle, local(anchor), { cleanup: tidy, stableRims: source.stableRims });
       if (turned.rows.length > POSE_SIDE || turned.rows[0].length > POSE_SIDE) fail(where, `rotating ${name} by ${angle}° exceeds ${POSE_SIDE}×${POSE_SIDE} pixels`);
       symbols[symbol] = turned.rows;
       shapes.set(key, { symbol, flipX: false, anchor: turned.pivot, point: p => turned.map(local(p)) });
@@ -531,7 +532,7 @@ export function compilePoses(source, within) {
   // When every pose shares one origin, it is declared once as the recipe anchor.
   const shared = frames.every(frame => frame.anchor[0] === frames[0].anchor[0] && frame.anchor[1] === frames[0].anchor[1]);
   if (shared) for (const frame of frames) delete frame.anchor;
-  const recipe = { version: 1, name: source.name, width: source.width, height: source.height, palette: source.palette ?? {}, ...(source.ramps !== undefined && { ramps: source.ramps }), ...(shared && { anchor: compiled[frames[0].name].origin }), symbols, frames, ...(source.animations !== undefined && { animations: source.animations }), ...(source.sheet !== undefined && { sheet: source.sheet }) };
+  const recipe = { version: 1, name: source.name, width: source.width, height: source.height, palette: source.palette ?? {}, ...(source.ramps !== undefined && { ramps: source.ramps }), ...(source.stableRims && { stableRims: true }), ...(shared && { anchor: compiled[frames[0].name].origin }), symbols, frames, ...(source.animations !== undefined && { animations: source.animations }), ...(source.sheet !== undefined && { sheet: source.sheet }) };
   if (source.rig?.rest !== undefined) {
     const rest = compiled[source.rig.rest];
     if (!rest) fail('poses.rig.rest', 'unknown rest pose');

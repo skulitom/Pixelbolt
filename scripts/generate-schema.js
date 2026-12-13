@@ -90,6 +90,7 @@ const schema = {
     palette: { type: 'object', maxProperties: 257, properties: { $ref: { type: 'string', description: 'Shared palette file, resolved by the CLI and MCP relative to this recipe. Local entries add to or override it.' } }, additionalProperties: { type: 'string', pattern: hex } },
     ramps: { ...array({ ...array({ type: 'string', minLength: 1, maxLength: 64 }, 32), minItems: 2 }, 64), description: 'Palette keys from dark to light, one list per material. shade and scene ramp lighting move a colour along its ramp instead of inventing one. A key belongs to one ramp. A shared palette file ({"palette": {...}, "ramps": [...]}) can supply them.' },
     background: color, symbols: { type: 'object', propertyNames: id, additionalProperties: ref('rows') },
+    stableRims: { type:'boolean', description:'Use direction-independent line ties, round outline widths and stabilize dark painted rims before compositing. Off by default.' },
     parts: definitions(object({ pivot: { ...point, description: 'Local pixel placed at the instance position. Defaults to [0, 0].' },
       ops: array({ oneOf: [
         operation('polygon', { ...xy, points: { ...array(point, 256), minItems: 3 }, color, filled: bool }, ['points', 'color']),
@@ -215,6 +216,7 @@ const poses = {
   ...object({ format: { const: 'pixelforge-poses' }, version: { const: 1 }, name: fileId, width: int(1, 256), height: int(1, 256), palette: schema.properties.palette,
     stroke,
     ramps: schema.properties.ramps, light: int(0, 359, 'Clockwise light direction: 0 right, 225 top left (default).'),
+    stableRims: { type: 'boolean', description: 'Preserve colour counts during rotation cleanup and enable stable rims on the compiled recipe.' },
     innerLines: { enum: ['shade', 'outline'], description: 'Where a bone or mass outline falls inside the figure (an arm across the chest, the near leg over the far one): shade (default) draws it one ramp step below the part\'s base colour, so the figure keeps one outline round its silhouette; outline keeps the outline colour.' },
     rig: { ...object({ ground: int(0, 255, 'Canvas pixel row touched by planted markers; must be below height.'), body: id, head: id, rest: id,
       legs: array({ ...array(id, 3), minItems: 2 }, 8), arms: array({ ...array(id, 3), minItems: 2 }, 8), tail: array(id, 16),

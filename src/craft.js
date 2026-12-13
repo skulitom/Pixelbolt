@@ -167,6 +167,13 @@ export function traceLine(x, y, x2, y2, visit) {
   }
 }
 
+// Painted segments share the polygon scan converter's upper-end tie rule.
+// Keep the directed walker for callers that depend on visit order.
+export function paintLine(x, y, x2, y2, visit) {
+  if (y > y2) traceLine(x2, y2, x, y, visit);
+  else traceLine(x, y, x2, y2, visit);
+}
+
 // ---- Colour distance --------------------------------------------------------------------------------------------
 // Red-mean distance before taking the square root. Keep this scale for both palette matching and ramp measurements.
 export function colorDistanceSquared(rgb, c) {
@@ -302,7 +309,7 @@ function scale2x(src, w, h) {
 // style): three Scale2x passes enlarge the grid 8×, which rounds staircase edges, then every output pixel samples the
 // enlarged grid where its centre lands when rotated back. Right angles are exact. `cleanup` removes doubled corners
 // the resampling leaves. Returns trimmed rows, the pivot's position in them and a mapper for other points.
-export function rotateRows(rows, degrees, pivot = [0, 0], { cleanup = true } = {}) {
+export function rotateRows(rows, degrees, pivot = [0, 0], { cleanup = true, stableRims = false } = {}) {
   const height = rows.length, width = rows[0].length, angle = ((degrees % 360) + 360) % 360;
   const cx = pivot[0] + 0.5, cy = pivot[1] + 0.5, cos = cosDeg(angle), sin = sinDeg(angle);
   const forward = (x, y) => [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos];
@@ -311,14 +318,32 @@ export function rotateRows(rows, degrees, pivot = [0, 0], { cleanup = true } = {
   const left = Math.floor(Math.min(...box.map(p => p[0])) + 1e-9), top = Math.floor(Math.min(...box.map(p => p[1])) + 1e-9);
   const right = Math.ceil(Math.max(...box.map(p => p[0])) - 1e-9), bottom = Math.ceil(Math.max(...box.map(p => p[1])) - 1e-9);
   const exact = angle % 90 === 0, scale = exact ? 1 : 8;
-  let source = codesOf(rows), sw = width, sh = height;
+  const original = codesOf(rows);
+  let source = original, sw = width, sh = height;
   if (!exact) for (let i = 0; i < 3; i++) { source = scale2x(source, sw, sh); sw *= 2; sh *= 2; }
   const w = right - left, h = bottom - top, out = new Uint16Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const [sx, sy] = inverse(left + x + 0.5, top + y + 0.5);
     if (sx >= 0 && sy >= 0 && sx < width && sy < height) out[y * w + x] = source[Math.floor(sy * scale) * sw + Math.floor(sx * scale)];
   }
-  if (cleanup && !exact) for (const change of cleanupIds(out, w, h, { corners: true })) out[change.index] = change.id;
+  if (cleanup && !exact) {
+    // Scale2x can both lose and duplicate a colour. Only shave surplus
+    // pixels, so a thin band at an oblique angle keeps its original weight.
+    const surplus = new Map();
+    if (stableRims) {
+      for (const id of out) if (id) surplus.set(id, (surplus.get(id) ?? 0) + 1);
+      for (const id of original) if (id) surplus.set(id, (surplus.get(id) ?? 0) - 1);
+    }
+    for (const { index, id } of cleanupIds(out, w, h, { corners: true })) {
+      const old = out[index];
+      if (stableRims) {
+        if (!(surplus.get(old) > 0) || (id && surplus.get(id) >= 0)) continue;
+        surplus.set(old, surplus.get(old) - 1);
+        if (id) surplus.set(id, surplus.get(id) + 1);
+      }
+      out[index] = id;
+    }
+  }
   // Trim transparent borders, keeping at least one cell.
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (out[y * w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -790,7 +815,7 @@ function cleanPartCorners(codes, mask, edge, spine, w, h, neutral, spans) {
 }
 // Shade from the mask's exposed sides. Thin sections keep their base colour. Keeping the light in world coordinates
 // makes highlights stay on the lit side as a part turns.
-function finishPart(mask, w, h, left, top, { ramp, base, outline, light, thick, socket = () => false, spine = [], spans }) {
+function finishPart(mask, w, h, left, top, { ramp, base, outline, light, thick, socket = () => false, spine = [], spans, protectFill = false }) {
   const codes = new Uint32Array(mask.length), edge = new Uint8Array(mask.length);
   const lx = cosDeg(light), ly = sinDeg(light), neutral = ramp[base].charCodeAt(0);
   const line = outline === 'selective' ? ramp[0] : outline;
@@ -827,7 +852,9 @@ function finishPart(mask, w, h, left, top, { ramp, base, outline, light, thick, 
   const spineMask = new Uint8Array(mask.length);
   for (const [x, y] of spine) spineMask[(y - top) * w + x - left] = 1;
   // Keep the declared spine tips (including a one-pixel foot) during cleanup.
-  cleanPartCorners(codes, mask, edge, spineMask, w, h, neutral, painted);
+  // A two-cell diagonal has the same elbows as a surplus corner. On an
+  // unoutlined band they are the fill itself. Keep its spine in both passes.
+  cleanPartCorners(codes, mask, edge, spineMask, w, h, protectFill ? -1 : neutral, painted);
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 1; y < h - 1; y++) for (let x = painted[y * 2], end = painted[y * 2 + 1]; x <= end; x++) if (codes[y * w + x]) {
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
@@ -872,7 +899,7 @@ function finishPart(mask, w, h, left, top, { ramp, base, outline, light, thick, 
     for (const [x, y] of spine) keep[(y - top - y0) * width + x - left - x0] = 1;
     const took = (i, from, id) => takeKind(fill, outlineMask, i, id, from);
     for (let pass = 0; pass < 4; pass++) {
-      const corners = cleanupIds(cropped, width, height, { corners: true, allowed: i => Boolean(outlineMask[i] || keep[i]), took });
+      const corners = cleanupIds(cropped, width, height, { corners: true, allowed: i => Boolean(outlineMask[i] || (!protectFill && keep[i])), took });
       for (const change of corners) cropped[change.index] = change.id;
       const strays = cleanupIds(cropped, width, height, { strays: true, allowed: i => Boolean(fill[i] && !keep[i]), took });
       for (const change of strays) cropped[change.index] = change.id;
@@ -934,11 +961,37 @@ function drawBone(bone, { angle = 0, flipX = false, light = 225, ramp } = {}) {
   const shadow = -uy * cosDeg(light) + ux * sinDeg(light) > 0 ? -1 : 1;
   const sx = Math.abs(uy) > Math.abs(ux) ? (uy > 0 ? -shadow : shadow) : 0;
   const sy = sx ? 0 : (ux > 0 ? shadow : -shadow);
-  // Width two has a fixed shadow-side copy rather than alternating pixels on opposite sides.
-  for (let i = 1; i + 1 < spine.length; i++) {
-    const width = widthAt(widths, i / steps);
-    if (width >= 1.5 && width < 3) put(spine[i][0] + sx, spine[i][1] + sy);
+  // A constant two-wide band needs close to three cells per column at
+  // 45 degrees. Rank neighbours by distance to the axis, penalising
+  // overhang at the tips. Keep exactly two cells per unit of rest length.
+  const continuous = Math.min(...widths) >= 2 && Math.max(...widths) >= 3;
+  // A two-pixel end terminates at its joint just as a two-pixel band
+  // does. An extra cap pixel would put its outline beyond the contact.
+  const beyondTip = along => (widths[0] === 2 && along < -0.5) || (widths.at(-1) === 2 && along > distance + 0.5);
+  if (widths.every(width => width === 2)) {
+    const thin = [];
+    for (let i = 0; i < spine.length; i++) {
+      const [x, y] = spine[i], tip = i === 0 || i === steps;
+      for (const sign of [1, -1]) {
+        const px = x + sign * sx, py = y + sign * sy;
+        const along = sign * (sx * ax + sy * ay);
+        const cost = Math.abs(ax * py - ay * px) + (tip ? 0.5 + (i === 0 ? -along : along) : 0);
+        thin.push({ x: px, y: py, cost: Math.round(cost * 1e6), side: sign, reach: Math.min(i, steps - i) });
+      }
+    }
+    thin.sort((a, b) => a.cost - b.cost || b.side - a.side || b.reach - a.reach);
+    for (const p of thin.slice(0, Math.max(0, 2 * bone.length - spine.length))) put(p.x, p.y);
+  } else if (!continuous) {
+    // Retain a single shadow side as a taper pinches down to a hairline.
+    for (let i = 1; i < steps; i++) {
+      const width = widthAt(widths, i / steps);
+      if (width >= 1.5 && width < 3) put(spine[i][0] + sx, spine[i][1] + sy);
+    }
   }
+  // Pixel centres on opposite edges must not both count. Use the same
+  // half-open tie as a ribbon, including on a reversed or mirrored axis.
+  const side = (Math.abs(ax) >= Math.abs(ay) ? ax : -ay) < 0 ? -1 : 1;
+  const farEdge = (x, y, radius) => side * (ax * y - ay * x) >= radius - 1e-9;
   if (widths[0] >= 3 && widths.every(width => width === widths[0]) && caps.every(cap => cap === 'round' || cap === 'socket')) {
     // Constant-width round/socket capsules have one exact filled interval per row. Intersect the central
     // rectangle with the row, then union its two end discs; this avoids testing every interior pixel.
@@ -960,7 +1013,13 @@ function drawBone(bone, { angle = 0, flipX = false, light = 225, ramp } = {}) {
           lo = Math.min(lo, cx - reach); hi = Math.max(hi, cx + reach);
         }
       }
-      const first = Math.ceil(lo - 1e-9) - left, last = Math.floor(hi + 1e-9) - left, row = py - top;
+      let first = Math.ceil(lo - 1e-9) - left, last = Math.floor(hi + 1e-9) - left;
+      const row = py - top;
+      if (first <= last && farEdge(first + left, py, r)) {
+        if (!ay) continue;
+        first++;
+      }
+      if (first <= last && farEdge(last + left, py, r)) last--;
       if (first <= last) {
         mask.fill(1, row * w + first, row * w + last + 1);
         spans[row * 2] = Math.min(spans[row * 2], first); spans[row * 2 + 1] = Math.max(spans[row * 2 + 1], last);
@@ -973,15 +1032,52 @@ function drawBone(bone, { angle = 0, flipX = false, light = 225, ramp } = {}) {
       const first = ay ? Math.max(left, Math.ceil(cross - reach - 1e-9)) : left;
       const last = ay ? Math.min(right, Math.floor(cross + reach + 1e-9)) : right;
       for (let px = first; px <= last; px++) {
-      const along = px * ax + py * ay, t = Math.max(0, Math.min(1, along / distance));
-      const width = widthAt(widths, t);
-      if (width < 3) continue;
-      let r = width / 2;
-      if (caps[0] === 'point') r *= Math.min(1, Math.max(0, along / (widths[0] / 2)));
-      if (caps[1] === 'point') r *= Math.min(1, Math.max(0, (distance - along) / (widths[widths.length - 1] / 2)));
-      if ((along < 0 && (caps[0] === 'flat' || caps[0] === 'point')) || (along > distance && (caps[1] === 'flat' || caps[1] === 'point'))) continue;
-      const dx = px - endX * t, dy = py - endY * t;
-      if (dx * dx + dy * dy <= r * r + 1e-9) put(px, py);
+        const along = px * ax + py * ay, t = Math.max(0, Math.min(1, along / distance));
+        const width = widthAt(widths, t);
+        if ((!continuous && width < 3) || beyondTip(along)) continue;
+        let r = width / 2;
+        if (caps[0] === 'point') r *= Math.min(1, Math.max(0, along / (widths[0] / 2)));
+        if (caps[1] === 'point') r *= Math.min(1, Math.max(0, (distance - along) / (widths[widths.length - 1] / 2)));
+        if ((along < 0 && (caps[0] === 'flat' || caps[0] === 'point')) || (along > distance && (caps[1] === 'flat' || caps[1] === 'point'))) continue;
+        const dx = px - endX * t, dy = py - endY * t;
+        if (dx * dx + dy * dy <= r * r + 1e-9 && !farEdge(px, py, r)) put(px, py);
+      }
+    }
+  }
+  // Estimate area from the rest length and the integral of the linear
+  // taper. A flat end contributes a half row, a round end a half disc
+  // (355/113 for pi). Only resolve ambiguous cells within half a pixel of
+  // the boundary near an end. Leave the middle and axial cuts exact.
+  if (continuous && !caps.includes('point')) {
+    const first = widths[0], last = widths.at(-1);
+    const mean = widths.length === 2 ? (first + last) / 2 : (first + last + 2 * widths[1]) / 4;
+    const capArea = (cap, width) => cap === 'flat' ? width / 2 : width * width * 355 / (8 * 113);
+    const target = Math.round(bone.length * mean + capArea(caps[0], first) + capArea(caps[1], last));
+    const near = [];
+    let count = 0;
+    for (let row = 1; row < h - 1; row++) {
+      const lo = Math.max(1, spans[row * 2] - 1), hi = Math.min(w - 2, spans[row * 2 + 1] + 1);
+      for (let col = lo; col <= hi; col++) {
+        const x = col + left, y = row + top, i = row * w + col, along = x * ax + y * ay;
+        count += mask[i];
+        if (beyondTip(along)) continue;
+        const t = Math.max(0, Math.min(1, along / distance)), reach = Math.min(t, 1 - t);
+        if ((t === 0 && caps[0] === 'flat') || (t === 1 && caps[1] === 'flat')) continue;
+        if (reach && (!endX || !endY || reach * distance > 2 || Math.abs(t - 0.5) * distance <= 0.75)) continue;
+        const dx = x - endX * t, dy = y - endY * t;
+        const error = Math.sqrt(dx * dx + dy * dy) - widthAt(widths, t) / 2;
+        if (Math.abs(error) <= 0.5 && !(reach && Math.abs(error) < 1e-9))
+          near.push({ i, x, y, error: Math.round(error * 1e6), reach });
+      }
+    }
+    if (count !== target) {
+      const add = count < target;
+      near.sort((a, b) => (add ? a.error - b.error : b.error - a.error) || a.reach - b.reach);
+      for (const p of near) {
+        if (count === target) break;
+        const neighbours = mask[p.i - 1] + mask[p.i + 1] + mask[p.i - w] + mask[p.i + w];
+        if (add && !mask[p.i] && neighbours) { put(p.x, p.y); count++; }
+        else if (!add && mask[p.i] && neighbours < 4) { mask[p.i] = 0; count--; }
       }
     }
   }
@@ -989,6 +1085,7 @@ function drawBone(bone, { angle = 0, flipX = false, light = 225, ramp } = {}) {
     || (caps[1] === 'socket' && (x - endX) ** 2 + (y - endY) ** 2 <= (widths[widths.length - 1] / 2 + 1) ** 2);
   const result = finishPart(mask, w, h, left, top, {
     ramp, base: bone.base, outline: bone.outline, light, socket, spine, spans,
+    protectFill: !bone.outline && Math.min(...widths) >= 1.5,
     thick: Math.min(...widths) >= 3 ? true : Math.max(...widths) < 3 ? false
       : (x, y) => widthAt(widths, Math.max(0, Math.min(1, (x * ax + y * ay) / distance))) >= 3
   });

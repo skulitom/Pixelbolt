@@ -463,6 +463,10 @@
       "maximum": 359,
       "description": "Clockwise light direction: 0 right, 225 top left (default)."
     },
+    "stableRims": {
+      "type": "boolean",
+      "description": "Preserve colour counts during rotation cleanup and enable stable rims on the compiled recipe."
+    },
     "innerLines": {
       "enum": [
         "shade",

@@ -1,1007 +1,1007 @@
 {
   "R1": {
-    "compiled": "06e1ca19e54648f278721377829ab4f31b2228b6c19a3dbe93a89ffb201c2ea3",
+    "compiled": "bba385f56d660446524faaac5090eb9a2e423ba7ad8fc5890dc7934b6a9c4a13",
     "frames": [
       {
         "name": "idle",
-        "rgba": "400f5839484ef305135af1a595cb5106bca4b4ebe10c89c0b4e0732cb112205d"
+        "rgba": "ef89146a987207803a5cefdb79135d46851a5617382243d7949e2a18a0924b6b"
       },
       {
         "name": "blink",
-        "rgba": "2e4e766aaaae9e970ce94eb1b1571b43791f6b86b9c603607b6d55e740badd21"
+        "rgba": "23469341130584cb8e2c301ffc515885b85685b80ee5d7cd10d1e973f0f1995a"
       },
       {
         "name": "contact-a",
-        "rgba": "ae2fb714ff61250c5a9edfd74408f742b3ea2e289a59029f9291709af87b00c2"
+        "rgba": "11fe81e6491f5add3ce8725b427b9bb4cd1fd94730387cd0cebed28c187abfa1"
       },
       {
         "name": "down-a",
-        "rgba": "86f03c3730dc0c5fd6b0884290dd30761d2cf5b6edff7081c8131fce3abdfa0a"
+        "rgba": "df58ecdc0402bcddc1f67dfa2a75bbf717def1c01b80a95f0c7bf2fef05599bc"
       },
       {
         "name": "passing-a",
-        "rgba": "4ca32101a95c1bd491627c1b9d6c428c6f5541b8b06e0d922f971323923e67ab"
+        "rgba": "cbc38c7e173912059bd3dc0533f0b4d60815b5d25f93c25a1785d4bd9a756e8c"
       },
       {
         "name": "contact-b",
-        "rgba": "9f4ac7a89f6759592bfc4a50dd0fc3ea979d32ee2cde280b40f6982103129401"
+        "rgba": "ca244b7fc0c9d1889495044dce5554bba8c35bdafeb939fd963cc287354f72e4"
       },
       {
         "name": "down-b",
-        "rgba": "e4e936c10c4e6d7d8303f97cbea8e3ef2c4e546ed0d6bf0dd65c3aa7b090a3d4"
+        "rgba": "813a1dcd3243bd24c54deafc3a17ff07bbb079fb44d09ca98b7b0549fa0299e3"
       },
       {
         "name": "passing-b",
-        "rgba": "4dc93d0d674466e5c17f6e6de88c23b1a01e5812e739d773d579171921b18805"
+        "rgba": "4321f162f94fadf27fb9def5cfcb746b5525b033e343b7ff9d53338923c87870"
       },
       {
         "name": "gather",
-        "rgba": "cc2cf4d866101e64e618d21d5aaee759a5e5d06d4320bdfda8b5da5d0f40db01"
+        "rgba": "087d8a11860af5bbbbd154c6086cb43fb81188e658a1f0ea7a64b9ae352ea284"
       },
       {
         "name": "release",
-        "rgba": "cf55614deccffd2f553dbfc3ea3e11d4ddf961c5bbf659ded5309c558c73b677"
+        "rgba": "54399a6648fd64904059b8629dfe6032f5980fb3dc063b842f08cecc9556c08d"
       },
       {
         "name": "recoil",
-        "rgba": "d4de167b1fcdd91644cf262b5cbbf899927637d626364edbcf350eeaee29e43a"
+        "rgba": "829e7789e41ebe6c21603d45bd54987b754a3dec29cbb4cbc8937e500e476e12"
       },
       {
         "name": "recover",
-        "rgba": "400f5839484ef305135af1a595cb5106bca4b4ebe10c89c0b4e0732cb112205d"
+        "rgba": "ef89146a987207803a5cefdb79135d46851a5617382243d7949e2a18a0924b6b"
       }
     ]
   },
   "R2": {
-    "compiled": "d589a519259020f3e775a0fb873151d548a0ffe4b61dbcb5890d18ef7ace908b",
+    "compiled": "364dce723698e9b940b3eb37b75e9758458bda1e23eeac34d416cd174882d514",
     "frames": [
       {
         "name": "idle-rest",
-        "rgba": "03e41d7f3e05497ca916e16709f2c6ae8ffa6f75dcaeb53c292c41e97748c06f"
+        "rgba": "85f5cd06bc8404ea8d49a1795b1a7aae4abc8971b839bcf4636b874b8fece9fb"
       },
       {
         "name": "idle-inhale",
-        "rgba": "48e26893b4489b273db6da306e6725f461c571d63baa112570688ea858663b21"
+        "rgba": "998f5943c286e8911976b3b56db93425cd50ad1a083e7a0b504377835000763d"
       },
       {
         "name": "idle-settle",
-        "rgba": "03e41d7f3e05497ca916e16709f2c6ae8ffa6f75dcaeb53c292c41e97748c06f"
+        "rgba": "85f5cd06bc8404ea8d49a1795b1a7aae4abc8971b839bcf4636b874b8fece9fb"
       },
       {
         "name": "idle-exhale",
-        "rgba": "ac6bcc7ccf47e560058cde3275f6c0a594436a6c01621e962cb85e2eabf32b1a"
+        "rgba": "ddd191548a4b3460b642cf921a69779c06197feb63ba13ee64a460bf9ea3b6ab"
       },
       {
         "name": "walk-contact-a",
-        "rgba": "9477ea28ea59fd35f98c705efaf07f522259022ecd34d926128fb477b8f20aea"
+        "rgba": "1b3c36820d33214191a325d2450741d802e3f7c9cc17e6bae28393a162ebe07d"
       },
       {
         "name": "walk-between-1",
-        "rgba": "b2adce06487ccaf52690318c3ba03d5ed6c6dbd1f318c5b3298544f1c86d0209"
+        "rgba": "9cc805a2f823de281779290fa5761e5c22d85101a16aed75ba50222a1aa6c3ef"
       },
       {
         "name": "walk-down-a",
-        "rgba": "b2cf1ab597bf9c28227dbf7c6ed5a7ab1cc995038aa1d65795a42a6c896b9e9e"
+        "rgba": "48351c71fa7033028d5c4b8b0b0389a4ddcac109802758b0e378396cb1719df7"
       },
       {
         "name": "walk-between-3",
-        "rgba": "0ac3bd93c5ac3c5c3bca5fb5bc062beb784d76aa64f392b65eea519eb8cb514e"
+        "rgba": "78b47c26e4e1c94a1cbd348457b8a6a8eb502b9ef4b5049c5e035c6a9edd37d7"
       },
       {
         "name": "walk-passing-a",
-        "rgba": "f0a7128e6e7b12bdc77af1063ab41310b773991981e3b61d7525cf2d054df51f"
+        "rgba": "823ef082829008e9c660005fba313e3ad4ebaa7c90234da25b137a7ced431372"
       },
       {
         "name": "walk-between-5",
-        "rgba": "0dc8e21ff04b2437005783a25fd65b4946badeed98979c901193fd963029a120"
+        "rgba": "4b09f18c6856bb2028892f48ab1c0eb75cc4145b3b976f42b861a0eb216ef3cd"
       },
       {
         "name": "walk-up-a",
-        "rgba": "5566723a4190f490f31724ae99e79965e3b6246cfb72dadc79664059e90d6051"
+        "rgba": "0856f3af7faef070c0213a804e95c7dde05398926094a15b2c9324c09d00c607"
       },
       {
         "name": "walk-between-7",
-        "rgba": "0cca4f69d52de81893f6655a25620b3f13e2cf2a564e4eeee0e00ddd952ebda7"
+        "rgba": "5075cb6cf9b8d451c58b248ed8b526b0f7f395841a69349f302f4e3f7958c00d"
       },
       {
         "name": "walk-contact-b",
-        "rgba": "a811eca955a48de571b0ef3d484e800a88bf40eb3c69e66ca590cbd787c5d9ac"
+        "rgba": "fca4eb22e1946861bd997e280d0ac0d2c4843a2ee7d63111e97b26da1c0d724a"
       },
       {
         "name": "walk-between-9",
-        "rgba": "447f1c61103ba62cc78b8139bbf883fe879449ca28f8c0864e16a1d8a11048b4"
+        "rgba": "d60e0051d2d62f88e400a6f02612efa0ab9137261eebeca3182273d45ec9e77b"
       },
       {
         "name": "walk-down-b",
-        "rgba": "44fd4149ab382833fc1afe56c74642163c7ce3b45029e407ba9831dcbe5c9f95"
+        "rgba": "4de35e56474067bd1ba121146ff5db66fe5b2bb64c0ef6129d443c64bbcbe124"
       },
       {
         "name": "walk-between-11",
-        "rgba": "13ff8ca3d5ae02228c64298b6db6c4f4c9722442abd724e8c6dd175b0be657a8"
+        "rgba": "7955cf4b5d86a8ba105b2386ce761962b003d29c700f5854e73ef37084d39796"
       },
       {
         "name": "walk-passing-b",
-        "rgba": "de5a2768f46421b49fae86b36d855f7942494c616e5103d4cecc617e6326385c"
+        "rgba": "3222f0efb303d96e1376cb0c8ca10f9642d659fc72af38092d0b798c71c1f0a5"
       },
       {
         "name": "walk-between-13",
-        "rgba": "89958158fb892bec162eb00014a8cb1ebc4d41a291d9e6a6bf99ea11dc83800b"
+        "rgba": "e272eb76e25e0bda1f271f678a47cd6b7661a9e9b860451ab22e39839df423d9"
       },
       {
         "name": "walk-up-b",
-        "rgba": "eba0ce9e637d2132d6606e7b97660f34cb60725c2b89522d9e49fb1dfe036c3f"
+        "rgba": "35ef86884bb4a5646e708ed0f91190ca891c4c81914adee345dfa6e09aed8889"
       },
       {
         "name": "walk-between-15",
-        "rgba": "9e7922a416114657d0ede3b870bf76fdba43c64c3c292c422a87499cb8f00126"
+        "rgba": "42b881900efdca10d1128ee862657cbfb8cfb5a628dbbcdc8ae2506bf9246265"
       },
       {
         "name": "run-contact-a",
-        "rgba": "24fdc5456ce1f271bd20d2216170bf24c2ab75ef8ceb4b4852c3599ec1f1ec1b"
+        "rgba": "9798cac9a2a78502c41596f42d730032a9f3ea33c3f53c32f1587d1e0543afaa"
       },
       {
         "name": "run-down-a",
-        "rgba": "549c89b74048208478ce29a4a5a58dbd7c54de052dc3575b54e009c6ffbd2ead"
+        "rgba": "bc461e2cdaa828622e8e6b48317e9310641f4055abda3e628bdb02808d112762"
       },
       {
         "name": "run-passing-a",
-        "rgba": "085db2b2a1a4ea9e300aef1ea662c7612b72e02bca178ecaff5221d52eb8a3f6"
+        "rgba": "d7e6c8ae5cdc385b2fd1324d0bc81c756fe3b229cb4ebf086edb0aad77fc4d39"
       },
       {
         "name": "run-flight-a",
-        "rgba": "15cbe764792df7db3e38929d64b4a85917d0a69b8927eb0b0b00b09b653999a0"
+        "rgba": "bfb4977dd60bd3936b3237ed2655c11e1b1fb439cc95011003ccb363e25145c2"
       },
       {
         "name": "run-contact-b",
-        "rgba": "99873f0953546c2cdec3ed332f63f81c2d23c01c5fbf71fc8750b9326b0109cd"
+        "rgba": "a8646459eb234f3abe28eb4775a38aa73d8a050d64754478b24515ee145642c5"
       },
       {
         "name": "run-down-b",
-        "rgba": "d7c3a97805cb1519f6a403a54f009e6b611ded2089a176fcbe2a35156bba912f"
+        "rgba": "8fc5720bfa1dbfff1682d0a4325e94a0382ff3089a27d1ea9a061520daf7aa5a"
       },
       {
         "name": "run-passing-b",
-        "rgba": "bc3147093ef6709eebca61e4ee0fb616e76bd77297e87f6f0593d789553a0b8a"
+        "rgba": "60448fbfb9c25e43ae0e618608fc1db85ee195c3ed4dbb4efb431d7b74607591"
       },
       {
         "name": "run-flight-b",
-        "rgba": "60d7a4270ed9d8abba30a20115c8f3cca375c8b9856683cf0ebc531537e9de96"
+        "rgba": "b03bf36aa3fc410329ce78aa9596b40a6c22577473227304746831d6d87418e8"
       },
       {
         "name": "jump-crouch",
-        "rgba": "350bc8c4cd8e33fb28f5b47cdb34e38999a3e088d33b8c61c7a7722aacb593c6"
+        "rgba": "488820631c4f20fddf22a479971021860aac37841cab3eb8bbc7536722cb9d10"
       },
       {
         "name": "jump-take-off",
-        "rgba": "ba947a8bf0ba0bb430f391cf1f1466c417de267d2d61689c14b565ba23b334bb"
+        "rgba": "a18416f42e8c189427981ed8333d4dd458701aa606ae08a0a4182d1218a9b337"
       },
       {
         "name": "jump-rise",
-        "rgba": "95675c4f4cf541728fc6e1f6e24bc020dcdf274b584900eea22711821888ac8b"
+        "rgba": "b5b06e7da54e3354edaadc7d1bde7d0a75e6d6d182eb8b3f8d39f4af5b70c6e4"
       },
       {
         "name": "jump-apex",
-        "rgba": "722a3b2ffc4e6835382060c1b13240090ad050aea3061ee1f0e360ff0c1e00a0"
+        "rgba": "c891592fafd640a60f01eb2ac0b5bcdde81356e6e69b0d5c4974cfb5e1e0ec7e"
       },
       {
         "name": "jump-fall",
-        "rgba": "48cf3aafc298497e6c71048c3bc6f6d97e22b9fd179acc30e38462f597c80de4"
+        "rgba": "b12b266f42a5e8cb60e723c0570a056719442d455d3549e3bc0e51350e4fe5d3"
       },
       {
         "name": "jump-land",
-        "rgba": "4c27cb8c6ac2be8670934505905bbab4346c76b121306efda59483aacaea46b3"
+        "rgba": "96a1a94e38457eb05d37070430e31d28a30e2be753731c83e563eddd8087756e"
       },
       {
         "name": "jump-recover",
-        "rgba": "df7d26d07626a3ace46f569fcc6ffbbd7c8dc69e4f0052b62bdef5aa45b6b73c"
+        "rgba": "cfb3da8f02dbf6553414dc07f2937efa463cc4482865a178d61966cccf60dd63"
       },
       {
         "name": "attack-anticipation",
-        "rgba": "5f65386f142fc0c5e5162d1e23f1298c939e987685398df3755d3c0502e57a11"
+        "rgba": "f3e3a47afdeb970837cdcc4a578c336318443611535387018f203cbcdb84e071"
       },
       {
         "name": "attack-strike",
-        "rgba": "5eba4734a2355ad82859443500f70798a9fb9b8294754c74522bf34ed3a7596e"
+        "rgba": "f434670b25356d278038d4f364690fb1519b465818f78be1e103bc69854818ef"
       },
       {
         "name": "attack-follow-through",
-        "rgba": "496f470158711395c853c91d3587a845e00c006d3c67f9e4b5b3be9bbb5e2bee"
+        "rgba": "a36ce78cef85e3de220e7867e8c5c1554f11a8f6391eb4e1e08c7ed4de5f2957"
       },
       {
         "name": "attack-recover",
-        "rgba": "03e41d7f3e05497ca916e16709f2c6ae8ffa6f75dcaeb53c292c41e97748c06f"
+        "rgba": "85f5cd06bc8404ea8d49a1795b1a7aae4abc8971b839bcf4636b874b8fece9fb"
       }
     ]
   },
   "R3": {
-    "compiled": "42c1293c186807f3711e4e27d7a0b024db7b00057792638977eaa78ecb68306f",
+    "compiled": "88e870bc1d85dfc235bb6327dc499a0b9e6975777d6f80a80d888fa886628992",
     "frames": [
       {
         "name": "idle-rest",
-        "rgba": "bfd31d205dacf7dd3971bdb414a9930a83dda82cf8fee14c19fc70cbc499c60a"
+        "rgba": "68ae1510936c7c499d87f48b0e12b6cff42701ebd0bd580d8b2a6720826a28e3"
       },
       {
         "name": "idle-inhale",
-        "rgba": "2d7b4468e6029d0eb5fae6f9b0313e941d0d9e3f00d339eac23ba095e9afe2cb"
+        "rgba": "1e3814d2ec6a4afe1501fef2aeeb3f183b5e9e5d014e3f4102d85997342d4b61"
       },
       {
         "name": "idle-settle",
-        "rgba": "7ef3a93d58d7b045f03915584f59d8162ee66d704009990fa6fee721f1b91cb6"
+        "rgba": "2e886fca4a0ec5aacdd6d19e1530cd3d18bd2a72a405fe69f8ebe04817868748"
       },
       {
         "name": "idle-exhale",
-        "rgba": "b488453c0fed8d2c0ad21c7d07826705026e267717f2f32ad11c1d27dd9680c9"
+        "rgba": "de5c46aae6e3b53d9784393dca64f7ccc698b3adbe98ff9809df92af823e1f51"
       },
       {
         "name": "walk-contact-a",
-        "rgba": "807c02ccf971e5882973f5b0ee0ed2436755764fc7a553da57c5817aa3ead9ac"
+        "rgba": "d95f5979eaf25039e25a9bf125189163fe65f91db2e0e3e576f966383d587ed9"
       },
       {
         "name": "walk-between-1",
-        "rgba": "753ec88acc9967196d6e55a0bd844f9c230f196eeb5b29aa9010cbed4d5cff50"
+        "rgba": "f4853d8ef35504daaa0c28ff7804709a028294918f74bade224b9b4e52860a80"
       },
       {
         "name": "walk-down-a",
-        "rgba": "de4423fab8155275de3282b8d51fb9d89ed82f42aa9aee17ced67065397b5bf3"
+        "rgba": "7d6af2dc1588509fe13414cad6c655a1dea8d88e1516402d5d779219d98da6b8"
       },
       {
         "name": "walk-between-3",
-        "rgba": "bcc390f808f145257e1b9a968af21be6da43c244ec562ac1bd9dbc17d30dc2b3"
+        "rgba": "6d3d6b95c9c2eb5fe2ce475f31b44b6615ea7ce6f071f658baed48a888e01cf2"
       },
       {
         "name": "walk-passing-a",
-        "rgba": "c50e043749925c7a424439af6482e45a57e93b9477da13e6b5ccb23ad1f15f49"
+        "rgba": "b49edfefb1ed75e9325330ce926f6f7328f52f08c14b16d7175b030139072df0"
       },
       {
         "name": "walk-between-5",
-        "rgba": "26a023be229f5aa761d802298d280fe39510796b6eb575306e92450682d7fd27"
+        "rgba": "f55c4e0af0330bdfd59bc51e42138bd8c21f58cbc5e57b9fbbdaf901a012ffbb"
       },
       {
         "name": "walk-up-a",
-        "rgba": "ea773b0f884b0ae6e656c64875a5bf7cf952f16855bdacfc839a8656ed010ff6"
+        "rgba": "f859a61e260a53742a8fb776aeaa0d854ceee87f2c602cd4daf3c3b1c7f2fbaf"
       },
       {
         "name": "walk-between-7",
-        "rgba": "c87d366a6ee8fe66cd50ac359d406f85dd1fda941d89885b419f95db0d99e103"
+        "rgba": "747dc24c3b029efddf362c874db2faa7704c940a5d46d1f32171fe7c108b3a45"
       },
       {
         "name": "walk-contact-b",
-        "rgba": "2c7959cc0f01096e4859aa026052ff004faba7cc8930fdd006ed47addadd6a1e"
+        "rgba": "3836a6cdf85ba0dc54b399edce0826b7c123c3aa3f5e4863eb969aeaf023fc31"
       },
       {
         "name": "walk-between-9",
-        "rgba": "105651b4d47adc9aec96096db9c80e6f1835cec39237acea3c0d7427871f9d9e"
+        "rgba": "7e521c90765efb8ccc5b22c4c7f37bb169ef8754aa7d4814cd681dc940ea1834"
       },
       {
         "name": "walk-down-b",
-        "rgba": "886065fbc52088a832f93dbb6f40d6ed088d78ec6e89a47b3cab67192d7e7063"
+        "rgba": "0b155e49030c580881ddbe3b2b295c1fb13fb20246de7b6db4b9a37cf84f9c1f"
       },
       {
         "name": "walk-between-11",
-        "rgba": "ba0e389cc5a7e036fa95594ed72780b7098b0f314b0d0f97c48c656af353bdbb"
+        "rgba": "3fa00c0f086e4174439bfc2ee631b509236de79a87461061708eea6e1d6c4a6b"
       },
       {
         "name": "walk-passing-b",
-        "rgba": "134e3a137d7316c43fe4a304ce8d37b197373985796e5483e54061bcbdbfa49b"
+        "rgba": "273007935f79312dcaacf641ea060a30450c2354771edb068e17f15c15e47b7e"
       },
       {
         "name": "walk-between-13",
-        "rgba": "cfbeb25ca74d3cc7e8fdcb50b45dd66affbb1b339c0774e08acf8d37296902ed"
+        "rgba": "9341a29938c397debd2dca5cbdd8b2384d5c41db97d27ec6152413465cffbf79"
       },
       {
         "name": "walk-up-b",
-        "rgba": "08cb935def9aab133e4ca4cdd09afe1b95356fe1afe81894753fb6f5cd47c267"
+        "rgba": "8c6322a224243d1e75fc3dd73d0104eda539b3c1227355aac14c88bae0e6e282"
       },
       {
         "name": "walk-between-15",
-        "rgba": "501fad9df1a04b39cb8c15fc5bf7cc2791b94c31e0defcbe350a8fd40ac350c0"
+        "rgba": "4057902e1289ccbd1acdd3b3dce78dd2807a63d8800a1af5470472b48fb87741"
       },
       {
         "name": "run-contact-a",
-        "rgba": "86b1b85fb2b4ffc74ca2727cadff8ca608f6a73f99a767bc77808f31684c276a"
+        "rgba": "a57bdd599cf9ed90cf865651d9eabdb6e8e76d4858faa3bc05ac629cc4712271"
       },
       {
         "name": "run-between-1",
-        "rgba": "bf1658165c0e903e3e1ae0d285d03ad1805805ce62b069343967083febeedea5"
+        "rgba": "540b50c901055e2848f0b7a18dd129c93a61bfb7f73d8f819f0eeba75ae25160"
       },
       {
         "name": "run-down-a",
-        "rgba": "723b96eff3626b7ea8a9448ce6db3d744c93391542c3fd88ca5599236181ce6b"
+        "rgba": "74b1fb999a8cd801db3d88a9c60d8a51090d97e756980ee0e71a02e402606eb6"
       },
       {
         "name": "run-between-3",
-        "rgba": "370df298463bcf17c6e26b4b47cc9a6fdfbe030d347ffedaf0785aaad156c7e8"
+        "rgba": "bc8ffd03dd66ddee903f5dcfea3cbcb3d897a43ab3d5d2c72dac4b778c409440"
       },
       {
         "name": "run-passing-a",
-        "rgba": "5e800a3a8c4d7372cd9de056d1e3681665f6d22ea0f05cd6578e93666838a4f3"
+        "rgba": "a787484429a7374aabf9ecc7aeca4ed7483c3f5b6eda24242b21ec7a3ddb2d74"
       },
       {
         "name": "run-between-5",
-        "rgba": "c5d4853ed10eb1729e06d1c58eb01f613e391beaafd739469e33e8e8c6386518"
+        "rgba": "45b165d4c1dfb36a4867b59527b5b15a6411ae5218e53ac0017eb360c54fbe5a"
       },
       {
         "name": "run-up-a",
-        "rgba": "7f41f314e805782070f344cb394920d6c6d56fdfe06e92e83af13c5f3e820d1a"
+        "rgba": "0c73a394ef53586667cc64357c4e80d3c13f9f5e816ff09260c23ef752566a84"
       },
       {
         "name": "run-flight-a",
-        "rgba": "4414edecd6d86017ff224a848651e51319d9002fa9c7193074046d60486d65e5"
+        "rgba": "9e90f2f68fdbb2cc9467d3f215c88cc9a242d8ea38373fad8f4363c1aecc5df2"
       },
       {
         "name": "run-contact-b",
-        "rgba": "e2ee2b470f8c614b24734f823e1d65506567af0772a6882eddbeabe278a5910a"
+        "rgba": "5d5a27df1c7214220c5bee6f70df185b02dfedb3e079715f3d18b2dffc866cef"
       },
       {
         "name": "run-between-9",
-        "rgba": "ff32de395b9ba48f4cd425d10ad411efc23ea5d521e000a07af32153788d3d96"
+        "rgba": "3c9a883d4bab8178e663ad809d001a4d8f9f4c4429c9d491ccbb27f9c083efe3"
       },
       {
         "name": "run-down-b",
-        "rgba": "270dbab8c8f0efee04585a756759ffb4fc442a695aaa103fb8df419f00055c86"
+        "rgba": "508cdf6ab192eb8bc11454293b31494262a1e1121843e42dba24709fd55ab091"
       },
       {
         "name": "run-between-11",
-        "rgba": "2e7e8a829e81d2c6647b8a6499db15356c54cee737ee7f89affc29f4e61ab429"
+        "rgba": "95617d596fd2a3bee12cb487361003f803e50b2864e6ca14fae9477349e3d8a5"
       },
       {
         "name": "run-passing-b",
-        "rgba": "4218670fce5b119ebe19c82cb7359fcd9db938510995c10dd3f2f47af2282bd9"
+        "rgba": "c075108490be4b790c0a9757186e45c7cf7972a7af22864e244d20cf350510bb"
       },
       {
         "name": "run-between-13",
-        "rgba": "67d91fab11ee25048ccf19a222842d822dd46f4839d08e6d9d52c3b3a987f500"
+        "rgba": "2f948367ab0240f6b3ec7368868fa3d9126c33bf3171193e6f935f5c93a48771"
       },
       {
         "name": "run-up-b",
-        "rgba": "cd301b963f76dd6d7e96a7e092c8e901479455faef71bcffe0c404abeb9f9cd6"
+        "rgba": "cae64d896685fa517b690c850d316b3c35d2f76e6504c7057583c5c629b6289a"
       },
       {
         "name": "run-flight-b",
-        "rgba": "bebd3aba90b9ece54367c606a4674e058b88f184bc5ef5cd8738e599d2aec695"
+        "rgba": "6ef9b109b5a0caa2943a7dd2f331c2a7420a39962473fbdff527d42302137758"
       },
       {
         "name": "jump-crouch",
-        "rgba": "9ba7ca76748b146284d2e61bc0269d65db119d7f00dfb39df61601036994bb74"
+        "rgba": "99fce696717b0d39166d0190c511a55068b76fd6b3df40d0723652ff80a81069"
       },
       {
         "name": "jump-take-off",
-        "rgba": "d3731b65fce785604c9e03a7f321ab3785f74a88c8b59f406c60b7879bf49e22"
+        "rgba": "9c1357cabd19dc408a191fdb2493bb382dd646127f2d6fe0ece8ab44733fe06d"
       },
       {
         "name": "jump-rise",
-        "rgba": "a37c0fafa69509c8633f9c94951a0552479c4eb6cb126d747471541f72c00184"
+        "rgba": "df552f94162e6b3e516613f17b35eb79d2cf3952f444802294d1493d54d9694f"
       },
       {
         "name": "jump-apex",
-        "rgba": "b620d3affcfcec82c72b709f3c108bd01c9a844377b52346c915ca227cc8e964"
+        "rgba": "65fa390ba754b8349eac2565dafcc8d0b9c520de5cefac94e5c2fc1533d9cbf4"
       },
       {
         "name": "jump-fall",
-        "rgba": "38416330ed656a4b5a60cfc2c6df9ecbea129d8fe0a3b4fcb35beb29c85e667c"
+        "rgba": "12f9bfcecfacdc9b5efc1bcba811b8059ce7c57714ac07ae9d3ff361780d8593"
       },
       {
         "name": "jump-land",
-        "rgba": "875d9c2ea8dd57a4b334260918e4b427ebef206d424d9e12bbf96140f1d27e8d"
+        "rgba": "08b899f6c48901902fe355f38bf688a0572a323be41a1673543a03a01661fd60"
       },
       {
         "name": "jump-recover",
-        "rgba": "eb452d664d15aabd335cc2cf47231b7e60194c56fe2b8071023bc8f616bebd92"
+        "rgba": "856cb527fd143834afb53c965be80f2b70d04359d00c3ab15ca37a09429d208c"
       },
       {
         "name": "attack-anticipation",
-        "rgba": "b9f66129d005becd86023fcf78ab49c1fea5820372ab5895f0a1261603adc354"
+        "rgba": "ffd16f99e24ddff79707550a3a0409e2e96da8f57bc0bc104ec10bae1dfa0a87"
       },
       {
         "name": "attack-strike",
-        "rgba": "cd986b87f5075e1d94afc4cb0f2c5cc0d1a6dfaa3c5aea02ff314d3118cc111a"
+        "rgba": "ba3d571a800452d637482cb453bff0c67376a1a4b4ecc2fe3c1959f44e425385"
       },
       {
         "name": "attack-follow-through",
-        "rgba": "cce5001569d29c14d9f27230426457970d1dc93e42b0c96acea54156ca7961ac"
+        "rgba": "0fe447045c16f85badee4d761b81531d90e4cbb34739e3de40d9b7b0398fd253"
       },
       {
         "name": "attack-recover",
-        "rgba": "7ef3a93d58d7b045f03915584f59d8162ee66d704009990fa6fee721f1b91cb6"
+        "rgba": "2e886fca4a0ec5aacdd6d19e1530cd3d18bd2a72a405fe69f8ebe04817868748"
       },
       {
         "name": "hurt-recoil",
-        "rgba": "25ddade8ef0867bcbd84e3098322b7d94f41dc0a2810cdafc196b4435f920a95"
+        "rgba": "f2b54f7ec1b3c3c859aedd04e9e40e508b9bac630a3d04314da3243f629d4850"
       },
       {
         "name": "hurt-recover",
-        "rgba": "bfd31d205dacf7dd3971bdb414a9930a83dda82cf8fee14c19fc70cbc499c60a"
+        "rgba": "68ae1510936c7c499d87f48b0e12b6cff42701ebd0bd580d8b2a6720826a28e3"
       },
       {
         "name": "prowl-contact-a",
-        "rgba": "0f0c7a19f3311a561d4714f0b5b9e0a4fc5ae87675d0d12bf7c49367a3f025c8"
+        "rgba": "464854ed208a0da9e4bf8b3d4f6a043c6707f278a8178948bb15ccb193861f1e"
       },
       {
         "name": "prowl-between-1",
-        "rgba": "dd3aa0ad0039296de8d2a97572ca387475004dc21c2a3d6f02b112cf532b05a3"
+        "rgba": "cec2d94f60e71bd466f6cd29124f0e827db00daa76e15c3d7d8daf5e9ce53f75"
       },
       {
         "name": "prowl-between-2",
-        "rgba": "8cefb70df9abe45ae9e919b8b30e76b42330fd5a922aa34f142024d954ae3b81"
+        "rgba": "2b2d86ce0887b06337d9728e636c2d26dab45541939a31096c4c1ab4654d0d5d"
       },
       {
         "name": "prowl-down-a",
-        "rgba": "ca2d5c67e2af35b8e88b784392b18ed8847789ba1134328f7d7037343a751c5a"
+        "rgba": "63fca9ccfda586cb6c66395411eecbf0a41b4740e496791116b9023a099ace67"
       },
       {
         "name": "prowl-between-4",
-        "rgba": "ea472b6c0c8b99ba9d48c8bb165e7ea78c653f6aeb744695d4a6c37bb1374ec6"
+        "rgba": "670a12841b0c5185ebd1ffab69bec69059689d7f5cf81b085913205f32cc48d4"
       },
       {
         "name": "prowl-between-5",
-        "rgba": "d6e6526a795851c9224bfd336085eec9d8a9a2de73df7eff7dc71f06d4cbd05a"
+        "rgba": "2d170aeb36d8d205f6cd3b9673003f91251c3555b1e73475ffc368a529463c32"
       },
       {
         "name": "prowl-passing-a",
-        "rgba": "cab2672799aeb66b6b0cbc4b8c14e8d532c28656822fb120554ea66673b8312b"
+        "rgba": "8fc35ab10cad44bb3af70917ee86ffcc7986d8ace5ee260281a5286e85a720dd"
       },
       {
         "name": "prowl-between-7",
-        "rgba": "6840aa24cc393907600c13a3b035861ce71e9b18b494eae46f0ce6bd3e460deb"
+        "rgba": "d1c1cce2c3c81cf0ab6e4a569c48efcbb42ada905506c8d5428d2bcd19d821ec"
       },
       {
         "name": "prowl-between-8",
-        "rgba": "77293a6b3a02e90a4dd3fdbfd75a9bf522a3bca74a54148f2dfdfdf94773c6ab"
+        "rgba": "6181259b5a338423ddca1295a4c4695375e7e2e9cfc219ffcbdf859134461527"
       },
       {
         "name": "prowl-up-a",
-        "rgba": "88e6b5e88fa69cf9fc3bc849b437baf7d19283f08c5e978417a6155ad47ab58f"
+        "rgba": "2d943f2add9b3034484a81ab6c03ac6f7cc55f9a4f7a53a1de23b09f7283526f"
       },
       {
         "name": "prowl-between-10",
-        "rgba": "4875af5e3179c233b2032d90985ffc7c12231f16df7921ac234b9ad9bfb485c0"
+        "rgba": "f3586a5b49d54bc4529ed1e05fb6df56cfebd156b47d63397a15c1c76f435e83"
       },
       {
         "name": "prowl-between-11",
-        "rgba": "a9a3dda36b299d36388c9f422a96b07bdc52e4303451924dc98c7ff79e0baf9e"
+        "rgba": "fd778e2d5314eda259b4db6f62f96e988e6549a7e8dcb84b853b77006226a319"
       },
       {
         "name": "prowl-contact-b",
-        "rgba": "29fcc451dcbfb94e057d57f337a822d729f1b6efbce3307ff485795d618f05d3"
+        "rgba": "0cb25ea6ccc15e5e0c32e64417af99126a795714cd19c30193d1a163141a26a9"
       },
       {
         "name": "prowl-between-13",
-        "rgba": "58750305689c005870d43e9f40199ddb7999285a694770a4a84c359c7d65b6bc"
+        "rgba": "b65ce8bffc22edeffad6dd085860f5573d5d5da9d89584d4717b52019afdcf54"
       },
       {
         "name": "prowl-between-14",
-        "rgba": "b41c07a967beaa129abec03c329b4fa353790342429d30cd014279c372760144"
+        "rgba": "63c220010a23fa1e88d2c041a13e02dfbddf9d4badab1f29c33b39f66ffc8dee"
       },
       {
         "name": "prowl-down-b",
-        "rgba": "32ef2120ce2a7f19fda442a26c708ba443015ef7412285a0ef887326b2d4910e"
+        "rgba": "e16e326cb649bd3447cda9ddcc3922966cc832a1348b8070d5bac4c6cd8a961c"
       },
       {
         "name": "prowl-between-16",
-        "rgba": "e7f7399912c392163aab9c3d752f100e87f9a3372da04cc41edc41612c116107"
+        "rgba": "8780ee21d4b75236a40d10acbf8b877bde8af2def0a6593244516fe3cfceb95c"
       },
       {
         "name": "prowl-between-17",
-        "rgba": "2b26ce92e1483cdf3d1f045e0fd0ac3e73a4d419bf661aaac78d7743aa322d55"
+        "rgba": "8105aa3a06a71727d23788199b99e24e3fc46384551d6c4a8613667ad3d6c2ee"
       },
       {
         "name": "prowl-passing-b",
-        "rgba": "3678566aeda24503d0c3e6ffbffda511d40f5f5b08f09b3a8da138659773aa24"
+        "rgba": "a37aa4fe4b9a8f0406239c380055f7964970e04a8637788ae1d13c05178cff96"
       },
       {
         "name": "prowl-between-19",
-        "rgba": "e908b092bf3232f0ebc39035edb274be1e59f0dc4424e7dcc64fa508af468df9"
+        "rgba": "98b4e3db88c28b26064badce6056373a7dd9b28e6d0a632932fe8d58dec2c843"
       },
       {
         "name": "prowl-between-20",
-        "rgba": "d689288858269a24b31c2cf97647dd71bd727b7b05883bea3f09c8ed6002d835"
+        "rgba": "9688172cd38f8fdd8f8e1cfa7fb185a392f79933a7a2c07107424a8781ed22b3"
       },
       {
         "name": "prowl-up-b",
-        "rgba": "b68901bfa990c270c2ebfea6bb8019cd548fb91f9354f37ee12b0ba246523806"
+        "rgba": "46d822dd20ce935322c1568e98f2b25b0c69ad760d5baf5463109e2a385d7c72"
       },
       {
         "name": "prowl-between-22",
-        "rgba": "6cbcf68a57846d126b7d6bc3e2834d1e4cc68548b1c38a0d59c036fa91776eb1"
+        "rgba": "2ba55f6e7be6cd605c68e560cdfe45ec2cb5f0553a2882442aa7176900530e3b"
       },
       {
         "name": "prowl-between-23",
-        "rgba": "0d69368a872fd0911de7f62193af04bcb6ab40df048db8bbf638a9ff82469c83"
+        "rgba": "4a92ec171865a2b90b73ea172245d14eb6767dbf244edd7533b3954c2f9c5a3e"
       },
       {
         "name": "charge-contact-a",
-        "rgba": "5573ca92bd415212c117849167e3643ff73d66b25896822a24408ee879a88bc0"
+        "rgba": "311d8cced8d84eda534cceb065318a3a6e9b6a473f80de2abf1d7f0919206e8d"
       },
       {
         "name": "charge-between-1",
-        "rgba": "2336c02780d4283550671255d628275d72d50bd96c036ab1682ac53064b52e0d"
+        "rgba": "f2323d1a1cbd867cf8f2a935cd4ddd69cdbca7e2c441afdd5f61295ee2807286"
       },
       {
         "name": "charge-down-a",
-        "rgba": "494c9f787140f8b705d816091b29acd475bea7dc913eec3498c3687b66fa24ce"
+        "rgba": "d364c755a0dfe7a562054b563d61b1f22ff7c0499ee53986b33b8b5d41a8fea6"
       },
       {
         "name": "charge-between-3",
-        "rgba": "373a34b68c12128dca0410c54371c24e5654bf1675e0bd84cde1ed5d94549743"
+        "rgba": "303fc485e151db56331b533139481dec48144aec3bd987863e3a06f57c738032"
       },
       {
         "name": "charge-between-4",
-        "rgba": "8ef8cd84a7efcd0dec0c4206f9ee78be0b20310a933d40a0a79773a00cee4791"
+        "rgba": "94eca0c9c3b0be03e4a3fa1f03ff035b057f6e72867fe27a2b5063ecf8c9bec3"
       },
       {
         "name": "charge-passing-a",
-        "rgba": "4b9e193df01302b5958daf531f9de7707a6a3f95998d20132f2d1768bcc02483"
+        "rgba": "1b72b613717a0b4c5c188556cc250da8c6db2621e23faee4ae10e0c9422f2a59"
       },
       {
         "name": "charge-between-6",
-        "rgba": "7e82be00e16c6d53aea31f48bd1e05279f30e4f1611e173c3ea564d93051387a"
+        "rgba": "c128bb8bac5507ed29a5a81dfc4dfe20007e8dd631a938f293c206cba8279d48"
       },
       {
         "name": "charge-between-7",
-        "rgba": "2d11f8cbc68e74d52fc84a0d8c47d03d153a849fe9f975032b7a76031ed659c8"
+        "rgba": "baabefaf8e1fc506bb97cc9660c3d6a21f71a7c9bd03bb5c3b507b4c11b835ca"
       },
       {
         "name": "charge-up-a",
-        "rgba": "5b4d5996735594ccd6b898e34770f030fa3d9cb4abb0b21f6091239e512f33b4"
+        "rgba": "a4f9fa1d18254c44c4ad92e75271fb9277e1f273123a84cbc5d639a15e489553"
       },
       {
         "name": "charge-between-9",
-        "rgba": "0c4301039c84bc45b198686c13735353671ffe38cdea1cc077992a5d6bfb51b8"
+        "rgba": "73e7cf636aed04296725ea972c17a7dc677353b6a4d01251227a5dc29b76baf7"
       },
       {
         "name": "charge-flight-a",
-        "rgba": "d605bdb7ee6930fb292f82864591eff6c0e172320f804f29781ac429f9017488"
+        "rgba": "41ae9410a0b770b85d35bc0cae467d0465c0648989a64c15d52f4261725d4eb2"
       },
       {
         "name": "charge-contact-b",
-        "rgba": "7c463a4eccdbbac5909491ef578cdc0afd439b21726149692f61b1ebe7b6df04"
+        "rgba": "74226ba1d7b90114a726ec14d8cfb95ec299512de0c3708db5f8e968295dcc9e"
       },
       {
         "name": "charge-between-12",
-        "rgba": "d6f572c4f210717eb67718fb8a5699c8a04cdfc873f50edc426e170e6f169743"
+        "rgba": "78d7b675da5622048f77d2636892d659987bafb51e528f9985caf179e199c2c5"
       },
       {
         "name": "charge-down-b",
-        "rgba": "e07dbb37cb571fc914fe5ab6c7d56f929f050aa9fb6f75d03b03e2372e6f4484"
+        "rgba": "3397e859248ad9718d5c3077a5cccfc482e3a7d8cab10da736f7eb65b77d2144"
       },
       {
         "name": "charge-between-14",
-        "rgba": "dbe98fd5f3d470b52b31c36e7e7f122a40999e9ec1bb7422b841225e09bf0468"
+        "rgba": "ec3b06e86f0647ac1acbcf7b26351719a8b7cca653f64abe938246f722d9d861"
       },
       {
         "name": "charge-between-15",
-        "rgba": "6131307ced86d221910023560464c7ccb0704e11db0b2e19d83abd1271085ceb"
+        "rgba": "108066a3c8f977506ae7bb5f45441379f2cc244a73c08b1d7b5593efe3756a7d"
       },
       {
         "name": "charge-passing-b",
-        "rgba": "96999acc0e92025a72f97b2104a7379b3e0696e459ad4fa3fe86d202f76bd845"
+        "rgba": "f50cc74b075fb4c01b17f6a1265347daf896f45014f9c1054557a4815ec42c86"
       },
       {
         "name": "charge-between-17",
-        "rgba": "6c1dec8997458864ce4e4a6f96f89bd2b603e14183329e401624318f79e82efe"
+        "rgba": "0df4e7cc3fa76f5413d20fc7eda4bf1e83fa1003759c056646e016553c1011eb"
       },
       {
         "name": "charge-between-18",
-        "rgba": "e1844b8cde729531cb3b05a577b7f10e455d1a661b04fda22ec42d2269f17fc3"
+        "rgba": "6a71415f4a3f12cd704a0c3272fa1a4b11c9b908125efdf14e8e2e17291670a7"
       },
       {
         "name": "charge-up-b",
-        "rgba": "01642ceb17420ce61c954d92213e7499af65941545fa29869b472c6a96d5bc83"
+        "rgba": "2ff3f849aff8d8d51a38c8e9f11ac66e657df8ba8aac617d4662490c11d01b4e"
       },
       {
         "name": "charge-between-20",
-        "rgba": "2cd6ed2fd4d6d9dfe1b8b9fd57d27e18400a4fcc19e39bda11e7bfd0ae7537f5"
+        "rgba": "1e5c7f9145f1423c6776e9564b8aac9aa7c83d29a8ea42a034c1e3b7bbaf17f4"
       },
       {
         "name": "charge-flight-b",
-        "rgba": "01bb5d1aa8d7d464c4ef73b0ddd9b7c720293d35ee1b0c345b2ede377986944b"
+        "rgba": "8394f8094d646f1c546f3c33859de9420e54463ddfebc1c166c8e04954895317"
       }
     ]
   },
   "plain": {
-    "compiled": "dc6d4d3ff6e89e2b8bcef71abb305e5a5a26bfeab4561f06ed6246575e6a6b57",
+    "compiled": "2d4350c62b38ec3c30301217370ce336e59f57d70085107faa304c1c20eacb12",
     "frames": [
       {
         "name": "idle-rest",
-        "rgba": "b7e327629266a33f5928163aad4f3c7e68e8a10e5f88af5d33a19772518153ae"
+        "rgba": "ff42fb4f09ed707c92c1ca633ab0e58cf3a15f3799cdcf22b870e6cf606df4d1"
       },
       {
         "name": "idle-inhale",
-        "rgba": "887a5e090f7f96953179b77578adecf4a26d84dd8e4539f18a2c42d9839316bd"
+        "rgba": "bc8838b54daa1bc1e6fcbbd8de78fca886332c8885ea31685d8a9b983ed16e92"
       },
       {
         "name": "idle-settle",
-        "rgba": "b7e327629266a33f5928163aad4f3c7e68e8a10e5f88af5d33a19772518153ae"
+        "rgba": "ff42fb4f09ed707c92c1ca633ab0e58cf3a15f3799cdcf22b870e6cf606df4d1"
       },
       {
         "name": "idle-exhale",
-        "rgba": "c91d33d97bbd19119fc6f03d0db6d46147b347a013e66f91ba6e38c4305cf192"
+        "rgba": "c4756e02fd30b18a03e9e5b788f427fc798888a5062c334d16b9facb8bcba4f9"
       },
       {
         "name": "walk-contact-a",
-        "rgba": "d1763e8814e4ce888eaec19b47d91d1112be8a651b5f948a35b872101d234f2c"
+        "rgba": "cfce4ca5d366809ea67a59d25c3a120e44bd5d22db5189b783d0ececf391fc50"
       },
       {
         "name": "walk-down-a",
-        "rgba": "26beb8b04dafb89fc08dac41c6e3a6a45c24d51d32085463fa531043ff55eae6"
+        "rgba": "62f1506f8e103db19ecfce958d5e7f131efd08369f2bb6335c53ea379d6c9353"
       },
       {
         "name": "walk-passing-a",
-        "rgba": "309e422e7a254a8badd77ee0b9e975fa40eb1a86a77b4e0c025f181e2bf933d8"
+        "rgba": "3c4ed0880a27c11bd03d177b5530fb8122a46f38817c18d6a0b6afb8087dbf28"
       },
       {
         "name": "walk-up-a",
-        "rgba": "367481cbeb882f1a24204bf46244bc680740801095f7a2651145465a11d4ca2f"
+        "rgba": "395889c7066e380e8376c34c2122e8e6c8270294751b8ac80cd699a409744091"
       },
       {
         "name": "walk-contact-b",
-        "rgba": "296bb16026f11a3eeb86f5b8c2594d88dec82e6da55c33bfe0ec979eab1c9fb1"
+        "rgba": "f89dcff8d88e360d461bd308782340fdcfef99492b5e27eccd7989f9735d3cdb"
       },
       {
         "name": "walk-down-b",
-        "rgba": "de2a06e66047a711de94e7b0fbfad501799891371385460c865fb164154a5d78"
+        "rgba": "ed297c6b9c8def5f2a6324fd6b22897365ce4cecd920c54163e32751e85e8e1d"
       },
       {
         "name": "walk-passing-b",
-        "rgba": "1adfa9e77a08644ed8c34b976fcdc1aca3883b494c231f25dbe521e4744ddbe3"
+        "rgba": "ac5b175e67b0a93f5e116237e9e1afc129fc700278645de4c312528fe1c7881e"
       },
       {
         "name": "walk-up-b",
-        "rgba": "2a4ace9aff52a6279aff4d40cb10efb38c41129a0623e4dc481e143a31626b4e"
+        "rgba": "29b3f39a3b5399c42e010463f563d100e3c5bb96dc9ef0cb490d0338af98aea0"
       },
       {
         "name": "run-contact-a",
-        "rgba": "da445a42b07b3c9a0b309a6a2b05d1c889a55ddc9db9c0ffed1786a3e78e76b6"
+        "rgba": "90b8193e68d6f72ab44afb83b08c37320da29ce07dba1411e6a36f827ec73100"
       },
       {
         "name": "run-down-a",
-        "rgba": "9734749c72dc76eaea4ac0b94498ceaed29292004f47dbddb6503b624e43adcb"
+        "rgba": "9451890eed0b2cef302269fc8fa13cb98232aa84d02cf10391a1857677948d6c"
       },
       {
         "name": "run-passing-a",
-        "rgba": "548b9e3d8652b9edc900407ac57880e2f973c39f5fe0768ec2c9a8547b4de41e"
+        "rgba": "a9854cdced458ff62c7e0e061503f22469c2c90be86ddb135a49b01983e8c920"
       },
       {
         "name": "run-up-a",
-        "rgba": "4b2c247038198e0648426eddba4611eeeaaa90612be509aa78baa68c1c5a3948"
+        "rgba": "a01c6f88b62eec42c5e361f3d5c766d60bd2e938ad5cf6d9e7208bbb3ccaa5e3"
       },
       {
         "name": "run-flight-a",
-        "rgba": "72053f16e3acfed256f98bb2df390b548a635e66d5048487d9b799c7011487f5"
+        "rgba": "5950bde1ff7a42e9508d5d3604acf3a956ba13ead5c99e363b0ea700d6123999"
       },
       {
         "name": "run-contact-b",
-        "rgba": "5e4f279f36dd673f24320655f97592dd52a7f2033e26be9757380c12c31b139b"
+        "rgba": "24caf862350682b624b99e6ee3d3d02ff3558ffbf766984e00cd194d1448cf37"
       },
       {
         "name": "run-down-b",
-        "rgba": "d3889a2e7eda905f1779d902d47103b0d5df529d8d04bb3da877eba69e5289a0"
+        "rgba": "13a44297fe2dbc734fa20bcee37b89b7ce68941ef789a96ca57dafcdaa406ac4"
       },
       {
         "name": "run-passing-b",
-        "rgba": "041f9484292a551e866cd2307a1f4b0231b0197fb2fc0c86e13c77c47dcd238c"
+        "rgba": "3c034ac79026c8383537bfd1c2afc191365ae2841cb529e3d8cdffdd0e87a6f6"
       },
       {
         "name": "run-up-b",
-        "rgba": "a453ff89a4744b375cac005ac0dd3bd203115c313f4c90b90295c65aa0c3479f"
+        "rgba": "18c490479c0ea5cff888cbad9d838c6f1e131200e114d0471a8e13434a8f7e7a"
       },
       {
         "name": "run-flight-b",
-        "rgba": "706878c8e3c6cc5a6ba35760f6a8c91e32fad873ad85d682b4bbbae0a58bb2f5"
+        "rgba": "ff85ef73e44cdabf0d8de4345ed25ff767f60873868559079de143370b2a7193"
       },
       {
         "name": "jump-crouch",
-        "rgba": "af95c8578c03ea7fb298749894f17e60c533a28ccf7a63eedf19c43308e44389"
+        "rgba": "3f5024e25e1d5fe953f20dd7de9b1be22db6c2b8785e0b654af34c266eefaf7f"
       },
       {
         "name": "jump-take-off",
-        "rgba": "ebc5d450f2a6d5947f4e6d037622f20e8c684e4b6152a37550613e4264f47eb9"
+        "rgba": "40defb06e266a731710508b45cb37a282572bbdfe3c64d067a76a2b52ee849fb"
       },
       {
         "name": "jump-rise",
-        "rgba": "0a21280d75f21d458803d5c63346d4a17fe0e7c8892a3ecad222a3b2c53944ce"
+        "rgba": "8f0f2bce8d073e56d1abcd42928f4f8b97884cce8cfe9f13c16aa3e6e337f062"
       },
       {
         "name": "jump-apex",
-        "rgba": "e396c515cdf7961908c52757948b6185a9156b0f56c2d34a0f467c0f8f8d2d50"
+        "rgba": "db02dfcdc54a01cd19cdae13648ef9832b6720790cf5cb1ca9e089145caf3452"
       },
       {
         "name": "jump-fall",
-        "rgba": "2487ab177533ac79b6df7fa05090765a69c45f57d485e4402a41e8787e186d82"
+        "rgba": "4c02d3f7c5ca6f3a49731a2413a652f3b061945bc3644f766cd1d9422c955d6e"
       },
       {
         "name": "jump-land",
-        "rgba": "0bc5ef3acc20e1f5d938bcccbe1715297c744fab0bf8d4669b573d318106b664"
+        "rgba": "eb0e6dcab79ba75f24e79e69d122d7b90d95049f9c6396997474e6354355cf05"
       },
       {
         "name": "jump-recover",
-        "rgba": "f43f1d9ff99bc6b0bc87721a6f46df88c9822236dc54a03ffd4411568843b4fe"
+        "rgba": "b23df3d7fd73110ca5e81d7735fed40077e53d6380a866aed7eaa6040eded091"
       },
       {
         "name": "attack-anticipation",
-        "rgba": "ed6119657bcc11775741334c7a5d62b4b1195ac39241fa7744b8def29d43a712"
+        "rgba": "5e5aa409f166a8d8d50731842950e4bbe3965d2b4c2550a06a343ddc88d808e0"
       },
       {
         "name": "attack-strike",
-        "rgba": "1b59d314bd515f061b1c6d28968a9adcffa6203463c7e15f0c7cfe8d419103d0"
+        "rgba": "ecf3112c84d85101944a41ad488a864977c2468179a632fa4472eecf0864a508"
       },
       {
         "name": "attack-follow-through",
-        "rgba": "c48d69208b446977f064e8a0c30b400907f54eb0fc8949e60036e5c7de51faf1"
+        "rgba": "ad053c413b1742825bb544bff56ebd556603fe6a8a2de6a25dfcf2020af5e841"
       },
       {
         "name": "attack-recover",
-        "rgba": "db4418797357f962e3ec00fa40bbe1bcdbc1f54878124d4c5623997882da111d"
+        "rgba": "3ebac323b52dad90882428bb80d74e2b6e8f10e9ffddd02dee9bbe876505ad28"
       },
       {
         "name": "hurt-recoil",
-        "rgba": "5f6826c09b0e6d48f05a4dbcb909cd802093764cc89127bc75c15edb2f56d8c4"
+        "rgba": "273963bc374f8a85dc05134b26009214a47f019b1428f100082f5b48ccdd3eb7"
       },
       {
         "name": "hurt-recover",
-        "rgba": "9b1cbfce1a84d1a7b0989f534816c599ba121e4c89c77273a4041e438070951c"
+        "rgba": "6620bfc0f5429f3494658057057c17a8f6295ccc19911ca88b5b1f90e754ad8b"
       }
     ]
   },
   "fox": {
-    "compiled": "496f730e3960a089914d7a2b51c64a2ddbb8d62985aeae3ccf1a3fbf10536e43",
+    "compiled": "e0780d194781d68c346723aa0bd278c2dc896589435e425503d5ac463c52d5a3",
     "frames": [
       {
         "name": "idle-0",
-        "rgba": "c89f4e2618406e77ff2e5ace0a61908151a61a2410feb69fb8b1f38f5666211d"
+        "rgba": "734fe65a7009bd88e4930ed4ab107bd553424ca30c2148bcbd2d10b33a269418"
       },
       {
         "name": "idle-1",
-        "rgba": "8b64e629bec0564fc261e1713b45445683c927a9a3420c377670da6566eec6d7"
+        "rgba": "9ab3892f900bec2991dfa5546e536c0a2bba7b80a9cecf8f4a459d8be6c7b1cf"
       },
       {
         "name": "idle-2",
-        "rgba": "cd1243e8f04d995ec9dce160d3830f1b31df6acd7c17b3a0ad25483ef4042b22"
+        "rgba": "3fff09e7732d2da19dabc1852da8df353d7c38f1bd12091fb3132d103cff2822"
       },
       {
         "name": "idle-3",
-        "rgba": "8b64e629bec0564fc261e1713b45445683c927a9a3420c377670da6566eec6d7"
+        "rgba": "9ab3892f900bec2991dfa5546e536c0a2bba7b80a9cecf8f4a459d8be6c7b1cf"
       },
       {
         "name": "idle-4",
-        "rgba": "c89f4e2618406e77ff2e5ace0a61908151a61a2410feb69fb8b1f38f5666211d"
+        "rgba": "734fe65a7009bd88e4930ed4ab107bd553424ca30c2148bcbd2d10b33a269418"
       },
       {
         "name": "idle-5",
-        "rgba": "5eb926da36adc0684cbcc1d0b0a01779b826605454e73869939f67233c96e4bb"
+        "rgba": "34ebbdf56159de4a3c92a6ef4594817d569f4e8240d46e40b7d02dd8f2005096"
       },
       {
         "name": "idle-6",
-        "rgba": "e4187cfeda02e48cd271fdf45c8a790cc366b611e8c5b42f55fd56a7623dfbe7"
+        "rgba": "2c2ac6e34209e237d9d4ebf1aa54763d1f7d4d5066357fa635d3364cdd2bc549"
       },
       {
         "name": "idle-7",
-        "rgba": "5eb926da36adc0684cbcc1d0b0a01779b826605454e73869939f67233c96e4bb"
+        "rgba": "34ebbdf56159de4a3c92a6ef4594817d569f4e8240d46e40b7d02dd8f2005096"
       },
       {
         "name": "walk-contact-a",
-        "rgba": "af09173ac86f5bb3aefb97c337d94a9424359c915bf484b17465c246bd3b81bb"
+        "rgba": "8378fe05cf51b593cc56d31004bd956fe887ddc9a9478b1f6165b2354e5c7cc6"
       },
       {
         "name": "walk-between-1",
-        "rgba": "1dcf51dee4658ca02853def862ed59f7ce05512061046f4eac2ea89fbb92238c"
+        "rgba": "da6ef425dbef2787a0bec7486402e903cace71d71e227c239d649f22fc4fb26c"
       },
       {
         "name": "walk-between-2",
-        "rgba": "5d83171795fc768938819f73f7e0123645ac246c248fa03b826a27c9ee637bea"
+        "rgba": "be5639512b98e3e5aff2cb0ec962b6685580688c4cf708b267c698b80d4c87fc"
       },
       {
         "name": "walk-fore-a",
-        "rgba": "6f89332cb88a6ddf685be3e67e4248b7437fd5b60eebdbe8c1c6aee66efd1925"
+        "rgba": "704d7907c088e2901f1a11014457a447eb57554fdecfc497a4fcad47c40d783f"
       },
       {
         "name": "walk-between-4",
-        "rgba": "4c4ec6b80d7ede1240cb7a47e1548b8906cabd59323236a4cdb59cf4055a0249"
+        "rgba": "b13b2077c5046b9aeac1e0484c6e09c2b55b915179b087e5fd633e3b0dc8ebe6"
       },
       {
         "name": "walk-between-5",
-        "rgba": "13ef7f91854d87612891d2059f0f95be51713f206c716bbbbb0b0b671acddd38"
+        "rgba": "cb63169d13205cd1e56d742df2213b7cf7af05c98821c3bb40944fbfeb2b2709"
       },
       {
         "name": "walk-contact-b",
-        "rgba": "883af9276c5454edc0cc6f4e827703331ad49ebf97a7ca1419c88d7baf56eb99"
+        "rgba": "fb1bf6395e9e4efe3abdca8dde0b6a121909e38a47c2e29758d202e013bf2e78"
       },
       {
         "name": "walk-between-7",
-        "rgba": "90099eb9bcbf9f76acc15292c1bc37329adc220d6b21c633ee6d3a6185558991"
+        "rgba": "accb8882ff76e969de151ecdfcfe91bba6010130563b473ecf7eb53a1b09c730"
       },
       {
         "name": "walk-between-8",
-        "rgba": "dcfc9895f76d7f3521fa52779e83d30945a0179ceff04b890c90ac6e97cdac12"
+        "rgba": "e145d9ec464a3095c548d21997a2ecb126a6443591aaf809af0df2ebcceea3eb"
       },
       {
         "name": "walk-fore-b",
-        "rgba": "853d53866b219455c82097fec0943050012bb4ca5c2605f33621dbdccc6ddf51"
+        "rgba": "5cab859126815faff1a2f24ea92966bef9d7eb9e259de9029e530abff2681dfa"
       },
       {
         "name": "walk-between-10",
-        "rgba": "df76476019ca9e1eda620e6802d6b300635e1b4543c2552e744081fdb1770c4a"
+        "rgba": "d1ec7a81d2533b7dbf1434f072ca6562eccfd2379dd5b60a202ad3ac8f791f1e"
       },
       {
         "name": "walk-between-11",
-        "rgba": "121e4c7aa8b12d1ebcd58767f80e2da04ab0bc258a3241292c6bf85b3a3f1cf5"
+        "rgba": "f80eab3cd998f5054450ca0f2224e928085aef1ca414b28a3b206348e8f5e6a6"
       },
       {
         "name": "trot-contact-a",
-        "rgba": "d790b8ec42cdd82d73f59f5c2d1c89fac6241880768c961d09506337bb78fc4e"
+        "rgba": "94945494e817031134a1834222c100b173434ab701a23b081fc20a8c57b65dd1"
       },
       {
         "name": "trot-between-1",
-        "rgba": "e1ccb633c731dfa4827d017140d4697dc620beab083a6a5271eb9a205e0d79a9"
+        "rgba": "215fc844d6be060501bbffd454e3164747d3a08eea8f3132afdb9c19d2e54303"
       },
       {
         "name": "trot-passing-a",
-        "rgba": "c9b08f6179626ffbe16e9e23cbd69de5bf799f9afc81445acba94fb63ec3dfb0"
+        "rgba": "6d9244f94171d615497a558113ee9c0248b8570e28c1a42faef8e17f3b08d14b"
       },
       {
         "name": "trot-between-3",
-        "rgba": "540fc4001a4bbb89cc367eea48c13d2eb6e2004ebb9694f275860dce42a2ec81"
+        "rgba": "8d42446321680aeaa20d61f22558a21701b37cea4e2521691086c7ce6728fb46"
       },
       {
         "name": "trot-contact-b",
-        "rgba": "b2f155efe8d8957117bb58687fe332d9b227d9c7c5469590072e9a85dd68dcf6"
+        "rgba": "8af73d9c7e33c7fa02b7e3e48d6396ebcf922a98e1ef59d9ca5e86b5c5fe6f94"
       },
       {
         "name": "trot-between-5",
-        "rgba": "90489b86e1581c5468cc717b8d0d81cf601345f199077624e635426ec2687a49"
+        "rgba": "cab00b80c9c376819abd83229725b87cacb720ee5a879fc1968ac482561effba"
       },
       {
         "name": "trot-passing-b",
-        "rgba": "262f9909a23cd28c0e2fbffd5c8cdf18a44ba27aa477e46a0f8a1d0e2f1b11ee"
+        "rgba": "bb5ca00996101e79a5b851574d25e94c733719c88c0b9fac921065a0d0c67c7c"
       },
       {
         "name": "trot-between-7",
-        "rgba": "e3a36dadb8958db211b53594a5f478625066407f6ba1a840731e5d80287a9c39"
+        "rgba": "e1c814e381956ab6bc3f9f0e154a721524dacdb68a7d849555bcaa5b2e86dd7d"
       },
       {
         "name": "run-contact-a",
-        "rgba": "bc7cda7bfc293eccbdb4da48ab843d867800af4b899f71f4a3267d12adc5bbeb"
+        "rgba": "abac4899c38ed2dd80a1e77e9e1597002d3efe29757c06a91167241013c1e3af"
       },
       {
         "name": "run-contact-b",
-        "rgba": "4fc9a0901204433ed6b5dab0882eff5b0705bf33e9b11aa141e4ec3c885941b9"
+        "rgba": "65aa16447ae8b81bb1e45b09e79181cdb38299ceedb8ac6f34a014c40babc7d6"
       },
       {
         "name": "run-between-2",
-        "rgba": "ad55c64a271c6baa7868d31619714c0eb1f68b03ca948e9cd904ee3f3f33cd2f"
+        "rgba": "6f37da72bce2086b39e0f5562e1ef9f7893b46340372320103f1c735f7b86588"
       },
       {
         "name": "run-extended",
-        "rgba": "395773c195c4e13d5bb9ac5646414cebfac651ba245cd95953e8ac78eb25d5e0"
+        "rgba": "efe4eee223cc7ef4290862a18178d640fac8861234f5af8abbf9b7d00a6cf36b"
       },
       {
         "name": "run-fore-b",
-        "rgba": "d8235e4646a22a6dc1a960b903f22d72357374d53270ce75cc1f856ae4cb15c9"
+        "rgba": "b047a33b47d61816a0a17cb451951e5e44325847715904fbf684067057fa57f0"
       },
       {
         "name": "run-fore-a",
-        "rgba": "684230e723a0a3eecfb7bf73fe8986f12b8bc9a95673936649767544e6e35d75"
+        "rgba": "5d29a9919fd91f6b357852aa4b0e0c0807ede7763a9488d102cf90e825e07f0e"
       },
       {
         "name": "run-between-6",
-        "rgba": "bff60a057184be128b6dd8a2516047668c6746c70e7d43fae26b9f93b0d026c5"
+        "rgba": "9989aa14a07b4f12d76c7e2bbaad353b1a799161635f681f48a8dc2c0eee97bc"
       },
       {
         "name": "run-gathered",
-        "rgba": "580ccd35f1a3c14cfebc8c204083435ec67a97d1237b8e1691da11ae21ad962b"
+        "rgba": "0e0dde0e27e8cc7a5b6684bfd784ec228dedd58c2e815e9714e5bb894612d16c"
       },
       {
         "name": "jump-crouch",
-        "rgba": "a623e5b5b425c60aa2065d1c32fcab0e5c71613cf467224d2ddbb494bc922c1a"
+        "rgba": "77384e0f2572d6decc95c1f260811a4d9fa6f2aede63835538a518d49001d91d"
       },
       {
         "name": "jump-take-off",
-        "rgba": "731c166179a09423e029c2fb2476e85608432f68b3dc3f94cd61d8c233ae99a7"
+        "rgba": "249bc90c2ab5306a347c610f8b121000f8e83f9edb16ba4e9d19597ff70cb6c6"
       },
       {
         "name": "jump-rise",
-        "rgba": "073d8b3e8c11030045acc9edead3025b29e85570316ee018afaeff2724b318c6"
+        "rgba": "33f867e587bb3797d8e59b18291676ed3689cdbdd661013706036c0eeeed87b9"
       },
       {
         "name": "jump-apex",
-        "rgba": "b43a39171deb900e61734874b5c5c9de07d15b31e82a56aa0771711f42825ea1"
+        "rgba": "cf0b48b4a0e6e176d337db18348a40868c0bf4f0b389e591a031864292d2c747"
       },
       {
         "name": "jump-fall",
-        "rgba": "0dcdb41acf750dccea47b261a5af0588a6f254571701dde750954cccbef72cbd"
+        "rgba": "baa9f34c9cd24d79c660e2bbde96cadcb881b3bbe46f4953ef92c38ec68683bf"
       },
       {
         "name": "jump-land",
-        "rgba": "e7a9cddd67cd0b81ba8159c66a0be5df7c6074c7bb708f99209a61b3cc8aeede"
+        "rgba": "154e9947974cc5eadbbc029a866952fe33a54d2526a98dcab777a8e65b84d9e9"
       },
       {
         "name": "jump-recover",
-        "rgba": "b3553495cd68691146df9b5ae4db273829ba6d021dae79983979415a79c3d7db"
+        "rgba": "b00b9474022b11d735433f572c78e0961886c199a2bebae7fbe5de84fcfecad7"
       },
       {
         "name": "hurt-recoil",
-        "rgba": "6b1678fb0a8817f598f9ab57fb382b22b06afa8910a65cd2534cad16853c3a27"
+        "rgba": "d4287edfb978be61f397b873a96cc5f7bca9708d7a6f4020d3bb159cac1faceb"
       },
       {
         "name": "hurt-recover",
-        "rgba": "ed7f299bc978488cb3d112491d7a474b5130b448e0f5f7a1f4f89a3fdff98564"
+        "rgba": "48bd82b9e2adcefd88720ab817cc51aec9a59901680aa7453cfa7a8fd4995932"
       }
     ]
   },
   "knight": {
-    "compiled": "dc94d9bdf6b46e2899159142664bc650fb85aae77e997851797e926601939e0e",
+    "compiled": "f5da40cb5051508826f0f4be768e8dff2c7c4ed372b71041e31769a5fc9fb34e",
     "frames": [
       {
         "name": "idle-rest",
-        "rgba": "59c494758544bbedc71c82ed9d23d2c8ffcc379e5e58c380ae0bbefc5fd9cafe"
+        "rgba": "cde90901e625b68755aa597d2e30534252c61efb5df11d4db0c3783eceabcd6b"
       },
       {
         "name": "idle-inhale",
-        "rgba": "7561309c8e0a77ba35ec510333e90800630a5b2c492d4512f81e46b50546fdcb"
+        "rgba": "9491fdf136b12ede6de03150fea3c053fe7e7dfbe23618efb00404605fd4009e"
       },
       {
         "name": "idle-settle",
-        "rgba": "59c494758544bbedc71c82ed9d23d2c8ffcc379e5e58c380ae0bbefc5fd9cafe"
+        "rgba": "cde90901e625b68755aa597d2e30534252c61efb5df11d4db0c3783eceabcd6b"
       },
       {
         "name": "idle-exhale",
-        "rgba": "2571519f9e2033691fa072df54821f2b91a717eefe94e00774ec22924673f110"
+        "rgba": "4a11f4d4954c1afaaf9a0ffbce6b3c2790c0db7d7df9e7d5f2f3b05af5383b88"
       },
       {
         "name": "walk-contact-a",
-        "rgba": "2e62929d27f79d6c118269c88d367be2afe4c35c4b0e36cf44472ffa0a81a5e0"
+        "rgba": "edcb7d29a12c1b7a7534ab3727cbe06810d7cd2b606803b6ea43d9d933b43581"
       },
       {
         "name": "walk-down-a",
-        "rgba": "a9eecd9a2b3c2afe7114970785e766202a9429d0b1823a4e0fa82b3b26f98e31"
+        "rgba": "37ae15edbc18ddd770a0191d547c27ddbf4ff11bc289d74b17a2a34e0bd2b8e2"
       },
       {
         "name": "walk-passing-a",
-        "rgba": "cab60a401c269c457a26cf7b8723e8099d59511dc8ec4cebe578546e97b41ff6"
+        "rgba": "68f59e2fe0c8c7c91d522b2e707690909bbf1a444f4d762f7960e5b19b41be1d"
       },
       {
         "name": "walk-up-a",
-        "rgba": "245c06e68f41456731727eb063b58a6b8d6a627015fab7001c14e53bc4eaf671"
+        "rgba": "2dc642299b869956673327150f1f7f3ca8080047329a69135a8fef2e71081d73"
       },
       {
         "name": "walk-contact-b",
-        "rgba": "877ed469e7d21f2150624ecfc2e6f2442682360d9c83355acef3178eca13289a"
+        "rgba": "10eb6013b674c1632ddf33705aab0a2d7cc50f6c2570881242f17354da077cc9"
       },
       {
         "name": "walk-down-b",
-        "rgba": "598c8e8b30ad037861a761e826f7be328d969d237e2879f1a5f4215bd47e0199"
+        "rgba": "e8d6b81113eccbebbd2d219afda917213341cd60e71e3f542ee49bd4f85e9877"
       },
       {
         "name": "walk-passing-b",
-        "rgba": "70c79fe03dd43c51037e8401b2a0fb71b95711fe64d21c7bf7b48e1f4e097a16"
+        "rgba": "0212703b6f9e163744ae16b104ef1b5e38fd73621493b0249249d3d3b006b828"
       },
       {
         "name": "walk-up-b",
-        "rgba": "829876558638c214f40ec814beb71c89f1eca0bfa958bad0b6080b6300d9492a"
+        "rgba": "b89ccf3a98620163b5aceef727aad2cd98cfe91db9ef2787ea666bcfe0662394"
       },
       {
         "name": "attack-anticipation",
-        "rgba": "b056b076a828f879d7805217d6b9fc003eabb6c05043fa44a3eccccefb34b43e"
+        "rgba": "f6c6a2baeed62a8814d0eaec4e718cb1725200c1755a643aa1023cb48aedb25a"
       },
       {
         "name": "attack-strike",
-        "rgba": "7e15131fb0ae6f69ca936fd63631e8ce7e511075945f8257ce4fec317298ff82"
+        "rgba": "6c874c91bd3250c35bde8b0da79574930a84160e3c5f068987f4a9226245a95a"
       },
       {
         "name": "attack-follow-through",
-        "rgba": "1c98a386f2c68f93e75dc137f14a0dc1e64dd5d3e7c03ad6d9d81dafd673e9af"
+        "rgba": "1df21e341b7d6efe6d03ffb195a656b0e1294b4a00e7b66dbcef89f6ed0c53ae"
       },
       {
         "name": "attack-recover",
-        "rgba": "9aeeea8eb55f284dea02fe41ceb808169521f6b73ad329872bc8629a601263df"
+        "rgba": "2614f0d604eacd61127469d10f2b459261e8f23567423e62fd168fa78b0cf88e"
       },
       {
         "name": "hurt-recoil",
-        "rgba": "7c0f2d1153387e74e28f53eda35d74d0d433bce8077c2dfa82b99cc96b19b6b9"
+        "rgba": "51d11a94672f92ab879c5c1f09f781146da6102c7e0114e8a0039347533c4ce2"
       },
       {
         "name": "hurt-recover",
-        "rgba": "ecbf6152452b2e295709c599acb2c2db0949a9f13de25b1c6a64757ea72b0815"
+        "rgba": "2af7ad6b39d5277ff1205431ac4f8fbcd5f3d33433c854049a6a1448ed82f7a5"
       }
     ]
   }

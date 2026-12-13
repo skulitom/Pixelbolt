@@ -2108,6 +2108,10 @@
             "$ref": "#/$defs/rows"
           }
         },
+        "stableRims": {
+          "type": "boolean",
+          "description": "Use direction-independent line ties, round outline widths and stabilize dark painted rims before compositing. Off by default."
+        },
         "parts": {
           "type": "object",
           "maxProperties": 64,

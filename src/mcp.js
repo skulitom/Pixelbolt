@@ -555,6 +555,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           columns: options.columns,
           normal: normalDoc,
           motionTrack: options.motionTrack,
+          stableRims: options.stableRims,
           paper2d: options.paper2d, emissive: options.emissive,
           animation,
           gif: impliedGif ? {} : options.gif,

@@ -1,8 +1,9 @@
 // Browser-compatible, deterministic recipe validation, rasterization, guide overlays and atlas packing.
 // No I/O and no dependencies. Shared primitives here are imported by src/inspect.js and re-exported by src/core.js.
-import { patternProblem, ditherThreshold, traceLine, pixelId, colorOf, idsOf, ruleVariants, rewriteIds, ease } from './craft.js';
+import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf, idsOf, ruleVariants, rewriteIds, ease } from './craft.js';
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
+import { sampleInk, rimRules } from './ink.js';
 export class PixelError extends Error {
   constructor(path, message) { super(`${path}: ${message}`); this.name = 'PixelError'; this.path = path; }
 }
@@ -314,7 +315,8 @@ const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither'
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
 // smaller canvas its own (pose sources compile to animations at most POSE_SIDE a side).
 function readProject(spec, { stills = true, side: most = CANVAS_SIDE } = {}) {
-  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings']);
+  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims']);
+  if (spec.stableRims !== undefined) boolean(spec.stableRims, 'project.stableRims');
   if (spec.version !== 1) fail('project.version', 'expected 1');
   const projectName = name(spec.name, 'project.name');
   const frameCount = Array.isArray(spec.frames) ? spec.frames.length : 0, still = stills && frameCount === 1;
@@ -549,8 +551,9 @@ function compositeLayer(data, origins, pixels, layerOrigins, bounds, width, heig
   }
 }
 
-function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins) {
-  object(options, 'render', ['layers', 'stats', 'owners']);
+function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null) {
+  object(options, 'render', ['layers', 'stats', 'owners', 'widths']);
+  if (options.widths !== undefined) boolean(options.widths, 'render.widths');
   if (options.stats !== undefined) boolean(options.stats, 'render.stats');
   if (options.owners !== undefined) boolean(options.owners, 'render.owners');
   if (options.layers !== undefined) {
@@ -561,9 +564,18 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     for (const ref of options.layers) if (typeof ref !== 'string' || !known.has(ref)) fail('render.layers', `unknown layer ${JSON.stringify(ref)}`);
     const isolated = structuredClone(spec); isolated.background = 'transparent';
     for (const frame of isolated.frames) { delete frame.ops; delete frame.pixels; frame.layers = (frame.layers ?? []).filter(layer => options.layers.includes(layer.name)); }
-    return renderProject(isolated, { ...(options.stats && { stats: true }), ...(options.owners && { owners: true }) }, Origins);
+    return renderProject(isolated, { ...(options.stats && { stats: true }), ...(options.owners && { owners: true }), ...(options.widths && { widths: true }) }, Origins);
   }
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
+  // The first render collects colour and direction votes, never pixels from
+  // another frame. Every subsequent lookup is independent of playback order.
+  const linePixels = spec.stableRims ? paintLine : traceLine;
+  const rules = new Map(), inkSamples = options.widths ? [] : null;
+  if (spec.stableRims && !learning && !checkGrids) {
+    const pools = new Map();
+    renderFrames(spec, {}, null, false, BlendOrigins, pools);
+    for (const [part,rule] of rimRules(pools)) rules.set(part,rule);
+  }
   const parts = definitions(spec.parts, 'project.parts', (value, path) => readPart(value, path, palette));
   const tracks = definitions(spec.scaleTracks, 'project.scaleTracks', readTrack);
   // Rectangles, ellipses and dither or shade regions may overhang the canvas: up to 512 pixels, or twice the canvas's
@@ -669,7 +681,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         };
         const span = (row, left, right) => paintSpan(dy + signY * row, dx + (signX > 0 ? left : -right), dx + (signX > 0 ? right : -left), instance.path, paint);
         if (points.length === 1) span(points[0][1], points[0][0], points[0][0]);
-        else if (points.length === 2) traceLine(...points[0], ...points[1], (x, y) => span(y, x, x));
+        else if (points.length === 2) linePixels(...points[0], ...points[1], (x, y) => span(y, x, x));
         else polygonSpans(points, shape.filled, spend, span);
       }
     }
@@ -865,7 +877,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       } else if (op.op === 'line') {
         const x2 = integer(op.x2, `${p}.x2`), y2 = integer(op.y2, `${p}.y2`), c = color(op.color, `${p}.color`);
         spend(Math.max(Math.abs(x2 - x), Math.abs(y2 - y)) + 1);
-        traceLine(x, y, x2, y2, (px, py) => put(px, py, c));
+        linePixels(x, y, x2, y2, (px, py) => put(px, py, c));
       } else if (op.op === 'polygon') {
         const points = polygonPoints(op, p);
         const c = color(op.color, `${p}.color`), filled = boolean(op.filled ?? true, `${p}.filled`);
@@ -1004,7 +1016,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const diagonal = boolean(op.diagonal ?? false, `${p}.diagonal`), position = op.position ?? 'outside';
         if (!['outside', 'inside', 'middle'].includes(position)) fail(`${p}.position`, 'expected outside, inside or middle');
         const size = integer(op.width ?? 1, `${p}.width`, 1, 8);
-        let around = diagonal ? [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] : [[0, -1], [-1, 0], [1, 0], [0, 1]];
+        const square = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+        let around = diagonal ? square : [[0, -1], [-1, 0], [1, 0], [0, 1]];
         if (op.directions !== undefined) {
           const rows = list(op.directions, `${p}.directions`, 3);
           if (rows.length !== 3 || rows.some(row => typeof row !== 'string' || !/^[x.]{3}$/.test(row)) || rows[1][1] !== '.' || !rows.join('').includes('x')) fail(`${p}.directions`, 'expected three rows of three x or . characters, with a . in the centre and at least one x');
@@ -1017,19 +1030,25 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const within = (px, py) => px >= 0 && py >= 0 && px < width && py < height;
         const outer = position === 'inside' ? 0 : position === 'outside' ? size : Math.ceil(size / 2);
         const inner = position === 'outside' ? 0 : position === 'inside' ? size : Math.floor(size / 2);
+        // A diagonal advances 1/√2 pixels per cross and 2/√2 per square.
+        // Mix them to approximate a round pen. Explicit kernels stay exact.
+        const round = spec.stableRims && op.diagonal === undefined && op.directions === undefined;
+        const kernel = (ring, count) => round && ring < Math.round(count * (Math.SQRT2 - 1)) ? square : around;
         const grown = solid.slice(), open = solid.map(v => 1 - v);
         for (let ring = 0; ring < outer; ring++) {
+          const neighbours = kernel(ring, outer);
           const next = [];
           for (let py = 0; py < height; py++) for (let px = 0; px < width; px++) {
-            if (!grown[py * width + px] && around.some(([dx, dy]) => within(px - dx, py - dy) && grown[(py - dy) * width + px - dx])) next.push(py * width + px);
+            if (!grown[py * width + px] && neighbours.some(([dx, dy]) => within(px - dx, py - dy) && grown[(py - dy) * width + px - dx])) next.push(py * width + px);
           }
           for (const i of next) { grown[i] = 1; paint[i] = 1; }
         }
         // The canvas edge does not count as transparent, so a shape cut by the canvas gets no line there.
         for (let ring = 0; ring < inner; ring++) {
+          const neighbours = kernel(ring, inner);
           const next = [];
           for (let py = 0; py < height; py++) for (let px = 0; px < width; px++) {
-            if (solid[py * width + px] && !open[py * width + px] && around.some(([dx, dy]) => within(px + dx, py + dy) && open[(py + dy) * width + px + dx])) next.push(py * width + px);
+            if (solid[py * width + px] && !open[py * width + px] && neighbours.some(([dx, dy]) => within(px + dx, py + dy) && open[(py + dy) * width + px + dx])) next.push(py * width + px);
           }
           for (const i of next) { open[i] = 1; paint[i] = 1; }
         }
@@ -1128,6 +1147,26 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   let elapsed = 0;
   let borrowed = checkGrids ? new Uint8ClampedArray(0) : null;
   const frames = checked(() => spec.frames.map((frame, index) => {
+    const metrics = inkSamples && new Map();
+    if (metrics) inkSamples.push(metrics);
+    function readInk(data, bounds, key, ops) {
+      // A nested polygon painting or changing cel, never a static stamp,
+      // tile field, hand-authored grid, nor an explicit outline operation.
+      const cel = ops?.length === 1 && ops[0]?.op === 'stamp';
+      const eligible = cel || (ops?.[0]?.op === 'polygon' &&
+        ops.slice(1).some(o => o?.op === 'polygon') && !ops.some(o => o?.op === 'outline'));
+      if (!metrics && !eligible) return;
+      const learned = rules.get(key);
+      const rule = eligible && learned?.cel === cel && learned;
+      if (!metrics && !learning && !rule) return;
+      if (eligible && learning) {
+        if (!learning.has(key)) learning.set(key, { votes: new Map(), cel, stamp: ops[0].symbol });
+        const pool = learning.get(key);
+        if (!cel || pool.stamp !== ops[0].symbol) pool.painted = true;
+      }
+      const sample = sampleInk(data, width, bounds, eligible && learning?.get(key), rule, metrics);
+      if (sample) metrics.set(key, sample);
+    }
     const p = `project.frames[${index}]`;
     // A field a frame doesn't have is noted like a broken operation and the frame is read without it, so the same
     // reply still names what else is wrong: another frame's operations, an animation that lists a missing frame.
@@ -1197,6 +1236,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     // Frame operations may draw anywhere and erase: what they changed is theirs.
     const unchanged = owner && frame.ops?.length ? data.slice() : null;
     drawOps(data, frame.ops ?? [], `${p}.ops`, origins);
+    if ((learning || rules.size || metrics) && frame.ops?.length && !background[3] && frame.from === undefined)
+      readInk(data,[0,0,width-1,height-1],'frame.ops',frame.ops);
     if (unchanged) {
       const id = ownerId('frame.ops');
       for (let at = 0; at < owner.length; at++) {
@@ -1251,6 +1292,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (visible && opacity > 0 && bounds[2] >= 0) {
         const area = (bounds[2] - bounds[0] + 1) * (bounds[3] - bounds[1] + 1);
         layerPixels += area; spend(area);
+        if (learning || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
         compositeLayer(data, origins, pixels, layerOrigins, bounds, width, height, lx, ly, opacity, clip, lp);
         if (owner || origins.sizes) {
           const id = owner && ownerId(layer.name ?? `layers[${li}]`);
@@ -1318,6 +1360,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     ...(spec.animations === undefined && stillTileSet(spec, { name: projectName, frames }) && { stillTiles: true }),
     ...(options.stats && { work: { pixels: work, layerPixels, operations: operationCount } }),
     ...(ownerNames && { ownerNames }),
+    ...(inkSamples && { inkSamples }),
     sheet,
     warnings, ...(clipping.length && { clipping: clipping.slice(0, 16), ...(clipping.length > 16 && { clippingOmitted: clipping.length - 16 }) })
   };

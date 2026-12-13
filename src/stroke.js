@@ -5,7 +5,7 @@
 import { fail, FRAME_AREA, POSE_SIDE, sourceVersion, isObject } from './core.js';
 import { polygonSpans } from './recipe.js';
 import { fields, integer, number, boolean, point, pair, identifier } from './source-fields.js';
-import { sinDeg, traceLine } from './craft.js';
+import { sinDeg, paintLine } from './craft.js';
 import { TAIL } from './motions.js';
 import { restPath } from './spine.js';
 
@@ -241,6 +241,29 @@ function orderOf(branches) {
   return order;
 }
 
+// A profile describes the two physical edges of a strip. In contrast to
+// painted polygon vertices those edges are not rows of ink themselves.
+// Sample integer centres in [left,right) on the original subpixel curve.
+function band(points, spend, paint) {
+  const ys = points.map(p => p[1]);
+  const first = Math.ceil(Math.min(...ys) - 1e-9), end = Math.ceil(Math.max(...ys) - 1e-9);
+  spend((end - first) * points.length);
+  for (let y = first; y < end; y++) {
+    const cuts = [];
+    for (let i = 0; i < points.length; i++) {
+      const [x0,y0] = points[i], [x1,y1] = points[(i + 1) % points.length];
+      if ((y0 > y + 1e-9) !== (y1 > y + 1e-9))
+        cuts.push(x0 + (x1 - x0) * ((y - y0) / (y1 - y0)));
+    }
+    cuts.sort((a,b) => a - b);
+    for (let j = 1; j < cuts.length; j += 2) {
+      const lo = Math.ceil(cuts[j - 1] - 1e-9), hi = Math.ceil(cuts[j] - 1e-9);
+      spend(hi - lo);
+      for (let x = lo; x < hi; x++) paint(x,y);
+    }
+  }
+}
+
 function crosses(points) {
   const side = ([x, y], [u, v], [p, q]) => (u - x) * (q - y) - (v - y) * (p - x);
   for (let i = 0; i < points.length; i++)
@@ -262,7 +285,7 @@ function crosses(points) {
 }
 
 export function expandStroke(input) {
-  fields(input, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'sheet', 'stroke'], 'poses');
+  fields(input, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'sheet', 'stableRims', 'stroke'], 'poses');
   sourceVersion(input, 'poses');
   const { stroke, width, height, palette } = input,
     path = 'poses.stroke';
@@ -343,7 +366,7 @@ export function expandStroke(input) {
       if (b.widths) {
         const edge = pose.outline(b.widths);
         if (crosses(edge)) warn('ribbon crosses itself, check bend and width');
-        fill(edge.map(snap), b.fill, true);
+        band(edge, spend, (x,y) => put(x, y, b.fill, true));
         // Snap the spine itself too. Rounded cap endpoints can otherwise
         // straddle a different pixel from the marker between them.
         const spine = pose.centers.map(snap);
@@ -351,7 +374,7 @@ export function expandStroke(input) {
           const [x, y] = spine[j - 1],
             [u, v] = spine[j];
           spend(1 + Math.max(Math.abs(u - x), Math.abs(v - y)));
-          traceLine(x, y, u, v, (x, y) => put(x, y, b.fill, true));
+          paintLine(x, y, u, v, (x, y) => put(x, y, b.fill, true));
         }
       }
       for (const { op, color, points: bound } of b.paint) {
@@ -365,7 +388,7 @@ export function expandStroke(input) {
             const [x, y] = p[j - 1],
               [u, v] = p[j];
             spend(1 + Math.max(Math.abs(u - x), Math.abs(v - y)));
-            traceLine(x, y, u, v, (x, y) => put(x, y, color));
+            paintLine(x, y, u, v, (x, y) => put(x, y, color));
           }
       }
       for (const [key, v] of b.markers) {
@@ -381,12 +404,13 @@ export function expandStroke(input) {
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
-        if (grid[i] === '.') continue;
-        if (
-          outline !== undefined &&
-          (!x || !y || x === width - 1 || y === height - 1 || [i - 1, i + 1, i - width, i + width].some((j) => grid[j] === '.'))
-        )
+        if (grid[i] === '.') {
+          // Outline the finished union on the outside, just like limbs.
+          // Always read the original grid so the line never grows into itself.
+          if (outline === undefined || !(x && grid[i-1] !== '.' || y && grid[i-width] !== '.' ||
+              x+1 < width && grid[i+1] !== '.' || y+1 < height && grid[i+width] !== '.')) continue;
           rows[i] = outline;
+        }
         left = Math.min(left, x);
         top = Math.min(top, y);
         right = Math.max(right, x);

@@ -82,7 +82,7 @@ const withBodyAt = at => { const source = structuredClone(hero); source.poses[0]
 test('a rig placed off the canvas gets one warning for the rest pose and one per leg, at paths the author wrote', () => {
   const { warnings, metadata } = compilePoses(withBodyAt([16, 22]));
   assert.deepEqual(warnings, [
-    'poses.poses[0]: Pose "stand" draws nothing inside the 32x36 canvas: all 479 of its pixels fall outside (its parts cover x 24 to 35, y 42 to 69). A part without attach stands at the pose origin [15, 35] plus its at. Moving the origin by [-4, -34], to [11, 1], brings it all inside. The motion templates move this pose, so the poses they make fall outside too.',
+    'poses.poses[0]: Pose "stand" draws nothing inside the 32x36 canvas: all 486 of its pixels fall outside (its parts cover x 24 to 35, y 42 to 69). A part without attach stands at the pose origin [15, 35] plus its at. Moving the origin by [-4, -34], to [11, 1], brings it all inside. The motion templates move this pose, so the poses they make fall outside too.',
     'poses.rig.legs[1] (farShin): Motion templates aim the feet at rig.ground (row 33), but in the rest pose "stand" this leg ends at row 68, so its target is out of reach in 35 generated poses (idle, walk, run, jump, attack, hurt) by 9.055 to 19.026 px and the chain uses its closest straight pose. Move the body or the pose origin until the leg ends near row 33, or set rig.ground to match.',
     'poses.rig.legs[0] (nearShin): Motion templates aim the feet at rig.ground (row 33), but in the rest pose "stand" this leg ends at row 68, so its target is out of reach in 35 generated poses (idle, walk, run, jump, attack, hurt) by 9 to 19.026 px and the chain uses its closest straight pose. Move the body or the pose origin until the leg ends near row 33, or set rig.ground to match.'
   ]);
@@ -100,7 +100,7 @@ test('a motion that asks more than the legs reach is named once per leg, and an 
   // An authored pose that replaces a generated one moves to the end when the motions expand; its path is still
   // where it was written.
   const replaced = structuredClone(hero); replaced.poses.push({ ...structuredClone(hero.poses[0]), name: 'hurt-recoil', origin: [15, 70] });
-  assert.deepEqual(compilePoses(replaced).warnings, ['poses.poses[1]: Pose "hurt-recoil" draws nothing inside the 32x36 canvas: all 479 of its pixels fall outside (its parts cover x 8 to 19, y 42 to 69). A part without attach stands at the pose origin [15, 70] plus its at. Moving the origin by [0, -34], to [15, 36], brings it all inside.']);
+  assert.deepEqual(compilePoses(replaced).warnings, ['poses.poses[1]: Pose "hurt-recoil" draws nothing inside the 32x36 canvas: all 486 of its pixels fall outside (its parts cover x 8 to 19, y 42 to 69). A part without attach stands at the pose origin [15, 70] plus its at. Moving the origin by [0, -34], to [15, 36], brings it all inside.']);
 });
 
 test('a pose that draws partly outside the canvas is warned with the pixels it loses', () => {

@@ -59,7 +59,8 @@ test('a stroke binds once, clips paint to its skin and shares identical exposure
   const p = renderProject(recipe, { stats: true });
   assert.equal(p.work.operations, 36);
   assert.deepEqual(rgba(p, 0, 35, 40), [255, 224, 154, 255]);
-  assert.equal(rgba(p, 0, 9, 40)[3], 0);
+  assert.deepEqual(rgba(p, 0, 9, 40), [19, 26, 51, 255]); // external border, never the overhanging painted line
+  assert.equal(rgba(p, 0, 8, 40)[3], 0);
   assert.deepEqual({ ...p.frames[0].points }, straight.points);
   const path = restPath([
     [1, 1],

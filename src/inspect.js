@@ -1,6 +1,7 @@
 // Browser-compatible contact sheets, palette-key grids, playback review, advisory diagnostics and revision comparison.
 // Built on src/recipe.js and re-exported by src/core.js; produces in-memory images and reports with no I/O.
 import { idsOf, cleanupIds } from './craft.js';
+import { widthReview } from './ink.js';
 import { layoutText, FONT_HEIGHT, hasGlyph } from './font.js';
 import {
   PixelError, fail, own, object, integer, boolean, list, name,
@@ -995,7 +996,8 @@ export function analyzeProject(project, pixelFaults) {
     // A one-shot never plays its last frame into its first, so it has no boundary to read as a seam.
     return { animation: name, duration: a.duration, entries: a.frames.length, repeatedAdjacent: deltas.filter(n => !n).length, ...(a.loop && { boundary }) };
   });
-  return { advisory: true, frames: stats, ...(!project.stills && { animations }), findings };
+  const widths = widthReview(project);
+  return { advisory: true, frames: stats, ...(!project.stills && { animations }), ...(widths.length && { widths }), findings };
 }
 
 // Diagnostics as a reply carries them. Up to DIAGNOSTIC_ROWS frames keep a row each; past that the rows are added up
@@ -1034,6 +1036,7 @@ export function briefDiagnostics(diagnostics) {
     else other.push(finding);
   }
   const report = briefFrameDiagnostics({ ...diagnostics, findings: other });
+  if (diagnostics.widths) report.widths = diagnostics.widths.slice(0,3);
   if (measured.length) report.findings.push(...briefPixelFaults(measured));
   return report;
 }

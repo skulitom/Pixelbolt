@@ -279,6 +279,12 @@ export async function createSceneBundle(source, options = {}) {
   // The engine sources are part of each exported game. Load their pinned bytes independently of the live renderer.
   const player = readTar(await readFile(new URL('../studio/scene-preview.tar', import.meta.url)));
   for (const file of ['core.js', 'recipe.js', 'inspect.js', 'craft.js', 'font.js', 'authoring.js', 'pose-geometry.js', 'motions.js', 'autotile.js', 'terrain.js', 'slopes.js', 'stack-facets.js', 'stack-paths.js', 'stack.js', 'scene.js']) files.set(`player/${file}`, player.get(`src/${file}`).read());
+  // Only scenes using the new recipe field need the newer rasterizer.
+  const usesRims = spec => spec?.stableRims !== undefined;
+  if (Object.values(source.assets).some(a => usesRims(a.recipe ?? a) || usesRims(a.normal) || usesRims(a.emissive))) {
+    for (const file of ['core.js', 'recipe.js', 'craft.js', 'ink.js', 'inspect.js', 'font.js', 'autotile.js'])
+      files.set(`player/${file}`, await readFile(new URL(file, import.meta.url)));
+  }
   // The archived viewer predates phase offsets and nested attachments.
   // It has the same dependencies. Upgrade just this module for those scenes.
   if (scene.instances.some(p => p.phase !== undefined || (p.attach && scene.instances[p.attach.index].attach))) {

@@ -614,7 +614,7 @@ const stripLook = ({ options: { maxCells, scale }, first, line, own, length, gro
 export function inspectAction(recipe, { layers, walks = false, poseSheet, motion, inspection = {}, metadata, reference, beside = [], palette = false, full = false, call = 'mcp', label, besideLook, looks, shipped, closeLook, formatBesideName, formatBesideError } = {}, pixelFaults) {
   const layerOptions = layers === undefined ? {} : { layers };
   const owners = walks || inspection.view === 'parts' || Boolean(motion) || palette === true;
-  const project = renderProject(recipe, { ...layerOptions, ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
+  const project = renderProject(recipe, { ...layerOptions, ...(inspection.diagnostics && { widths: true }), ...(owners && { owners: true }) }, pixelFaults?.cellOrigins(recipe));
   const comparison = reference === undefined || motion?.track?.chain !== undefined ? null : compareProjects(renderProject(reference, layerOptions), project);
   let share = beside.length ? { sheets: Math.min(9, beside.length + 1) } : undefined;
   // native gives the first recipe's own cells at 1x beside the stacked image; a grid is one recipe's pixels as text.
@@ -674,9 +674,10 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget
 // before encoding any), optional contact-sheet view, delivery check and what an effect lacks alone (`weak`) — all in
 // memory before writing files.
-export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, motionTrack, paper2d, emissive, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, shipped, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
+export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, stableRims, motionTrack, paper2d, emissive, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, shipped, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
   // name: the export's own files under another name than the recipe's, so the sheet is <name>.png and its atlas says
   // so. Frames and animations keep their names: a game plays them by those, whatever the sheet's file is called.
+  if (stableRims !== undefined && isObject(givenRecipe)) givenRecipe = { ...givenRecipe, stableRims };
   const sourceRecipe = name !== undefined && isObject(givenRecipe) ? { ...givenRecipe, name: portableName(name, optionName(call, 'name')) } : givenRecipe;
   const expect = rawExpect === undefined ? undefined : readExpect(rawExpect, sourceRecipe);
   if (columns !== undefined && sourceRecipe?.sheet?.trim === true) {

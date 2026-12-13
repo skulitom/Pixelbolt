@@ -209,6 +209,7 @@ function toolDefinitions() {
     ...projectInput, properties: {
       motionTrack: { type: 'object', description: 'Clip player. Give animation, metadata or contacts, travel and cues.' },
       paper2d: { type: 'boolean', description: 'Add the optional Unreal editor importer and pass hashes.' },
+      stableRims: { type: 'boolean', description: 'Keep dark painted rims one pixel wide.' },
       emissive: { type: 'object', description: 'Aligned emission recipe for paper2d with normal.' },
       ...source, animation: { type: 'string', description: 'Preview one, export all.' },
       listFiles: { type: 'boolean', default: false, description: 'List all paths.' },

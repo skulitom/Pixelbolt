@@ -3,7 +3,7 @@
 import { encodePNG } from './png.js';
 import { encodeGIF } from './gif.js';
 import { positionAt } from './trail-view.js';
-import { mountReview } from './review-player.js';
+import { mountReview, pixelWidth } from './review-player.js';
 
 export function reviewFiles(playback) {
   const { width, height, takes, trails, clock } = playback;
@@ -21,6 +21,7 @@ export function reviewFiles(playback) {
 <style>body{margin:0;padding:16px;background:#0b0e16}main{max-width:1280px;margin:4vh auto}</style><main></main>
 <script type="module">
 ${positionAt.toString()}
+${pixelWidth.toString()}
 ${mountReview.toString()}
 const review = ${json};
 await Promise.all(review.takes.map(async take => {

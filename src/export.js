@@ -10,6 +10,7 @@ import { tiledTileset } from './tiled.js';
 import { autotileFrames } from './autotile.js';
 import { createHash } from 'node:crypto';
 import { clipTrack } from './clip-track.js';
+import { pixelWidth } from './review-player.js';
 
 const json = value => JSON.stringify(value, null, 2) + '\n';
 // Compact, deterministic JSON for generated recipes: any object or array that fits within `width` columns stays on one
@@ -348,14 +349,31 @@ const popcount = mask => { let bits = 0; for (let m = mask; m; m &= m - 1) bits+
 // The frame and animation PNGs an export wrote, as its atlas metadata names them. Anything else lists nothing.
 const keysOf = value => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : []);
 const atlasFiles = metadata => [...keysOf(metadata?.frames).map(frame => `frames/${frame}.png`), ...keysOf(metadata?.animations).map(key => `animations/${key}.png`)];
+// Keep the PNG's native grid when a preview opens directly from disk.
+function previewFit(width, zoom) {
+  return `<script>
+${pixelWidth.toString()}
+function fit() {
+  for (const img of document.images) {
+    const native = ${width} || img.naturalWidth;
+    if (!native) continue;
+    const room = document.body.clientWidth - 48;
+    img.style.width = pixelWidth(native, ${zoom}, room, window.devicePixelRatio || 1) + 'px';
+  }
+}
+window.addEventListener('resize', fit);
+window.addEventListener('load', fit);
+fit();
+</script>`;
+}
 // The preview of stills or a still tile set (`tiles`): the sheet, enlarged.
 function sheetHTML(project, tiles) {
   const { name, width, sheet } = project, zoom = Math.max(1, Math.min(4, Math.floor(1024 / (sheet.columns * (width + sheet.padding * 2) * sheet.scale))));
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${name} · Pixelbolt</title><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}figure{margin:0;padding:24px;background:#252930;border-radius:12px;display:inline-block;max-width:100%;overflow:auto}img{zoom:${zoom};image-rendering:pixelated}a{color:#c4b9f3}</style><h1>${name}</h1><p>${tiles ? 'Tile sheet with' : 'Sheet of'} ${project.frames.length} ${tiles ? 'tiles' : 'stills'}.</p><figure><img src="${name}.png" alt="${name} ${tiles ? 'tile ' : ''}sheet"></figure><p>${tiles ? `<a href="${name}.tileset.tres">Godot TileSet</a> · ` : ''}<a href="${name}.atlas.json">Atlas metadata</a> · <a href="${name}.pixel.json">Editable source</a></p></html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${name} · Pixelbolt</title><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}figure{margin:0;padding:24px;background:#252930;border-radius:12px;display:inline-block;max-width:100%;box-sizing:border-box;overflow:auto}img{image-rendering:pixelated}a{color:#c4b9f3}</style><h1>${name}</h1><p>${tiles ? 'Tile sheet with' : 'Sheet of'} ${project.frames.length} ${tiles ? 'tiles' : 'stills'}.</p><figure><img src="${name}.png" alt="${name} ${tiles ? 'tile ' : ''}sheet"></figure><p>${tiles ? `<a href="${name}.tileset.tres">Godot TileSet</a> · ` : ''}<a href="${name}.atlas.json">Atlas metadata</a> · <a href="${name}.pixel.json">Editable source</a></p>${previewFit(0, zoom)}</html>`;
 }
 function previewHTML(project) {
-  const { name, animations } = project;
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${name} · Pixelbolt</title><link rel="stylesheet" href="${name}.css"><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}main{display:flex;gap:32px;flex-wrap:wrap}figure{margin:0;padding:24px;background:#252930;border-radius:12px;max-width:100%;box-sizing:border-box}img{width:${project.width * Math.min(8, Math.max(1, Math.floor(256 / project.width)))}px;max-width:100%;image-rendering:pixelated}figcaption{margin-top:20px}a{color:#c4b9f3}</style><h1>${name}</h1><p>Animated PNGs. Original frame timing and transparency are preserved.</p><main>${Object.keys(animations).map(key => `<figure><img src="animations/${key}.png" alt="${key} animation"><figcaption>${key}</figcaption></figure>`).join('')}</main><p><a href="${name}.png">Sprite sheet</a> · <a href="${name}.atlas.json">Atlas metadata</a> · <a href="${name}.pixel.json">Editable source</a></p></html>`;
+  const { name, animations } = project, zoom = Math.min(8, Math.max(1, Math.floor(256 / project.width)));
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${name} · Pixelbolt</title><link rel="stylesheet" href="${name}.css"><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}main{display:flex;gap:32px;flex-wrap:wrap}figure{margin:0;padding:24px;background:#252930;border-radius:12px;max-width:100%;box-sizing:border-box;overflow:auto}img{width:${project.width * zoom}px;image-rendering:pixelated}figcaption{margin-top:20px}a{color:#c4b9f3}</style><h1>${name}</h1><p>Animated PNGs. Original frame timing and transparency are preserved.</p><main>${Object.keys(animations).map(key => `<figure><img src="animations/${key}.png" alt="${key} animation"><figcaption>${key}</figcaption></figure>`).join('')}</main><p><a href="${name}.png">Sprite sheet</a> · <a href="${name}.atlas.json">Atlas metadata</a> · <a href="${name}.pixel.json">Editable source</a></p>${previewFit(project.width, zoom)}</html>`;
 }
 
 // Store-mode ZIP keeps the already-compressed PNGs intact and needs no dependency.

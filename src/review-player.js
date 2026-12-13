@@ -1,13 +1,19 @@
 // Shared Studio and offline review. Only the clock changes between normal,
 // quarter-speed and manual review. Each take keeps its actual exposure holds.
-// The standalone page embeds this self-contained function and positionAt.
+// The standalone page embeds these functions and positionAt. When native
+// pixels cannot fit even at 1 device pixel per cell, allow scrolling.
+export function pixelWidth(native, zoom, available, ratio) {
+  const pitch = Math.min(Math.round(zoom * ratio), Math.floor(available * ratio / native));
+  return native * Math.max(1, pitch) / ratio;
+}
+
 export function mountReview(root, review, positionAt) {
   const { width, height, takes, clock } = review;
   root.innerHTML = `<style>
     .pair{font:14px/1.45 system-ui,sans-serif;color:#e9edfa;background:#121522;padding:20px;border-radius:12px}
     .pair h2{font-size:20px;margin:0}.pair p{color:#a7b5cc;margin:4px 0 18px}
     .pair section{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-    .pair figure{flex:1;min-width:0;margin:0}.pair canvas{width:auto;display:block;max-width:100%;height:auto;image-rendering:pixelated;margin:auto}
+    .pair figure{flex:1;min-width:0;margin:0;overflow:auto}.pair canvas{width:auto;display:block;max-width:none;height:auto;image-rendering:pixelated;margin:auto}
     .pair figcaption{margin:8px 0;font:13px/1.5 monospace;font-variant-numeric:tabular-nums}
     .pair input[type=range]{width:100%;accent-color:#6cdccc;margin:18px 0}
     .pair button,.pair select{border:1px solid #455265;border-radius:6px;background:#20283a;color:inherit;font:inherit;padding:6px 10px;cursor:pointer}
@@ -33,6 +39,12 @@ export function mountReview(root, review, positionAt) {
   const repeat = takes.every((t) => t.loop && (clock === 'phase' || end % t.duration === 0));
   if (!repeat && takes.length > 1) get('p').textContent += ' · stops after one comparison';
   seek.max = end - 1;
+  function fit() {
+    for (const canvas of all('canvas')) {
+      const available = canvas.parentElement.getBoundingClientRect().width;
+      canvas.style.width = pixelWidth(width, Number(zoom.value), available, window.devicePixelRatio || 1) + 'px';
+    }
+  }
   const screens = takes.map((track, k) => {
     const fig = document.createElement('figure'),
       label = document.createElement('figcaption'),
@@ -53,7 +65,6 @@ export function mountReview(root, review, positionAt) {
     return (t) => {
       const ms = clock === 'phase' ? (t * track.duration) / end : t;
       const i = positionAt(track, ms);
-      canvas.style.width = width * Number(zoom.value) + 'px';
       label.textContent =
         (k ? 'B' : 'A') +
         ' · ' +
@@ -136,12 +147,21 @@ export function mountReview(root, review, positionAt) {
     pause();
     show(reference.entries.at(-1).ms);
   };
-  onion.onchange = zoom.onchange = () => show(now);
+  onion.onchange = () => show(now);
+  zoom.onchange = fit;
+  const observer = new ResizeObserver(fit);
+  observer.observe(get('.screens'));
+  window.addEventListener('resize', fit);
+  fit();
   seek.oninput = () => {
     pause();
     show(Number(seek.value));
   };
   show(0);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) play.click();
-  return pause;
+  return () => {
+    pause();
+    observer.disconnect();
+    window.removeEventListener('resize', fit);
+  };
 }

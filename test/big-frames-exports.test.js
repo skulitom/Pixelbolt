@@ -41,8 +41,10 @@ test('a 640x360 animation of 16 frames exports its sheet, atlas, frames, animate
   const apng = bundle.files.get('animations/run.png');
   assert.deepEqual([apng.readUInt32BE(16), apng.readUInt32BE(20), apngFrames(apng)], [640, 360, 16]);
   assert.match(bundle.files.get('screen.tres').toString(), /\[sub_resource type="AtlasTexture" id="AtlasTexture_f7"\]\natlas = ExtResource\("1_sheet"\)\nregion = Rect2\(640, 360, 640, 360\)/);
-  // The preview fits the page: a frame wider than a phone shrinks to it.
-  assert.match(bundle.files.get('preview.html').toString(), /img\{width:640px;max-width:100%;image-rendering:pixelated\}/);
+  // A phone can scroll when even one device pixel per cell exceeds its width.
+  const preview = bundle.files.get('preview.html').toString();
+  assert.match(preview, /overflow:auto\}img\{width:640px;image-rendering:pixelated\}/);
+  assert.match(preview, /pixelWidth\(native, 1, room, window.devicePixelRatio/);
   const gif = animationGIF(renderProject(recipe), 'run'), data = Buffer.from(gif.data);
   assert.deepEqual([gif.width, gif.height, gif.frames, data.subarray(0, 6).toString('latin1'), data.readUInt16LE(6), data.readUInt16LE(8)], [640, 360, 16, 'GIF89a', 640, 360]);
 });
