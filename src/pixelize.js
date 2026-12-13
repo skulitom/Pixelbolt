@@ -91,8 +91,8 @@ function place({ over, from, to }, pitch) {
 }
 
 // The pixel grid of what is drawn in `box`: the whole picture, or one sprite. `found` is the grid it shows best,
-// { pitch, sure, clear } (pitch 0 when what is drawn is too small to look in); `at(pitch)` is a grid of that pitch
-// placed where it fits: { pitch, sure, clear, x, y }. A grid shows across and down alike, so each score is the weaker
+// { pitch, sure, share, clear } (pitch 0 when what is drawn is too small to look in); `at(pitch)` is a grid of that
+// pitch placed where it fits: { pitch, sure, share, clear, x, y }. A grid shows across and down alike, so each score is the weaker
 // axis's: stripes show one way only. With `near`, a sprite's search stays within half as much again of the sheet's
 // pitch: an image model draws each icon at about one size of pixel, not at any size. With `below`, only pitches finer
 // than it are looked at.
