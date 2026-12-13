@@ -9,6 +9,7 @@ This is an agent-first pixel art toolkit. Keep the core and runtime free of depe
 Every module opens with a comment saying what it does and what must stay true. Before changing one, read that comment and its entry in [docs/modules.md](docs/modules.md), which has the longer notes: what it draws, what pins its output and what to run afterwards. Keep this map to a few words a module; a new module gets a place here, its design in its opening comment and its notes in `docs/modules.md`.
 
 - **Bending and assembly**. `source-fields.js` (pose readers), `spine.js` (rest coordinates), `stroke.js` (stroke template), `scene-bake.js` (editable timed assembly).
+- **Layer review**. `depth.js` (order, masks and visibility), `studio/layer-review.js` (inspection and rule previews).
 - **Motion review**. `trace.js` (measure points), `trail-view.js` (sheet), `contact-track.js` (planted feet), `review-player.js` (shared clock), `review-files.js` (offline comparison).
 - **Scene authoring**. `scene-plan.js` resolves optional rules before playback. `reactions.js` places clips, `field-routes.js` reduces burn events and `scatter.js` fills eligible terrain cells.
 - **Playback and delivery**. `clip-track.js` and `clip-player.js` handle occurrences, motion and marker snapshots. `bake-events.js` records omissions and cue dispatch. `pixelbolt_paper2d.py` is an optional editor importer. `scripts/verify-paper2d.mjs`, `verify-paper2d.py` and `render-paper2d.py` test it in a new temporary project.

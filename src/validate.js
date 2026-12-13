@@ -12,6 +12,14 @@ export const projectSummary = (project, recipe) => ({
   frames: project.frames.length,
   ...describeAnimations(project, recipe),
   warnings: project.warnings,
+  ...(project.visibility && { visibility: {
+    issues: project.visibility.length,
+    ...(project.visibility.length && {
+      coveredFrames: new Set(project.visibility.filter(item => item.covered).map(item => item.frame)).size,
+      clippedFrames: new Set(project.visibility.filter(item => item.clipped).map(item => item.frame)).size,
+      examples: project.visibility.slice(0, 8).map(issue =>
+      issue.covered?.length > 4 ? { ...issue, covered: issue.covered.slice(0, 4), omittedBlockers: issue.covered.length - 4 } : issue) })
+  } }),
   ...(project.clipping && { clipping: project.clipping }),
   ...(project.clippingOmitted && { clippingOmitted: project.clippingOmitted })
 });

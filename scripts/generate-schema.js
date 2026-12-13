@@ -81,6 +81,17 @@ const densityFields = {
   scale: int(1, 64, 'Clump size of the value pattern in pixels; default 4.'),
   over: { oneOf: [color, { ...array(color, 64), minItems: 1 }], description: 'Only change pixels whose exact current color is listed (transparent included).' }
 };
+const depthNames = { ...array(id, 64), minItems: 1, uniqueItems: true };
+const depthRule = {
+  ...object({
+    inFrontOf: { ...depthNames, description: 'Draw this layer after the named layers when present together.' },
+    behind: { ...depthNames, description: 'Draw this layer before the named layers when present together.' },
+    protectFrom: { ...depthNames, description: 'Skip later paint from these layers wherever this layer is opaque.' },
+    requireVisible: { type: 'boolean', description: 'Report missing, empty, disabled, clipped, masked or unexpectedly covered paint in each frame.' },
+    allowCoverBy: { ...depthNames, description: 'Permit intentional coverage by these named layers during a visibility check.' }
+  }),
+  if: { required: ['allowCoverBy'] }, then: { required: ['requireVisible'], properties: { requireVisible: { const: true } } }
+};
 const schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'Pixelbolt project',
@@ -90,6 +101,7 @@ const schema = {
     palette: { type: 'object', maxProperties: 257, properties: { $ref: { type: 'string', description: 'Shared palette file, resolved by the CLI and MCP relative to this recipe. Local entries add to or override it.' } }, additionalProperties: { type: 'string', pattern: hex } },
     ramps: { ...array({ ...array({ type: 'string', minLength: 1, maxLength: 64 }, 32), minItems: 2 }, 64), description: 'Palette keys from dark to light, one list per material. shade and scene ramp lighting move a colour along its ramp instead of inventing one. A key belongs to one ramp. A shared palette file ({"palette": {...}, "ramps": [...]}) can supply them.' },
     background: color, symbols: { type: 'object', propertyNames: id, additionalProperties: ref('rows') },
+    depth: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: depthRule, description: 'Layer order, visibility checks and selective masks keyed by unique layer names.' },
     stableRims: { type:'boolean', description:'Use direction-independent line ties, round outline widths and stabilize dark painted rims before compositing. Off by default.' },
     parts: definitions(object({ pivot: { ...point, description: 'Local pixel placed at the instance position. Defaults to [0, 0].' },
       ops: array({ oneOf: [

@@ -4,6 +4,7 @@ import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
 import { sampleInk, rimRules } from './ink.js';
+import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
 export class PixelError extends Error {
   constructor(path, message) { super(`${path}: ${message}`); this.name = 'PixelError'; this.path = path; }
 }
@@ -315,7 +316,7 @@ const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither'
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
 // smaller canvas its own (pose sources compile to animations at most POSE_SIDE a side).
 function readProject(spec, { stills = true, side: most = CANVAS_SIDE } = {}) {
-  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims']);
+  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims', 'depth']);
   if (spec.stableRims !== undefined) boolean(spec.stableRims, 'project.stableRims');
   if (spec.version !== 1) fail('project.version', 'expected 1');
   const projectName = name(spec.name, 'project.name');
@@ -503,6 +504,46 @@ function sampleTrack({ keys, loop, easing }, time) {
   return a.scale.map((start, axis) => start + t * (b.scale[axis] - start));
 }
 
+// Depth references are project-wide, with one unambiguous instance per participating frame.
+// Each frame resolves its own order because a beam or a foreground prop may come and go.
+function readDepth(spec) {
+  if (spec.depth === undefined) return null;
+  const path = 'project.depth', names = new Set(), protectedBy = new Map();
+  const known = new Set(spec.frames.flatMap(frame => Array.isArray(frame?.layers) ? frame.layers.map(l => l?.name) : []));
+  const ref = (key, p) => {
+    if (!known.has(name(key, p))) fail(p, `unknown layer "${key}"`);
+    names.add(key);
+  };
+  const lists = ['inFrontOf', 'behind', 'protectFrom', 'allowCoverBy'];
+  object(spec.depth, path);
+  const byName = definitions(spec.depth, path, (rule, p) => {
+    const key = p.slice(path.length + 1);
+    ref(key, p);
+    object(rule, p, ['requireVisible', ...lists]);
+    if (rule.requireVisible !== undefined) boolean(rule.requireVisible, `${p}.requireVisible`);
+    if (rule.allowCoverBy !== undefined && !rule.requireVisible) fail(`${p}.allowCoverBy`, 'needs requireVisible set to true');
+    for (const field of lists) {
+      if (rule[field] === undefined) continue;
+      const where = `${p}.${field}`, values = list(rule[field], where, 64);
+      if (!values.length || values.length !== new Set(values).size) fail(where, 'expected one or more distinct layer names');
+      for (const other of values) {
+        ref(other, where);
+        if (other === key) fail(where, 'a layer cannot reference itself');
+        if (field === 'protectFrom') {
+          if (!protectedBy.has(other)) protectedBy.set(other, new Set());
+          protectedBy.get(other).add(key);
+        }
+      }
+    }
+    return rule;
+  });
+  return { names, byName, protectedBy, watch: [...byName.values()].some(r => r.requireVisible) };
+}
+
+export function previewDepth(frame, options) {
+  return showDepth(frame, options, blend);
+}
+
 export function renderProject(spec, options = {}, Origins) {
   return renderFrames(spec, options, null, false, Origins);
 }
@@ -552,7 +593,8 @@ function compositeLayer(data, origins, pixels, layerOrigins, bounds, width, heig
 }
 
 function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null) {
-  object(options, 'render', ['layers', 'stats', 'owners', 'widths']);
+  object(options, 'render', ['layers', 'stats', 'owners', 'widths', 'depth']);
+  if (options.depth !== undefined) boolean(options.depth, 'render.depth');
   if (options.widths !== undefined) boolean(options.widths, 'render.widths');
   if (options.stats !== undefined) boolean(options.stats, 'render.stats');
   if (options.owners !== undefined) boolean(options.owners, 'render.owners');
@@ -563,10 +605,25 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     const known = new Set(spec.frames.flatMap(f => (f.layers ?? []).map(l => l.name).filter(Boolean)));
     for (const ref of options.layers) if (typeof ref !== 'string' || !known.has(ref)) fail('render.layers', `unknown layer ${JSON.stringify(ref)}`);
     const isolated = structuredClone(spec); isolated.background = 'transparent';
-    for (const frame of isolated.frames) { delete frame.ops; delete frame.pixels; frame.layers = (frame.layers ?? []).filter(layer => options.layers.includes(layer.name)); }
-    return renderProject(isolated, { ...(options.stats && { stats: true }), ...(options.owners && { owners: true }), ...(options.widths && { widths: true }) }, Origins);
+    const rules = readDepth(spec);
+    for (const frame of isolated.frames) {
+      delete frame.ops; delete frame.pixels;
+      const layers = frame.layers ?? [];
+      frame.layers = layerOrder(layers, rules, 'render.layers', fail).map(i => layers[i]).filter(layer => options.layers.includes(layer.name));
+    }
+    if (rules) {
+      // The full recipe already resolved the order. Only masks between selected layers still apply.
+      isolated.depth = {};
+      for (const [key, rule] of rules.byName) {
+        const protectFrom = rule.protectFrom?.filter(ref => options.layers.includes(ref));
+        if (options.layers.includes(key) && protectFrom?.length) isolated.depth[key] = { protectFrom };
+      }
+    }
+    return renderProject(isolated, { ...options, layers: undefined }, Origins);
   }
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
+  const depthRules = readDepth(spec), visibility = [];
+  const capture = options.depth || (depthRules?.watch && !learning) || depthRules?.protectedBy.size;
   // The first render collects colour and direction votes, never pixels from
   // another frame. Every subsequent lookup is independent of playback order.
   const linePixels = spec.stableRims ? paintLine : traceLine;
@@ -604,7 +661,11 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   const checked = run => { try { return run(); } catch (error) { throw noted.length && !error.errors ? together(error) : error; } };
   // Clipping is counted per source location so an agent can find the operation that overhangs.
   const clipped = new Map();
-  const clip = (path, pixels = 1) => clipped.set(path, (clipped.get(path) ?? 0) + pixels);
+  let clippedSamples = 0;
+  const clip = (path, pixels = 1, painted = true) => {
+    if (painted) clippedSamples += pixels;
+    clipped.set(path, (clipped.get(path) ?? 0) + pixels);
+  };
   // Outlines that found nothing in their buffer to surround, by the operation's path.
   const hollow = [];
   // Frames that set a palette and draw nothing of their own, as [name, the frame continued or undefined]: a frame
@@ -731,7 +792,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (op.ground !== undefined && !sorted) fail(`${p}.ground`, 'ground orders a layer with sort "ground"; set sort on this layer, or remove ground');
       const x = integer(op.x ?? 0, `${p}.x`), y = integer(op.y ?? 0, `${p}.y`);
       const put = (px, py, c, erase = false, mixed = false) => {
-        if (px < 0 || py < 0 || px >= width || py >= height) { clip(p); return; }
+        if (px < 0 || py < 0 || px >= width || py >= height) { clip(p, 1, !erase && c[3]); return; }
         const at = (py * width + px) * 4;
         if (!erase && c[3]) touch(px, py);
         if (erase) { data.fill(0, at, at + 4); origins.set(at / 4, false); }
@@ -858,7 +919,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
             const py = y + j, span = w - 2 * inset;
             const left = Math.max(0, x + inset), right = Math.min(width, x + w - inset);
             const drawn = py < 0 || py >= height ? 0 : Math.max(0, right - left);
-            if (drawn < span) clip(p, span - drawn);
+            if (drawn < span) clip(p, span - drawn, c[3]);
             if (!drawn) continue;
             const first = py * width + left;
             words.fill(ink, first, first + drawn);
@@ -1246,11 +1307,13 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       }
     }
     list(frame.layers ?? [], `${p}.layers`, 64);
+    const depth = capture ? depthFrame(width, height, frame, data, options.depth) : null;
     const framePalette = activePalette, layerPalettes = [];
     // Reuse a layer scratch buffer; clear only dirty rows after compositing. Empty layers allocate nothing extra.
     const pixels = (frame.layers ?? []).length ? new Uint8ClampedArray(data.length) : null;
     const layerOrigins = new Origins(width * height);
-    for (const [li, layer] of (frame.layers ?? []).entries()) {
+    for (const li of layerOrder(frame.layers ?? [], depthRules, `${p}.layers`, fail)) {
+      const layer = frame.layers[li];
       const lp = `${p}.layers[${li}]`;
       object(layer, lp, ['name', 'visible', 'opacity', 'x', 'y', 'group', 'palette', 'sort', 'ops', 'part', 'flipX', 'flipY', 'scale', 'delay']);
       if (layer.sort !== undefined && layer.sort !== 'ground') fail(`${lp}.sort`, 'expected "ground": draw this layer\'s operations far to near by the row each stands on');
@@ -1286,13 +1349,14 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       } else for (const key of ['flipX', 'flipY', 'scale', 'delay']) {
         if (layer[key] !== undefined) fail(`${lp}.${key}`, `${key} needs a polygon part on this layer`);
       }
-      const bounds = [width, height, -1, -1];
+      const bounds = [width, height, -1, -1], beforeClip = clippedSamples;
       drawOps(pixels, layer.ops ?? [], `${lp}.ops`, layerOrigins, bounds, layer.sort === 'ground', instance);
       activePalette = framePalette;
       if (visible && opacity > 0 && bounds[2] >= 0) {
         const area = (bounds[2] - bounds[0] + 1) * (bounds[3] - bounds[1] + 1);
         layerPixels += area; spend(area);
         if (learning || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
+        if (depth) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
         compositeLayer(data, origins, pixels, layerOrigins, bounds, width, height, lx, ly, opacity, clip, lp);
         if (owner || origins.sizes) {
           const id = owner && ownerId(layer.name ?? `layers[${li}]`);
@@ -1305,6 +1369,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           }
         }
       }
+      if (depth && (!visible || !opacity || bounds[2] < 0)) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
       for (let y = bounds[1]; y <= bounds[3]; y++) {
         const start = y * width + bounds[0], end = y * width + bounds[2] + 1;
         pixels.fill(0, start * 4, end * 4); layerOrigins.mask?.fill(0, start, end);
@@ -1317,7 +1382,9 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       const pp = `${p}.pixels[${i}]`;
       object(pixel, pp, ['x', 'y', 'color']);
       const x = integer(pixel.x, `${pp}.x`, 0, width - 1), y = integer(pixel.y, `${pp}.y`, 0, height - 1);
-      data.set(color(pixel.color, `${pp}.color`), (y * width + x) * 4);
+      const rgba = color(pixel.color, `${pp}.color`);
+      data.set(rgba, (y * width + x) * 4);
+      if (depth) depth.corrections.set(y * width + x, rgba);
       origins.set(y * width + x, false);
       // A correction over drawn pixels recolours them (a pose's inner lines recolour its parts' outlines), so they
       // stay their owner's; one on empty canvas is its own.
@@ -1325,6 +1392,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     }
     activePalette = palette;
     const result = { name: frameName, duration, data, ...(owner && { owners: owner }), ...(frameAnchor && { anchor: frameAnchor }), ...(points && { points }), ...(tile && { tile }), ...(overrides && { palette: overrides }), ...(layerPalettes.length && { layerPalettes }), ...(taken.size && { inherited: [...taken] }) };
+    if (depth && !learning && (options.depth || depthRules?.watch)) measureDepth(depth, depthRules, frameName, visibility);
+    if (options.depth) result.depth = depth;
     if (visit) {
       visit(data, index);
       borrowed = data;
@@ -1340,6 +1409,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   if (noted.length) throw together();
   if (checkGrids) return;
   const warnings = [], clipping = [...clipped].map(([path, pixels]) => ({ path, pixels }));
+  if (visibility.length) warnings.push(visibilityWarning(visibility));
   // An outline surrounds what its own buffer holds: a frame's ops and each of its layers are buffers apart, so an
   // outline among the ops of a frame drawn in layers has nothing to surround. In a frame that draws nothing at all
   // (an effect's empty frame) it is no mistake.
@@ -1361,17 +1431,19 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     ...(options.stats && { work: { pixels: work, layerPixels, operations: operationCount } }),
     ...(ownerNames && { ownerNames }),
     ...(inkSamples && { inkSamples }),
+    ...(depthRules?.watch && { visibility }),
     sheet,
     warnings, ...(clipping.length && { clipping: clipping.slice(0, 16), ...(clipping.length > 16 && { clippingOmitted: clipping.length - 16 }) })
   };
 }
 
 // Compiler-only validation/timing for the stamp subset emitted by compilePoses. It shares header, animation and
-// atlas validation with the renderer, but never allocates or composites a canvas. A stamp cannot erase, so visible
+// atlas validation. Depth masks require the full renderer. Otherwise a stamp cannot erase, so visible
 // symbol bounds suffice to compute the trimmed atlas, including flips and canvas clipping. Frames drawn the same way,
 // recolouring the same drawn keys, share a cell here; the renderer compares pixels, so it also shares frames that only
 // come out the same: this sheet is an upper bound on the renderer's, not a copy of it.
 export function describeStampRecipe(spec) {
+  if (spec?.depth !== undefined) return renderProject(spec);
   const { width, height, palette, symbols } = readProject(spec, { stills: false, side: POSE_SIDE });
   if (spec.background !== undefined) fail('project.background', 'compiler stamp recipes omit the background');
   // Only a trimmed atlas shares pictures by their stamps and palette overrides.

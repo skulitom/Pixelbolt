@@ -447,6 +447,28 @@ try {
     assert.equal(JSON.parse(await readFile(saved, 'utf8')).format, 'pixelforge-poses');
     // Named as the page names the source above the editor, and as the CLI and examples/ name a pose source.
     assert.match(path.basename(saved), /\.poses\.json$/); assert.equal(path.basename(saved), await text('source-filename'));
+    // Depth review reads the compiled layers, including covered ones. Its local switches, scrubbing and
+    // downloaded rule must leave the editable pose source and the main preview intact.
+    const original = await evaluate("document.querySelector('#source').value");
+    await click('#layers-open'); await until("document.querySelector('#layers-dialog').open", 'layer review');
+    await choose('depth-target', 'head');
+    assert.ok(await evaluate("document.querySelectorAll('#depth-list input').length > 1"));
+    await click('#depth-image'); assert.equal(await evaluate("document.querySelector('#depth-follow').getAttribute('aria-pressed')"),'false');
+    await click('#depth-follow'); await click('#depth-tint'); await click('#depth-cover button:last-child');
+    await click('#depth-prev'); await click('#depth-next'); await click('#depth-clip button:first-child');
+    await click('#depth-list .chosen input'); await click('#depth-list .chosen button:last-child');
+    assert.equal(await evaluate("document.querySelector('#depth-list .chosen button:last-child').textContent"),'Exit');
+    await click('#depth-reset'); await choose('depth-other', 'nearThigh'); await choose('depth-action','inFrontOf');
+    await click('#depth-watch');
+    const preview = JSON.parse(await readFile(await download(() => click('#depth-download')), 'utf8'));
+    assert.deepEqual(preview.depth.head, { inFrontOf: ['nearThigh'], requireVisible: true });
+    assert.ok(renderProject(preview).visibility);
+    await studio.shot('layers'); await studio.size(390, 844);
+    assert.ok(await evaluate("(() => { const d=document.querySelector('#layers-dialog'); return d.scrollWidth <= d.clientWidth+1 })()"), 'layer dialog horizontal overflow');
+    await studio.shot('layers-narrow'); await studio.size(1440, 900);
+    await click('#layers-close');
+    assert.equal(await evaluate("document.querySelector('#source').value"),original);
+    assert.equal((await canvas()).hash, plain.hash);
     // The Frames dialog's command reads the file Save JSON gave.
     await click('#frames'); await until(`document.getElementById('frames-dialog').open`, 'the frames dialog');
     const call = await text('frames-call'); await click('#frames-close');

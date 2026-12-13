@@ -6,10 +6,11 @@ export {
   layerOffset, paletteOverride, parseColor, optionColor, rampShifter, fillColor, blend, sameWidth, readRows,
   CANVAS_SIDE, FRAME_PIXELS, STILL_SIDE, FRAME_AREA, POSE_SIDE,
   frameFits, FRAME_LIMIT, frameAreaProblem, frameTotalProblem, sheetColumns, largestScale,
-  inlineSharedPalette, renderProject, describeStampRecipe,
+  inlineSharedPalette, renderProject, describeStampRecipe, previewDepth,
   isStills, namesAnimations, stillsHaveNoAnimation, stillTileSet, exportsStill, exportAtlas,
   columnsOfCall, scalePixels, readGuides, drawGuides, buildAtlas, frameTag
 } from './recipe.js';
+export { depthPixel } from './depth.js';
 export {
   tileRepeat, tileReport, wildcard, partColors, pictureSheet, paletteUse,
   stackViews, inspectProject,

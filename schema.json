@@ -73,6 +73,90 @@
         "$ref": "#/$defs/rows"
       }
     },
+    "depth": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+        "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "inFrontOf": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+              "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Draw this layer after the named layers when present together."
+          },
+          "behind": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+              "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Draw this layer before the named layers when present together."
+          },
+          "protectFrom": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+              "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Skip later paint from these layers wherever this layer is opaque."
+          },
+          "requireVisible": {
+            "type": "boolean",
+            "description": "Report missing, empty, disabled, clipped, masked or unexpectedly covered paint in each frame."
+          },
+          "allowCoverBy": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+              "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Permit intentional coverage by these named layers during a visibility check."
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "if": {
+          "required": [
+            "allowCoverBy"
+          ]
+        },
+        "then": {
+          "required": [
+            "requireVisible"
+          ],
+          "properties": {
+            "requireVisible": {
+              "const": true
+            }
+          }
+        }
+      },
+      "description": "Layer order, visibility checks and selective masks keyed by unique layer names."
+    },
     "stableRims": {
       "type": "boolean",
       "description": "Use direction-independent line ties, round outline widths and stabilize dark painted rims before compositing. Off by default."

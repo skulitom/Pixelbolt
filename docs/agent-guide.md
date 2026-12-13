@@ -32,7 +32,7 @@ In the portable Pixelbolt Studio build, run `.\pixelbolt` on Windows or `./pixel
 
 A frame is `{name, duration?, time?, from?, translate?, wrap?, flipX?, flipY?, palette?, anchor?, points?, groups?, tile?, ops?, layers?, pixels?}`.
 
-`duration` is 1–60000 milliseconds, default 100. `from` copies an **earlier** frame; otherwise the frame starts with the project background. Whole-frame flips happen first, then `translate: [dx, dy]`, then `ops`, then layers in array order, then final `pixels` corrections. Translation leaves newly exposed pixels transparent and clips at the canvas boundary; with `wrap: true` pixels scroll around the canvas instead (animated water, conveyors, clouds).
+`duration` is 1–60000 milliseconds, default 100. `from` copies an **earlier** frame; otherwise the frame starts with the project background. Whole-frame flips happen first, then `translate: [dx, dy]`, then `ops`, then layers in array order unless the project sets depth constraints, then final `pixels` corrections. Translation leaves newly exposed pixels transparent and clips at the canvas boundary; with `wrap: true` pixels scroll around the canvas instead (animated water, conveyors, clouds).
 
 `palette` recolors project palette keys for this frame's own drawing: `{"!": "w", "@": "tint2"}`. Keys must exist in the project palette; values are colors or project palette names. This is palette cycling: stamp the same symbol in every frame and give each frame a different mapping, with no marker colors or `replace` passes. `anchor` overrides the project anchor; `points` names up to 64 positions (`{"hand": [12, 9], "advance": [6, 0]}`) exported per frame in the atlas, in exported pixels. `tile` describes the frame as a tile for the Godot TileSet: `terrain` (the autotile set it belongs to; default the recipe name, so two sets in one recipe need their own) or `corners` (a layered set's tile: the terrain names at its NW, NE, SW and SE corners; the recipe's layered tiles make one terrain set whose first terrain is the ground under the others), `weight` (1–1000, how often it is picked against the other frames for the same cell), `collision` (3–32 points `[x, y]` around its solid part, in canvas pixels from `[0, 0]` to `[width, height]`, in order around the shape, or a list of up to 8 such polygons for separate parts) and `oneWay` (bodies pass up through it and land on top). The autotile compiler writes them from `variants[].weight` and `collision`; any frame with `tile` makes the export write a TileSet. Inherited frames do not copy their source frame's anchor, points, tile or palette.
 
@@ -81,6 +81,33 @@ Draw a wing once in project `parts`, including its outline, veins and eyespots. 
 - Layer `scale` accepts a number for both axes, `[xScale,yScale]`, or a named track. Each axis ranges from 0 to 16. Zero collapses that axis to the pivot, which can leave a one-pixel edge. Use `visible: false` to hide it.
 - Define up to 64 `scaleTracks` with 1–256 keys in increasing milliseconds. The frame samples the total duration of preceding frames in recipe order. `frame.time` overrides that frame’s sample. Layer `delay` subtracts milliseconds from that sample, so a positive value makes the part follow later. Reversing an animation plays its sampled poses in reverse.
 - Between keys, each axis interpolates with `linear` (default), `hold`, `in`, `out` or `inOut` easing. A one-shot holds the nearest endpoint outside its keys. A loop starts at 0, needs at least two keys, and wraps at the last key’s time, including for a delayed instance. Give the first and last keys the same scale for a continuous seam.
+
+### Layer depth and visibility
+
+Open **Layers** beside Frames in Studio. Select the part you care about and click a pixel to see the layers under it, front first. Higher numbers draw later. The two tracks count covered paint and clipping separately. Click a bar or choose **Next issue**. The inspector follows the selected overlap until you click a pixel. **Follow** resumes tracking. **Mark overlap** shows the affected pixels in orange. Hide and solo change only the preview. The stack and counts always describe the complete render. Solo reveals the layer before selective masking. Disabled source layers have no paint to inspect.
+
+Add `depth` at the top of an ordinary recipe to keep rules across the whole animation. This example allows the body to cover the tail at their joint. The foreground clouds leave the solid tail silhouette clear.
+
+```json
+{
+  "depth": {
+    "tail": {
+      "requireVisible": true,
+      "allowCoverBy": ["body"],
+      "protectFrom": ["clouds"]
+    }
+  }
+}
+```
+
+- `inFrontOf` and `behind` take lists of layer names. For example, `"behind": ["body", "tail"]` on the clouds places them behind both. A prerequisite is drawn just before its first dependent if necessary. Constraints apply in frames where both layers occur. Cycles in a frame are errors.
+- `protectFrom` skips paint from the listed layers where this layer is already the nearest opaque surface. An intervening solid object takes its place. This keeps unrelated overlaps intact. Protection does not move any layer.
+- `requireVisible` warns if a layer is missing, disabled, empty, masked, clipped or covered by opaque paint. `allowCoverBy` permits named overlaps during this check. A translucent overlay can tint the part without fully hiding it. Final `frame.pixels` writes replace the entire pixel, even when erasing. Check the visible part in every frame where the rule applies.
+- Give every referenced layer a unique name in each frame. Each name must occur somewhere in the recipe. Use up to 64 rules and up to 64 distinct names per list. The base contains the flattened background or inherited image and frame operations. A `from` frame inherits flattened pixels. Give its new layers their own names. For generated poses, preview the rule in Studio and save a separate compiled recipe copy.
+
+CLI and MCP validation replies include the number of visibility issues, affected frame counts and bounded examples with pixel coordinates. Local clipping counts drawing samples lost in the layer buffer before translation. Canvas clipping counts solid or translucent pixels lost when placing that buffer. Moving a layer cannot recover samples already cut from the buffer. For example, move an overhanging stamp into the buffer and offset the layer in the opposite direction to keep the same placement.
+
+In JavaScript use `renderProject(recipe, { depth: true })`, then `depthPixel(project.frames[i].depth, x, y)` for the full stack or `previewDepth(project.frames[i].depth, { solo: 2 })` for the second layer in draw order. The original layer index is zero-based. The displayed draw order is one-based. `project.visibility` lists every warning when a visibility rule is enabled.
 
 ## Operations
 

@@ -8,6 +8,7 @@ import { stackEditor } from '/stack-editor.js';
 import { compileWaves } from '/wave.js';
 import { inspectMotion } from '/motion.js';
 import { positionAt } from '/trail-view.js';
+import { openLayerReview } from '/layer-review.js';
 import { mountReview } from '/review-player.js';
 import { $, toast, download, playButton, screenZoom, alignScreen } from '/page.js';
 
@@ -282,6 +283,8 @@ function compile() {
     $('error').hidden = true;
     const warnings = [...(compiled.warnings ?? []), ...project.warnings];
     $('compile-status').textContent = warnings.length ? warnings.join(' ') : '● All pixels accounted for';
+    $('layers-open').textContent = nextProject.visibility?.length ? `Layers · ${nextProject.visibility.length} warnings` : 'Layers';
+    $('layers-open').classList.toggle('has-issues', Boolean(nextProject.visibility?.length));
     valid = true; showExport(); animationChanged(); setMode(mode);
     if (keepHeading) {
       const index=nextProject.frames.findIndex(f=>f.name===keepHeading);
@@ -496,6 +499,13 @@ async function compareMotion() {
     $('trail-message').textContent = error.message;
   }
 }
+$('layers-open').onclick = () => {
+  if (!valid || pendingStack) compile();
+  if (!valid) return;
+  playing = false; playState();
+  try { openLayerReview(spec, $('animation').value, position); }
+  catch (error) { toast(error.message); }
+};
 $('trail-open').onclick = () => {
   const clip = project.animations[$('animation').value];
   const names = [...new Set(clip.frames.flatMap(i => Object.keys(project.frames[i].points ?? {})))];
