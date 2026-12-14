@@ -523,7 +523,7 @@ export function readEffect(effect, path, source) {
     const statics = obstacles.map(o => ({ rows: o.rows, x: o.x, y: o.y, solid: o.blocks, track: o.track, bounce: 0, friction: 0.5 }));
     list.forEach((b, k) => obstacles.push({ symbol: null, x: 0, y: 0, draw: 'none', blocks: true, smooth: false, track: null, body: k, props: { adhesion: null, temperature: b.temperature, voltage: null, conductor: null }, ...bodyPlace(startCells(b), b, !granular) }));
     // A fixed body that turns other than a whole number of its own symmetric turns a cycle shows where the loop repeats.
-    if (loop) list.forEach((b, k) => {
+    if (loop) list.forEach(b => {
       const turn = b.shape === 'circle' ? 0 : b.shape === 'box' ? (b.size[0] === b.size[1] ? 90 : 180) : b.shape === 'hoop' && !b.parts.hoop.gap ? 360 / b.parts.hoop.sides : 360;
       const turned = Math.abs(b.spin * frames), left = turn ? turned % turn : 0;
       if (b.fixed && turn && left > 1e-6 && turn - left > 1e-6) bodyWarnings.push(`${b.path} turns ${Number(turned.toFixed(3))} degrees a cycle, not a whole number of ${turn}-degree turns, so it jumps where the loop repeats: set its spin to a multiple of ${Number((turn / frames).toFixed(4))}`);

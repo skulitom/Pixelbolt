@@ -422,7 +422,7 @@ function grid(marks, w, mark, measured) {
 
 // Components use eight neighbours, so a one-pixel diagonal is a single stroke. The work queue is also
 // the component's coordinate list. Keep it bounded by the frame size even when the image is solid.
-function geometry(ids, w, h, mark, singleInk, onlyGrid = false, measured = false) {
+function geometry(ids, w, h, mark, singleInk, onlyGrid, measured = false) {
   const seen = new Uint8Array(ids.length), queue = new Uint32Array(ids.length), marks = [];
   // A missing sample can split a stroke into two or three disjoint pieces. Fit across that gap only
   // when all the ink fits the same one-pixel corridor and both endpoints support the trace.

@@ -60,7 +60,7 @@ function turns(samples, key, loop) {
       const next = samples[j % n].points[key]?.[1];
       if (next == null) break;
       if (next === y) continue;
-      if ((prev - y) * (next - y) > 0) result.push({ at: samples[i].ms, position: i, sign: prev < y ? 1 : -1 });
+      if ((prev - y) * (next - y) > 0) result.push({ at: samples[i].ms, sign: prev < y ? 1 : -1 });
       break;
     }
   }
