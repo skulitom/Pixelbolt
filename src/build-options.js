@@ -5,7 +5,7 @@ export const VERSION = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
 export const INPUTS = ['file', 'preset', 'module'];
 export const OUTPUT_OPTIONS = {
   sheet: ['scale', 'columns', 'filename', 'background', 'godot', 'order', ...selectors],
-  bundle: ['scale', 'columns', 'motionTrack', 'paper2d'], gif: ['scale', 'background', 'animation', 'fps'],
+  bundle: ['scale', 'columns', 'motionTrack', 'paper2d', 'plain'], gif: ['scale', 'background', 'animation', 'fps'],
   still: ['frame', 'scale', 'background', ...selectors],
   ico: ['frame', 'sizes'], svg: ['frame', 'blink'], aseprite: ['layers', 'swatches']
 };

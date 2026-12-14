@@ -55,7 +55,7 @@ test('every operation field the schema lists is one the renderer accepts, and no
     for (const key of keys) assert.equal(unknown(() => draw(key), `project.frames[0].ops[0].${key}`), false, `${name}.${key} is in the schema but the renderer rejects it`);
     assert.equal(unknown(() => draw('notAField'), 'project.frames[0].ops[0].notAField'), true, name);
   }
-  assert.deepEqual(Object.keys(schema.properties).sort(), ['$schema', 'anchor', 'animations', 'background', 'depth', 'frames', 'headings', 'height', 'name', 'palette', 'parts', 'ramps', 'scaleTracks', 'sheet', 'stableMotion', 'stableRims', 'symbols', 'version', 'width']);
+  assert.deepEqual(Object.keys(schema.properties).sort(), ['$schema', 'anchor', 'animations', 'background', 'depth', 'frames', 'headings', 'height', 'materials', 'name', 'palette', 'parts', 'ramps', 'scaleTracks', 'sheet', 'stableMotion', 'stableRims', 'symbols', 'version', 'width']);
 });
 
 test('scene schema covers authoring rules and the ordinary scenes consumed by prepareScene', async () => {

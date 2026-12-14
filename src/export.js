@@ -1,5 +1,6 @@
 // Build deterministic sprite bundles and write their members together. Every animation reuses its frames' PNG streams.
 import { renderProject, buildAtlas, scalePixels, displayPixels, displayScale, PixelError, isObject, animationFps, namesAnimations, exportsStill, exportAtlas, stillTileSet, largestScale } from './core.js';
+import { normalProject } from './materials.js';
 import { encodePNG, pngFrameEncoder, animationFromPNGFrames, crc32 } from './png.js';
 import { readFile, readdir, mkdir, access, rmdir, stat, realpath } from 'node:fs/promises';
 import path from 'node:path';
@@ -66,11 +67,13 @@ export function generateCSS(project, atlas) {
 // makes one). Its sheet is written beside the colour sheet on the same grid, as authored (+Y down) and with green
 // flipped as Godot and Unity read a normal map, with a Godot CanvasTexture pairing the two that the SpriteFrames then
 // draws through, so an AnimatedSprite2D with it takes light from Light2D nodes.
-export async function createBundle(spec, { normal, origins, motionTrack, paper2d = false, emissive } = {}) {
+export async function createBundle(spec, { normal, plain = false, origins, motionTrack, paper2d = false, emissive } = {}) {
+  if (typeof plain !== 'boolean') throw new PixelError('plain','expected true or false');
+  if (plain && normal !== undefined) throw new PixelError('plain','choose plain export or a normal pass');
   if (typeof paper2d !== 'boolean') throw new PixelError('paper2d','expected true or false');
-  if (emissive !== undefined && (!paper2d || normal === undefined))
+  if (emissive !== undefined && (!paper2d || plain))
     throw new PixelError('emissive','supply paper2d and a normal map before emission in slot 1');
-  const project = renderProject(spec, {}, origins);
+  const project = renderProject(spec, { normals: !plain && normal === undefined }, origins);
   const { width, height, sheet, frames, name } = project;
   const atlas = buildAtlas(project);
   const tiles = godotTiles(spec, project, atlas);
@@ -105,10 +108,15 @@ export async function createBundle(spec, { normal, origins, motionTrack, paper2d
   }
   if (tiles) files.set(`${name}.tileset.tres`, Buffer.from(tiles.text));
   if (tiles?.tiled) files.set(`${name}.tsx`, Buffer.from(tiles.tiled));
-  if (normal !== undefined) {
+  // Preserve the two-file PNG + SpriteFrames path. A generated pass
+  // gets its own lit resource. Authored passes keep their existing binding.
+  const litName = normal === undefined ? name+'.lit.tres' : name+'.tres';
+  const godot = still ? null : spriteFrames(atlas.metadata, normal !== undefined ? { image: `${name}.canvas.tres` } : {});
+  if (godot) files.set(`${name}.tres`, Buffer.from(godot.text));
+  if (!plain) {
     // Rendered for its frames only: the sheet it would pack by itself is never written (a normal pass with a flat
     // background fills every frame, and its own trimmed atlas was refused at a scale the colour sheet holds).
-    const pass = renderProject({ ...normal, sheet: { ...(isObject(spec.sheet) ? spec.sheet : {}), trim: false, scale: 1 } });
+    const pass = normal === undefined ? normalProject(project) : renderProject({ ...normal, sheet: { ...(isObject(spec.sheet) ? spec.sheet : {}), trim: false, scale: 1 } });
     const differs = pass.width !== width || pass.height !== height ? `it is ${pass.width}×${pass.height} and the colour recipe ${width}×${height}` : pass.frames.length !== frames.length ? `it has ${pass.frames.length} frames and the colour recipe ${frames.length}` : pass.frames.find((frame, i) => frame.name !== frames[i].name);
     if (differs) throw new PixelError('normal', `a normal pass shares the colour recipe's size and frames: ${typeof differs === 'string' ? differs : `its frame "${differs.name}" is "${frames[pass.frames.indexOf(differs)].name}" in the colour recipe`}. Derive it from this recipe with a pixelforge-normals source`);
     // The normal sheet is drawn on the colour sheet's own cells, so the atlas and the SpriteFrames read both sheets at
@@ -146,8 +154,9 @@ export async function createBundle(spec, { normal, origins, motionTrack, paper2d
     files.set('pixelbolt_paper2d.py', await readFile(new URL('./pixelbolt_paper2d.py', import.meta.url)));
     writePaper(files,name);
   }
-  const godot = still ? null : spriteFrames(atlas.metadata, normal !== undefined ? { image: `${name}.canvas.tres` } : {});
-  if (godot) files.set(`${name}.tres`, Buffer.from(godot.text));
+  if (godot && !plain && normal === undefined) {
+    files.set(litName, Buffer.from(spriteFrames(atlas.metadata, { image:name+'.canvas.tres' }).text));
+  }
   // Frame times Godot holds as fractions play within a ten-millionth of their length: a fact for whoever opens the
   // .tres, written in README.txt and kept in `notes`, not a warning for every reply to carry.
   const notes = [];
@@ -193,12 +202,12 @@ export async function createBundle(spec, { normal, origins, motionTrack, paper2d
     }
   }
   files.set('preview.html', Buffer.from(still ? sheetHTML(project, Boolean(tiles)) : previewHTML(project, views, pitch)));
-  const lit = normal === undefined ? '' : `\n${name}.normal.png: the normal pass on the same grid, +Y down as Pixelbolt draws it\n${name}.normal_y_up.png: the same with green flipped, as Godot and Unity read a normal map\n${name}.canvas.tres: a Godot 4 CanvasTexture of ${name}.png and ${name}.normal_y_up.png; ${still ? `a Sprite2D takes ${name}.canvas.tres as its texture and is shaded by PointLight2D and DirectionalLight2D nodes. Keep the three files together` : `${name}.tres draws through it, so an AnimatedSprite2D with ${name}.tres is shaded by PointLight2D and DirectionalLight2D nodes, and a Sprite2D takes ${name}.canvas.tres as its texture. Keep the four files together`}\n`;
+  const lit = plain ? '' : `\n${name}.normal.png: the normal pass on the same grid, +Y down as Pixelbolt draws it\n${name}.normal_y_up.png: the same with green flipped, as Godot and Unity read a normal map\n${name}.canvas.tres: a Godot 4 CanvasTexture of ${name}.png and ${name}.normal_y_up.png; ${still ? `a Sprite2D takes ${name}.canvas.tres as its texture and is shaded by PointLight2D and DirectionalLight2D nodes. Keep the three files together` : `${litName} draws through it, so an AnimatedSprite2D with ${litName} is shaded by PointLight2D and DirectionalLight2D nodes, and a Sprite2D takes ${name}.canvas.tres as its texture. Keep the four files together`}\n`;
   // The sheet is called transparent only when it holds a pixel that is not fully opaque.
   let kind = 'opaque RGBA';
   for (let i = 3; i < atlas.data.length; i += 4) if (atlas.data[i] !== 255) { kind = 'transparent RGBA'; break; }
   const phaser = `\nPhaser: in preload(), this.load.atlas('${name}', '${name}.png', '${name}.atlas.json');\nIn create(), this.add.sprite(0, 0, '${name}', '${project.frames[0].name}');\n`;
-  files.set('README.txt', Buffer.from((tiles ? tilesetReadme(project, tiles, still, kind) : still ? stillsReadme(project, kind) : spriteReadme(project, kind)) + phaser + (still ? '' : timingText(project)) + lit + notes.map(note => `\nGodot: ${note}\n`).join('')));
+  files.set('README.txt', Buffer.from((tiles ? tilesetReadme(project, tiles, still, kind) : still ? stillsReadme(project, kind) : spriteReadme(project, kind)) + phaser + lit + (still ? '' : timingText(project)) + notes.map(note => `\nGodot: ${note}\n`).join('')));
   // A forced export over an earlier export of this recipe removes the frame and animation PNGs that export's atlas
   // lists and this one no longer has. Another recipe's export in the same folder keeps its PNGs, and so does a PNG
   // put in frames/ by hand.
@@ -246,6 +255,7 @@ const bundleResources = name => {
     { file: `${name}.tileset.tres`, wrote: text => text.startsWith('[gd_resource type="TileSet" format=3]\n') && text.includes(sheet(`${name}.png`)) },
     { file: `${name}.tsx`, wrote: text => tileset.exec(text)?.[1] === name && text.includes(`\n <image source="${name}.png" `) && !text.includes('tiledversion=') },
     { file: `${name}.tres`, wrote: text => text.startsWith('[gd_resource type="SpriteFrames" format=3]\n') && (text.includes(sheet(`${name}.png`)) || text.includes(sheet(`${name}.canvas.tres`))) },
+    { file: `${name}.lit.tres`, wrote: text => text.startsWith('[gd_resource type="SpriteFrames" format=3]\n') && text.includes(sheet(`${name}.canvas.tres`)) },
     { file: `${name}.css`, wrote: text => text.startsWith('/* Pixelbolt: ') && text.includes(`\n.pf-${name} {\n`) },
     { file: 'player.js', shared: true, wrote: async text => text === await readFile(new URL('./runtime.js', import.meta.url), 'utf8') }
   ];

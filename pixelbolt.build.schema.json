@@ -408,6 +408,9 @@
             },
             "paper2d": {
               "type": "boolean"
+            },
+            "plain": {
+              "type": "boolean"
             }
           },
           "required": [

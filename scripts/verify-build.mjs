@@ -105,7 +105,7 @@ export function matrix() {
     const outputs = [
       { sheet: name, filename: 'parts.png', order, godot: true, scale: 2, columns: 2, background, layers, omitColors: ['k'] },
       { sheet: name, filename: 'ink.png', keepColors: ['k'] },
-      { bundle: name + '/bundle', columns: 2, scale: 1, paper2d: true,
+      { bundle: name + '/bundle', columns: 2, scale: 1, paper2d: true, plain: name === 'file',
         motionTrack: { animation, contacts:[[],[]], cues:[{ name:'lift', position:1 }] } },
       { still: name + '/art.png', frame, scale: 1 }, { still: name + '/mask.png', frame, omitColors: ['k'] },
       { still: name + '/detail.png', frame, keepColors: ['k'], layers, background },

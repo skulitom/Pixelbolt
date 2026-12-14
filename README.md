@@ -285,10 +285,14 @@ Each text-grid character selects a palette color; `.` and space leave pixels unt
 
 ## Export bundle
 
+Full sprite bundles include normal maps by default. In Studio select **Normals** to inspect the surface or **Relight** and move the pointer across the sprite. The colour sheet keeps its painted shading. Use `--plain` (MCP `plain:true`) or clear **Normals** for a colour-only bundle. See [Materials and interactions](docs/agent-guide.md#materials-and-interactions) to round individual layers or show a subject through water, glass, fog or smoke.
+
 | File | Use |
 | --- | --- |
 | `name.png` | RGBA PNG sprite sheet, with configurable columns, padding and integer scale, or packed by visible bounds with `sheet.trim` |
 | `name.atlas.json` | TexturePacker-style JSON hash: rectangles, trim offsets, source sizes, pivots/anchors, named points, frame durations, named animations and Aseprite-style frame tags. Stills and a still tile set (below) list their frames only, with no `animations` and no `meta.frameTags` |
+| `name.normal.png` and `name.normal_y_up.png` | Aligned +Y down and +Y up maps with the colour sheet's alpha, trim and scale |
+| `name.canvas.tres` and `name.lit.tres` | Godot 4 CanvasTexture and lit SpriteFrames for animations. Keep the colour sheet and +Y up map beside them. An explicit `--normal` override binds `name.tres` directly to the supplied map |
 | `name.tres` | Godot 4 `SpriteFrames` for `AnimatedSprite2D`: one atlas texture per frame (trimmed frames keep their place on the canvas) and every animation with its loop and exact frame times; keep it next to `name.png`. Not for stills or a still tile set |
 | `name.tileset.tres` | Only for a tile set (an autotile set, or frames with `tile`): a Godot 4 `TileSet` for `TileMapLayer` with a terrain per set (blob, cardinal or corner, or a corner set of layered terrains whose transitions Godot paints), so Godot's terrain painter picks the tile Pixelbolt's tilemap would, plus each tile's probability and collision; keep it next to `name.png`. A tile set without animations of its own skips the SpriteFrames, APNGs, CSS and player |
 | `name.tsx` | Only for a tile set: a [Tiled](https://www.mapeditor.org) tileset over `name.png` with a Wang set per terrain for the Terrain Brush (mixed for blob, edge for cardinal, corner for corner and layered sets), each tile's probability, collision objects and animation; keep it next to `name.png` |

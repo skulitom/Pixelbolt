@@ -92,8 +92,8 @@ function outputSpec(value, where) {
   }
   const options = Object.fromEntries(keys.filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]]));
   for (const [key, val] of Object.entries(options)) {
-    if (key === 'paper2d') {
-      if (typeof val !== 'boolean') fail(where + '.paper2d', 'expected true or false');
+    if (key === 'paper2d' || key === 'plain') {
+      if (typeof val !== 'boolean') fail(where + '.' + key, 'expected true or false');
     } else if (key === 'motionTrack') {
       checkFields(val, ['animation','contacts','speed','travel','direction','steps','cues'], where + '.motionTrack');
     } else if (key === 'swatches') {
@@ -418,10 +418,12 @@ function knownFiles(out, loaded) {
   if (out.options.godot) names.push(name + '.tres');
   if (out.kind === 'bundle') {
     names.push(`${name}.pixel.json`, 'README.txt', 'preview.html');
+    if (!out.options.plain) names.push(name+'.normal.png', name+'.normal_y_up.png', name+'.canvas.tres');
     if (!loaded.source && Array.isArray(document.frames)) {
       for (const frame of document.frames) names.push(`frames/${portableName(frame?.name, 'project.frames.name')}.png`);
       if (!exportsStill(document, { ...document, sheet: document.sheet ?? {}, stills: isStills(document) })) {
         names.push(`${name}.css`, `${name}.tres`, 'player.js');
+        if (!out.options.plain) names.push(name+'.lit.tres');
         for (const animation of Object.keys(document.animations ?? { default: {} })) names.push(`animations/${portableName(animation, 'project.animations')}.png`);
       }
     }
@@ -467,11 +469,12 @@ async function renderOutput(recipe, out, cache, stats, map, directory, poseMetad
     const { data } = animationGIF(cache.get('gif'), animation, { scale, background });
     return new Map([[dest, data]]);
   }
-  const { scale, columns, motionTrack: track, paper2d } = options, key = JSON.stringify([scale, columns, track, paper2d]);
+  const { scale, columns, motionTrack: track, paper2d } = options, plain = options.plain === true;
+  const key = JSON.stringify([scale, columns, track, paper2d, plain]);
   const motionTrack = track && { ...track, ...(poseMetadata && !track.contacts && { metadata: poseMetadata }) };
   if (!cache.has(key)) {
     stats.rendered++;
-    cache.set(key, (await renderAction(recipe, { scale, columns, motionTrack, paper2d, call: 'cli' })).bundle);
+    cache.set(key, (await renderAction(recipe, { scale, columns, motionTrack, paper2d, plain, call: 'cli' })).bundle);
   }
   const { files, project } = cache.get(key);
   const names = kind === 'sheet' ? sheetNames(project.name) : files.keys();

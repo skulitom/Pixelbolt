@@ -587,6 +587,17 @@ try {
     await click('#onion'); assert.equal(await pressed('onion'), 'true'); assert.notEqual((await canvas()).hash, still.hash, 'onion skin drew nothing extra');
     await click('#onion'); assert.equal((await canvas()).hash, still.hash);
     await choose('review-view', 'silhouette'); const silhouette = await canvas(); assert.notEqual(silhouette.hash, still.hash); assert.ok(silhouette.colors.length < still.colors.length);
+    await choose('review-view', 'normals');
+    const normals = await canvas();
+    assert.notEqual(normals.hash, still.hash);
+    await choose('review-view', 'relight');
+    const left = await canvas();
+    assert.notEqual(left.hash, normals.hash);
+    await evaluate(`(() => {
+      const c = document.getElementById('canvas'), r = c.getBoundingClientRect();
+      c.dispatchEvent(new PointerEvent('pointermove', {clientX:r.right,clientY:r.bottom}));
+    })()`);
+    assert.notEqual((await canvas()).hash, left.hash);
     await choose('review-view', 'color'); assert.equal((await canvas()).hash, still.hash);
     await click('#sheet-view'); const sheet = await canvas(); assert.ok(sheet.width > still.width, 'the sheet is no wider than one frame'); assert.match(await text('artboard-caption'), /Export layout/);
     await click('#animation-view'); assert.equal((await canvas()).hash, still.hash);
@@ -731,13 +742,18 @@ try {
   await check('Export assets downloads a ZIP whose preview.html shows every animation from disk', async () => {
     const zip = await download(() => click('#export')), entries = readZip(await readFile(zip)), folder = path.join(kept, 'exported');
     assert.equal(path.basename(zip), 'forest-spirit.zip');
-    for (const file of ['forest-spirit.png', 'forest-spirit.atlas.json', 'forest-spirit.pixel.json', 'forest-spirit.css', 'player.js', 'preview.html']) assert.ok(entries.has(file), `${file} is missing from the ZIP`);
+    for (const file of ['forest-spirit.png', 'forest-spirit.atlas.json', 'forest-spirit.pixel.json', 'forest-spirit.normal.png', 'forest-spirit.normal_y_up.png', 'forest-spirit.lit.tres', 'forest-spirit.canvas.tres', 'forest-spirit.css', 'player.js', 'preview.html']) assert.ok(entries.has(file), `${file} is missing from the ZIP`);
     for (const [file, entry] of entries) { await mkdir(path.dirname(path.join(folder, file)), { recursive: true }); await writeFile(path.join(folder, file), entry.read()); }
     const preview = await openPage();
     await preview.goto(pathToFileURL(path.join(folder, 'preview.html')).href);
     const images = await preview.evaluate(`Promise.all([...document.images].map(image => image.decode().then(() => image.naturalWidth, () => 0)))`);
     assert.ok(images.length > 0 && images.every(width => width > 0), `images that did not load: ${images}`);
     assert.equal(images.length, [...entries.keys()].filter(file => file.startsWith('animations/')).length);
+    await click('#normals');
+    const plain = readZip(await readFile(await download(() => click('#export'))));
+    await click('#normals');
+    assert.ok(![...plain.keys()].some(file => /normal|canvas\.tres|lit\.tres/.test(file)));
+    assert.ok(plain.has('forest-spirit.png') && plain.has('forest-spirit.tres'));
     await preview.shot('exported-preview'); return `${entries.size} files, ${images.length} animations shown`;
   });
   await check('while Export assets packs, its button stays off with its packing label whatever recompiles, no second export starts, and it ends on only for a valid recipe', async () => {

@@ -5,6 +5,7 @@
 // animation, playing as long as before. Browser-compatible.
 import { CANVAS_SIDE, FRAME_AREA, frameAreaProblem, frameTotalProblem, isObject, layerOffset, parseColor, renderProject, fail } from './core.js';
 import { frameParts } from './fx.js';
+import { retainedMaterials } from './materials.js';
 import { snapFrame } from './temporal.js';
 
 
@@ -133,7 +134,7 @@ export function resizeRecipe(recipe, size, path = 'size') {
   // itself, and only a list that was cut. A render names up to sixteen places that were cut, so a recipe with more is
   // asked frame by frame (what a frame continues changes nothing that is cut), and in a frame with more than that any
   // list may have been. A replace is never cut, since it reaches every pixel of its canvas: the margins too.
-  const { animations, sheet, ...single } = recipe;
+  const { animations, sheet, materials, ...single } = recipe;
   const timedFrames = pinTrackTimes(recipe);
   // The places cut in one frame, as paths within it (ops[2], layers[0], layers[1].ops[0]), or null for any.
   const cutIn = ({ from, ...frame }, index) => {
@@ -201,7 +202,8 @@ export function resizeRecipe(recipe, size, path = 'size') {
     };
   });
   return {
-    recipe: { ...recipe, width, height, ...(recipe.anchor && { anchor: point(recipe.anchor) }), frames },
+    recipe: { ...recipe, width, height, ...(materials && { materials:Object.fromEntries(Object.entries(materials).map(([key,m]) =>
+      [key,m.surfaceY === undefined ? m : { ...m, surfaceY:Math.max(-4096,Math.min(4096,m.surfaceY+dy)) }])) }), ...(recipe.anchor && { anchor: point(recipe.anchor) }), frames },
     resized: { from: [oldWidth, oldHeight], offset: [ox, oy], cut: total === kept ? 0 : Math.max(0.001, Math.round((total - kept) / total * 1000) / 1000) }
   };
 }
@@ -224,12 +226,12 @@ export function resizeMargins({ from, offset }, [width, height]) {
 // Sampling depends on the elapsed time in the full source. Pin only animated instances before
 // rendering a frame on its own, dropping its predecessors or redistributing their durations.
 function pinTrackTimes(recipe) {
-  if (!recipe.scaleTracks || !Array.isArray(recipe.frames)) return recipe.frames;
+  if ((!recipe.scaleTracks && !recipe.materials) || !Array.isArray(recipe.frames)) return recipe.frames;
   let elapsed = 0;
   return recipe.frames.map(frame => {
     const time = elapsed;
     elapsed += frame?.duration ?? 100;
-    return frame?.time === undefined && Array.isArray(frame?.layers) && frame.layers.some(layer => typeof layer?.scale === 'string')
+    return frame?.time === undefined && Array.isArray(frame?.layers) && (recipe.materials || frame.layers.some(layer => typeof layer?.scale === 'string'))
       ? { ...frame, time } : frame;
   });
 }
@@ -277,6 +279,7 @@ export function keepFrames(recipe, count, path = 'frames') {
   // Frames kept only to draw others from are no longer played, so the animation that played every frame is spelled out.
   const explicit = recipe.animations !== undefined || frames.length > next.default.frames.length;
   const made = { ...recipe, frames, ...(explicit && { animations: next }) };
+  if (made.materials) made.materials = retainedMaterials(made.materials, frames);
   return { recipe: keepHeadings(made, recipe.headings), kept, notes };
 }
 
@@ -303,7 +306,7 @@ function frameFacts(recipe) {
   const area = recipe?.width * recipe?.height, frames = recipe?.frames;
   const drawsIn = ({ data }) => { for (let i = 3; i < data.length; i += 4) if (data[i]) return true; return false; };
   const copies = frame => frame?.from !== undefined || [...(frame?.ops ?? []), ...(frame?.layers ?? []).flatMap(layer => layer?.ops ?? [])].some(op => op?.op === 'copy');
-  const parts = Number.isInteger(area) && area >= 1 && Array.isArray(frames) && frames.length <= 256 && !frames.some(copies) ? frameParts(frames, area) : null;
+  const parts = !recipe?.materials && Number.isInteger(area) && area >= 1 && Array.isArray(frames) && frames.length <= 256 && !frames.some(copies) ? frameParts(frames, area) : null;
   if (!parts || parts.length < 2) {
     const project = renderProject(recipe);
     return { project, draws: frame => drawsIn(project.frames[frame]) };

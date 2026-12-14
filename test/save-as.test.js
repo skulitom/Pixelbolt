@@ -675,7 +675,7 @@ test('pixel_render saveAs keeps a lit export\'s SpriteFrames lit through a Canva
   assert.deepEqual([await texturesOf(path.join(project, 'game', 'spirit.tres')), await texturesOf(path.join(project, 'game', 'spirit.canvas.tres'))], [['spirit.canvas.tres'], ['spirit.png', 'spirit.normal.png']]);
 });
 
-test('pixel_render saveAs of an export with no normal pass writes the bytes it always did, with no note and no CanvasTexture', async t => {
+test('pixel_render saveAs keeps the standalone sheet and can also rebase automatic lighting resources', async t => {
   const project = await temp(t), mcp = await session(t, project), bundle = await createBundle(spirit);
   const tres = bundle.files.get('forest-spirit.tres').toString(), atlas = JSON.parse(bundle.files.get('forest-spirit.atlas.json'));
   const { isError, info } = await mcp.render({ project: spirit, animation: 'idle', saveAs: { sheet: 'art/spirit.png', atlas: 'art/spirit.json', godot: 'art/spirit.tres', 'forest-spirit.tres': 'other/spirit.tres', recipe: 'art/spirit.pixel.json', apng: 'art/idle.png', gif: 'art/idle.gif', 'frames/blink.png': 'art/blink.png' } });
@@ -688,8 +688,15 @@ test('pixel_render saveAs of an export with no normal pass writes the bytes it a
   };
   for (const [file, bytes] of Object.entries(expected)) assert.deepEqual(await readFile(path.join(project, file)), Buffer.from(bytes), file);
   assert.deepEqual(info.saved, [['forest-spirit.png', 'art/spirit.png'], ['forest-spirit.atlas.json', 'art/spirit.json'], ['forest-spirit.tres', 'art/spirit.tres'], ['forest-spirit.tres', 'other/spirit.tres'], ['forest-spirit.pixel.json', 'art/spirit.pixel.json'], ['animations/idle.png', 'art/idle.png'], ['gifs/idle.gif', 'art/idle.gif'], ['frames/blink.png', 'art/blink.png']].map(([file, target]) => ({ file, path: path.join(project, target) })));
-  // It has no CanvasTexture to save.
-  const refused = await mcp.render({ project: spirit, saveAs: { 'forest-spirit.canvas.tres': 'art/spirit.canvas.tres' } });
+  // Saving the automatic lit resource rebases the canvas and normal too.
+  const lit = await mcp.render({ project:spirit, saveAs:{ sheet:'lit/body.png',
+    'forest-spirit.normal_y_up.png':'lit/map.png', 'forest-spirit.canvas.tres':'lit/pair.tres',
+    'forest-spirit.lit.tres':'lit/anim.tres' } });
+  assert.equal(lit.isError,false,JSON.stringify(lit.info));
+  assert.match(await readFile(path.join(project,'lit/anim.tres'),'utf8'), /path="pair\.tres"/);
+  assert.match(await readFile(path.join(project,'lit/pair.tres'),'utf8'), /path="map\.png"/);
+  // A deliberately plain export has no CanvasTexture to save.
+  const refused = await mcp.render({ project: spirit, plain:true, saveAs: { 'forest-spirit.canvas.tres': 'art/spirit.canvas.tres' } });
   assert.deepEqual([refused.isError, refused.info.path], [true, 'saveAs.forest-spirit.canvas.tres'], JSON.stringify(refused.info));
   assert.match(refused.info.error, /this export has no forest-spirit\.canvas\.tres/);
 });

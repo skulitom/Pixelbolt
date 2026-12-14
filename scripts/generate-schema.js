@@ -92,6 +92,13 @@ const depthRule = {
   }),
   if: { required: ['allowCoverBy'] }, then: { required: ['requireVisible'], properties: { requireVisible: { const: true } } }
 };
+const relief = { bevel:int(0,32), detail:num(0,1) };
+const material = { oneOf:[
+  object({ type:{ const:'solid' }, ...relief }, ['type']),
+  object({ type:{ enum:['water','glass','fog','smoke'] }, ...relief,
+    affects:{ ...array(fileId,64), minItems:1, uniqueItems:true }, tint:color, strength:num(0,1),
+    surfaceY:int(-4096,4096), refraction:int(0,2), period:int(0,60000) }, ['type'])
+] };
 const stableMotion = { type:'boolean', description:'Compose fractional placement before snapping and stabilize recurring layer details across playback. Off by default.' };
 const continuous = { properties:{ stableMotion:{const:true} }, required:['stableMotion'] };
 const fractionalPoint = { ...array(num(-4096,4096),2), minItems:2 };
@@ -106,6 +113,7 @@ const schema = {
     palette: { type: 'object', maxProperties: 257, properties: { $ref: { type: 'string', description: 'Shared palette file, resolved by the CLI and MCP relative to this recipe. Local entries add to or override it.' } }, additionalProperties: { type: 'string', pattern: hex } },
     ramps: { ...array({ ...array({ type: 'string', minLength: 1, maxLength: 64 }, 32), minItems: 2 }, 64), description: 'Palette keys from dark to light, one list per material. shade and scene ramp lighting move a colour along its ramp instead of inventing one. A key belongs to one ramp. A shared palette file ({"palette": {...}, "ramps": [...]}) can supply them.' },
     background: color, symbols: { type: 'object', propertyNames: id, additionalProperties: ref('rows') },
+    materials: { ...definitions(material), description: 'Surface relief and interactions keyed by layer name. Paint a medium before its affected subjects.' },
     depth: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: depthRule, description: 'Layer order, visibility checks and selective masks keyed by unique layer names.' },
     stableMotion,
     stableRims: { type:'boolean', description:'Use direction-independent line ties, round outline widths and stabilize dark painted rims before compositing. Off by default.' },
@@ -464,7 +472,7 @@ const scene = {
       description: 'The scene point at the view\'s top-left corner: [x, y], or keys over time held before the first and after the last. Placements move by their parallax share of it; at [0, 0] everything is where it is written.' },
     haze: { ...object({ color: { type: 'string', pattern: opaqueHex, description: 'The colour far planes fade toward, usually the sky\'s.' }, colors: { ...array({ type: 'string', pattern: opaqueHex }, 64), minItems: 1, description: 'The only colours hazed placements may end on, with color: each faded colour becomes the nearest. List a fixed game palette, or a short ramp toward the haze for silhouettes. Without it, every colour fades exactly.' } }, ['color']),
       description: 'Atmospheric haze for placements with haze: each colour fades as a whole, never per pixel, so each becomes one colour and keeps its place among the others.' },
-    lighting: object({ ambient: { type: 'number', minimum: 0, maximum: 1 }, bands: int(2, 16),
+    lighting: object({ normals:{ type:'boolean', description:'Generate missing normal passes. Defaults to on for assets with materials.' }, ambient: { type: 'number', minimum: 0, maximum: 1 }, bands: int(2, 16),
       dither: num(0, 1, 'Feather each lighting band into the next across this share of the step using pattern, keeping the exact same colour count (0 hard rings, default; 0.5–1 smooth dithered falloff).'),
       pattern: { oneOf: [{ enum: DITHER_PATTERNS }, { ...array({ ...array(int(0, 255), 16), minItems: 1 }, 16), minItems: 1 }], description: 'Dither pattern for lighting.dither: bayer4 (default), bayer2, bayer8, noise, value or a matrix of ranks. Anchored to scene coordinates, in the pixels of each placement (one rank per block of a scaled one).' },
       scope: { enum: ['passes', 'all'], description: 'passes (default) lights only assets with normal/emissive passes; all also lights plain assets as flat surfaces.' },
@@ -1196,7 +1204,7 @@ function manifestSchema() {
     if: { required: ['entry'] }, then: { not: { anyOf: Object.keys(selection).map(key => ({ required: [key] })) } } };
   const size = int(1, 256);
   const options = { ...selection, scale: int(1, 16), columns: int(1, 999), frame: word, animation: word, godot: bool,
-    paper2d: bool, motionTrack: object({ animation: id, contacts: array({ ...array(id,64), uniqueItems: true },4096),
+    plain: bool, paper2d: bool, motionTrack: object({ animation: id, contacts: array({ ...array(id,64), uniqueItems: true },4096),
       speed: num(-4096,4096), travel: bool, direction: { enum: [1,-1] }, steps: array(int(1,67108864),4096),
       cues: array(object({ name: id, position: int(0,4095), marker: id, until: int(1,4096) }, ['name','position']),256)
     }, ['animation']),

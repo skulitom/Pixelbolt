@@ -215,7 +215,8 @@ function toolDefinitions() {
       listFiles: { type: 'boolean', default: false, description: 'List all paths.' },
       scale: { type: 'integer', minimum: 1, maximum: 16, description: 'Set sheet.scale in export and revision.' },
       columns: { type: 'integer', minimum: 1, maximum: 256, description: 'Frames per row, up to frame count.' },
-      normal: { type: 'object', description: 'Aligned recipe, {"revision":id} or pixelforge-normals. Includes Godot CanvasTexture.' },
+      plain: { type: 'boolean', description: 'Omit automatic normals and CanvasTexture.' },
+      normal: { type: 'object', description: 'Override with aligned recipe, {"revision":id} or pixelforge-normals.' },
       gif: { type: 'object', properties: {
         scale: { type: 'integer', minimum: 1, maximum: 16, default: 1, description: 'GIF magnification.' },
         background: { type: 'string', description: 'Opaque palette key or hex. Default binary alpha.' }

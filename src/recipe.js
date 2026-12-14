@@ -6,6 +6,7 @@ import { layoutText } from './font.js';
 import { motionPlan, paintBands, sampleMotion, settlePaint } from './temporal.js';
 import { DISPLAY_SCALE, drawDetail, hasDrawing, rememberDrawing, localGrid, rigidMotion, texture, turnTexture } from './detail.js';
 export { DISPLAY_SCALE, hasDrawing };
+import { retainedMaterials, surfaceSettings, rememberSurface, throughSurface, paintNormals } from './materials.js';
 import { sampleInk, rimGroups, rimRules } from './ink.js';
 import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
 export class PixelError extends Error {
@@ -320,7 +321,7 @@ const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither'
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
 // smaller canvas its own (pose sources compile to animations at most POSE_SIDE a side).
 function readProject(spec, { stills = true, side: most = CANVAS_SIDE } = {}) {
-  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims', 'stableMotion', 'depth']);
+  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims', 'stableMotion', 'depth', 'materials']);
   if (spec.stableMotion !== undefined) boolean(spec.stableMotion, 'project.stableMotion');
   if (spec.stableRims !== undefined) boolean(spec.stableRims, 'project.stableRims');
   if (spec.version !== 1) fail('project.version', 'expected 1');
@@ -584,6 +585,43 @@ function sampleTrack({ keys, loop, easing }, time) {
 
 // Depth references are project-wide, with one unambiguous instance per participating frame.
 // Each frame resolves its own order because a beam or a foreground prop may come and go.
+function readMaterials(spec) {
+  if (spec.materials === undefined) return null;
+  const path = 'project.materials', known = new Set(spec.frames.flatMap(f => Array.isArray(f?.layers) ? f.layers.map(l => l?.name) : []));
+  const ref = (key,p) => {
+    if (!known.has(name(key,p))) fail(p, `unknown layer "${key}"`);
+  };
+  object(spec.materials,path);
+  return definitions(spec.materials, path, (rule,p) => {
+    const key = p.slice(path.length+1);
+    ref(key,p);
+    const fields = ['type','bevel','detail'];
+    if (rule?.type !== 'solid') fields.push('affects','surfaceY','strength','period','refraction','tint');
+    object(rule,p,fields);
+    if (!['solid','water','glass','fog','smoke'].includes(rule.type)) fail(p+'.type','expected solid, water, glass, fog or smoke');
+    if (rule.bevel !== undefined) integer(rule.bevel,p+'.bevel',0,32);
+    if (rule.detail !== undefined) number(rule.detail,p+'.detail',0,1);
+    if (rule.strength !== undefined) number(rule.strength,p+'.strength',0,1);
+    if (rule.refraction !== undefined) integer(rule.refraction,p+'.refraction',0,2);
+    if (rule.period !== undefined) integer(rule.period,p+'.period',0,60000);
+    if (rule.surfaceY !== undefined) integer(rule.surfaceY,p+'.surfaceY');
+    if (rule.affects !== undefined) {
+      const targets = list(rule.affects,p+'.affects',64);
+      if (!targets.length || new Set(targets).size !== targets.length) fail(p+'.affects','expected distinct layer names');
+      for (const other of targets) {
+        ref(other,p+'.affects');
+        if (other === key) fail(p+'.affects','a medium cannot affect itself');
+      }
+    }
+    const settings = surfaceSettings(rule);
+    if (rule.tint !== undefined) {
+      settings.tint = parseColor(rule.tint,spec.palette,p+'.tint');
+      if (settings.tint[3] !== 255) fail(p+'.tint','use an opaque tint and adjust strength');
+    }
+    return settings;
+  });
+}
+
 function readDepth(spec) {
   if (spec.depth === undefined) return null;
   const path = 'project.depth', names = new Set(), protectedBy = new Map();
@@ -694,7 +732,8 @@ function localTexture(grid, spec, bounds, opacity, fallback) {
 }
 
 function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null, motion = null) {
-  object(options, 'render', ['layers', 'stats', 'owners', 'widths', 'depth', 'jitter']);
+  object(options, 'render', ['layers', 'stats', 'owners', 'widths', 'depth', 'jitter', 'normals']);
+  if (options.normals !== undefined) boolean(options.normals,'render.normals');
   if (options.jitter !== undefined) boolean(options.jitter, 'render.jitter');
   if (options.depth !== undefined) boolean(options.depth, 'render.depth');
   if (options.widths !== undefined) boolean(options.widths, 'render.widths');
@@ -713,6 +752,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       const layers = frame.layers ?? [];
       frame.layers = layerOrder(layers, rules, 'render.layers', fail).map(i => layers[i]).filter(layer => options.layers.includes(layer.name));
     }
+    if (isolated.materials) isolated.materials = retainedMaterials(isolated.materials, isolated.frames);
     if (rules) {
       // The full recipe already resolved the order. Only masks between selected layers still apply.
       isolated.depth = {};
@@ -755,6 +795,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     }
   }
   const depthRules = readDepth(spec), visibility = [];
+  const materials = learning ? null : readMaterials(spec);
   const capture = options.depth || (depthRules?.watch && !learning) || depthRules?.protectedBy.size;
   // Learn rims and optional local motion samples once, before any playback.
   // All frames read the same immutable reference, including at the loop seam.
@@ -1451,6 +1492,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       points = Object.fromEntries(Object.entries(frame.points).map(([key, value]) => [name(key, `${p}.points.${key}`), point(value, `${p}.points.${key}`)]));
     }
     const tile = frame.tile === undefined ? null : tileFacts(frame.tile, `${p}.tile`, width, height);
+    let normals = options.normals ? new Uint8ClampedArray(width*height*4) : null;
     let data = borrowed ? borrowed.fill(0) : new Uint8ClampedArray(width * height * 4), owner = ownerNames && new Uint16Array(width * height);
     let origins = new Origins(width * height);
     taken = new Set();
@@ -1458,6 +1500,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (typeof frame.from !== 'string' || !rendered.has(frame.from)) fail(`${p}.from`, 'must name an earlier frame');
       take(rendered.get(frame.from));
       data.set(rendered.get(frame.from).data);
+      if (normals) normals.set(rendered.get(frame.from).normals);
       origins = new Origins(width * height, rendered.get(frame.from).blendMask, rendered.get(frame.from).cellSizes);
       owner?.set(rendered.get(frame.from).owners);
     } else if (!checkGrids && background.some(Boolean)) {
@@ -1473,17 +1516,24 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     if (dx || dy || flipX || flipY) {
       const transformed = new Uint8ClampedArray(data.length), moved = owner && new Uint16Array(owner.length);
       const movedOrigins = new Origins(width * height);
+      const turned = normals && new Uint8ClampedArray(normals.length);
       for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         let px = (flipX ? width - 1 - x : x) + dx, py = (flipY ? height - 1 - y : y) + dy;
         if (wrap) { px = ((px % width) + width) % width; py = ((py % height) + height) % height; }
         if (px >= 0 && py >= 0 && px < width && py < height) {
           transformed.set(data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4), (py * width + px) * 4);
           if (moved) moved[py * width + px] = owner[y * width + x];
+          if (turned && normals[(y*width+x)*4+3]) {
+            const at = (y*width+x)*4, to = (py*width+px)*4;
+            turned.set(normals.subarray(at,at+4),to);
+            if (flipX) turned[to] = 256-turned[to];
+            if (flipY) turned[to+1] = 256-turned[to+1];
+          }
           if (origins.mask?.[y * width + x]) movedOrigins.set(py * width + px, true);
           if (origins.sizes) movedOrigins.sizes[py * width + px] = origins.sizes[y * width + x];
         } else if (data[(y * width + x) * 4 + 3]) clip(`${p}.translate`);
       }
-      data = transformed; owner = moved; origins = movedOrigins;
+      data = transformed; owner = moved; origins = movedOrigins; normals = turned;
     }
     // Frame operations may draw anywhere and erase: what they changed is theirs.
     const unchanged = owner && frame.ops?.length ? data.slice() : null;
@@ -1498,6 +1548,12 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       }
     }
     list(frame.layers ?? [], `${p}.layers`, 64);
+    const canvas = [0,0,width-1,height-1], surfaces = [];
+    const flatFrame = !frame.layers?.length && (frame.from === undefined || frame.ops?.length);
+    if (normals && !flatFrame && (frame.ops?.length || (frame.from === undefined && background[3]))) {
+      normals.fill(0);
+      paintNormals(normals,data,width,canvas);
+    }
     const depth = capture ? depthFrame(width, height, frame, data, options.depth) : null;
     const framePalette = activePalette, layerPalettes = [];
     // The native compositor owns the edit grid. Save separate paint only
@@ -1506,11 +1562,11 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     const retain = display && !noted.length && (spec.stableMotion || frame.ops?.[0]?.turn ||
       frame.layers?.some(l => l?.ops?.[0]?.turn));
     let moving = false;
-    function place(raw, layer, image, bounds, lx, ly, opacity, instance, clipped, key) {
+    function place(raw, layer, image, bounds, lx, ly, opacity, instance, clipped, key, filtered = false) {
       const first = layer.ops?.[0], op = raw.ops?.[0];
       const [dx, dy] = instance || layer === frame ? [0, 0] : layerOffset(raw, source.groups, p, true);
       const x = dx + (op?.x ?? 0), y = dy + (op?.y ?? 0);
-      if (turns.has(first)) {
+      if (!filtered && turns.has(first)) {
         const { pixels, w, h, turn } = turns.get(first);
         planes.push(turnTexture(pixels, w, h, x, y, turn, opacity));
         moving = true;
@@ -1526,7 +1582,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       const ty = single ? y - (first.y ?? 0) : group ? dy : ly;
       const cel = texture(image, width, bounds, tx, ty, opacity);
       let placed;
-      if (spec.stableMotion && !noted.length && !layer.palette && !frame.palette && !layer.sort &&
+      if (!filtered && spec.stableMotion && !noted.length && !layer.palette && !frame.palette && !layer.sort &&
           !instance && !clipped && !dx && !dy && first && ['polygon','line'].includes(first.op)) {
         if (key) {
           const ref = references.get(key);
@@ -1554,7 +1610,18 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     // Reuse a layer scratch buffer; clear only dirty rows after compositing. Empty layers allocate nothing extra.
     const pixels = (frame.layers ?? []).length ? new Uint8ClampedArray(data.length) : null;
     const layerOrigins = new Origins(width * height);
-    for (const li of layerOrder(frame.layers ?? [], depthRules, `${p}.layers`, fail)) {
+    const order = layerOrder(frame.layers ?? [], depthRules, `${p}.layers`, fail);
+    if (materials) {
+      const seen = new Set();
+      for (const li of order) {
+        const key = frame.layers[li]?.name, rule = materials.get(key);
+        if (rule && seen.has(key)) fail(`${p}.layers[${li}].name`,'a material needs a unique layer name');
+        if (rule?.affects?.some(other => seen.has(other))) fail(`${p}.layers[${li}]`,`draw "${key}" before the layers it affects, or use depth to set the order`);
+        seen.add(key);
+      }
+    }
+    let stored = 0;
+    for (const li of order) {
       const layer = frame.layers[li];
       const lp = `${p}.layers[${li}]`;
       object(layer, lp, ['name', 'visible', 'opacity', 'x', 'y', 'group', 'palette', 'sort', 'ops', 'part', 'flipX', 'flipY', 'scale', 'delay']);
@@ -1591,6 +1658,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       } else for (const key of ['flipX', 'flipY', 'scale', 'delay']) {
         if (layer[key] !== undefined) fail(`${lp}.${key}`, `${key} needs a polygon part on this layer`);
       }
+      let filtered = false;
       const bounds = [width, height, -1, -1], beforeClip = clippedSamples;
       drawOps(pixels, layer.ops ?? [], `${lp}.ops`, layerOrigins, bounds, layer.sort === 'ground', instance);
       activePalette = framePalette;
@@ -1600,7 +1668,19 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         if (motion && spec.stableMotion && learning) sampleMotion(motion,index,layer,bounds,pixels,width,lx,ly);
         if (motion && spec.stableMotion && !learning) settlePaint(motion,index,layer,pixels,width,layerOrigins);
         if ((learning && spec.stableRims) || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
+        // Depth review needs the same colours as the final paint.
+        const material = materials?.get(layer.name);
+        for (const surface of surfaces) if (surface.rule.affects.includes(layer.name)) {
+          spend(area);
+          if (throughSurface(surface,pixels,width,bounds,lx,ly,time,layerOrigins)) filtered = true;
+        }
         if (depth) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
+        if (material?.affects && material.strength) {
+          stored += area;
+          if (stored > FRAME_AREA) fail(lp,'medium masks exceed 4,194,304 pixels in this frame');
+          rememberSurface(surfaces,material,pixels,width,bounds,lx,ly,opacity);
+        }
+        if (normals) paintNormals(normals,pixels,width,bounds,lx,ly,opacity,material);
         compositeLayer(data, origins, pixels, layerOrigins, bounds, width, height, lx, ly, opacity, clip, lp);
         if (owner || origins.sizes) {
           const id = owner && ownerId(layer.name ?? `layers[${li}]`);
@@ -1615,7 +1695,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       }
       if (retain && !noted.length && visible && opacity > 0) {
         const key = layer.name && motion?.layers[index].get(layer.name) && layer.name;
-        place(source.layers[li], layer, pixels, bounds, lx, ly, opacity, instance, beforeClip !== clippedSamples, key);
+        place(source.layers[li], layer, pixels, bounds, lx, ly, opacity, instance, beforeClip !== clippedSamples, key, filtered);
       }
       if (depth && (!visible || !opacity || bounds[2] < 0)) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
       for (let y = bounds[1]; y <= bounds[3]; y++) {
@@ -1641,6 +1721,20 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     }
     activePalette = palette;
     const result = { name: frameName, duration, data, ...(owner && { owners: owner }), ...(frameAnchor && { anchor: frameAnchor }), ...(points && { points }), ...(tile && { tile }), ...(overrides && { palette: overrides }), ...(layerPalettes.length && { layerPalettes }), ...(taken.size && { inherited: [...taken] }) };
+    if (normals) {
+      if (flatFrame) {
+        normals.fill(0);
+        paintNormals(normals,data,width,canvas);
+      }
+      for (let i = 0; i < data.length; i += 4) {
+        if (!data[i+3]) { if (normals[i+3]) normals.fill(0,i,i+4); }
+        else {
+          if (!normals[i+3]) { normals[i] = normals[i+1] = 128; normals[i+2] = 255; }
+          normals[i+3] = data[i+3];
+        }
+      }
+      result.normals = normals;
+    }
     if (moving) rememberDrawing(data, width, height, planes, corrections);
     if (depth && !learning && (options.depth || depthRules?.watch)) measureDepth(depth, depthRules, frameName, visibility);
     if (options.depth) {

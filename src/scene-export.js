@@ -282,13 +282,15 @@ export async function createSceneBundle(source, options = {}) {
   // Upgrade the offline rasterizer only for recipes that use newer drawing settings.
   const needsRenderer = spec => spec?.stableRims !== undefined || spec?.stableMotion !== undefined || spec?.depth !== undefined ||
     spec?.frames?.some(f => f.ops?.[0]?.turn || f.layers?.some(l => l.ops?.[0]?.turn));
-  if (Object.values(source.assets).some(a => needsRenderer(a.recipe ?? a) || needsRenderer(a.normal) || needsRenderer(a.emissive))) {
-    for (const file of ['core.js', 'recipe.js', 'craft.js', 'ink.js', 'depth.js', 'temporal.js', 'detail.js', 'inspect.js', 'font.js', 'autotile.js'])
+  const materials = source.lighting?.normals !== undefined || Object.values(source.assets).some(a => (a.recipe ?? a).materials !== undefined);
+  if (materials || Object.values(source.assets).some(a => needsRenderer(a.recipe ?? a) || needsRenderer(a.normal) || needsRenderer(a.emissive))) {
+    for (const file of ['core.js', 'recipe.js', 'craft.js', 'ink.js', 'depth.js', 'temporal.js', 'detail.js', 'materials.js', 'inspect.js', 'font.js', 'autotile.js'])
       files.set(`player/${file}`, await readFile(new URL(file, import.meta.url)));
   }
   // The archived viewer predates phase offsets and nested attachments.
   // It has the same dependencies. Upgrade just this module for those scenes.
-  if (scene.instances.some(p => p.phase !== undefined || (p.attach && scene.instances[p.attach.index].attach))) {
+  if (materials || scene.instances.some(p => p.phase !== undefined || (p.attach && scene.instances[p.attach.index].attach))) {
+    if (!files.has('player/materials.js')) files.set('player/materials.js', await readFile(new URL('materials.js', import.meta.url)));
     files.set('player/scene.js', await readFile(new URL('./scene.js', import.meta.url)));
   }
   for (const file of ['scene-player.js', 'scene.css']) files.set(`player/${file}`, await readFile(new URL(`../studio/${file}`, import.meta.url)));

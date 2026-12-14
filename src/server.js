@@ -20,6 +20,7 @@ const routes = new Map([
   ['/studio.js', ['../studio/studio.js', 'text/javascript; charset=utf-8']],
   ['/core.js', ['./core.js', 'text/javascript; charset=utf-8']],
   ['/temporal.js', ['./temporal.js', 'text/javascript; charset=utf-8']],
+  ['/materials.js', ['./materials.js', 'text/javascript; charset=utf-8']],
   ['/detail.js', ['./detail.js', 'text/javascript; charset=utf-8']],
   ['/depth.js', ['./depth.js', 'text/javascript; charset=utf-8']],
   ['/layer-review.js', ['../studio/layer-review.js', 'text/javascript; charset=utf-8']],
@@ -144,7 +145,7 @@ export async function startStudio({ port = STUDIO_PORT, fallback = false, projec
         }
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if (url.pathname === '/api/export') {
-          const bundle = await createBundle(body);
+          const bundle = await createBundle(body, { plain: req.headers['x-pixelbolt-plain'] === 'true' });
           res.setHeader('Content-Disposition', `attachment; filename="${bundle.project.name}.zip"`);
           reply(200, 'application/zip', createZip(bundle.files)); return;
         }

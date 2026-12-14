@@ -107,6 +107,15 @@ a{
   color:var(--muted);
   margin-right:16px
 }
+.normal-export{
+  display:flex;
+  align-items:center;
+  font-size:11px;
+  color:var(--muted);
+  gap:4px;
+  cursor:pointer
+}
+.normal-export input{accent-color:var(--accent)}
 .local i,.workspace-footer i{
   display:inline-block;
   width:6px;

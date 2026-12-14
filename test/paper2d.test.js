@@ -35,7 +35,9 @@ test('Paper2D layers preserve distinct data and outlying light, including after 
 });
 
 test('Paper2D refuses missing, reordered and ambiguous passes', async () => {
-  await assert.rejects(createBundle(spec,{paper2d:true,emissive}),/normal map/);
+  await assert.rejects(createBundle(spec,{plain:true,paper2d:true,emissive}),/normal map/);
+  const {files} = await createBundle({...spec,sheet:{trim:false}},{paper2d:true,emissive});
+  assert.deepEqual(JSON.parse(files.get(spec.name+'.paper2d.json')).slots,[spec.name+'.normal.png',spec.name+'.emissive.png']);
   await assert.rejects(createBundle(spec,{...settings,emissive:{...emissive,frames:[...emissive.frames].reverse()}}),/ordered frame names/);
   await assert.rejects(createBundle(spec,{...settings,normal:{...normal,width:4}}),/normal pass/);
   const trimmed = {...spec,sheet:{trim:true}};

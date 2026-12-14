@@ -258,10 +258,12 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
     // in the reply says so (item.note).
     const copies = ending => plan.filter(item => item.file === project.name + ending);
     const sheets = copies('.png'), normals = copies('.normal_y_up.png'), canvases = copies('.canvas.tres');
-    const named = [['atlas', ['.atlas.json']], ['.tres', ['.tres', '.tileset.tres', '.canvas.tres']], ['.tsx', ['.tsx']]];
+    const named = [['atlas', ['.atlas.json']], ['.tres', ['.tres', '.lit.tres', '.tileset.tres', '.canvas.tres']], ['.tsx', ['.tsx']]];
     for (const [kind, endings] of named) for (const item of plan.filter(each => endings.some(ending => each.file === project.name + ending))) {
       const beside = saved => saved.find(each => fold(path.dirname(each.destination)) === fold(path.dirname(item.destination))) ?? saved[0];
-      const lit = item.file === `${project.name}.tres` && bundle.files.has(`${project.name}.canvas.tres`), canvas = lit ? beside(canvases) : undefined;
+      const lit = item.file === `${project.name}.lit.tres` || (item.file === `${project.name}.tres` &&
+        bundle.files.has(`${project.name}.canvas.tres`) && !bundle.files.has(`${project.name}.lit.tres`));
+      const canvas = lit ? beside(canvases) : undefined;
       // The textures the file names: for each, its saved copy (if any), its export file and the save that adds a copy.
       const textures = [canvas ? { what: 'CanvasTexture', copy: canvas, save: `saveAs.${project.name}.canvas.tres` } : { what: 'sheet', copy: beside(sheets), file: `${project.name}.png`, save: 'saveAs.sheet' }];
       if (item.file === `${project.name}.canvas.tres`) textures.push({ what: 'normal map', copy: beside(normals), file: `${project.name}.normal_y_up.png`, save: `saveAs.${project.name}.normal_y_up.png` });
@@ -553,7 +555,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           ...(typeof from.recipe?.name === 'string' && !await isPresetName(from.recipe.name) && { looks: await storedLooks() }),
           scale: options.scale,
           columns: options.columns,
-          normal: normalDoc,
+          normal: normalDoc, plain: options.plain,
           motionTrack: options.motionTrack,
           stableRims: options.stableRims,
           paper2d: options.paper2d, emissive: options.emissive,

@@ -674,7 +674,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget
 // before encoding any), optional contact-sheet view, delivery check and what an effect lacks alone (`weak`) — all in
 // memory before writing files.
-export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, stableRims, motionTrack, paper2d, emissive, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, shipped, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
+export async function renderAction(givenRecipe, { scale, columns, name, normal: normalDocument, plain, stableRims, motionTrack, paper2d, emissive, animation, gif, gifScalePath, expect: rawExpect, call = 'mcp', besideLook, looks, shipped, checkStillsAnimation = false, previewView = false, reportGrid = false } = {}) {
   // name: the export's own files under another name than the recipe's, so the sheet is <name>.png and its atlas says
   // so. Frames and animations keep their names: a game plays them by those, whatever the sheet's file is called.
   if (stableRims !== undefined && isObject(givenRecipe)) givenRecipe = { ...givenRecipe, stableRims };
@@ -691,7 +691,7 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
     : sourceRecipe;
   const normal = normalDocument === undefined ? undefined : normalDocument?.format === 'pixelforge-normals' ? COMPILERS['pixelforge-normals'](normalDocument).recipe : normalDocument;
   const measurements = reportGrid ? await import('./pixel-faults.js') : undefined;
-  const bundle = await createBundle(recipe, { normal, motionTrack, paper2d, emissive, origins: measurements?.cellOrigins(recipe) }).catch(error => { throw columns === undefined ? error : columnsOfCall(error, optionName(call, 'columns')); });
+  const bundle = await createBundle(recipe, { normal, plain, motionTrack, paper2d, emissive, origins: measurements?.cellOrigins(recipe) }).catch(error => { throw columns === undefined ? error : columnsOfCall(error, optionName(call, 'columns')); });
   if (checkStillsAnimation && animation !== undefined && bundle.still) throw new PixelError('animation', stillsHaveNoAnimation('choose', bundle.project.stillTiles));
   const view = previewView ? inspectProject(bundle.project, { ...(animation !== undefined && { animation }), maxCells: 256 }) : null;
   if (columns !== undefined && columns > bundle.project.frames.length) {

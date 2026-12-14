@@ -177,14 +177,14 @@ test('a forced export removes the TileSet, Tiled tileset, SpriteFrames, CSS and 
   const { recipe } = compileAutotile({ format: 'pixelforge-autotile', version: 1, name: 'turf', tile: 4, palette: { g: '#4a9a4a', k: '#1b1528' }, frame: 'turf-{mask}', terrain: { fill: 'g', edges: { all: { bands: ['k'] } } } });
   const top = async () => (await readdir(dir)).filter(file => !['frames', 'animations'].includes(file)).sort();
   await writeBundle(await createBundle(recipe), dir);
-  assert.deepEqual(await top(), ['README.txt', 'preview.html', 'turf.atlas.json', 'turf.pixel.json', 'turf.png', 'turf.tileset.tres', 'turf.tsx']);
+  assert.deepEqual(await top(), ['README.txt', 'preview.html', 'turf.atlas.json', 'turf.canvas.tres', 'turf.normal.png', 'turf.normal_y_up.png', 'turf.pixel.json', 'turf.png', 'turf.tileset.tres', 'turf.tsx']);
   // Trimming drops the grid resources. Name a short animation so the next still export must also remove
   // SpriteFrames, CSS, the player and APNG. A trimmed set with no named animation stays still.
   const trimmed = { ...recipe, sheet: { trim: true }, animations: { default: { frames: recipe.frames.slice(0, 2).map(frame => frame.name) } } };
   assert.deepEqual((await writeBundle(await createBundle(trimmed), dir, { force: true })).removed, ['turf.tileset.tres', 'turf.tsx'].map(file => path.join(dir, file)));
   // Back on a grid it is a still tile set again, with no flipbook of its tiles: its SpriteFrames, CSS, player and APNG go.
-  assert.deepEqual((await writeBundle(await createBundle(recipe), dir, { force: true })).removed, ['animations/default.png', 'player.js', 'turf.css', 'turf.tres'].map(file => path.join(dir, ...file.split('/'))));
-  assert.deepEqual(await top(), ['README.txt', 'preview.html', 'turf.atlas.json', 'turf.pixel.json', 'turf.png', 'turf.tileset.tres', 'turf.tsx']);
+  assert.deepEqual((await writeBundle(await createBundle(recipe), dir, { force: true })).removed, ['animations/default.png', 'player.js', 'turf.css', 'turf.lit.tres', 'turf.tres'].map(file => path.join(dir, ...file.split('/'))));
+  assert.deepEqual(await top(), ['README.txt', 'preview.html', 'turf.atlas.json', 'turf.canvas.tres', 'turf.normal.png', 'turf.normal_y_up.png', 'turf.pixel.json', 'turf.png', 'turf.tileset.tres', 'turf.tsx']);
   // A TileSet Godot has saved over (its header gains a uid) is the user's now, and stays; so does a file of another name.
   const tres = path.join(dir, 'turf.tileset.tres');
   await writeFile(tres, (await readFile(tres, 'utf8')).replace('[gd_resource type="TileSet" format=3]', '[gd_resource type="TileSet" format=3 uid="uid://b2x"]'));
@@ -193,7 +193,7 @@ test('a forced export removes the TileSet, Tiled tileset, SpriteFrames, CSS and 
   await access(tres); await access(path.join(dir, 'turf.tsx.bak'));
   // player.js is every sprite's in the folder: with another export beside it, it stays.
   await writeBundle(await createBundle(tiny), dir, { force: true });
-  assert.deepEqual((await writeBundle(await createBundle(recipe), dir, { force: true })).removed, ['animations/default.png', 'turf.css', 'turf.tres'].map(file => path.join(dir, ...file.split('/'))));
+  assert.deepEqual((await writeBundle(await createBundle(recipe), dir, { force: true })).removed, ['animations/default.png', 'turf.css', 'turf.lit.tres', 'turf.tres'].map(file => path.join(dir, ...file.split('/'))));
   await access(path.join(dir, 'player.js'));
 });
 test('a forced export removes the lit SpriteFrames its earlier export wrote and it does not, and keeps the CanvasTexture (P-187)', async t => {
@@ -464,7 +464,7 @@ test('"animations": {} makes the frames stills: no SpriteFrames, CSS, animated P
   assert.equal(renderProject({ ...icons, animations: undefined }).stills, undefined);
   assert.deepEqual(describeAnimations(project, icons), {});
   const bundle = await createBundle(icons), files = [...bundle.files.keys()];
-  assert.deepEqual(files.filter(file => !file.startsWith('frames/')), ['icons.png', 'icons.atlas.json', 'icons.pixel.json', 'preview.html', 'README.txt']);
+  assert.deepEqual(files.filter(file => !file.startsWith('frames/')), ['icons.png', 'icons.atlas.json', 'icons.normal.png', 'icons.normal_y_up.png', 'icons.canvas.tres', 'icons.pixel.json', 'preview.html', 'README.txt']);
   assert.deepEqual(files.filter(file => file.startsWith('frames/')), icons.frames.map(frame => `frames/${frame.name}.png`));
   const atlas = JSON.parse(bundle.files.get('icons.atlas.json'));
   assert.deepEqual(Object.keys(atlas), ['frames', 'meta']); assert.equal(atlas.meta.frameTags, undefined);
@@ -481,7 +481,7 @@ test('"animations": {} makes the frames stills: no SpriteFrames, CSS, animated P
   try {
     await writeBundle(await createBundle({ ...icons, animations: undefined }), dir);
     await writeBundle(bundle, dir, { force: true });
-    assert.deepEqual((await readdir(dir)).sort(), ['README.txt', 'frames', 'icons.atlas.json', 'icons.pixel.json', 'icons.png', 'preview.html']);
+    assert.deepEqual((await readdir(dir)).sort(), ['README.txt', 'frames', 'icons.atlas.json', 'icons.canvas.tres', 'icons.normal.png', 'icons.normal_y_up.png', 'icons.pixel.json', 'icons.png', 'preview.html']);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 test('README.txt calls the sheet transparent only when it holds a pixel that is not fully opaque', async () => {

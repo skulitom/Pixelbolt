@@ -73,6 +73,107 @@
         "$ref": "#/$defs/rows"
       }
     },
+    "materials": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+        "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "solid"
+              },
+              "bevel": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "detail": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "water",
+                  "glass",
+                  "fog",
+                  "smoke"
+                ]
+              },
+              "bevel": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "detail": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "affects": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                  "description": "Portable name. CON, PRN, AUX, NUL, COM1–9 and LPT1–9 are reserved in any case. Frame and animation names must be unique ignoring case.",
+                  "not": {
+                    "pattern": "^(?:[cC][oO][nN]|[pP][rR][nN]|[aA][uU][xX]|[nN][uU][lL]|[cC][oO][mM][1-9]|[lL][pP][tT][1-9])$"
+                  }
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "tint": {
+                "type": "string",
+                "description": "Palette name, transparent, or #RGB/#RGBA/#RRGGBB/#RRGGBBAA."
+              },
+              "strength": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "surfaceY": {
+                "type": "integer",
+                "minimum": -4096,
+                "maximum": 4096
+              },
+              "refraction": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "period": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60000
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "description": "Surface relief and interactions keyed by layer name. Paint a medium before its affected subjects."
+    },
     "depth": {
       "type": "object",
       "maxProperties": 64,

@@ -6,6 +6,7 @@
 import { renderProject, parseColor, fillColor, animationPosition, tileRepeat, tileReport, rampShifter, reviewPixels, scalePixels, readGuides, drawGuides, CANVAS_SIDE, FRAME_AREA, FRAME_PIXELS, frameFits, frameAreaProblem, fail, errorAt, sourceVersion } from './core.js';
 import { EASINGS, ease, pixelId, random, nearestColor, patternProblem, ditherThreshold } from './craft.js';
 import { fields, point, number, integer, compileNormals } from './authoring.js';
+import { normalProject } from './materials.js';
 import { compileStack } from './stack.js';
 import { expandTilemap, isoLayout } from './autotile.js';
 
@@ -195,7 +196,8 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
   // Bake stack assets once, as whole sprites with a ground pivot shared by every heading, and derive any
   // pixelforge-normals passes inline (omitting recipe derives from this asset's own colour recipe).
   const stackNames = new Set(), compiledWarnings = [...sourceWarnings];
-  const assetSpecs = { ...source.assets };
+  const assetSpecs = { ...source.assets }, automatic = new Set();
+  if (source.lighting?.normals !== undefined && typeof source.lighting.normals !== 'boolean') fail('scene.lighting.normals','expected true or false');
   let stackBudget = FRAME_AREA;
   for (const [id, value] of Object.entries(assetSpecs)) {
     const stack = value?.recipe ?? value;
@@ -206,6 +208,12 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
       stackNames.add(id);
     }
     const entry = assetSpecs[id];
+    const recipe = entry?.recipe ?? entry;
+    if (entry?.normal === undefined && (source.lighting?.normals ?? !!recipe?.materials)) {
+      // Reserve the same pass area as an authored map before rendering.
+      automatic.add(id);
+      assetSpecs[id] = { ...(entry?.recipe ? entry : { recipe }), normal:recipe };
+    }
     if (entry?.normal?.format === 'pixelforge-normals') {
       const normalSource = entry.normal.recipe === undefined ? { ...entry.normal, recipe: entry.recipe } : entry.normal;
       const compiled = readAsset(`scene.assets.${id}.normal`, () => compileNormals(normalSource));
@@ -255,7 +263,11 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
         fail(`scene.assets.${id}`, `a scene's assets render at most 4,194,304 pixels in all, every frame of every pass; ${uses}${needs}: ${fewer}`);
       }
       sourceArea += area; used.set(id, (used.get(id) ?? 0) + area);
-      passes[key] = readAsset(`scene.assets.${id}.${key}`, () => renderProject(spec));
+      if (automatic.has(id) && key === 'normal') {
+        passes.normal = normalProject(passes.recipe, false);
+        continue;
+      }
+      passes[key] = readAsset(`scene.assets.${id}.${key}`, () => renderProject(spec, key === 'recipe' && automatic.has(id) ? { normals:true } : {}));
       warnings.push(...passes[key].warnings.map(message => `${id}.${key}: ${message}`));
     }
     const base = passes.recipe;
@@ -464,7 +476,7 @@ export function prepareScene(source, { sourceWarnings = [] } = {}) {
   }
   let lighting = null;
   if (source.lighting !== undefined) {
-    fields(source.lighting, ['ambient', 'bands', 'dither', 'pattern', 'lights', 'scope', 'mode', 'steps'], 'scene.lighting');
+    fields(source.lighting, ['ambient', 'bands', 'dither', 'pattern', 'lights', 'scope', 'mode', 'steps', 'normals'], 'scene.lighting');
     const { ambient = .35, bands = 5, dither = 0, pattern = 'bayer4', lights = [], scope = 'passes', mode = 'multiply' } = source.lighting;
     if (typeof ambient !== 'number' || !Number.isFinite(ambient) || ambient < 0 || ambient > 1) fail('scene.lighting.ambient', 'expected 0–1');
     integer(bands, 'scene.lighting.bands', 2, 16);

@@ -1,5 +1,6 @@
 // Run the Studio editor and its previews. Recover unsaved text from this browser and keep each tab’s draft separate.
 import { renderProject, buildAtlas, displayPixels, hasDrawing, portableName, parseColor, reviewPixels, onionPixels, partColors, animationPosition, animationNeighbors, inlineSharedPalette, MAX_REQUEST_BYTES } from '/core.js';
+import { normalProject, relight } from '/materials.js';
 import { animationGIF } from '/gif.js';
 import { createDraftStore, claimTab, openTabs } from '/draft.js';
 import { compilePoses } from '/authoring.js';
@@ -20,6 +21,7 @@ let poseMetadata = null, motionReview = null;
 // The Parts view: the recipe rendered again with what drew each pixel, only once Parts is picked, and its colours for
 // the current animation, as pixelbolt inspect --view parts --animation gives them.
 let ownedProject = null, partsView = null;
+let mapped, normalSheet, light = [-.8,-.65];
 // The editor holds the recipe as written, and Save JSON writes it, so a palette that links a shared file keeps its
 // `$ref`. Only the drawing puts the file's colours in. The page reads no file: `pixelbolt preview` sends the one file
 // the recipe it opened links, and a recipe that names another file, or any file when there is none, is not drawn.
@@ -161,11 +163,17 @@ function render() {
     project.frames[selected] = fresh;
     frameImages[selected] = imageCanvas(fresh.data, width, height);
     pendingStack.shown.add(selected);
-    ownedProject = null; partsView = null;
+    ownedProject = null; partsView = null; mapped = normalSheet = null;
   }
   const parts = view === 'parts' && !isSheet && !isMotion;
   $('parts-legend').hidden = !parts;
-  const pixels = parts ? reviewParts().pixels.get(selected) ?? project.frames[selected].data : isMotion ? motionSheet.data : isSheet ? atlas.data : $('onion').getAttribute('aria-pressed') === 'true' ? onionPixels(project, animation, position) : project.frames[selected].data;
+  let pixels = parts ? reviewParts().pixels.get(selected) ?? project.frames[selected].data : isMotion ? motionSheet.data : isSheet ? atlas.data : $('onion').getAttribute('aria-pressed') === 'true' ? onionPixels(project, animation, position) : project.frames[selected].data;
+  const materialView = view === 'normals' || view === 'relight';
+  if (materialView && !isMotion) {
+    mapped ??= normalProject(renderProject(spec, { normals:true }));
+    const normals = isSheet ? (normalSheet ??= buildAtlas(mapped).data) : mapped.frames[selected].data;
+    pixels = view === 'normals' ? normals : relight(isSheet ? atlas.data : project.frames[selected].data, normals, ...light);
+  }
   const fit = Math.max(1, Math.floor(($('artboard').clientWidth - 48) / width));
   const requested = zoom === 'fit' ? fittedScale(width, height) : isSheet || isMotion ? Math.min(zoom, fit) : zoom;
   const displayScale = screenZoom(requested, zoom === 'fit');
@@ -173,7 +181,7 @@ function render() {
   const pitch = requested > 1 && hasDrawing(pixels) && view === 'color' && $('grid').getAttribute('aria-pressed') !== 'true'
     ? Math.max(1, Math.min(device, 16, Math.floor(Math.sqrt(16777216 / (width * height))))) : 1;
   const image = pitch > 1 ? displayPixels(pixels, width, height, pitch)
-    : new Uint8ClampedArray(view === 'parts' ? pixels : reviewPixels(pixels, view));
+    : new Uint8ClampedArray(view === 'parts' || materialView ? pixels : reviewPixels(pixels, view));
   canvas.width = width * pitch; canvas.height = height * pitch;
   canvas.dataset.pitch = pitch;
   context.imageSmoothingEnabled = false;
@@ -250,7 +258,7 @@ function compile() {
     stackOpen = isStack;
     stackTools.update(isStack ? nextSpec : null, model, resolved?.palette);
     spec = compiled.recipe; poseMetadata = compiled.metadata?.format === 'pixelforge-pose-metadata' ? compiled.metadata : null; project = nextProject; atlas = nextAtlas;
-    motionReview = null; ownedProject = null; partsView = null;
+    motionReview = null; ownedProject = null; partsView = null; mapped = normalSheet = null;
     // Individual stills and tiles keep their timeline for manual stepping.
     const stills = project.stills === true || project.stillTiles === true, reviewable = Boolean(poseMetadata) && !stills;
     $('play').disabled = stills;
@@ -532,6 +540,12 @@ document.addEventListener('keydown', event => {
   if (action) { event.preventDefault(); action(); }
 });
 $('review-view').addEventListener('change', render);
+canvas.addEventListener('pointermove', event => {
+  if ($('review-view').value !== 'relight' || event.buttons || mode === 'motion') return;
+  const box = canvas.getBoundingClientRect();
+  light = [(event.clientX-box.left)*2/box.width-1, (event.clientY-box.top)*2/box.height-1];
+  render();
+});
 for (const id of ['grid', 'onion', 'contacts']) $(id).addEventListener('click', () => { $(id).setAttribute('aria-pressed', String($(id).getAttribute('aria-pressed') !== 'true')); render(); });
 $('animation-view').addEventListener('click', () => setMode('animation'));
 $('sheet-view').addEventListener('click', () => setMode('sheet'));
@@ -631,7 +645,7 @@ $('export').addEventListener('click', async () => {
   const packed = JSON.stringify(spec), filename = `${project.name}.zip`;
   exporting = true; showExport();
   try {
-    const response = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: packed });
+    const response = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pixelbolt-Plain': String(!$('normals').checked) }, body: packed });
     if (!response.ok) { const body = await response.text(); try { throw new Error(JSON.parse(body).error); } catch (error) { if (error instanceof SyntaxError) throw new Error(body); throw error; } }
     download(await response.blob(), filename); toast('Your sprite bundle is ready');
   } catch (error) { toast(error.message); }

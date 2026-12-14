@@ -97,6 +97,25 @@ Set `"stableMotion": true` on a recipe or pose source to retain fractional place
 - Give moving layers unique names and keep the same operation and vertex order across frames. The renderer can settle a repeated one-pixel backtrack and swap adjacent opaque colours when the surrounding drawings agree on both positions. In layered polygon paint, it can also move an interior colour boundary by one pixel when the frames on both sides agree and both colours form continuous runs around it. This can change the area of a colour. It keeps the palette and silhouette intact. Stamped cels keep their colour counts. Use `stableRims` alongside it for contour consistency.
 - Check **Reversals** in Studio’s layer review. Step through neighbouring frames or preview **Stabilize motion** and save a copy. Inspection with diagnostics reports `jitter` when it finds a reversal. Counts describe single-axis returns by one pixel, including named points. A deliberate turn can also register. The renderer leaves isolated turns, held frames, ambiguous playback and explicit changes in timing alone. Leave the setting off for intentional vibration.
 
+### Materials and interactions
+
+Give each surface a unique layer name, then put `materials` on the recipe. A lake can be behind the fish in the drawing order and still cast reflections across it. Draw the lake first, the fish next and foreground reeds last. One rule works for the whole animation.
+
+```json
+{
+  "materials": {
+    "lake": { "type": "water", "affects": ["fish"], "surfaceY": 28, "period": 2000 },
+    "fish": { "type": "solid", "bevel": 4, "detail": 0.2 }
+  }
+}
+```
+
+- `affects` names the subjects to see through a medium. Paint the medium before those layers, using `depth` if needed. Each medium samples its own painted colours and alpha at the overlapping canvas pixels. Transparent holes, hidden layers and pixels above the optional `surfaceY` row stay clear. Moving the subject out of the mask removes the effect. Later foreground paint covers it normally. Several media apply in drawing order. Isolating a subject alone shows its dry paint.
+- `water` adds moving reflections, cool absorption and whole-pixel refraction. `glass` gives a stationary tinted reflection. `fog` adds a pale veil. `smoke` adds shifting dark bands. Adjust `tint` (opaque palette key or hex), `strength` (0–1), `refraction` (0–2 pixels inside the subject) and `period` (0–60000 ms, zero holds the phase). Water defaults to 3000 ms and smoke to 1800 ms. Choose a period that divides the loop duration. The clock uses `frame.time` or elapsed source milliseconds. These colour mixes can add palette colours. Check the GIF colour count.
+- Control the relief on any material with `bevel` (0–32 native pixels) and `detail` (0–1, height from paint brightness). A `solid` defaults to 5 and 0.32. Set both to zero for a flat sky. Untagged layers receive solid relief. In Studio choose **Normals** or **Relight** and move over the picture. The review uses native pixels. Lighting leaves the exported colour sheet unchanged. The medium's effect on the subject is part of the colour sheet.
+- Full sprite bundles include `.normal.png` (+Y down), `.normal_y_up.png`, `.canvas.tres` and an animated `.lit.tres` where applicable. The usual `.tres` still works with just the colour sheet. A deliberate `--plain` export (MCP, JavaScript or manifest bundle `plain:true`, or clear **Normals** in Studio) skips generated lighting files. Explicit `normal` overrides the automatic pass and cannot be combined with `plain:true`. If a trimmed sheet shares identical colour cells, it uses the first generated relief there. Disable trim for independent maps.
+- In a scene, assets with `materials` generate a pass automatically. Set `lighting.normals` to `true` to derive all missing passes or `false` to skip generation. Authored passes take priority. The scene's pixel budget counts every pass. Material links operate within one recipe. Use named layers for a subject and its medium.
+
 ### Layer depth and visibility
 
 Open **Layers** beside Frames in Studio. Select the part you care about and click a pixel to see the layers under it, front first. Higher numbers draw later. The two tracks count covered paint and clipping separately. Click a bar or choose **Next issue**. The inspector follows the selected overlap until you click a pixel. **Follow** resumes tracking. **Mark overlap** shows the affected pixels in orange. Hide and solo change only the preview. The stack and counts always describe the complete render. Solo reveals the layer before selective masking. Disabled source layers have no paint to inspect.
@@ -420,7 +439,7 @@ An ordinary recipe reports exposure starts. Pose sources with complete contacts 
 
 ### Paper2D
 
-`render --paper2d` or `pixel_render` with `paper2d:true` adds the optional importer and a hash manifest. Add `normal` for an aligned data pass. `emissive` takes a matching recipe with the same ordered frame names, an untrimmed grid and a normal pass in slot zero. Only the colour pass determines sprite geometry. The editor script defaults to unlit materials. Run it explicitly inside the editor with a new destination and `--sockets` to convert anchored points. See the game integration guide for the console command and read-only comparison.
+`render --paper2d` or `pixel_render` with `paper2d:true` adds the optional importer and a hash manifest. The automatic map occupies slot zero. Supply `normal` to override it. `emissive` takes a matching recipe with the same ordered frame names, an untrimmed grid and a normal pass in slot zero. Only the colour pass determines sprite geometry. The editor script defaults to unlit materials. Run it explicitly inside the editor with a new destination and `--sockets` to convert anchored points. See the game integration guide for the console command and read-only comparison.
 
 ## Efficient workflow
 
@@ -654,7 +673,7 @@ Beside the check, the reply of a render (and of an inspect of one recipe) carrie
 
 ## GIFs
 
-`pixelbolt render --scale 4` (MCP `pixel_render` with `scale`, 1–16) enlarges every exported pixel, sheet, frames, animations and atlas alike: it is the recipe's `sheet.scale` set for that export, kept in the bundle's copy of the recipe and in the revision MCP returns. `--columns <n>` (MCP `columns`, 1 to the frame count) is its `sheet.columns` the same way: `--columns <frame count>` with `--expect '{"sheet":{"rows":1}}'` is a one-row strip. `--normal <file>` (MCP `normal`: a normal recipe, `{"revision": id}` or a `pixelforge-normals` source) exports a normal pass beside the sheet, on its grid, as `<name>.normal.png`, `<name>.normal_y_up.png` and a Godot `<name>.canvas.tres` that `<name>.tres` then draws through; the pass must share the recipe's size and frames.
+`pixelbolt render --scale 4` (MCP `pixel_render` with `scale`, 1–16) enlarges every exported pixel, sheet, frames, animations and atlas alike: it is the recipe's `sheet.scale` set for that export, kept in the bundle's copy of the recipe and in the revision MCP returns. `--columns <n>` (MCP `columns`, 1 to the frame count) is its `sheet.columns` the same way: `--columns <frame count>` with `--expect '{"sheet":{"rows":1}}'` is a one-row strip. `--normal <file>` (MCP `normal`: a normal recipe, `{"revision": id}` or a `pixelforge-normals` source) overrides the generated maps with a custom pass on the sheet's grid, as `<name>.normal.png`, `<name>.normal_y_up.png` and a Godot `<name>.canvas.tres` that `<name>.tres` then draws through; the pass must share the recipe's size and frames.
 
 For sharing where only GIF animates, `pixelbolt gif <recipe> --out <new.gif> [--animation name] [--scale 1-16] [--background color]` writes one GIF, and `pixelbolt render --gif` (`--gif-scale 4` to enlarge) or MCP `pixel_render` with `"gif": {}` writes one for each animation beside the bundle, at the frames' own size unless a scale enlarges them: exact colours and never quantized (a frame needing more than 256 colours is an error), 1-bit transparency at 50% alpha unless a background colour blends it, and delays in 10 ms steps (20 ms minimum). Read the returned `notes`; use APNG or the atlas when alpha or timing must be exact.
 
@@ -812,7 +831,8 @@ Shell `render` · MCP `pixel_render`
 | `--look` | flag | — | — | No look.png in the CLI bundle. |
 | `--scale` | integer | `scale` | integer (1–16) | Use the recipe’s sheet scale. |
 | `--columns` | integer | `columns` | integer (1–256) | Use the recipe’s sheet column setting or automatic packing. |
-| `--normal` | JSON file | `normal` | object | No normal pass. |
+| `--normal` | JSON file | `normal` | object | Automatic layer normals and Godot CanvasTexture. |
+| `--plain` | flag | `plain` | boolean | Off. Skip both generated maps and CanvasTexture. |
 | `--motion-track` | JSON or file | `motionTrack` | object | No playback sidecar. |
 | `--metadata` | JSON file | — | — | Use contacts or metadata in the track settings. |
 | `--paper2d` | flag | `paper2d` | boolean | No Unreal editor files. |

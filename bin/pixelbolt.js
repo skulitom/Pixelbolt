@@ -43,13 +43,14 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            Preview edits; writes only --out and --image
   pixelbolt render <file.json|-> --out dir [--scale 1-16] [--columns n] [--look] [--gif | --gif-scale 1-16] [--name hero_sheet]
                     [--motion-track settings.json --metadata poses.json] [--paper2d] [--emissive <file>] [--stable-rims]
-                    [--normal <file>]      Export a full bundle. --scale enlarges each pixel (the recipe's
+                    [--normal <file> | --plain] --scale enlarges pixels (the recipe's
                                            sheet.scale, for this export; the largest depends on frame size and count).
-                                           --columns sets the row length up to the frame count.
+                                           --columns sets row length.
                                            --look adds an enlarged contact sheet.
-                                           --gif writes each animation in gifs/. Use --gif-scale 1 for native size.
-                                           --normal adds a matching normal recipe or pixelforge-normals source and
-                                           a Godot CanvasTexture. --motion-track adds timing and footfalls.
+                                           --gif writes gifs/. --gif-scale 1 gives native size.
+                                           Includes normals and a Godot CanvasTexture. --plain skips both.
+                                           --normal supplies a recipe or pixelforge-normals override.
+                                           --motion-track adds footfalls.
                                            --paper2d includes the editor importer and optional --emissive pass.
                                            --stable-rims keeps a painted dark rim one pixel wide.
                                            --expect '{"width":32,"height":32,"frames":8}' (or a .json file) checks it against the request;
@@ -235,14 +236,14 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 
 // The options each command takes: the one place an option is listed. One named in FLAGS takes no value; every other
 // takes the argument after it.
-const FLAGS = new Set(['stable-rims', 'paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
+const FLAGS = new Set(['plain', 'stable-rims', 'paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
 const OPTIONS = {
   build: ['check', 'force', 'only', 'keep', 'init', 'adopt'],
   init: ['force'],
   validate: ['fps'],
   inspect: ['pin', 'rotate', 'pose-sheet', 'frames', 'animation', 'region', 'grid', 'scale', 'background', 'out', 'force', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'step', 'offset', 'every', 'layers', 'reference', 'beside', 'palette', 'guides', 'motion', 'speed', 'ground', 'metadata', 'track', 'stack', 'under'],
   patch: ['changes', 'out', 'image', 'force'],
-  render: ['out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
+  render: ['out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
   gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps'],
   'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
   still: ['out', 'frame', 'scale', 'force'],
@@ -1116,7 +1117,7 @@ try {
           ...(options.scale !== undefined && { scale: Number(options.scale) }),
           ...(options.columns !== undefined && { columns: Number(options.columns) }),
           name: options.name,
-          normal: lit?.document, stableRims: options['stable-rims'], paper2d: options.paper2d, emissive: glow?.document,
+          normal: lit?.document, plain: options.plain, stableRims: options['stable-rims'], paper2d: options.paper2d, emissive: glow?.document,
           motionTrack,
           animation: options.animation,
           ...(askedGif && { gif: gifScale === undefined ? {} : { scale: gifScale }, gifScalePath: gifScale === undefined ? '--gif' : '--gif-scale' }),
