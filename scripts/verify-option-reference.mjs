@@ -214,7 +214,7 @@ async function shellOperands(reference) {
     validate: () => ['dot.json'],
     inspect: flag => ['speed', 'ground'].includes(flag) ? ['walk.json', '--motion', 'walk']
       : ['dot.json', ...(flag === 'every' ? ['--animation', 'default'] : [])],
-    render: (flag, out) => ['dot.json', '--out', out],
+    render: (flag, out) => [...(flag === 'size' ? ['--preset', 'coin'] : ['dot.json']), '--out', out],
     gif: (flag, out) => [flag === 'fps' ? 'animated.json' : 'dot.json', '--out', out + '.gif'],
     'gif-frames': (flag, out) => ['numbered', '--out', out + '.gif', ...(flag === 'fps' ? [] : ['--fps', '25'])],
     still: (flag, out) => ['dot.json', '--out', out + '.png'],

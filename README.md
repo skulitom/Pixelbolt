@@ -1,5 +1,30 @@
 # Pixelbolt
 
+**The PNG is the editable project.** Send a game artist a sprite sheet.
+They can recover its palette, named frames and timing from that one file,
+change a frame and export the animation again. Keep the original simulation
+source if you want to change how the effect was generated.
+
+Try it from this checkout with Node.js 20 or newer. There's no build step.
+The first command makes a 24-frame campfire, a GIF and a contact sheet.
+The second reads only the PNG and holds the first frame for 120 ms.
+
+```sh
+node bin/pixelbolt.js render --preset campfire --embed-recipe --look --gif --out first
+node bin/pixelbolt.js render --from-png first/campfire.png --changes '[{"set":"frames[campfire-0].duration","value":120}]' --embed-recipe --look --gif --out second
+```
+
+Open `second/gifs/campfire.gif` to see the loop. Reopen `second/campfire.png`
+for the next edit. The second reply's `change.verified` records whether
+the encoded sheet reopened and whether its RGBA pixels match the input.
+`onlyDurationsChanged` records a successful timing-only comparison.
+`gifPlaybackChecked` confirms the encoded frame count, total time and
+loop setting. `gifMatchesFrameDurations` reports whether GIF rounding
+affected any frame. Run `pixelbolt --help` for a short overview or
+`pixelbolt help` for the full command reference.
+These shortcuts require the source build.
+[Use the same workflow over MCP](docs/agent-guide.md#editable-pngs).
+
 <img src="https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/gallery/library.gif" width="100%" alt="A library drawn with Pixelbolt: books circle the chandelier, a lectern book turns its page and a grey tabby sleeps on a shelf">
 
 [<img src="https://skulitom.github.io/Pixelbolt/gallery/montage.gif" alt="Eight looping effects made with Pixelbolt: a campfire, a torch, a steam vent, a bubbling potion, pouring honey, a drip, a plasma globe and a boiling pot">](https://skulitom.github.io/Pixelbolt/gallery/)

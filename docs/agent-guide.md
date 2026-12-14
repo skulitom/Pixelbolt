@@ -753,6 +753,49 @@ From a shell, `pixelbolt still <recipe.json> --out <new.png> [--frame name] [--s
 
 Clients that negotiate MCP Apps (`io.modelcontextprotocol/ui`, with MIME type `text/html;profile=mcp-app`) also get an inline player from `ui://pixelbolt/viewer` for inspect, patch, compile, render, scene and import. Its data lives only in `_meta["io.github.skulitom/pixelbolt"].preview`: version 1, native `width`/`height`, suggested integer `scale`, `frames` (`name`, `duration` in milliseconds, base64 `png`), `animations` (`name`, zero-based frame indices in expanded playback order, `loop`) and `truncated` (omitted frames). An optional `animation` selects the initial sequence. The preview keeps a prefix of at most 240 frames and 4 MiB of base64; exports stay complete. Render adds at most 64 absolute `files` paths of at most 1,024 characters each (key exports, saveAs targets and GIFs first), with `filesOmitted` counting any paths left out, `verdict` (`passed`, `failed`, or `not-checked`) and `shareLink` when requested. The viewer uses no network; its playground button asks the host to open the link. Clients without the extension keep their existing static contact sheets; exported APNGs and `preview.html` play animations in either case.
 
+## Editable PNGs
+
+With a source build, pass the following to `pixel_render` to get a looping
+GIF, a game atlas, an editable PNG and an inline preview. The check reports
+any differences from the requested delivery. Review it before using the files.
+
+```json
+{"preset":"campfire","embedRecipe":true,"gif":{},"expect":{"width":32,"height":48,"frames":24},"saveAs":{"sheet":"first/campfire.png"}}
+```
+
+In a new call, recover the compiled recipe from the PNG and hold one frame
+longer. The source and first export stay intact. The duration is in milliseconds.
+
+```json
+{"fromPng":"first/campfire.png","changes":[{"set":"frames[campfire-0].duration","value":120}],"embedRecipe":true,"gif":{}}
+```
+
+To guard against a stale recipe, pass the first reply's `revision` as `base`
+(`--base` in the CLI). This checks the resolved recipe before changes.
+Use that 12-digit hexadecimal fingerprint only when you have one. To
+name the outputs, use `saveAs`, for example
+`{"sheet":"art/fire.png","gif":"art/fire.gif"}`. The CLI uses `--out`.
+With an embedded recipe, `change.verified.recipeReopened` confirms that
+the new sheet decodes to the exported recipe before publication.
+For a timing-only revision, `onlyDurationsChanged` and `changedFrames`
+show the recipe comparison and up to eight before and after values.
+For GIF previews, `gifPlaybackChecked` covers dimensions, frames, total
+time and looping. `gifMatchesFrameDurations` compares each encoded delay
+with its source frame. GIF timing uses 10 ms steps and a 20 ms minimum.
+Use `pixelbolt --help` for the short CLI overview, `pixelbolt help` for
+the full list, and `pixelbolt render --help` for render options.
+`samePixels` compares the input PNG and output sheet in straight RGBA.
+It can be false after a drawing or layout change, or when a single frame
+was supplied instead of a sheet. A null result includes a reason.
+`playback` lists the encoder's loop, frame count and actual duration in
+milliseconds for up to eight GIFs.
+The base fingerprint alone cannot detect outside pixel edits. Recovery
+uses the embedded recipe, so retain the original PNG when optimizing images.
+For a JSON copy, pass `--embedded` to the import command. Use a fresh output folder for
+a retry, with the same starting revision and changes. MCP always creates
+a new export. If you have the revision in the MCP store, you can also send
+`revision` instead of `fromPng`. See [the CLI example](../README.md).
+
 ## Option reference
 
 Find a command’s switches and the corresponding tool fields below. Each table gives the types and what happens when a value is omitted. CLI flags take no value. CLI lists use commas. MCP accepts the listed JSON types and can decode serialized object or array inputs. A dash marks a field specific to one interface. Recipe, source, guide-overlay and cutout documents have their own authoring references.
@@ -875,6 +918,11 @@ Shell `render` · MCP `pixel_render`
 |---|---|---|---|---|
 | — | — | `project` | object | Supply a project or reuse a revision. |
 | — | — | `revision` | string | Use the supplied project. |
+| `--preset` | name | `preset` | string | Use a project, revision or editable PNG. |
+| `--size` | WxH | `size` | string | Keep the preset canvas. Only for presets. |
+| `--from-png` | PNG file | `fromPng` | string | Use a project, revision or preset. |
+| `--base` | revision | `base` | string | Skip checking the starting recipe revision. |
+| `--changes` | JSON or file | `changes` | array of object (1–1024 items) | Apply no edits before export. |
 | `--out` | directory | — | — | Required for a CLI bundle. MCP creates a new export directory. |
 | `--force` | flag | — | — | Refuse to replace existing files. |
 | `--expect` | JSON or file | `expect` | object | Skip requested-delivery checks. |

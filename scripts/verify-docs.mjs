@@ -137,6 +137,11 @@ function remainingCli(page, text, found) {
       const cmd = launcher ? span.slice(launcher[0].length) : span;
       if (!launcher && !commands.test(cmd)) continue;
       const item = { line: i + 1, block: 'option-' + i + '-' + found.length, command: span, inline: true };
+      // Complete help invocations need no sample artwork or other options.
+      if (launcher && /^(?:(?:[a-z][a-z-]* )?--help|help)$/.test(cmd)) {
+        found.push(item);
+        continue;
+      }
       const attached = attachments.find(([pattern]) => pattern.test(cmd));
       if (attached) {
         const [, input, end] = attached, split = cmd.indexOf(' ');
@@ -904,6 +909,19 @@ function examples(page, text) {
     }
   }
   if (page === 'README.md') found.push(...clientLaunchers(text));
+  if (page === 'docs/agent-guide.md') {
+    const section = /^## Editable PNGs\n([\s\S]*?)^## /m.exec(text);
+    if (section) {
+      const calls = [...section[1].matchAll(/^\x60{3}json\n([^\n]+)\n\x60{3}/gm)];
+      assert.equal(calls.length, 2, 'editable PNG export and recovery');
+      const start = text.slice(0, section.index).split('\n').length;
+      const mention = section[0].split('\n').findIndex(line => line.includes('pixel_render'));
+      for (const [n, call] of calls.entries()) {
+        found.push({ line: start + (n ? section[1].slice(0, call.index).split('\n').length : mention),
+          command: 'pixel_render ' + call[1], tool: 'pixel_render', args: JSON.parse(call[1]), editablePng: true });
+      }
+    }
+  }
   if (page === 'docs/art-workflow.md') found.push(workflowTilemap(text));
   remainingCli(page, text, found);
   remainingMentions(page, text, found);
@@ -1383,6 +1401,12 @@ async function runShell(page, item, cwd, supplied, saved, products) {
   const outputs = helper ? [...helper.matchAll(/fs\.writeFileSync\('([^']+)'/g)].map(m => m[1])
     : outputFlags.map(flag => atFlag(argv, flag)).filter(Boolean);
   if (argv[0] === 'init') outputs.push(argv[1] ?? 'sprite.pixel.json');
+  // Carry just the named PNG between isolated calls. Recovery must work without sidecars.
+  const embedded = atFlag(argv, '--from-png');
+  if (embedded) {
+    const parent = products.get(path.dirname(embedded));
+    if (parent) await copy(inside(parent.file, path.basename(embedded)), inside(cwd, embedded));
+  }
   for (const name of outputs) inside(cwd, name);
   for (const name of new Set(names)) {
     if (name.startsWith('examples/') || name.startsWith('showcase/diorama/art/')) await copy(inside(root, path.dirname(name)), inside(cwd, path.dirname(name)));
@@ -2139,6 +2163,20 @@ export async function runPage(page, text, tmp, skipsSeen) {
         continue;
       }
       if (item.tool) {
+        if (item.editablePng) {
+          const input = item.args.fromPng;
+          if (input) await copy(products.get('editable-png').file, inside(cwd, input));
+          const info = JSON.parse(await runTool(item, cwd, products));
+          assert.ok(info.ok, info.error);
+          const file = input ? inside(info.directory, 'campfire.png') : inside(cwd, item.args.saveAs.sheet);
+          const { recipe } = await readEmbeddedRecipe(await readFile(file));
+          assert.equal(recipe.frames.length, 24);
+          assert.equal(recipe.frames[0].duration, input ? 120 : 70);
+          if (input) assert.equal(info.change.base, products.get('editable-png').revision);
+          else products.set('editable-png', { file, revision: info.revision });
+          count++;
+          continue;
+        }
         await runTool(item, cwd, products);
         count++;
         continue;

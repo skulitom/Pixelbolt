@@ -32,6 +32,94 @@ function session(options) {
 }
 const strip = { version: 1, name: 'strip', width: 4, height: 2, palette: { k: '#000' }, frames: [{ name: 'a', ops: [{ op: 'pixel', x: 3, y: 1, color: 'k' }] }, { name: 'b', duration: 90 }] };
 
+test('short CLI help recovers and retimes the shipped example without the recipe file', async t => {
+  const dir = await temp(t, 'cli-recovery');
+  const run = (...args) => {
+    const p = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { cwd: dir, encoding: 'utf8' });
+    assert.equal(p.status, 0, p.stderr);
+    return p.stdout;
+  };
+  const overview = run('--help');
+  assert.ok(overview.length < 2500);
+  assert.match(overview, /--from-png.*blink.*--gif-scale 1/);
+  assert.ok(run('help').length > overview.length);
+  run('init', 'sprite.json');
+  run('render', 'sprite.json', '--embed-recipe', '--gif-scale', '1', '--out', 'first');
+  await rm(path.join(dir, 'sprite.json'));
+  const render = ms => JSON.parse(run('render', '--from-png', 'first/forest-spirit.png',
+    '--changes', JSON.stringify([{set:'frames[blink].duration', value:ms}]), '--embed-recipe',
+    '--gif-scale', '1', '--out', 'next-' + ms)).change.verified;
+  assert.equal(render(150).gifMatchesFrameDurations, true);
+  assert.equal(render(153).gifMatchesFrameDurations, false);
+});
+
+test('render a preset, reopen the PNG and change one named frame through CLI and MCP', async t => {
+  const dir = await temp(t, 'editable'), mcp = session({ root: dir, directory: dir });
+  t.after(() => { mcp.input.end(); return mcp.running; });
+  await mcp.init();
+  const cli = (args, success = true) => {
+    const child = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), 'render', ...args],
+      { cwd: dir, encoding: 'utf8' });
+    assert.equal(child.status, success ? 0 : 1, child.stderr + child.stdout);
+    return JSON.parse(success ? child.stdout : child.stderr);
+  };
+  const expect = { width: 32, height: 32, frames: 24 }, changes = [{ set: 'frames[campfire-0].duration', value: 120 }];
+  const flags = ['--gif', '--embed-recipe', '--look', '--expect', JSON.stringify(expect)];
+  const options = { gif: {}, embedRecipe: true, expect };
+  const first = cli(['--preset', 'campfire', '--size', '32x32', '--out', 'first', ...flags]);
+  const fromPng = 'first/campfire.png', file = path.join(dir, fromPng), original = await readFile(file);
+  const a = await mcp.call('pixel_render', { ...options, preset: 'campfire', size: '32x32' });
+  assert.ok(a.info.ok, a.info.error);
+  assert.equal(a.info.revision, first.revision);
+  assert.deepEqual(await readFile(path.join(a.info.directory, 'campfire.png')), original);
+  const follow = ['--from-png', fromPng, '--base', first.revision, '--changes', JSON.stringify(changes)];
+  const second = cli([...follow, '--out', 'second', ...flags]);
+  assert.equal(second.change.base, first.revision);
+  assert.equal(second.change.edits[0].before, 70);
+  assert.equal(second.change.verified.recipeReopened, true);
+  assert.equal(second.change.verified.onlyDurationsChanged, true);
+  assert.deepEqual(second.change.verified.changedFrames, [{frame:'campfire-0', before:70, after:120}]);
+  assert.equal(second.change.verified.gifPlaybackChecked, true);
+  assert.equal(second.change.verified.gifMatchesFrameDurations, true);
+  assert.equal(second.change.verified.samePixels, true);
+  assert.deepEqual(second.change.verified.playback, [{ animation: 'campfire', frames: 24, duration: 1730, loop: true }]);
+  assert.notEqual(first.revision, second.revision);
+  const b = await mcp.call('pixel_render', { ...options, fromPng, base: first.revision, changes });
+  assert.ok(b.info.ok, b.info.error);
+  assert.equal(b.info.revision, second.revision);
+  assert.deepEqual(b.info.change, second.change);
+  assert.equal(b.result.content.filter(c => c.type === 'image').length, 1);
+  const newFiles = ['campfire.png', 'campfire.pixel.json', 'gifs/campfire.gif', 'campfire.atlas.json'];
+  for (const name of newFiles) assert.deepEqual(await readFile(path.join(b.info.directory, name)), await readFile(path.join(dir, 'second', name)));
+  const replay = await mcp.call('pixel_render', { ...options, revision: first.revision, changes });
+  assert.equal(replay.info.revision, second.revision);
+  const read = async name => JSON.parse(await readFile(path.join(dir, name, 'campfire.pixel.json')));
+  const expected = await read('first');
+  expected.frames[0].duration = 120;
+  assert.deepEqual(await read('second'), expected);
+  const resized = await mcp.call('pixel_render', { fromPng, scale: 2, embedRecipe: true });
+  assert.equal(resized.info.change.verified.samePixels, false);
+  assert.equal(resized.info.change.verified.recipeReopened, true);
+  const before = await readdir(dir);
+  for (const [bad, issue] of [
+    [{ fromPng, base: second.revision }, /stale recipe/i],
+    [{ fromPng, base: 'exports' }, /saveAs|12-hex|pattern/],
+    [{ fromPng, changes: [{ set: 'frames[missing].duration', value: 100 }] }, /missing/],
+    [{ fromPng, preset: 'campfire' }, /just one/],
+    [{ fromPng: 'first/look.png' }, /no embedded recipe/i],
+    [{ fromPng: '../outside.png' }, /must stay inside/i],
+    [{ fromPng, overwrite: true, saveAs: { sheet: fromPng } }, /asset file this recipe references/i]
+  ]) {
+    const rejected = await mcp.call('pixel_render', bad);
+    assert.ok(rejected.result.isError, JSON.stringify(bad));
+    assert.match(rejected.info.error, issue);
+  }
+  assert.match(cli(['--from-png', fromPng, '--base', second.revision, '--out', 'stale'], false).error, /stale recipe/i);
+  cli([...follow, '--out', 'second', ...flags], false);
+  assert.deepEqual(await readdir(dir), before);
+  assert.deepEqual(await readFile(file), original);
+});
+
 test('pixel_compile bakes a timed assembly and pixel_inspect compares point chains across revisions', async t => {
   const dir = await temp(t,'motion-review'), mcp=session({directory:dir,root:dir});
   t.after(()=>{mcp.input.end();return mcp.running;});

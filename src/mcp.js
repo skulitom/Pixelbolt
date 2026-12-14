@@ -23,7 +23,7 @@ import { PNG_BYTES } from './import.js';
 import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, shippedShapes, COMPILERS } from './presets.js';
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
-import { validateAction, compileAction, patchAction, inspectCommand, renderAction, sceneViewAction, importAction, sequenceAction } from './actions.js';
+import { validateAction, compileAction, patchAction, inspectCommand, prepareRender, renderAction, checkEditableExport, sceneViewAction, importAction, sequenceAction } from './actions.js';
 import { tools, sequenceInput, pictureTools, textContent, exportFolder } from './mcp-stdio.js';
 export { MAX_ARGUMENT_DEPTH, parseTextArguments, startMCP, TOOL_TIME_LIMIT, TOOL_MEMORY_LIMIT } from './mcp-stdio.js';
 
@@ -124,6 +124,17 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
     return [...drafts].map(([name, keys]) => ({ name, drafts: [...keys] }));
   };
   const relativeToRoot = files => files.map(file => path.relative(root, file).split(path.sep).join('/'));
+  // Import and recovery share the same file boundary, including symlink and size checks.
+  const pngFile = async (name, field) => {
+    if (typeof name !== 'string' || !name.trim()) throw new PixelError(field, 'expected a PNG file path relative to the server root');
+    const file = path.resolve(root, name);
+    await assertInside(file, root, field);
+    const unreadable = error => { throw new PixelError(field, `could not read ${name} (${error.code ?? error.message}). Give an existing PNG file relative to the server root ${root}.`); };
+    const info = await stat(file).catch(unreadable);
+    if (!info.isFile()) throw new PixelError(field, `${name} is not a regular file. Give an existing PNG file relative to the server root ${root}.`);
+    if (info.size > PNG_BYTES) throw new PixelError(field, `${name} exceeds ${PNG_BYTES} bytes`);
+    return { file, bytes: await readFile(file).catch(unreadable) };
+  };
   // Inline file references are resolved inside the root; revisions store the resolved recipe, so they stay immutable.
   const recipeFrom = async (project, revision, source = false) => {
     if ((project === undefined) === (revision === undefined)) throw new PixelError('arguments', 'send either project or revision');
@@ -534,7 +545,22 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         if (options.scale !== undefined && (!Number.isInteger(options.scale) || options.scale < 1 || options.scale > 16)) throw new PixelError('scale', 'expected a whole number from 1 to 16: how many times to enlarge every exported pixel');
         // columns: sheet.columns for this export the same way (a one-row strip), from 1 to the frame count.
         if (options.columns !== undefined && (!Number.isInteger(options.columns) || options.columns < 1 || options.columns > 256)) throw new PixelError('columns', 'expected a whole number from 1 to the frame count: how many frames across the sheet');
-        const from = await recipeFrom(spec, revision), { resolved, sources } = from;
+        const { preset, fromPng, size, base } = options;
+        const fresh = preset !== undefined || fromPng !== undefined;
+        if (fresh && [spec, revision, preset, fromPng].filter(v => v !== undefined).length !== 1) {
+          throw new PixelError('arguments', 'send just one of project, revision, preset or fromPng');
+        }
+        const from = fresh ? { sources: fromPng === undefined ? [] : [fromPng], resolved: [] } : await recipeFrom(spec, revision);
+        const { resolved, sources } = from;
+        let change, sourcePng;
+        if (fresh || size !== undefined || changes !== undefined || base !== undefined) {
+          const document = preset === undefined ? from.recipe : (await loadPreset(await findPreset(preset))).source;
+          const png = fromPng === undefined ? undefined : (await pngFile(fromPng, 'fromPng')).bytes;
+          const prepared = await prepareRender(document, { preset, size, png, changes, base });
+          from.recipe = prepared.recipe;
+          change = prepared.change;
+          sourcePng = prepared.sourcePng;
+        }
         // normal: a normal recipe (inline or a revision) or the source that derives one, exported beside the colour sheet.
         // Its files, and those behind any revision it names, are inputs too: saveAs never writes over them.
         let normalDoc, normalSources = [];
@@ -575,6 +601,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         }
         // Every PNG this call writes carries the recipe, video frames included.
         if (embedRecipe === true) for (const files of [bundle, frames]) if (files) await embedBundleRecipe(files, recipe, version);
+        if (change && embedRecipe === true) change.verified = await checkEditableExport(bundle, recipe, gifs, sourcePng);
         const saves = await planSaves(saveAs, overwrite, bundle, gifs, animation, frames, [...sources, ...normalSources]);
         const out = await newFolder(bundle.project.name);
         const files = await writeBundle(bundle, out);
@@ -605,7 +632,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           throw Object.assign(error, { made: { revision: savedRevision, directory: out } });
         }
         return {
-          content: [textContent(withResolved({ ok: true, revision: savedRevision, directory: out, ...outputSummary(out, files, listFiles === true), frames: bundle.project.frames.length, ...describeAnimations(bundle.project, recipe), playback: path.join(out, 'preview.html'), ...(gifs.length && { gifs: { directory: 'gifs', count: gifs.length, scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(gifs.length <= 16 && { files: gifs.map(item => `gifs/${item.animation}.gif`) }), notes: gifNotes } }), ...(frames && { sequence: sequenceSummary(frames.info) }), ...(saves.length && { saved: saves.map(item => ({ file: item.file, path: item.destination, ...(item.replaced && { replaced: true }), ...(item.note && { note: item.note }) })) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), preview: viewSummary(view), warnings: bundle.project.warnings, ...(shared && { share: shared }) }, resolved)), imageContent(view.sheet)], ...(preview && preview(bundle.project, {
+          content: [textContent(withResolved({ ok: true, revision: savedRevision, ...(change && { change }), directory: out, ...outputSummary(out, files, listFiles === true), frames: bundle.project.frames.length, ...describeAnimations(bundle.project, recipe), playback: path.join(out, 'preview.html'), ...(gifs.length && { gifs: { directory: 'gifs', count: gifs.length, scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(gifs.length <= 16 && { files: gifs.map(item => `gifs/${item.animation}.gif`) }), notes: gifNotes } }), ...(frames && { sequence: sequenceSummary(frames.info) }), ...(saves.length && { saved: saves.map(item => ({ file: item.file, path: item.destination, ...(item.replaced && { replaced: true }), ...(item.note && { note: item.note }) })) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), preview: viewSummary(view), warnings: bundle.project.warnings, ...(shared && { share: shared }) }, resolved)), imageContent(view.sheet)], ...(preview && preview(bundle.project, {
             animation, files: [...new Set([
               ...files.filter(file => path.dirname(file) === out && /\.(?:png|atlas\.json|pixel\.json|tres|tsx)$/.test(file)),
               ...saves.map(item => item.destination), ...gifs.map(item => path.join(out, 'gifs', item.animation + '.gif')),
@@ -696,14 +723,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           if (typeof args.data !== 'string' || !args.data.trim()) throw new PixelError('data', 'expected a base64-encoded PNG string');
           bytes = Buffer.from(args.data, 'base64');
         } else {
-          if (typeof args.path !== 'string' || !args.path.trim()) throw new PixelError('path', 'expected a PNG file path relative to the server root');
-          file = path.resolve(root, args.path);
-          await assertInside(file, root, 'path');
-          const unreadable = error => { throw new PixelError('path', `could not read ${args.path} (${error.code ?? error.message}). Give an existing PNG file relative to the server root ${root}.`); };
-          const info = await stat(file).catch(unreadable);
-          if (!info.isFile()) throw new PixelError('path', `${args.path} is not a regular file. Give an existing PNG file relative to the server root ${root}.`);
-          if (info.size > PNG_BYTES) throw new PixelError('path', `${args.path} exceeds ${PNG_BYTES} bytes`);
-          bytes = await readFile(file).catch(unreadable);
+          ({ file, bytes } = await pngFile(args.path, 'path'));
         }
         const imported = importAction(bytes, { name: args.name, file, atlas: args.atlas, frame: args.frame, padding: args.padding, frames: args.frames, cutout: args.cutout, pixelize: args.pixelize, colors: args.colors, pitch: args.pitch, names: args.names, align: args.align });
         const project = renderProject(imported.recipe), view = inspectProject(project, { maxCells: 256 });

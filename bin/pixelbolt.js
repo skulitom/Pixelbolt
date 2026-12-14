@@ -42,19 +42,18 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
   pixelbolt patch <file.json|-> --changes <changes.json|-> [--out new.json] [--image diff.png]
                                            Preview edits; writes only --out and --image
   pixelbolt render <file.json|-> --out dir [--scale 1-16] [--columns n] [--look] [--gif | --gif-scale 1-16] [--name hero_sheet]
+                    [--changes JSON|file] [--base revision] [--embed-recipe] [--expect JSON|file]
                     [--motion-track settings.json --metadata poses.json] [--paper2d] [--emissive <file>] [--stable-rims]
-                    [--normal <file> | --plain] --scale enlarges pixels (the recipe's
-                                           sheet.scale, for this export; the largest depends on frame size and count).
-                                           --columns sets row length.
-                                           --look adds an enlarged contact sheet.
-                                           --gif writes gifs/. --gif-scale 1 gives native size.
-                                           Includes normals and a Godot CanvasTexture. --plain skips both.
-                                           --normal supplies a recipe or pixelforge-normals override.
-                                           --motion-track adds footfalls.
-                                           --paper2d includes the editor importer and optional --emissive pass.
-                                           --stable-rims keeps a painted dark rim one pixel wide.
-                                           --expect '{"width":32,"height":32,"frames":8}' (or a .json file) checks it against the request;
-                                           --animation <name> checks only that animation; --name <name> names the sheet and its atlas
+                    [--normal <file> | --plain] [--animation name]
+  pixelbolt render --preset campfire [--size 32x32] --embed-recipe --look --gif --out first
+  pixelbolt render --from-png first/campfire.png --changes '[{"set":"frames[campfire-0].duration","value":120}]' --embed-recipe --gif-scale 1 --out next
+    --changes takes a patch list or its JSON file. Editable exports report recipe recovery and a pixel comparison.
+    --base checks the input recipe revision. --look adds a contact sheet. --gif-scale 1 gives native size.
+    --scale enlarges pixels (the recipe's sheet.scale, for this export; the largest depends on frame size and count).
+    --columns sets row length. --name names the sheet and atlas.
+    --plain skips normals and CanvasTexture. --normal overrides normals. --motion-track adds footfalls.
+    --paper2d includes the importer and optional --emissive pass. --stable-rims keeps dark rims thin.
+    --expect '{"width":32,"height":32,"frames":8}' checks delivery. --animation checks one animation.
   pixelbolt share <file.json|->           Print a playground link for the resolved source recipe
   pixelbolt gif <file.json|-> --out anim.gif [--animation name] [--scale 1-16] [--background color]
                                            Share one animation as a GIF; writes only --out
@@ -236,6 +235,27 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 
 // The options each command takes: the one place an option is listed. One named in FLAGS takes no value; every other
 // takes the argument after it.
+// Keep the top-level flags short. The help command retains the full option reference.
+const OVERVIEW = `Pixelbolt — text to pixels, without dependencies
+
+Start or revise a sprite sheet
+  pixelbolt init sprite.json
+  pixelbolt render sprite.json --embed-recipe --gif-scale 1 --out first
+  pixelbolt render --from-png first/forest-spirit.png --changes '[{"set":"frames[blink].duration","value":150}]' --embed-recipe --gif-scale 1 --out next
+
+One render recovers the embedded recipe, applies the named edit and saves an editable
+<name>.png and native gifs/<animation>.gif inside --out. Use milliseconds.
+The change.verified result compares sheet pixels, reopens the recipe and checks GIF
+timing and looping. --changes also accepts a JSON file. --base is a revision guard.
+Add --look for a contact sheet. --scale enlarges the sheet (sheet.scale, for this export; the largest depends on frame size and count).
+
+  pixelbolt inspect sprite.json --out view.png
+    --frames a,b or --animation name (one or the other) picks cells.
+    With --beside, at the automatic scale the stack is kept within 8,000 px tall.
+  pixelbolt help [topic] [section]        Full help, or one topic such as guide or presets
+  pixelbolt <command> --help             Usage for that command
+  pixelbolt --version                    Package version
+`;
 const FLAGS = new Set(['plain', 'stable-rims', 'paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
 const OPTIONS = {
   build: ['check', 'force', 'only', 'keep', 'init', 'adopt'],
@@ -243,7 +263,7 @@ const OPTIONS = {
   validate: ['fps'],
   inspect: ['pin', 'rotate', 'pose-sheet', 'frames', 'animation', 'region', 'grid', 'scale', 'background', 'out', 'force', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'step', 'offset', 'every', 'layers', 'reference', 'beside', 'palette', 'guides', 'motion', 'speed', 'ground', 'metadata', 'track', 'stack', 'under'],
   patch: ['changes', 'out', 'image', 'force'],
-  render: ['out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
+  render: ['preset', 'size', 'from-png', 'changes', 'base', 'out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
   gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps'],
   'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
   still: ['out', 'frame', 'scale', 'force'],
@@ -347,7 +367,7 @@ const DRAFT_NEXT = 'Drafts, not art: compare each with the flat drawing and corr
 // arguments it passes to a program, so '{"width":32}' arrives as {width:32}: with no quote left, quote the bare keys
 // back (no value either option takes is a string).
 async function readJSONOption(value, key = 'expect', example = '{"width":32,"height":32}') {
-  if (!String(value).trimStart().startsWith('{')) return readProject(value, `--${key}`);
+  if (!String(value).trimStart().startsWith('{') && !(key === 'changes' && String(value).trimStart().startsWith('['))) return readProject(value, `--${key}`);
   try { return JSON.parse(value); } catch (error) {
     const stripped = !value.includes('"');
     if (stripped) try { return JSON.parse(value.replace(/([{,]\s*)([A-Za-z_$][\w$]*)(\s*:)/g, '$1"$2"$3')); } catch { }
@@ -365,7 +385,7 @@ function takeStdin(input) {
   if (stdinTaken !== null) throw new Error(`Only one input can use stdin: ${stdinTaken} and ${input} are both given as -. Put one of them in a file and name the file.`);
   stdinTaken = input;
 }
-const STDIN_OPTIONS = { inspect: ['reference', 'metadata', 'guides', 'track', 'pose-sheet', 'under', 'beside'], patch: ['changes'], overlay: ['changes', 'selections'], render: ['expect', 'normal'], scene: ['guides'], import: ['atlas', 'cutout'] };
+const STDIN_OPTIONS = { inspect: ['reference', 'metadata', 'guides', 'track', 'pose-sheet', 'under', 'beside'], patch: ['changes'], overlay: ['changes', 'selections'], render: ['expect', 'normal', 'changes'], scene: ['guides'], import: ['atlas', 'cutout'] };
 const strictNumber = value => (typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN);
 // Report input paths in the caller's working directory, including option files and imported PNGs.
 async function readInput(file, encoding) {
@@ -602,7 +622,8 @@ try {
   // there for options); `help` alone shows all of it. An option's value is never that request, so `--name -h` names
   // something -h and `--find -h` looks for it.
   if (command === 'help' && rest.length && !asksForHelp(rest)) process.stdout.write(await helpTopic(rest));
-  else if (['help', '--help', '-h'].includes(command)) process.stdout.write(HELP);
+  else if (command === 'help') process.stdout.write(HELP);
+  else if (command === '--help' || command === '-h') process.stdout.write(OVERVIEW + '\nCommands\n  ' + Object.keys(OPTIONS).join(' ') + '\n');
   else if (asksForHelp(rest)) process.stdout.write(commandHelp(command));
   else {
     const { positional, options } = parseArgs(rest, command);
@@ -630,11 +651,15 @@ try {
     }
     if (stdinUses.length > 1) throw new Error(`Only one input can use stdin: ${stdinUses[0]} and ${stdinUses[1]} are both given as -. Put one of them in a file and name the file.`);
     // A preset compiles exactly as its file in examples/ does, so the compile command reads that file.
-    if ((command === 'compile' || command === 'gif') && options.preset !== undefined) {
-      if (positional.length) throw new Error(`${command} takes a ${command === 'gif' ? 'recipe' : 'source'} file or --preset <name>, not both`);
+    if (['compile', 'gif', 'render'].includes(command) && options.preset !== undefined) {
+      if (positional.length) throw new Error(`${command} takes a ${command === 'compile' ? 'source' : 'recipe'} file or --preset <name>, not both`);
       const { findPreset, PRESET_FOLDER } = await import('../src/presets.js');
       const entry = await findPreset(options.preset);
       positional[0] = path.join(PRESET_FOLDER, entry.file); options.preset = entry.name;
+    }
+    if (command === 'render' && options['from-png'] !== undefined) {
+      if (positional.length || options['from-png'] === '-') throw new Error('Use --from-png with one PNG path and no other recipe or preset.');
+      positional[0] = options['from-png'];
     }
     if (command === 'build') {
       // The counts of compiles and renders are for tests; `rendered` names the entries a reply needs.
@@ -1066,8 +1091,23 @@ try {
       print({ ok: allOk, files: results }, allOk ? process.stdout : process.stderr);
       if (!allOk) process.exitCode = 1;
     } else {
-      const input = await readResolved(positional[0]);
-      if (input.document?.format === 'pixelforge-stack') input.document = input.compiler(input.document).recipe;
+      const fromPng = options['from-png'];
+      const input = fromPng === undefined ? await readResolved(positional[0]) : { file: fromPng, resolution: { files: [] } };
+      if (options.preset === undefined && input.document?.format === 'pixelforge-stack') input.document = input.compiler(input.document).recipe;
+      let change, sourcePng;
+      if (command === 'render' && ['preset', 'size', 'from-png', 'changes', 'base'].some(k => options[k] !== undefined)) {
+        const { prepareRender } = await import('../src/actions.js');
+        const raw = options.changes;
+        const changes = raw === undefined ? undefined : await readJSONOption(raw, 'changes', '[{"set":"frames[0].duration","value":120}]');
+        if (raw !== undefined && !/^[\s]*[\[{]/.test(raw)) input.resolution.files.push(...filesRead(raw));
+        const prepared = await prepareRender(input.document, {
+          call: 'cli', preset: options.preset, size: options.size, base: options.base,
+          png: fromPng === undefined ? undefined : await readInput(fromPng), changes
+        });
+        input.document = prepared.recipe;
+        change = prepared.change;
+        sourcePng = prepared.sourcePng;
+      }
       recipeOnly(command, input);
       if (command === 'validate') { const checked = validateAction(input.document, { fps: options.fps }); print({ ok: true, ...checked.summary, ...(checked.frameGrid && { frameGrid: checked.frameGrid }), ...referenced(input) }); }
       else if (command === 'still') {
@@ -1125,6 +1165,13 @@ try {
           call: 'cli'
         });
         if (options['embed-recipe']) await embedBundleRecipe(bundle, recipe, await engineVersion());
+        if (change && options['embed-recipe']) {
+          const { checkEditableExport } = await import('../src/actions.js');
+          change.verified = await checkEditableExport(bundle, recipe, gifs, sourcePng);
+        }
+        const revisionInfo = change ? {
+          revision: (await import('../src/revisions.js')).revisionIdFromText(JSON.stringify(recipe)), change
+        } : {};
         for (const item of gifs) bundle.files.set(`gifs/${item.animation}.gif`, Buffer.from(item.data));
         // --look: look.png in the folder, the frames enlarged as a contact sheet. The sprite sheet is drawn at its own
         // size for a game, too small to judge by eye.
@@ -1136,7 +1183,7 @@ try {
         const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,
           ...trackFiles, ...(glow ? inputsOf(glow) : []), ...(options.metadata ? filesRead(options.metadata) : []), ...(lit ? inputsOf(lit) : [])] });
-        print({ ok: true, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
+        print({ ok: true, ...revisionInfo, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
       }
     }
   }

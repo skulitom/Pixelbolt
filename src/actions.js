@@ -20,12 +20,13 @@ import { createBundle, describeAnimations } from './export.js';
 import { animationGIF, STILLS_GIF_NOTE } from './gif.js';
 import { readExpect, checkDelivery } from './check.js';
 import { revisionIdFromText } from './revisions.js';
+import { readEmbeddedRecipe } from './share.js';
 import { createSequence, createSceneSequence, createBodiesSequence, createPowderSequence } from './sequence.js';
 import { readSize, resizeRecipe, resizeWarning, resizeMargins, keepFrames, keepAnimations } from './resize.js';
 import { tilemapOf } from './autotile.js';
 import { testMapScale } from './terrain.js';
 import { prepareScene, renderScene, sceneImage, sceneColors } from './scene.js';
-import { importPNG } from './import.js';
+import { decodePNG, importPNG } from './import.js';
 import { importCutoutPNG } from './cutout-import.js';
 import { compilePreset, COMPILERS, frameShape } from './presets.js';
 import { recolorRecipe } from './recolor.js';
@@ -669,6 +670,118 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
     project.warnings.push(overlayWarning);
   }
   return { project, view, drawn, comparison, ...(playback && { playback }), ...(look && { look }), ...(palette === true && { palette: paletteUse(project) }) };
+}
+
+// Resolve the optional starting point before applying export overrides. A base identifies the
+// exact compiled recipe before any patch. An embedded recipe never resolves file references.
+export async function prepareRender(document, { preset, size, png, changes, base, call = 'mcp' } = {}) {
+  const summary = {};
+  if (size !== undefined && preset === undefined) refuse(call, 'size', 'size needs a preset. Use scale to enlarge an existing recipe.');
+  if (preset !== undefined) {
+    const compiled = compileAction(document, { preset, size, call });
+    document = compiled.recipe;
+    summary.preset = preset;
+    if (compiled.warnings.length) summary.warnings = compiled.warnings;
+  } else if (png !== undefined) {
+    const packed = await readEmbeddedRecipe(png);
+    if (!packed) refuse(call, 'fromPng', 'No embedded recipe. Use a PNG exported with embedRecipe or import its pixels.');
+    if (packed.kind !== 'project') refuse(call, 'fromPng', 'Expected an embedded sprite recipe. Recover this source with import --embedded first.');
+    document = packed.recipe;
+    summary.recovered = packed.version;
+  }
+  const id = revisionIdFromText(JSON.stringify(document));
+  if (base !== undefined && base !== id) {
+    const destination = call === 'cli' ? '--out for the output folder' : 'saveAs for paths, e.g. {"sheet":"art/hero.png","gif":"art/hero.gif"}';
+    refuse(call, 'base', `Stale recipe. The input fingerprint is ${id}. Review the source before retrying. Use base only for a known 12-hex revision and ${destination}.`);
+  }
+  if (changes !== undefined) {
+    const patched = patchRecipe(document, changes);
+    document = patched.recipe;
+    summary.edits = patched.edits.slice(0, 8);
+    if (patched.edits.length > 8) summary.omitted = patched.edits.length - 8;
+  }
+  return { recipe: document, sourcePng: png, change: { base: id, ...summary } };
+}
+
+// Check the encoded sheet before either transport starts publishing. A recovered
+// PNG can also be an individual frame, a preview or a large image that the
+// bounded still decoder cannot compare. The recipe remains authoritative.
+function inspectPlayback(gif, project) {
+  // Inspect our encoder's blocks. Compressed pixels contain arbitrary bytes,
+  // so follow each size field instead of searching for control markers.
+  const bytes = Buffer.from(gif.data.buffer, gif.data.byteOffset, gif.data.byteLength);
+  const requirePart = ok => {
+    if (!ok) throw new PixelError('gif', 'Encoded GIF playback failed verification. No files were written.');
+  };
+  const palette = flags => flags & 128 ? 3 * (2 << (flags & 7)) : 0;
+  requirePart(bytes.length >= 14 && bytes.toString('ascii', 0, 6) === 'GIF89a' &&
+    bytes.readUInt16LE(6) === gif.width && bytes.readUInt16LE(8) === gif.height);
+  let i = 13 + palette(bytes[10]), loop = false, count = 0, duration = 0, exact = true;
+  const sequence = project.animations[gif.animation].frames;
+  if (bytes[i] === 0x21 && bytes[i + 1] === 0xff) {
+    requirePart(i + 19 <= bytes.length && bytes[i + 2] === 11 && bytes.toString('ascii', i + 3, i + 14) === 'NETSCAPE2.0' &&
+      bytes[i + 14] === 3 && bytes[i + 15] === 1 && bytes.readUInt16LE(i + 16) === 0 && bytes[i + 18] === 0);
+    loop = true;
+    i += 19;
+  }
+  while (i < bytes.length && bytes[i] !== 0x3b) {
+    requirePart(i + 19 <= bytes.length && bytes[i] === 0x21 && bytes[i + 1] === 0xf9 &&
+      bytes[i + 2] === 4 && bytes[i + 7] === 0 && bytes[i + 8] === 0x2c && count < sequence.length);
+    const delay = bytes.readUInt16LE(i + 4) * 10;
+    if (delay !== project.frames[sequence[count]].duration) exact = false;
+    duration += delay;
+    count++;
+    i += 19 + palette(bytes[i + 17]);
+    while (i < bytes.length && bytes[i]) i += bytes[i] + 1;
+    requirePart(bytes[i++] === 0);
+  }
+  requirePart(i === bytes.length - 1 && bytes[i] === 0x3b && loop === gif.loop && count === sequence.length &&
+    count === gif.frames && duration === gif.duration);
+  return exact;
+}
+
+export async function checkEditableExport(bundle, recipe, gifs, sourcePng) {
+  const sheet = bundle.files.get(bundle.project.name + '.png');
+  const embedded = await readEmbeddedRecipe(sheet);
+  if (embedded?.kind !== 'project' || JSON.stringify(embedded.recipe) !== JSON.stringify(recipe)) {
+    throw new PixelError('embedRecipe', 'Exported sheet did not recover its recipe. No files were written.');
+  }
+  const check = { recipeReopened: true };
+  if (sourcePng) {
+    const source = (await readEmbeddedRecipe(sourcePng))?.recipe;
+    if (Array.isArray(source?.frames) && source.frames.length === recipe.frames?.length) {
+      const edited = [];
+      for (const [index, frame] of source.frames.entries()) {
+        const current = recipe.frames[index];
+        if (frame.duration !== current.duration) {
+          edited.push({ frame: current.name, before: frame.duration, after: current.duration });
+          frame.duration = current.duration;
+        }
+      }
+      if (edited.length && JSON.stringify(source) === JSON.stringify(recipe)) {
+        check.onlyDurationsChanged = true;
+        check.changedFrames = edited.slice(0, 8);
+        if (edited.length > 8) check.omittedFrames = edited.length - 8;
+      }
+    }
+    try {
+      const before = decodePNG(sourcePng), after = decodePNG(sheet);
+      check.samePixels = before.width === after.width && before.height === after.height &&
+        Buffer.from(before.data).equals(Buffer.from(after.data));
+    } catch (error) {
+      if (!(error instanceof PixelError)) throw error;
+      check.samePixels = null;
+      check.pixelCheck = 'Input or output falls outside the PNG decoder limits.';
+    }
+  }
+  if (gifs.length) {
+    const timing = gifs.map(gif => inspectPlayback(gif, bundle.project));
+    check.gifPlaybackChecked = true;
+    check.gifMatchesFrameDurations = timing.every(Boolean);
+    check.playback = gifs.slice(0, 8).map(({ animation, frames, duration, loop }) => ({ animation, frames, duration, loop }));
+    if (gifs.length > 8) check.omitted = gifs.length - 8;
+  }
+  return check;
 }
 
 // Prepares an export bundle, optional normal pass, optional GIFs (checking the 64 MP per-render GIF budget
