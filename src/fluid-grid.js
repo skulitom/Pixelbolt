@@ -1,7 +1,6 @@
 // Shared constants, staggered grid, smooth-obstacle geometry, pressure projection, advection, viscosity, yield stress,
 // granular friction and temperature helpers for pixelforge-fluid. Browser-compatible and deterministic: only + − × ÷ and
 // sqrt, fixed sweeps and visiting orders, and craft.js's seeded hashing.
-import { random } from './craft.js';
 
 export const FLUID_KINDS = ['gas', 'liquid'];
 export const FLUID_FIELDS = ['density', 'temperature', 'speed', 'depth', 'light', 'shadow', 'strand', 'ionization', 'current'];

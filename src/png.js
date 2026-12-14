@@ -75,10 +75,6 @@ function png(ihdr, compressed) {
 export function encodePNG(data, width, height) {
   return png(header(width, height), compress(data, width, height));
 }
-// A bundle's animations reuse the deflate stream already stored in each standalone frame PNG.
-export function encodePNGFrame(data, width, height) {
-  return frameFile(header(width, height), compress(data, width, height));
-}
 // Each bundle owns its scanlines. Compression can apply Up in place, so the next
 // frame rewrites every filter byte and pixel before its PNG stream is produced.
 export function pngFrameEncoder(width, height) {
