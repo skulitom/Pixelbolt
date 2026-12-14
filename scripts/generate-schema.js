@@ -109,12 +109,15 @@ const physics = { description:'Opt into heat transfer and impact between painted
   temperature:num(-1,4,'Starting temperature. Room air is zero.'),
   power:num(-4,4,'Heat added per second. Negative cools.'),
   range:num(0,1024,'Heat exchange radius in pixels.'),
-  group:fileId,breakSpeed:num(1,4096,'Minimum closing speed in pixels per second for a brittle layer.')
+  group:fileId,breakSpeed:num(1,4096,'Minimum closing speed in pixels per second for a brittle layer.'),
+  support:{oneOf:[bool,fileId],description:'On solids, settle under gravity (true), preserve the drawn position (false), or adhere to a named touching layer. Ice and fuel detect nearby ledges by default.'}
 })] };
 const material = {
   properties:{physics},
   allOf:[
     { if:{required:['state','physics']}, then:{properties:{physics:{const:false}}} },
+    { if:{properties:{type:{enum:['glass','water']}}},
+      then:{properties:{physics:{not:{type:'object',required:['support']}}}} },
     { if:{properties:{type:{not:{enum:['glass','ice','crystal']}}}},
       then:{properties:{physics:{not:{type:'object',required:['breakSpeed']}}}} }
   ],

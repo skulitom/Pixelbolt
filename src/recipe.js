@@ -8,6 +8,7 @@ import { DISPLAY_SCALE, drawDetail, hasDrawing, rememberDrawing, localGrid, rigi
 export { DISPLAY_SCALE, hasDrawing };
 import { FINISHES, STATES, shadeObject, finishTexture, paletteLock, stateAmount, erode, fracture, crackPaint } from './finishes.js';
 import { physicsProbe } from './material-physics.js';
+import { placeMaterial, paintRunoff } from './material-support.js';
 import { materialClocks, contactProbe, makeRoom, respond } from './material-motion.js';
 import { retainedMaterials, surfaceSettings, surfacePatch, throughSurface, paintNormals } from './materials.js';
 import { sampleInk, rimGroups, rimRules } from './ink.js';
@@ -629,7 +630,18 @@ function readMaterials(spec) {
     object(rule,p,fields);
     if (!medium && !finish && rule.type!=='solid') fail(p+'.type','expected solid, water, glass, fog, smoke or '+FINISHES.join(', '));
     if (rule.physics!==undefined && typeof rule.physics!=='boolean') {
-      const q=p+'.physics', config=object(rule.physics,q,['temperature','power','range','group','breakSpeed']);
+      const q=p+'.physics', config=object(rule.physics,q,['temperature','power','range','group','breakSpeed','support']);
+      if (config.support!==undefined) {
+        const at=q+'.support', target=config.support;
+        if (medium) fail(at,'only solid objects can request support');
+        if (typeof target!=='boolean') {
+          ref(target,at);
+          if (target===key) fail(at,'a layer cannot support itself');
+          const other=spec.materials[target];
+          if (['water','glass','fog','smoke'].includes(other?.type)) fail(at,'choose a solid support layer');
+          if (other?.physics && other.physics.group!==config.group) fail(at,'support must be in the same physics group');
+        }
+      }
       if (config.temperature!==undefined) number(config.temperature,q+'.temperature',-1,4);
       if (config.power!==undefined) number(config.power,q+'.power',-4,4);
       if (config.range!==undefined) number(config.range,q+'.range',0,1024);
@@ -864,7 +876,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     const bodies = !probe && physicsProbe(materials,width,height,fail);
     if (bodies) {
       renderFrames(sourceRecipe, {}, null, false, BlendOrigins, null, null, bodies);
-      physics=bodies.finish(clocks);
+      physics=bodies.finish(clocks,track);
     }
     const dry = !probe && contactProbe(materials,width,height,fail);
     if (dry) {
@@ -1694,6 +1706,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     if (materials) {
       const seen = new Set();
       const subjects = new Set([...materials.values()].flatMap(m=>m.react ? m.affects ?? [] : []));
+      for (const m of materials.values()) if (typeof m.physics?.support==='string') subjects.add(m.physics.support);
       for (const li of order) {
         const key = frame.layers[li]?.name, rule = materials.get(key);
         if ((rule || subjects.has(key)) && seen.has(key)) fail(`${p}.layers[${li}].name`,'a material needs a unique layer name');
@@ -1753,16 +1766,23 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const material = base?.autoPeriod ? { ...base, period:clock.duration } : base;
         const state=material?.state, amount=material?.strength ? stateAmount(state,materialTime,clock) : 0;
         const events=history?.media.get(layer.name);
-        const response=material?.physics && physics?.[index]?.[layer.name];
+        const response=material?.physics && physics?.samples?.[index]?.[layer.name];
+        const placement=physics?.placements[index]?.get(layer.name);
         const erosion=response ? response.burn || response.melt :
           (state?.kind==='burn' || state?.kind==='melt') ? amount : 0;
-        if ((lx || ly) && (erosion || events?.some(e=>e.impact))) {
+        if (!placement && (lx || ly) && (erosion || events?.some(e=>e.impact))) {
           shifted=makeRoom(pixels,layerOrigins,bounds,width,height,lx,ly);
           if (shifted) { lx-=shifted[0]; ly-=shifted[1]; }
         }
         const ctx=style && {pixels,width,height,lx,ly,bounds,origins:layerOrigins,spend,style,clock,time:materialTime};
-        if (erosion) {
+        if (erosion && !(placement && response.melt)) {
           erode(response ? (response.burn ? 'burn' : 'melt') : state.kind,erosion,ctx,response?.origin);
+          filtered=true;
+        }
+        if (placement) {
+          placeMaterial(placement,ctx);
+          if (lx || ly) shifted=[lx,ly];
+          lx=ly=ctx.lx=ctx.ly=0;
           filtered=true;
         }
         const wet=Math.max(history?.wet.get(layer.name) ?? 0,response?.wet ?? 0);
@@ -1773,6 +1793,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
             if (!filtered) finishDisplay={material,style,clock,time:materialTime,wet,amount,heat,original};
           }
         }
+        if (placement?.water.length) paintRunoff(placement,ctx);
         let cover, patch;
         const span=()=> (bounds[2]-bounds[0]+1)*(bounds[3]-bounds[1]+1);
         for (const surface of surfaces) if (surface.rule.affects.includes(layer.name)) {
@@ -1910,6 +1931,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   if (checkGrids) return;
   const warnings = [], clipping = [...clipped].map(([path, pixels]) => ({ path, pixels }));
   if (visibility.length) warnings.push(visibilityWarning(visibility));
+  if (physics) warnings.push(...physics.warnings);
   // An outline surrounds what its own buffer holds: a frame's ops and each of its layers are buffers apart, so an
   // outline among the ops of a frame drawn in layers has nothing to surround. In a frame that draws nothing at all
   // (an effect's empty frame) it is no mistake.
@@ -1928,7 +1950,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     ...(headings && { headings }),
     ...(isStills(spec) && { stills: true }),
     ...(spec.animations === undefined && stillTileSet(spec, { name: projectName, frames }) && { stillTiles: true }),
-    ...(options.stats && physics && { physics }),
+    ...(options.stats && physics?.samples && { physics:physics.samples }),
     ...(options.stats && { work: { pixels: work, layerPixels, operations: operationCount } }),
     ...(ownerNames && { ownerNames }),
     ...(inkSamples && { inkSamples }),

@@ -2245,6 +2245,22 @@
                         "minimum": 1,
                         "maximum": 4096,
                         "description": "Minimum closing speed in pixels per second for a brittle layer."
+                      },
+                      "support": {
+                        "oneOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                            "description": "Portable name. CON, PRN, AUX, NUL, COM1–9 and LPT1–9 are reserved in any case. Frame and animation names must be unique ignoring case.",
+                            "not": {
+                              "pattern": "^(?:[cC][oO][nN]|[pP][rR][nN]|[aA][uU][xX]|[nN][uU][lL]|[cC][oO][mM][1-9]|[lL][pP][tT][1-9])$"
+                            }
+                          }
+                        ],
+                        "description": "On solids, settle under gravity (true), preserve the drawn position (false), or adhere to a named touching layer. Ice and fuel detect nearby ledges by default."
                       }
                     },
                     "required": [],
@@ -2265,6 +2281,30 @@
                   "properties": {
                     "physics": {
                       "const": false
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "glass",
+                        "water"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "physics": {
+                      "not": {
+                        "type": "object",
+                        "required": [
+                          "support"
+                        ]
+                      }
                     }
                   }
                 }

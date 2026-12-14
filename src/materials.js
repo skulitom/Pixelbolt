@@ -17,7 +17,9 @@ export function retainedMaterials(materials, frames) {
   const result = structuredClone(materials);
   for (const [key,rule] of Object.entries(result)) {
     if (!names.has(key)) delete result[key];
-    else if (rule.affects) {
+    else if (typeof rule.physics?.support==='string' && !names.has(rule.physics.support)) {
+      rule.physics.support=false;
+    } else if (rule.affects) {
       rule.affects = rule.affects.filter(other => names.has(other));
       if (!rule.affects.length) delete rule.affects;
     }

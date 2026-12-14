@@ -205,5 +205,5 @@ test('scene lighting takes generated material normals, authored passes keep prio
   const explicit = prepareScene({...scene,assets:{fish:{recipe:pond,normal:pond}}});
   assert.deepEqual(explicit.assets.fish.normal.frames[0].data,first(pond).data);
   const {files} = await createSceneBundle(scene);
-  for (const file of ['assets/0/normal.png','assets/0/normal_y_up.png','player/materials.js','player/material-physics.js','player/scene.js']) assert.ok(files.has(file),file);
+  for (const file of ['assets/0/normal.png','assets/0/normal_y_up.png','player/materials.js','player/material-physics.js','player/material-support.js','player/scene.js']) assert.ok(files.has(file),file);
 });

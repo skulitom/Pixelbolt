@@ -2,6 +2,7 @@
 // once, then simulate in playback order. A layer is one thermal body, never a
 // rectangle collider. No persistent state, frame edits or wall clock.
 import { erosionFront } from './finishes.js';
+import { needsSupport, solidSurface, settle } from './material-support.js';
 
 const clamp = x => Math.max(0,Math.min(1,x));
 const brittle = {glass:36, crystal:72, ice:52};
@@ -79,7 +80,7 @@ function separation(a,b,count,dx=0,dy=0) {
 
 function local(s,x,y) {
   const [l,t,r,b]=s.box;
-  return [(x-l)/Math.max(1,r-l),(y-t)/Math.max(1,b-t)];
+  return [clamp((x-l)/Math.max(1,r-l)),clamp((y-t)/Math.max(1,b-t))];
 }
 
 function collide(a,b,point,speed) {
@@ -194,12 +195,15 @@ function snapshot(b) {
   const t=b.temperature;
   return {temperature:t,heat:b.type==='water'||b.type==='glass' ? 0 : clamp((t-.2)/.9),
     wet:b.wet,melt:b.melt,burn:b.burn,crack:b.crack,
-    ...(b.origin && {origin:b.origin,source:b.trigger}), ...(b.hit && {hit:b.hit})};
+    ...(b.origin && {origin:b.origin,source:b.trigger}), ...(b.hit && {hit:b.hit}),
+    ...(b.support && {support:b.support})};
 }
 
 export function physicsProbe(materials,width,height,fail) {
   const rules=new Map([...materials].filter(([,m])=>m.physics));
-  if (!rules.size) return;
+  const subjects=new Set([...materials].filter(([,m])=>needsSupport(m)).map(([k])=>k));
+  if (!rules.size && (!subjects.size || [...materials.values()].filter(solidSurface).length<2)) return;
+  const mounts=new Set([...rules.values()].map(m=>m.physics.support).filter(v=>typeof v==='string'));
   const frames=[];
   let work=0, retained=0;
   function count(n) {
@@ -207,12 +211,12 @@ export function physicsProbe(materials,width,height,fail) {
     if (work>67108864) fail('project.materials','physical interaction work exceeds 67 million samples');
   }
   function record(i,name,pixels,bounds,lx,ly,opacity) {
-    const rule=rules.get(name);
-    if (!rule) return;
+    const rule=materials.get(name);
+    if (!rules.has(name) && !mounts.has(name) && !(subjects.size && solidSurface(rule))) return;
     const [x,y,r,b]=bounds, runs=[];
     count((r-x+1)*(b-y+1));
     const end=Math.min(width-1,r+lx);
-    const top=Math.max(0,y+ly,rule.type==='water' ? rule.surfaceY ?? 0 : 0);
+    const top=Math.max(0,y+ly,rule?.type==='water' ? rule.surfaceY ?? 0 : 0);
     for (let v=top;v<=Math.min(height-1,b+ly);v++) {
       let start=-1;
       for (let u=Math.max(0,x+lx);u<=end;u++) {
@@ -232,24 +236,57 @@ export function physicsProbe(materials,width,height,fail) {
     }
   }
 
-  function finish(clocks) {
-    const samples=[], visited=new Set();
+  function finish(clocks,track) {
+    const samples=[], placements=[], visited=new Set(), warnings=[], warned=new Set();
     for (const clock of clocks) {
       if (visited.has(clock.path ?? clock)) continue;
       visited.add(clock.path ?? clock);
-      const bodies=new Map();
+      const bodies=new Map(), states=new Map(), moving=new Set(), first=new Map();
+      const path=clock.path ?? [clock];
+      for (const tick of path) for (const name of subjects) {
+        const s=frames[tick.i]?.get(name);
+        if (!s) continue;
+        const start=first.get(name);
+        if (!start) first.set(name,s.box);
+        else if (start.some((v,i)=>v!==s.box[i])) moving.add(name);
+      }
       let prev=new Map(), ms=0;
-      for (const tick of clock.path ?? [clock]) {
+      for (const tick of path) {
         const i=tick.i, active=[], pairs=[];
-        const shapes=frames[i];
-        count(1);
-        if (shapes) for (const name of [...shapes.keys()].sort()) {
+        const shapes=frames[i], world=new Map(shapes);
+        const names=[...world.keys()].sort().filter(key=>rules.has(key));
+        count(1+world.size);
+        for (const name of names) {
           if (!bodies.has(name)) bodies.set(name,body(name,rules.get(name)));
           const b=bodies.get(name);
           b.shape=remaining(shapes.get(name),b,count);
+          world.set(name,b.shape);
           b.links=0; b.soak=0;
-          if (b.shape) active.push(b);
         }
+        // Lower layers settle first, independently of paint order. Passive
+        // material surfaces receive deposits without joining heat exchange.
+        const environment={materials,width,height,ms,count,still:path.length===1};
+        const order=[...subjects].filter(k=>shapes?.has(k)).sort();
+        order.sort((a,b)=>shapes.get(b).box[3]-shapes.get(a).box[3]);
+        for (const name of order) {
+          const raw=shapes.get(name), b=bodies.get(name);
+          if (!states.has(name)) states.set(name,{});
+          const warn=message=>{
+            if (warned.has(name) || warnings.length>=4) return;
+            warned.add(name);
+            warnings.push(`Placement in frame "${track[i].name}" — ${message}`);
+          };
+          const result=settle(states.get(name),name,raw,world,!moving.has(name) && !raw.clipped,warn,environment);
+          if (!b || !result) continue;
+          b.support=result.status;
+          if (result.runs) {
+            const [x,y,r,bottom]=raw.box,dy=result.shiftY;
+            b.shape=shape(result.runs,[x,y+dy,r,bottom+dy],raw.opacity);
+            world.set(name,b.shape);
+          }
+          if (tick===clocks[i] && result.placement) (placements[i] ??= new Map()).set(name,result.placement);
+        }
+        for (const name of names) if (bodies.get(name).shape) active.push(bodies.get(name));
         count(active.length*active.length);
         for (let j=0;j<active.length;j++) for (let k=0;k<j;k++) {
           const a=active[j], b=active[k];
@@ -262,15 +299,14 @@ export function physicsProbe(materials,width,height,fail) {
         for (const b of active) b.wet=Math.max(b.wet,b.soak);
         // Only the first occurrence owns the exported atlas cell. Replay
         // repeated poses anyway, since later poses depend on their holds.
-        if (tick===clocks[i]) samples[i]=Object.fromEntries(
-          [...shapes?.keys() ?? []].map(name=>[name,snapshot(bodies.get(name))]));
+        if (tick===clocks[i]) samples[i]=Object.fromEntries(names.map(name=>[name,snapshot(bodies.get(name))]));
         prev=new Map(active.map(b=>[b.name,b.shape]));
         const next=tick.path?.[tick.at+1];
         ms=next ? next.time-tick.time : 0;
         if (next) advance(active,pairs,ms,count);
       }
     }
-    return samples;
+    return {samples:rules.size ? samples : undefined,placements,warnings};
   }
   return {record,finish};
 }

@@ -281,7 +281,9 @@ export function erode(kind,amount,ctx,point) {
     const t=mod(amount*4+u*.382,1);
     if (burn) {
       if (amount<1 && u%3===0) mark(x,last-Math.round(14*n*t),[255,192,73,255]);
-    } else {
+    } else if (!point) {
+      // Timed transitions have no scene history. Physical ice instead
+      // releases water at the moving front and uses real receiving surfaces.
       if (amount<1 && u%4===1) mark(x,bottom+Math.round(8*n*t),[174,236,255,255]);
       mark(x,bottom+1,[74,158,204,255]);
       if (amount>.45 && wave>-.3) mark(x,bottom,[168,227,242,255]);
