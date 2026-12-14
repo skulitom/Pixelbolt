@@ -3633,6 +3633,10 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 60000
+                  },
+                  "paintSurface": {
+                    "type": "boolean",
+                    "description": "Extend the effect across the painted medium itself. Off by default."
                   }
                 },
                 "required": [

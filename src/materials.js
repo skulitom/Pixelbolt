@@ -1,12 +1,13 @@
 // Surface responses on the painted grid. Keep a medium's own coverage, never
-// sample other actors or change ownership. The optional normal pass follows
+// sample other actors or change ownership. Reuse the unshaded source for
+// the optional surface pattern and its subjects. The normal pass follows
 // the same layer order, straight alpha and placement as the colour pass.
 import { sinDeg } from './craft.js';
 
 const defaults = {
   water: { tint: [23, 83, 115], strength: .72, refraction: 1, period: 3000 },
   glass: { tint: [181, 224, 246], strength: .46, refraction: 0, period: 0 },
-  fog:   { tint: [210, 219, 232], strength: .55, refraction: 0, period: 0 },
+  fog:   { tint: [210, 219, 232], strength: .62, refraction: 0, period: 4800 },
   smoke: { tint: [58, 50, 67], strength: .64, refraction: 0, period: 1800 }
 };
 
@@ -30,55 +31,170 @@ export function surfaceSettings(rule) {
     ...defaults[rule.type], ...rule };
 }
 
-// Store only a cropped patch per participating surface. Sampling uses world
-// coordinates so an actor can enter, cross and leave a moving, cut-out mask.
-export function rememberSurface(surfaces, rule, pixels, width, bounds, lx, ly, opacity) {
+// Store the original paint once. Both the surface itself and all actors in
+// it sample the same pattern in medium coordinates, including across cutouts.
+export function surfacePatch(rule, pixels, width, bounds, lx, ly, opacity) {
   const [x,y,right,bottom] = bounds, w = right-x+1, h = bottom-y+1;
   const data = new Uint8ClampedArray(w*h*4);
   for (let j = 0; j < h; j++) {
     const start = ((y+j)*width+x)*4;
     data.set(pixels.subarray(start,start+w*4), j*w*4);
   }
-  surfaces.push({ rule, data, x:x+lx, y:y+ly, w, h, opacity });
+  // If glass already has a painted reflection, carry its actual shape
+  // over the subject instead of imposing a second set of stripes.
+  let low = 255, high = 0;
+  if (rule.type === 'glass') {
+    for (let s = 0; s < data.length; s += 4) if (data[s+3]) {
+      const light = luma(data,s);
+      low = Math.min(low,light);
+      high = Math.max(high,light);
+    }
+  }
+  return { rule, data, x:x+lx, y:y+ly, w, h, opacity, low, high };
 }
 
-export function throughSurface(surface, pixels, width, bounds, lx, ly, time, origins) {
+const luma = (data,i) => (data[i]+2*data[i+1]+data[i+2])/4;
+const clamp = v => Math.min(1,Math.max(0,v));
+const repeat = (x,span) => x-Math.floor(x/span)*span;
+
+// Reflect the sky along the contact line. Short glints travel separately
+// from the longer submerged ripples. Keep all ramps in discrete bands.
+function wave(x,y,phase) {
+  if (y < 2) {
+    const chop = sinDeg(x*25-phase)+.38*sinDeg(x*11+phase);
+    if (!y) return chop > .5 ? 1.29 : chop < -.46 ? .47 : .96;
+    return chop < -.74 ? .84 : -.28;
+  }
+  const ripple = sinDeg(y*81+phase+26*sinDeg(x*9-phase));
+  const light = ripple+.42*sinDeg(x*16+y*41-phase);
+  return light > 1.23 ? .84 : light > .96 ? .39 : light < -1.15 ? -.22 : 0;
+}
+
+// Crisp specular pair across a clear pane, with a bevel around real holes.
+// A stationary window keeps the highlights fixed as objects move behind it.
+function pane(surface,x,y,s,phase) {
+  const { w, h, data, low, high } = surface;
+  if (!x || !y || !data[s-1] || !data[s-4*w+3]) return 1.18;
+  if (x === w-1 || y === h-1 || !data[s+7] || !data[s+4*w+3]) return -.55;
+  if (high-low >= 48) return (luma(data,s)-low)/(high-low) > .68 ? 1.24 : 0;
+  const span = Math.max(14,Math.min(48,w));
+  const u = repeat(x+.75*y-(w+.75*h)*.5+sinDeg(phase)*span*.25+3,span);
+  if (u < 1.15) return 1.65;
+  if (u < span*.12) return .83;
+  if (u > span*.18 && u < span*.18+1.2) return .98;
+  return u > span*.64 && u < span*.75 ? .28 : 0;
+}
+
+// Fog pools low. Layer broad banks of different wavelengths so the edge
+// moves sideways slowly and the distant contours disappear in the troughs.
+function mist(x,y,height,phase) {
+  const d = (y+.5)/height;
+  const a = d+.065*sinDeg(x*10-phase)+.035*sinDeg(x*23+phase);
+  const b = d+.075*sinDeg(x*15+phase)+.025*sinDeg(x*32-phase);
+  return .19 + (a>.22 ? .18 : 0) + (b>.39 ? .23 : 0) +
+    (a>.52 ? .31 : 0) + (b>.63 ? .39 : 0) + (a>.76 ? .32 : 0);
+}
+
+// Roll a broad base up into broken wisps. Two banks rise at different
+// speeds. Smaller lobes move with the same circulation as their parent.
+function puff(x,y,r) {
+  const dx = repeat(x+20,40)-20, dy = repeat(y+16,32)-16;
+  return r*r-dx*dx-dy*dy;
+}
+
+function plume(x,y) {
+  return Math.max(puff(x-7,y-6,5), puff(x-13,y-9,4), puff(x-3,y-10,5),
+    puff(x-9,y-12,7), puff(x-30,y-22,6), puff(x-23,y-24,6),
+    puff(x-34,y-26,4), puff(x-18,y-14,3), puff(x-16,y-20,2));
+}
+function billow(x,y,height,phase) {
+  const level = (y+.5)/height, rise = y+phase*32/360;
+  const u = x+2*sinDeg(11.25*rise)+1.6*sinDeg(y*16-phase);
+  const v = rise+1.4*sinDeg(x*15-phase);
+  const base = y-height*(.71+.08*sinDeg(phase+x*12)+.06*sinDeg(phase*2-x*27));
+  const edge = (level-.5)*42;
+  const front = Math.max(plume(u,v)+edge,base*6);
+  if (front < 0) {
+    const back = plume(x-13+2*sinDeg(phase+12*y),rise+y+3*sinDeg(phase+15*x));
+    return back+edge < -10 ? 0 : back+edge < 14 ? 1 : 2;
+  }
+  if (front < 8) return 3;
+  if (front < 20) return 4;
+  return front < 38 ? 5 : 6;
+}
+
+const foam = [187,249,255], shine = [234,254,255];
+const smokeCover = [.12,.49,.77,.9,1.07,1.22,1.4], smokeLight = [0,60,9,61,25,-1,-19];
+
+// The shared field can extend onto the medium's own paint. In that case
+// its alpha and opacity are applied by the compositor, exactly once.
+export function throughSurface(surface, pixels, width, bounds, lx, ly, time, origins, cover, painting = false) {
   const { rule, data, x, y, w, h, opacity } = surface;
-  const left = Math.max(bounds[0],x-lx), top = Math.max(bounds[1],y-ly,(rule.surfaceY ?? y)-ly);
+  const level = Math.max(y,rule.surfaceY ?? y);
+  const left = Math.max(bounds[0],x-lx), top = Math.max(bounds[1],level-ly);
   const right = Math.min(bounds[2],x+w-1-lx), bottom = Math.min(bounds[3],y+h-1-ly);
   if (left > right || top > bottom || !rule.strength) return false;
   const { tint, type, period, refraction } = rule;
   const phase = period ? (time % period)*360/period : 0;
+  const stride = bounds[2]-bounds[0]+1;
   let changed = false;
   for (let j = top; j <= bottom; j++) {
-    const row = j+ly-y, offset = j*width;
-    // Read in the direction that leaves each displaced sample untouched.
-    const bend = sinDeg(41*row+phase)+.35*sinDeg(54*row-phase);
-    const shift = bend > 1.15 ? refraction : bend < -1.15 ? -refraction : 0;
+    const row = j+ly-y, depth = j+ly-level, offset = j*width;
+    // Traverse towards the source so even a two-pixel bend reads fresh paint.
+    const bend = sinDeg(44*depth+phase)+.28*sinDeg(71*depth-phase);
+    const shift = painting || !depth ? 0 : bend > .85 ? refraction : bend < -.85 ? -refraction : 0;
     const step = shift < 0 ? -1 : 1;
     for (let i = step > 0 ? left : right; i >= left && i <= right; i += step) {
       const col = i+lx-x, at = (offset+i)*4, s = (row*w+col)*4;
       if (!pixels[at+3] || !data[s+3]) continue;
-      const k = rule.strength*opacity*data[s+3]/255;
-      // Preserve silhouette and cutouts. Refraction moves internal detail by
-      // whole texels, never borrowing colour from beyond either shape.
-      const src = i+shift >= left && i+shift <= right && data[s+shift*4+3] && pixels[at+shift*4+3] ? at+shift*4 : at;
-      let veil = .55, reflection = .45;
-      if (type === 'water') {
-        const glint = sinDeg(75*row-6*col+phase)+.35*sinDeg(15*col+33*row-phase);
-        const light = (data[s]*2+data[s+1]*3+data[s+2])/6;
-        reflection = glint > 1.02 && light > 165 ? 1.22 : light > 201 && glint > .25 ? .88 : glint > .8 ? .48 : .19;
-        veil = .44;
-      } else if (type === 'glass') {
-        reflection = .38; veil = .22;
-      } else if (type === 'smoke') {
-        veil = sinDeg(11*row+phase)+sinDeg(9*col-phase) > 0 ? .76 : .49;
-        reflection = .25;
+      const k = rule.strength*(painting ? 1 : opacity*data[s+3]/255);
+      let src = at;
+      for (let d = 1; d <= Math.abs(shift); d++) {
+        const next = step*d;
+        if (i+next < left || i+next > right || !data[s+next*4+3] || !pixels[at+next*4+3]) break;
+        src = at+next*4;
       }
-      const a = Math.min(1,reflection*k), b = veil*k;
+      let absorption = 0, reflection = 0, highlight = 0, shade = 0, rim = 0, light = shine;
+      if (type === 'water') {
+        const crest = wave(col,depth,phase);
+        const brightness = luma(data,s);
+        // Bright paint already contains sky reflections. Let these show
+        // through, reserving added foam for darker, flatter water.
+        const sun = brightness > 185;
+        absorption = depth < 4 ? .24 : depth < 12 ? .46 : .65;
+        reflection = sun ? (crest > 0 ? 1.18 : .24) : .16;
+        highlight = sun && depth ? 0 : Math.max(0,crest)*(!depth && !painting ? .8 : 1);
+        shade = Math.min(0,crest);
+        light = foam;
+      } else if (type === 'glass') {
+        const glint = pane(surface,col,row,s,phase);
+        absorption = .1;
+        reflection = .065;
+        highlight = Math.max(0,glint);
+        shade = Math.min(0,glint);
+      } else if (type === 'fog') {
+        absorption = mist(col,depth,y+h-level,phase);
+        reflection = .16;
+      } else {
+        const band = billow(col,depth,y+h-level,phase);
+        absorption = smokeCover[band];
+        rim = smokeLight[band];
+      }
+      const a = clamp(k*absorption), r = clamp(k*reflection), g = clamp(k*highlight), dark = 1+k*shade;
       for (let c = 0; c < 3; c++) {
-        const base = pixels[at+c], sample = base + (pixels[src+c]-base)*Math.min(1,k*1.5);
-        pixels[at+c] = Math.round((sample*(1-b)+tint[c]*b)*(1-a)+data[s+c]*a);
+        const sample = pixels[at+c]+(pixels[src+c]-pixels[at+c])*Math.min(1,k*1.5);
+        const target = Math.min(255,Math.max(0,tint[c]+rim));
+        // Red light is absorbed fastest underwater.
+        const density = type === 'water' ? clamp(a*(c === 0 ? 1.6 : c === 1 ? .81 : .42)) : a;
+        const body = sample+(target-sample)*density;
+        const bounced = body+(data[s+c]-body)*r;
+        pixels[at+c] = Math.round((bounced*(1-g)+light[c]*g)*dark);
+      }
+      if (cover) {
+        // Dense vapour and reflected light obscure relief as well as colour.
+        const index = (j-bounds[1])*stride+i-bounds[0];
+        const visible = (1-g)*(1-r)*(1-a*(type === 'water' ? .5 : 1));
+        cover[index] = 255-Math.round((255-cover[index])*visible);
       }
       origins.set(offset+i,true);
       changed = true;
@@ -90,7 +206,7 @@ export function throughSurface(surface, pixels, width, bounds, lx, ly, time, ori
 // A bounded chamfer distance approximates a rounded cross section. A
 // separate low-amplitude luminance gradient keeps relief on opaque artwork.
 // Work and storage are linear in the dirty rectangle, independent of bevel.
-export function paintNormals(out, pixels, width, bounds, lx = 0, ly = 0, opacity = 1, material) {
+export function paintNormals(out, pixels, width, bounds, lx = 0, ly = 0, opacity = 1, material, cover) {
   const { bevel = 5, detail = .32 } = material ?? {};
   const [x0,y0,x1,y1] = bounds, stride = x1-x0+3, height = out.length/(4*width);
   const z = new Float32Array(stride*(y1-y0+3));
@@ -130,7 +246,8 @@ export function paintNormals(out, pixels, width, bounds, lx = 0, ly = 0, opacity
       const at = (y*width+x)*4, i = (y-y0+1)*stride+x-x0+1;
       if (!pixels[at+3]) continue;
       const to = ((y+ly)*width+x+lx)*4;
-      const nx = (z[i-1]-z[i+1])*.5, ny = (z[i-stride]-z[i+stride])*.5;
+      const slope = cover ? .5*(1-cover[(y-y0)*(stride-2)+x-x0]/255) : .5;
+      const nx = (z[i-1]-z[i+1])*slope, ny = (z[i-stride]-z[i+stride])*slope;
       const alpha = pixels[at+3]*opacity, old = out[to+3]*(1-alpha/255);
       const s = alpha/Math.sqrt(1+nx*nx+ny*ny);
       const u = nx*s + old*(out[to]-128)/127, v = ny*s + old*(out[to+1]-128)/127;

@@ -97,7 +97,8 @@ const material = { oneOf:[
   object({ type:{ const:'solid' }, ...relief }, ['type']),
   object({ type:{ enum:['water','glass','fog','smoke'] }, ...relief,
     affects:{ ...array(fileId,64), minItems:1, uniqueItems:true }, tint:color, strength:num(0,1),
-    surfaceY:int(-4096,4096), refraction:int(0,2), period:int(0,60000) }, ['type'])
+    surfaceY:int(-4096,4096), refraction:int(0,2), period:int(0,60000),
+    paintSurface: { type:'boolean', description:'Extend the effect across the painted medium itself. Off by default.' } }, ['type'])
 ] };
 const stableMotion = { type:'boolean', description:'Compose fractional placement before snapping and stabilize recurring layer details across playback. Off by default.' };
 const continuous = { properties:{ stableMotion:{const:true} }, required:['stableMotion'] };

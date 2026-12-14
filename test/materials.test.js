@@ -69,6 +69,85 @@ test('materials reject bad links, duplicate media, order and invalid settings wi
   assert.throws(()=>renderProject(twice),/unique/);
 });
 
+// Identical grey rectangles make the material responsible for every
+// difference. The subject stays still while its surroundings change.
+const sample = (type, options = {}) => ({
+  name:'sample', version:1, width:38, height:29, palette:{},
+  materials:{medium:{type,affects:['actor'],...options}},
+  frames:[0,750,3000].map(time=>({name:'pose'+time,time,layers:[
+    {name:'medium',ops:[rect(0,0,38,29,'#435365')]},
+    {name:'actor',ops:[rect(8,2,22,26,'#909090')]}
+  ]}))
+});
+const colour = (frame,x,y) => at(frame.data,x,y,38);
+const brightness = rgb => rgb[0]+rgb[1]+rgb[2];
+
+test('single-colour masks give four distinct responses, including moving water, rising smoke and slow fog',()=>{
+  const staticFrames = [], animated = new Set();
+  for (const type of ['glass','water','fog','smoke']) {
+    const spec = sample(type,{paintSurface:true});
+    const [a,b] = renderProject(spec).frames;
+    staticFrames.push(a);
+    if (a.data.some((v,i)=>v!==b.data[i])) animated.add(type);
+    const fixed = renderProject(sample(type,{paintSurface:true,period:0})).frames;
+    assert.deepEqual(fixed[0].data,fixed[1].data);
+    const loop = renderProject(sample(type,{paintSurface:true,period:3000}),{normals:true}).frames;
+    assert.deepEqual(loop[0].data,loop[2].data);
+    assert.deepEqual(loop[0].normals,loop[2].normals);
+    const unpainted = first(sample(type));
+    assert.deepEqual(colour(unpainted,0,5),[67,83,101,255]);
+    // The same reflection crosses the actor regardless of the backdrop mode.
+    for (let y=2;y<28;y++) for (let x=8;x<30;x++) assert.deepEqual(colour(a,x,y),colour(unpainted,x,y));
+  }
+  assert.deepEqual(animated,new Set(['water','fog','smoke']));
+  const [glass,water,fog,smoke] = staticFrames;
+  assert.ok(brightness(colour(glass,0,4))>brightness(colour(glass,37,4)));
+  // Glass has strong diagonal reflections and clear regions on the same row.
+  const row = Array.from({length:22},(_,i)=>brightness(colour(glass,i+8,13)));
+  assert.ok(Math.max(...row)-Math.min(...row)>90);
+  assert.ok(brightness(colour(water,0,0))>brightness(colour(water,0,1)));
+  const [red,,blue] = colour(water,15,24);
+  assert.ok(blue>red+30);
+  assert.ok(brightness(colour(fog,18,26))>brightness(colour(fog,18,2))+100);
+  const puffs = Array.from({length:22},(_,i)=>brightness(colour(smoke,8+i,14)));
+  assert.ok(Math.max(...puffs)-Math.min(...puffs)>90);
+});
+
+test('dense fog covers relief while clear glass keeps it and a painted highlight stays on the pane',()=>{
+  const fog = first(sample('fog',{strength:1}),{normals:true});
+  assert.deepEqual(at(fog.normals,8,26,38),[128,128,255,255]);
+  assert.ok(at(fog.normals,8,3,38)[0]<110);
+  const glass = sample('glass');
+  for (const frame of glass.frames) frame.layers[0].ops.push(rect(15,0,1,29,'#ffffff'));
+  glass.frames[1].layers[1].x = 2;
+  const [a,b] = renderProject(glass,{normals:true}).frames;
+  assert.ok(at(a.normals,8,10,38)[0]<100);
+  assert.deepEqual(colour(a,15,10),colour(b,15,10));
+  assert.ok(brightness(colour(a,15,10))>brightness(colour(a,16,10))+90);
+});
+
+test('surface paint honours cutouts, masked coverage, opacity, isolation and zero strength',()=>{
+  const spec = sample('water',{paintSurface:true,surfaceY:5});
+  spec.depth = {stone:{protectFrom:['medium']}};
+  for (const frame of spec.frames) {
+    frame.layers.unshift({name:'stone',ops:[rect(10,10,2,2,'#222')]});
+    frame.layers[1].ops = [rect(0,0,15,29,'#435365'),rect(16,0,22,29,'#435365')];
+    frame.layers[1].opacity = .5;
+  }
+  const wet = first(spec,{depth:true}), clear = first({...spec,materials:undefined});
+  for (const [x,y] of [[1,1],[10,10],[15,12],[11,3]]) assert.deepEqual(colour(wet,x,y),colour(clear,x,y));
+  assert.notDeepEqual(colour(wet,2,5),colour(clear,2,5));
+  assert.equal(colour(wet,2,5)[3],128);
+  assert.deepEqual(colour(first(spec,{layers:['medium']}),2,5),colour(wet,2,5));
+  assert.notDeepEqual(colour(wet,12,10),colour(clear,12,10));
+  spec.materials.medium.strength = 0;
+  assert.deepEqual(first(spec).data,clear.data);
+  assert.throws(()=>first(sample('water',{paintSurface:'yes'})),/paintSurface/);
+  const solid = sample('solid',{paintSurface:true});
+  delete solid.materials.medium.affects;
+  assert.throws(()=>first(solid),/paintSurface/);
+});
+
 test('solid relief survives an opaque backdrop, a mirror, partial coverage and the full sprite canvas',async()=>{
   const art = {...pond,width:320,height:100,frames:[pond.frames[0],{name:'left',from:'swim0',flipX:true}]};
   const {project,files} = await createBundle(art);

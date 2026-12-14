@@ -6,7 +6,7 @@ import { layoutText } from './font.js';
 import { motionPlan, paintBands, sampleMotion, settlePaint } from './temporal.js';
 import { DISPLAY_SCALE, drawDetail, hasDrawing, rememberDrawing, localGrid, rigidMotion, texture, turnTexture } from './detail.js';
 export { DISPLAY_SCALE, hasDrawing };
-import { retainedMaterials, surfaceSettings, rememberSurface, throughSurface, paintNormals } from './materials.js';
+import { retainedMaterials, surfaceSettings, surfacePatch, throughSurface, paintNormals } from './materials.js';
 import { sampleInk, rimGroups, rimRules } from './ink.js';
 import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
 export class PixelError extends Error {
@@ -596,7 +596,7 @@ function readMaterials(spec) {
     const key = p.slice(path.length+1);
     ref(key,p);
     const fields = ['type','bevel','detail'];
-    if (rule?.type !== 'solid') fields.push('affects','surfaceY','strength','period','refraction','tint');
+    if (rule?.type !== 'solid') fields.push('affects','surfaceY','strength','period','refraction','tint','paintSurface');
     object(rule,p,fields);
     if (!['solid','water','glass','fog','smoke'].includes(rule.type)) fail(p+'.type','expected solid, water, glass, fog or smoke');
     if (rule.bevel !== undefined) integer(rule.bevel,p+'.bevel',0,32);
@@ -604,6 +604,7 @@ function readMaterials(spec) {
     if (rule.strength !== undefined) number(rule.strength,p+'.strength',0,1);
     if (rule.refraction !== undefined) integer(rule.refraction,p+'.refraction',0,2);
     if (rule.period !== undefined) integer(rule.period,p+'.period',0,60000);
+    if (rule.paintSurface !== undefined) boolean(rule.paintSurface,p+'.paintSurface');
     if (rule.surfaceY !== undefined) integer(rule.surfaceY,p+'.surfaceY');
     if (rule.affects !== undefined) {
       const targets = list(rule.affects,p+'.affects',64);
@@ -1668,19 +1669,32 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         if (motion && spec.stableMotion && learning) sampleMotion(motion,index,layer,bounds,pixels,width,lx,ly);
         if (motion && spec.stableMotion && !learning) settlePaint(motion,index,layer,pixels,width,layerOrigins);
         if ((learning && spec.stableRims) || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
-        // Depth review needs the same colours as the final paint.
         const material = materials?.get(layer.name);
+        let cover, patch;
         for (const surface of surfaces) if (surface.rule.affects.includes(layer.name)) {
           spend(area);
-          if (throughSurface(surface,pixels,width,bounds,lx,ly,time,layerOrigins)) filtered = true;
+          if (normals) cover ??= new Uint8Array(area);
+          if (throughSurface(surface,pixels,width,bounds,lx,ly,time,layerOrigins,cover)) filtered = true;
+        }
+        if (material?.strength && (material.affects || material.paintSurface)) {
+          if (material.affects) {
+            stored += area;
+            if (stored > FRAME_AREA) fail(lp,'medium masks exceed 4,194,304 pixels in this frame');
+          }
+          patch = surfacePatch(material,pixels,width,bounds,lx,ly,opacity);
+          if (material.paintSurface) {
+            spend(area);
+            if (throughSurface(patch,pixels,width,bounds,lx,ly,time,layerOrigins,null,true)) filtered = true;
+          }
         }
         if (depth) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
-        if (material?.affects && material.strength) {
-          stored += area;
-          if (stored > FRAME_AREA) fail(lp,'medium masks exceed 4,194,304 pixels in this frame');
-          rememberSurface(surfaces,material,pixels,width,bounds,lx,ly,opacity);
+        if (patch?.rule.affects) {
+          // Keep the unshaded surface for later actors, minus protected pixels.
+          const mask = depth?.layers.at(-1).mask;
+          if (mask) for (let i = 0; i < mask.length; i++) if (mask[i]) patch.data[i*4+3] = 0;
+          surfaces.push(patch);
         }
-        if (normals) paintNormals(normals,pixels,width,bounds,lx,ly,opacity,material);
+        if (normals) paintNormals(normals,pixels,width,bounds,lx,ly,opacity,material,cover);
         compositeLayer(data, origins, pixels, layerOrigins, bounds, width, height, lx, ly, opacity, clip, lp);
         if (owner || origins.sizes) {
           const id = owner && ownerId(layer.name ?? `layers[${li}]`);
