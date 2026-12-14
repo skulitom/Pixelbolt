@@ -349,14 +349,14 @@ export function pixelize(image, { colors = PIXELIZE_COLORS, pitch, frames: count
   if (box.x1 < 0) fail('pixelize: the picture has nothing drawn (no pixel is at least half opaque)');
   // A sheet lays its sprites out in cells, and the cells repeat as gridlines do: a pitch that divides a cell (64 of a
   // 256-pixel cell) meets every sprite's edge and rim whether or not anything inside the sprites is drawn on a grid,
-  // and reads the sheet as sprites of three or four art pixels with gutters of one. So a grid is believed when it
-  // leaves something eight art pixels long with nothing joined; or, when its lines hold a real share of the change
-  // (`SPACED`), a sprite that long cut apart as the frames are, small gaps inside it joined. One that does neither is
-  // the layout (`layout`, the first such pitch), and the grid is looked for below it.
+  // and reads the sheet as sprites of three or four art pixels with gutters of one. So a grid is believed when its
+  // lines hold a real share of the change (`SPACED`), as enlarged pixel art's do however small its sprites, or when
+  // it leaves something eight art pixels long with nothing joined. One that does neither is the layout (`layout`, the
+  // first such pitch), and the grid is looked for below it.
   let seen = pitch === 1 ? { found: {} } : findGrid(image, solid, box), layout, kept;
   for (let tries = 0; pitch !== 1 && seen.found.clear && !kept && tries < 4; tries++) {
     const at = seen.at(seen.found.pitch), read = reduce(image, solid, at);
-    if (longest(read) >= 8 || at.share >= SPACED && sprites(read).some(s => Math.max(s.right - s.left, s.last - s.first) + 1 >= 8)) kept = { grid: at, canvas: read };
+    if (at.share >= SPACED || longest(read) >= 8) kept = { grid: at, canvas: read };
     else { layout ??= seen.found.pitch; seen = findGrid(image, solid, box, undefined, seen.found.pitch); }
   }
   const found = { ...seen.found, clear: !!kept }, size = value => Math.round(value * 1000) / 1000;

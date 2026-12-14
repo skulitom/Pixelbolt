@@ -134,8 +134,8 @@ test('a smooth sheet laid out in cells is refused, not read on a grid that divid
   const { notes, recipe } = importPNG(encodePNG(sheet.data, sheet.width, sheet.height), { pixelize: true, pitch: 4 });
   assert.equal(recipe.frames.length, count);
   assert.ok(!notes.some(note => /clear pixel grid/.test(note)), notes.join('\n'));
-  // Real grids on small sprites are still read: four 8×8 chequered sprites at a pitch of 3.5, and four 12×12 ones split
-  // by an empty middle row and column, which belong to one sprite each, at 8.
+  // Real grids on small sprites are still read: four 7×7 chequered sprites at a pitch of 4, four 8×8 ones at 3.5, and
+  // four 12×12 ones split by an empty middle row and column, which belong to one sprite each, at 8.
   const chequer = (side, split) => {
     const art = { width: 4 + 2 * side + 6 + 4, height: 4 + 2 * side + 6 + 4 };
     art.data = new Uint8ClampedArray(art.width * art.height * 4);
@@ -145,7 +145,7 @@ test('a smooth sheet laid out in cells is refused, not read on a grid that divid
     }
     return art;
   };
-  for (const [side, split, at] of [[8, false, 3.5], [12, true, 8]]) {
+  for (const [side, split, at] of [[7, false, 4], [8, false, 3.5], [12, true, 8]]) {
     const result = pixelize(enlarge(chequer(side, split), at));
     assert.deepEqual([result.grid.pitch, result.frames, result.frame], [at, 4, [side + 2, side + 2]], `${side}×${side} at ${at}`);
   }
