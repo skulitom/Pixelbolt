@@ -825,6 +825,54 @@ test('loops repeat their forcing, blend their seam and wrap sparks round', () =>
   assert.deepEqual(compileFluid(gas(effect)).recipe, recipe);
 });
 
+// A small version of P-260's tall chimney; the low dissipation lets its plume keep climbing across several cycles.
+const warmupPlume = warmup => ({ format: 'pixelforge-fluid', version: 1, name: 'warmup', width: 32, height: 64, palette: { s: '#888' }, effects: { plume: {
+  frames: 16, loop: true, warmup, seed: 19, buoyancy: 0.3, vorticity: 0.15, dissipation: 0.01, cooling: 0.2, drag: 0.08, weight: -0.12,
+  emitters: [{ at: [16, 56], radius: 3, rate: 1, density: 1.5, temperature: 0, falloff: 0.8, velocity: [0, -1], noise: 0.1, flicker: 0.1, pulse: { amplitude: 1, period: 8 } }],
+  look: [{ field: 'density', colors: ['s'], thresholds: [0.15], dither: 0 }], cleanup: { strays: true, corners: true }
+} } });
+
+test('a rising fluid loop warns about its short warmup and estimates the cycle that reaches the top', () => {
+  const { warnings, metadata } = compileFluid(warmupPlume(2));
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /^fluid\.effects\.plume\.warmup is 2,.*10 px a cycle \(top row 29 to 19\).*try warmup 4, where that rate would reach the top edge$/);
+  assert.deepEqual(metadata.effects.plume.warnings, warnings);
+});
+
+test('a fluid loop at steady height and the steady campfire and flickering chimney presets need no warmup warning', async () => {
+  assert.equal(compileFluid(warmupPlume(8)).warnings, undefined);
+  for (const name of ['campfire', 'chimney-smoke']) assert.equal((await example(name)).warnings, undefined, name);
+});
+
+test('fluid warmup advice leaves the recipe and figures identical to the pre-check compiler', () => {
+  const { recipe, metadata } = compileFluid(warmupPlume(2));
+  // SHA-256 of JSON.stringify(recipe) from main 8abcbabf, with no reach check; no new simulation steps either.
+  assert.equal(sha(recipe), '12d05fd71ce82523ff916d9ae11802a91ccf68f0cdb6df40bc2f792ecf82d4e4');
+  assert.equal(sha(metadata.effects.plume.figures), '5902f529300572aab3f955c0e8626708b2e9f13da36f88fb0a410cc80f2f9e35');
+  assert.equal(metadata.effects.plume.steps, 96);
+});
+
+test('fluid warmup estimates stop at the supported limit without promising to reach the edge', () => {
+  const source = warmupPlume(2);
+  source.height = 128; source.effects.plume.emitters[0].at[1] = 120;
+  assert.match(compileFluid(source).warnings[0], /try warmup 8 \(the limit for this source; reaching the top edge at that rate would need warmup 11\)$/);
+});
+
+test('a fluid loop that grows only downward, or already reaches the top edge, gets no warmup warning', () => {
+  assert.equal(compileFluid(gas({ frames: 4, loop: true, warmup: 1, buoyancy: 0, weight: 0, drag: 0.08,
+    emitters: [{ at: [8, 0], radius: 2, rate: 1, density: 1, velocity: [0, 1] }], look: [{ field: 'density', colors: ['s'], thresholds: [0.15], dither: 0 }] })).warnings, undefined);
+  const tall = warmupPlume(2);
+  tall.height = 40; tall.effects.plume.emitters[0].at[1] = 34;
+  assert.equal(compileFluid(tall).warnings, undefined);
+});
+
+test('fluid one-shots and live runs without warmup have no preceding cycle to warn about', () => {
+  const source = warmupPlume(2);
+  source.effects.plume.loop = false; delete source.effects.plume.warmup;
+  assert.equal(compileFluid(source).warnings, undefined);
+  assert.deepEqual(createLiveFluid(warmupPlume(2), { warmup: 0 }).warnings, []);
+});
+
 // ---- Thick fluids -----------------------------------------------------------------------------------------------------
 // The drawn pixels of a compiled frame, as [x, y].
 const drawn = (recipe, frame) => {
