@@ -4,6 +4,7 @@
 // File specification: https://github.com/aseprite/aseprite/blob/main/docs/ase-file-specs.md
 import { deflateSync } from 'node:zlib';
 import { fail, frameTag, parseColor, renderProject } from './core.js';
+import { blend } from './recipe.js';
 import { frameOf, selectRecipe } from './build-views.js';
 
 function word(n) {
@@ -64,10 +65,9 @@ function cel(index, width, height, data, link) {
 
 function nativeLayers(recipe) {
   const names = new Map();
-  let base = Boolean(recipe.background && recipe.background !== 'transparent'), pixels = false;
+  let base = Boolean(recipe.background && recipe.background !== 'transparent');
   for (const frame of recipe.frames) {
-    if (frame.ops?.length) base = true;
-    if (frame.pixels?.length) pixels = true;
+    if (frame.ops?.length || frame.pixels) base = true;
     for (const [i, layer] of (frame.layers ?? []).entries()) {
       const name = layer.name ?? 'Layer ' + (i + 1);
       names.set(name, names.get(name) || layer.visible !== false);
@@ -80,22 +80,44 @@ function nativeLayers(recipe) {
     while (names.has(name)) name += ' layer';
     list.unshift({ name, base: true });
   }
-  if (pixels) {
+  // The renderer applies a frame's pixels after every layer, replacing the exact RGBA, which no stack of these cels
+  // shows where a correction lies on a layer's ink: a top layer holds the render's pixel wherever they would differ.
+  if (recipe.frames.some(frame => frame.pixels?.length)) {
     let name = 'Pixels';
     while (names.has(name)) name += ' layer';
-    list.push({ name, pixels: true });
+    list.push({ name, corrections: true });
   }
   return list;
 }
 function nativeRecipe(recipe, part) {
   return { ...recipe, ...(!part.base && { background: 'transparent' }), frames: recipe.frames.map(frame => {
-    const single = { ...frame, layers: part.base || part.pixels ? [] : (frame.layers ?? []).flatMap((layer, i) =>
+    if (part.base) return { ...frame, layers: [] };
+    const single = { ...frame, layers: (frame.layers ?? []).flatMap((layer, i) =>
       (layer.name ?? 'Layer ' + (i + 1)) === part.name ? [part.visible ? layer : { ...layer, visible: true }] : []) };
-    if (!part.base) delete single.ops;
-    // Let the renderer parse corrections in both passes: erase below their exact RGBA.
-    if (!part.pixels) single.pixels = frame.pixels?.map(pixel => ({ ...pixel, color: 'transparent' }));
+    delete single.ops;
+    delete single.pixels;
     return single;
   }) };
+}
+
+// The top layer of a native split: the render's exact pixel wherever the visible cels below would show another, with
+// those cels cleared there when it isn't opaque, so the file flattens to the render whatever a frame drew from another.
+function corrections(project, layers, cels) {
+  return project.frames.map(({ data: shown }, index) => {
+    const below = new Uint8ClampedArray(shown.length), top = new Uint8ClampedArray(shown.length);
+    const visible = cels.filter((_, i) => layers[i].visible ?? !layers[i].entry);
+    for (const drawn of visible) for (let k = 0; k < shown.length; k += 4) blend(below, k, drawn[index].subarray(k, k + 4));
+    let copied = false;
+    for (let k = 0; k < shown.length; k += 4) {
+      if (below[k] === shown[k] && below[k + 1] === shown[k + 1] && below[k + 2] === shown[k + 2] && below[k + 3] === shown[k + 3]) continue;
+      top.set(shown.subarray(k, k + 4), k);
+      if (shown[k + 3] === 255) continue;
+      // Frames can share a drawing: clear copies.
+      if (!copied) { for (const drawn of visible) drawn[index] = drawn[index].slice(); copied = true; }
+      for (const drawn of visible) drawn[index].fill(0, k, k + 4);
+    }
+    return top;
+  });
 }
 
 export async function aseprite(recipe, project, out, map, reference, stats) {
@@ -105,7 +127,7 @@ export async function aseprite(recipe, project, out, map, reference, stats) {
   const { links, tags } = timeline(project, where);
   if (width * height * frames.length * layers.length > 134217728)
     fail(where + '.layers', 'choose fewer layers or frames to fit 134217728 cel pixels');
-  const header = Buffer.alloc(128), first = [], records = frames.map(() => []), occupied = frames.map(() => []);
+  const header = Buffer.alloc(128), first = [], records = frames.map(() => []), occupied = frames.map(() => []), cels = [];
   header.writeUInt16LE(0xa5e0, 4);
   header.writeUInt16LE(frames.length + links.length, 6);
   header.writeUInt16LE(width, 8);
@@ -124,30 +146,25 @@ export async function aseprite(recipe, project, out, map, reference, stats) {
     info[12] = 255;
     first.push(chunk(0x2004, info, text(layer.name)));
     let source = project;
+    if (layer.corrections) { cels.push(corrections(project, layers, cels)); continue; }
     if (layer.entry) source = await reference(layer.entry);
-    else if (layer.native || layer.base || layer.pixels || layer.keepColors || layer.omitColors || layer.layers) {
-      const selected = layer.native || layer.base || layer.pixels ? nativeRecipe(recipe, layer) : selectRecipe(recipe, layer, at, map);
+    else if (layer.native || layer.base || layer.keepColors || layer.omitColors || layer.layers) {
+      const selected = layer.native || layer.base ? nativeRecipe(recipe, layer) : selectRecipe(recipe, layer, at, map);
       source = renderProject(selected);
       stats.rendered++;
-      // A frame drawn from an earlier one inherits its corrections, and its own drawing can cover them: the top layer
-      // keeps a correction only where the frame still shows it.
-      if (layer.pixels) for (const [j, frame] of source.frames.entries()) {
-        const shown = project.frames[j].data, data = frame.data;
-        for (let k = 0; k < data.length; k += 4)
-          if (data[k] !== shown[k] || data[k + 1] !== shown[k + 1] || data[k + 2] !== shown[k + 2] || data[k + 3] !== shown[k + 3]) data.fill(0, k, k + 4);
-      }
     }
     if (source.width !== width || source.height !== height)
       fail(at + '.entry', 'choose a reference with the same canvas, ' + width + 'x' + height);
     const drawn = layer.frames ? layer.frames.map((name, j) => frameOf(source, name, at + '.frames[' + j + ']')) : source.frames;
     if (drawn.length !== frames.length) fail(at + '.frames', 'choose one source frame for each of the ' + frames.length + ' frames');
-    for (const [index, frame] of drawn.entries()) {
-      // Preserve every explicitly referenced frame, including blank reference drawings.
-      // A gap in a local drawing must stay empty in linked holds too.
-      if (!layer.entry && !frame.data.some((value, k) => k % 4 === 3 && value)) continue;
-      occupied[index].push(i);
-      records[index].push(cel(i, width, height, frame.data));
-    }
+    cels.push(drawn.map(frame => frame.data));
+  }
+  for (const [i, layer] of layers.entries()) for (const [index, data] of cels[i].entries()) {
+    // Preserve every explicitly referenced frame, including blank reference drawings.
+    // A gap in a local drawing must stay empty in linked holds too.
+    if (!layer.entry && !data.some((value, k) => k % 4 === 3 && value)) continue;
+    occupied[index].push(i);
+    records[index].push(cel(i, width, height, data));
   }
   const parts = [header];
   function writeFrame(index, chunks) {

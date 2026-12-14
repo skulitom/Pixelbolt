@@ -58,25 +58,26 @@ for (const [name, color] of [['opaque', '#0000ff'], ['transparent', 'transparent
     const doc = readAseprite(await f.read()), frame = doc.frames[0];
     assert.deepEqual(flatten(doc, frame), renderProject(recipe).frames[0].data);
     assert.deepEqual(doc.layers.map(l => l.name), ['Base layer', 'Base', 'Pixels', 'Pixels layer']);
-    for (let i = 0; i < 3; i++) assert.deepEqual(pixel(frame.cels[i], 1), [0, 0, 0, 0]);
+    // An opaque correction covers the layers' ink, which stays for editing; any other clears every cel below it there.
+    for (let i = 0; i < 3; i++) assert.deepEqual(pixel(frame.cels[i], 1), name !== 'opaque' ? [0, 0, 0, 0] : i ? [34, 51, 68, 255] : [0, 0, 255, 255]);
     if (color === 'transparent') assert.equal(frame.cels[3], undefined);
     else assert.deepEqual(pixel(frame.cels[3], 1), [0, 0, 255, name === 'opaque' ? 255 : 128]);
   });
 }
 
-test('native pixel corrections on empty canvas stay in the top layer', async t => {
+test('native pixel corrections nothing covers stay in Base, with no top cel', async t => {
   const f = await fixture(t), recipe = { ...art, animations: {}, frames: [{ name: 'a', ops: [dot(0, 'a')],
     layers: [{ name: 'ink', ops: [dot(0, 'a')] }], pixels: [{ x: 3, y: 1, color: 'b' }] }] };
   await f.put('art.json', recipe);
   assert.ok((await f.run()).ok);
   const doc = readAseprite(await f.read()), frame = doc.frames[0];
   assert.deepEqual(flatten(doc, frame), renderProject(recipe).frames[0].data);
-  assert.deepEqual(pixel(frame.cels[0], 3), [0, 0, 0, 0]);
+  assert.deepEqual(pixel(frame.cels[0], 3), [240, 128, 32, 128]);
   assert.deepEqual(doc.layers.map(l => l.name), ['Base', 'ink', 'Pixels']);
-  assert.deepEqual(pixel(frame.cels[2], 3), [240, 128, 32, 128]);
+  assert.equal(frame.cels[2], undefined);
 });
 
-test('native pixel corrections clear hidden cels without revealing them', async t => {
+test('native pixel corrections leave hidden cels hidden and untouched', async t => {
   const f = await fixture(t), recipe = { ...art, animations: {}, frames: [{ name: 'a', layers: [
     { name: 'ink', ops: [dot(1, 'a'), dot(2, 'a')] }, { name: 'guide', visible: false, ops: [fill] }
   ], pixels: [{ x: 1, y: 1, color: 'b' }, { x: 2, y: 1, color: 'transparent' }] }] };
@@ -86,8 +87,7 @@ test('native pixel corrections clear hidden cels without revealing them', async 
   assert.deepEqual(flatten(doc, frame), renderProject(recipe).frames[0].data);
   const hidden = doc.layers.findIndex(l => l.name === 'guide');
   assert.equal(doc.layers[hidden].visible, false);
-  assert.deepEqual(pixel(frame.cels[hidden], 0), [34, 51, 68, 255]);
-  for (const x of [1, 2]) assert.deepEqual(pixel(frame.cels[hidden], x), [0, 0, 0, 0]);
+  for (const x of [0, 1, 2]) assert.deepEqual(pixel(frame.cels[hidden], x), [34, 51, 68, 255]);
 });
 
 test('native pixel corrections stay local to their frame and linked holds', async t => {
@@ -116,9 +116,20 @@ test('native pixel corrections a later frame inherits give way where it draws ov
   assert.ok((await f.run()).ok);
   const doc = readAseprite(await f.read()), project = renderProject(recipe);
   for (const i of [0, 1, 2]) assert.deepEqual(flatten(doc, doc.frames[i]), project.frames[i].data, 'frame ' + i);
-  const top = doc.layers.findIndex(l => l.name === 'Pixels');
-  assert.deepEqual(pixel(doc.frames[1].cels[top], 1), [0, 0, 0, 0]);
-  assert.deepEqual(pixel(doc.frames[1].cels[top], 2), [240, 128, 32, 128]);
+});
+
+test('native files flatten to the render where a later frame replaces, fills or copies corrected pixels', async t => {
+  const f = await fixture(t), corrected = { name: 'a', ops: [{ op: 'rect', x: 0, y: 0, w: 4, h: 3, color: 'a' }], pixels: [{ x: 1, y: 0, color: 'b' }] };
+  const recipe = { ...art, palette: { ...art.palette, g: '#00ff00' }, animations: {}, frames: [corrected,
+    { name: 'b', from: 'a', ops: [{ op: 'replace', from: 'b', to: 'g' }], layers: [{ name: 'ink', ops: [dot(3, 'g')] }] },
+    { name: 'c', ops: [{ op: 'copy', from: 'a', x: 0, y: 0 }], layers: [{ name: 'ink', ops: [dot(0, 'b')] }] },
+    { name: 'd', from: 'a', ops: [{ op: 'pixel', x: 1, y: 0, color: '#00ff0080' }] }
+  ] };
+  await f.put('art.json', recipe);
+  const result = await f.run();
+  assert.ok(result.ok, JSON.stringify(result.failed));
+  const doc = readAseprite(await f.read()), project = renderProject(recipe);
+  for (const i of [0, 1, 2, 3]) assert.deepEqual(flatten(doc, doc.frames[i]), project.frames[i].data, 'frame ' + i);
 });
 
 test('editable RGBA layers retain hidden ink, swatches, durations, tag ranges and linked holds', async t => {
