@@ -64,9 +64,10 @@ function cel(index, width, height, data, link) {
 
 function nativeLayers(recipe) {
   const names = new Map();
-  let base = Boolean(recipe.background && recipe.background !== 'transparent');
+  let base = Boolean(recipe.background && recipe.background !== 'transparent'), pixels = false;
   for (const frame of recipe.frames) {
-    if (frame.ops?.length || frame.pixels) base = true;
+    if (frame.ops?.length) base = true;
+    if (frame.pixels?.length) pixels = true;
     for (const [i, layer] of (frame.layers ?? []).entries()) {
       const name = layer.name ?? 'Layer ' + (i + 1);
       names.set(name, names.get(name) || layer.visible !== false);
@@ -79,15 +80,20 @@ function nativeLayers(recipe) {
     while (names.has(name)) name += ' layer';
     list.unshift({ name, base: true });
   }
+  if (pixels) {
+    let name = 'Pixels';
+    while (names.has(name)) name += ' layer';
+    list.push({ name, pixels: true });
+  }
   return list;
 }
 function nativeRecipe(recipe, part) {
   return { ...recipe, ...(!part.base && { background: 'transparent' }), frames: recipe.frames.map(frame => {
-    if (part.base) return { ...frame, layers: [] };
-    const single = { ...frame, layers: (frame.layers ?? []).flatMap((layer, i) =>
+    const single = { ...frame, layers: part.base || part.pixels ? [] : (frame.layers ?? []).flatMap((layer, i) =>
       (layer.name ?? 'Layer ' + (i + 1)) === part.name ? [part.visible ? layer : { ...layer, visible: true }] : []) };
-    delete single.ops;
-    delete single.pixels;
+    if (!part.base) delete single.ops;
+    // Let the renderer parse corrections in both passes: erase below their exact RGBA.
+    if (!part.pixels) single.pixels = frame.pixels?.map(pixel => ({ ...pixel, color: 'transparent' }));
     return single;
   }) };
 }
@@ -119,10 +125,17 @@ export async function aseprite(recipe, project, out, map, reference, stats) {
     first.push(chunk(0x2004, info, text(layer.name)));
     let source = project;
     if (layer.entry) source = await reference(layer.entry);
-    else if (layer.native || layer.base || layer.keepColors || layer.omitColors || layer.layers) {
-      const selected = layer.native || layer.base ? nativeRecipe(recipe, layer) : selectRecipe(recipe, layer, at, map);
+    else if (layer.native || layer.base || layer.pixels || layer.keepColors || layer.omitColors || layer.layers) {
+      const selected = layer.native || layer.base || layer.pixels ? nativeRecipe(recipe, layer) : selectRecipe(recipe, layer, at, map);
       source = renderProject(selected);
       stats.rendered++;
+      // A frame drawn from an earlier one inherits its corrections, and its own drawing can cover them: the top layer
+      // keeps a correction only where the frame still shows it.
+      if (layer.pixels) for (const [j, frame] of source.frames.entries()) {
+        const shown = project.frames[j].data, data = frame.data;
+        for (let k = 0; k < data.length; k += 4)
+          if (data[k] !== shown[k] || data[k + 1] !== shown[k + 1] || data[k + 2] !== shown[k + 2] || data[k + 3] !== shown[k + 3]) data.fill(0, k, k + 4);
+      }
     }
     if (source.width !== width || source.height !== height)
       fail(at + '.entry', 'choose a reference with the same canvas, ' + width + 'x' + height);
