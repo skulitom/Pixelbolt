@@ -4,7 +4,7 @@ import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
 import { motionPlan, sampleMotion, settlePaint } from './temporal.js';
-import { sampleInk, rimRules } from './ink.js';
+import { sampleInk, rimGroups, rimRules } from './ink.js';
 import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
 export class PixelError extends Error {
   constructor(path, message) { super(`${path}: ${message}`); this.name = 'PixelError'; this.path = path; }
@@ -671,7 +671,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     return renderProject(isolated, { ...options, layers: undefined }, Origins);
   }
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
-  if (!learning && (spec.stableMotion || options.jitter)) {
+  let groups = learning?.groups;
+  if (!learning && (spec.stableMotion || spec.stableRims || options.jitter)) {
     let count = 0;
     const frames = spec.frames.map((f,i) => {
       const path = `project.frames[${i}]`;
@@ -692,8 +693,11 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       return { name: name(f.name, path+'.name'), duration: integer(f.duration ?? 100, path+'.duration',1,60000) };
     });
     const playback = isStills(spec) ? {} : readAnimations(spec, frames);
-    motion = motionPlan(spec, playback, fail);
-    spec = motion.spec;
+    if (spec.stableRims) groups = rimGroups(frames.length, playback);
+    if (spec.stableMotion || options.jitter) {
+      motion = motionPlan(spec, playback, fail);
+      spec = motion.spec;
+    }
   }
   const depthRules = readDepth(spec), visibility = [];
   const capture = options.depth || (depthRules?.watch && !learning) || depthRules?.protectedBy.size;
@@ -703,7 +707,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   const rules = new Map(), inkSamples = options.widths ? [] : null;
   if ((spec.stableRims || spec.stableMotion) && !learning && !checkGrids) {
     const pools = new Map();
-    renderFrames(spec, {}, null, false, BlendOrigins, pools, spec.stableMotion ? motion : null);
+    renderFrames(spec, {}, null, false, BlendOrigins, { pools, groups }, spec.stableMotion ? motion : null);
     if (spec.stableRims) for (const [part,rule] of rimRules(pools)) rules.set(part,rule);
   }
   const parts = definitions(spec.parts, 'project.parts', (value, path) => readPart(value, path, palette));
@@ -1300,15 +1304,16 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       const eligible = cel || (ops?.[0]?.op === 'polygon' &&
         ops.slice(1).some(o => o?.op === 'polygon') && !ops.some(o => o?.op === 'outline'));
       if (!metrics && !eligible) return;
-      const learned = rules.get(key);
-      const rule = eligible && learned?.cel === cel && learned;
+      const id = eligible && groups && `${groups[index]}:${cel ? 'stamp' : 'paint'}:${key}`;
+      const rule = id && rules.get(id);
       if (!metrics && !learning && !rule) return;
-      if (eligible && learning) {
-        if (!learning.has(key)) learning.set(key, { votes: new Map(), cel, stamp: ops[0].symbol });
-        const pool = learning.get(key);
+      let pool;
+      if (id && learning) {
+        if (!learning.pools.has(id)) learning.pools.set(id, { votes: new Map(), cel, stamp: ops[0].symbol });
+        pool = learning.pools.get(id);
         if (!cel || pool.stamp !== ops[0].symbol) pool.painted = true;
       }
-      const sample = sampleInk(data, width, bounds, eligible && learning?.get(key), rule, metrics);
+      const sample = sampleInk(data, width, bounds, pool, rule, metrics);
       if (sample) metrics.set(key, sample);
     }
     const p = `project.frames[${index}]`;
@@ -1439,8 +1444,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const area = (bounds[2] - bounds[0] + 1) * (bounds[3] - bounds[1] + 1);
         layerPixels += area; spend(area);
         if (motion && spec.stableMotion && learning) sampleMotion(motion,index,layer,bounds,pixels,width,lx,ly);
-        if ((learning && spec.stableRims) || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
         if (motion && spec.stableMotion && !learning) settlePaint(motion,index,layer,pixels,width,layerOrigins);
+        if ((learning && spec.stableRims) || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
         if (depth) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
         compositeLayer(data, origins, pixels, layerOrigins, bounds, width, height, lx, ly, opacity, clip, lp);
         if (owner || origins.sizes) {

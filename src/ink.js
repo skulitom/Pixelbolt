@@ -4,6 +4,44 @@
 const light = (rgb) => (rgb >>> 16) * 3 + ((rgb >> 8) & 255) * 6 + (rgb & 255);
 const rgbAt = (d, i) => (d[4 * i] << 16) | (d[4 * i + 1] << 8) | d[4 * i + 2];
 
+// Learn independently for unrelated animations (e.g. static facings).
+// Clips sharing a frame must agree, since each frame is rasterized once.
+export function rimGroups(count, animations) {
+  const group = Array.from({ length: count }, (_, i) => i);
+  for (const { frames } of Object.values(animations)) {
+    const first = group[frames[0]];
+    for (const frame of frames) {
+      const other = group[frame];
+      if (other === first) continue;
+      for (let i = 0; i < count; i++) if (group[i] === other) group[i] = first;
+    }
+  }
+  return group;
+}
+
+// Walk only opaque boundary cells connected to actual ink. A detached
+// sparkle or an unlined cutout on the same layer has its own contour.
+function traceRim(mask, edge, stride, isInk) {
+  const queue = new Uint32Array(edge.length);
+  let end = 0;
+  for (const i of edge) {
+    mask[i] = 2;
+    if (isInk(i)) {
+      mask[i] = 3;
+      queue[end++] = i;
+    }
+  }
+  const around = [-1, 1, -stride, stride, -stride - 1, -stride + 1, stride - 1, stride + 1];
+  for (let j = 0; j < end; j++) {
+    for (const offset of around) {
+      const i = queue[j] + offset;
+      if (mask[i] !== 2) continue;
+      mask[i] = 3;
+      queue[end++] = i;
+    }
+  }
+}
+
 // Use only the dirty rectangle. A run contributes its thickness along
 // the shorter axis, a native-pixel measure independent of translation.
 export function sampleInk(data, width, bounds, learn, rule, report) {
@@ -70,15 +108,23 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
     }
   const pixel = (i) => (top + Math.floor(i / stride) - 1) * width + left + (i % stride) - 1;
   const counts = new Map(),
+    interior = learn && new Map(),
     sides = [0, 0, 0, 0],
     boundary = new Uint32Array(area);
   let count = 0;
   for (let y = 1; y <= h; y++)
     for (let x = 1; x <= w; x++) {
       const i = y * stride + x;
-      if (!mask[i] || (mask[i - 1] && mask[i + 1] && mask[i - stride] && mask[i + stride])) continue;
+      if (!mask[i]) continue;
       const at = pixel(i);
       if (data[at * 4 + 3] !== 255) continue;
+      if (mask[i - 1] && mask[i + 1] && mask[i - stride] && mask[i + stride]) {
+        if (interior) {
+          const rgb = rgbAt(data, at);
+          if (interior.size < 256 || interior.has(rgb)) interior.set(rgb, (interior.get(rgb) ?? 0) + 1);
+        }
+        continue;
+      }
       const rgb = rgbAt(data, at);
       if (!counts.has(rgb) && counts.size < 256) counts.set(rgb, { count: 0, sides: [0, 0, 0, 0] });
       const row = counts.get(rgb);
@@ -90,10 +136,7 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
         }
       boundary[count++] = i;
     }
-  // A moving stamp with little interior is often a small joint or detail.
-  // Its neighbouring shades cannot reliably predict the intended contour.
   const edge = boundary.subarray(0, count);
-  const broad = area >= edge.length * 4;
   let dominant = null;
   for (const [rgb, row] of counts) {
     if (
@@ -103,35 +146,53 @@ export function sampleInk(data, width, bounds, learn, rule, report) {
     )
       dominant = rgb;
   }
-  if (learn && (!learn.cel || broad) && dominant !== null && max - light(dominant) >= 180 && edge.length >= 12) {
+  if (learn && dominant !== null && max - light(dominant) >= 180 && edge.length >= 12) {
     const candidate = counts.get(dominant);
     if (candidate.count * 5 >= edge.length) {
       if (!learn.votes.has(dominant))
-        learn.votes.set(dominant, { rgb: dominant, total: [0, 0, 0, 0], hits: [0, 0, 0, 0], frames: 0, peak: 0 });
+        learn.votes.set(dominant, { rgb: dominant, total: [0, 0, 0, 0], hits: [0, 0, 0, 0],
+          frames: 0, peak: 0, area: 0, edge: 0, ink: 0, fill: new Map() });
       const vote = learn.votes.get(dominant);
       vote.peak = Math.max(vote.peak, max);
       vote.frames++;
+      vote.area += area;
+      vote.edge += edge.length;
+      vote.ink += candidate.count;
+      // A pale body colour can be as bright as a glint. Learn which shades
+      // normally live inside the rim, even when a later pose is foreshortened.
+      for (const [rgb, n] of interior) {
+        if (vote.fill.size < 256 || vote.fill.has(rgb)) vote.fill.set(rgb, (vote.fill.get(rgb) ?? 0) + n);
+      }
       for (let j = 0; j < 4; j++) {
         vote.total[j] += sides[j];
         vote.hits[j] += candidate.sides[j];
       }
     }
   }
-  // Test the original mask on every side. Never trim a broad dark region
-  // or convert a narrow marking that carries no corresponding interior.
+  // Decide from the original mask. A closed contour can follow even a
+  // tapered tip. A partly lit one needs evidence along each inward normal.
   let changed = 0;
-  if (rule && (!rule.cel || broad) && counts.has(rule.rgb) && light(rule.rgb) + 180 <= max) {
+  if (rule) rule = rule.variants.get(dominant) ?? rule.primary;
+  if (rule && counts.has(rule.rgb) && (rule.closed || light(rule.rgb) + 180 <= max)) {
     const ink = rule.rgb,
       writes = new Map();
     const isInk = (i) => rgbAt(data, pixel(i)) === ink;
+    if (rule.closed) traceRim(mask, edge, stride, isInk);
     for (const i of edge) {
+      const dark = isInk(i);
+      if (rule.closed && !dark) {
+        if (mask[i] !== 3) continue;
+        const color = rgbAt(data, pixel(i));
+        if (light(color) >= rule.highlight && !rule.fill.has(color)) continue;
+        writes.set(i, ink);
+      }
       for (let j = 0; j < 4; j++) {
         const step = steps[j],
           inside = i - step;
         if (mask[i + step] || !rule.sides[j] || !mask[inside] || !mask[inside - step]) continue;
         const under = inside - step;
         if (isInk(under) || data[pixel(inside) * 4 + 3] !== 255 || data[pixel(under) * 4 + 3] !== 255) continue;
-        if (!isInk(i)) {
+        if (!rule.closed && !dark) {
           const color = rgbAt(data, pixel(i));
           // The riser of a lit staircase also exposes its side. One
           // dark-facing neighbour must not punch holes in a lit run.
@@ -201,12 +262,23 @@ export function rimRules(pools) {
   const rules = new Map();
   for (const [name, pool] of pools) {
     if (!pool.painted || !pool.votes.size) continue;
-    const [p] = [...pool.votes.values()].sort((a, b) => b.frames - a.frames || a.rgb - b.rgb);
-    const sides = p.hits.map((n, j) => n > 0 && n * 3 >= p.total[j]);
-    // A specular detail appearing in one pose must not change whether
-    // another colour is a highlight. Classify the palette once per clip.
-    const highlight = light(p.rgb) + (p.peak - light(p.rgb)) * 0.75;
-    if (sides.some(Boolean)) rules.set(name, { rgb: p.rgb, sides, cel: pool.cel, highlight });
+    const variants = new Map();
+    let primary;
+    for (const p of [...pool.votes.values()].sort((a, b) => b.frames - a.frames || a.rgb - b.rgb)) {
+      const sides = p.hits.map((n, j) => n > 0 && n * 3 >= p.total[j]);
+      // Decide on the entire run. A rotating cel can cross an area threshold
+      // from one frame to the next without changing its style of outline.
+      const closed = p.frames > 1 && p.ink * 3 >= p.edge * 2 && p.area >= p.edge * 2 &&
+        p.hits.every((n, j) => n > 0 && n * 2 >= p.total[j]);
+      if (!sides.some(Boolean) || (pool.cel && !closed && p.area < p.edge * 4)) continue;
+      const highlight = light(p.rgb) + (p.peak - light(p.rgb)) * 0.75;
+      const fill = new Set();
+      for (const [rgb, count] of p.fill) if (count >= p.frames * 2) fill.add(rgb);
+      const profile = { rgb: p.rgb, sides, closed, highlight, fill };
+      primary ??= profile;
+      if (closed) variants.set(p.rgb, profile);
+    }
+    if (primary) rules.set(name, { primary, variants });
   }
   return rules;
 }

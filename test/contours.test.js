@@ -74,6 +74,77 @@ const spec = { version: 1, name: 'test', width: 64, height: 64, stableRims: true
 const polygon = (color, ...points) => ({ op: 'polygon', color, points });
 const box = (color, x, y, u, v) => polygon(color, [x,y], [u,y], [u,v], [x,v]);
 const rgb = (frame, x, y) => frame.data[4 * (64 * y + x)];
+
+test('a moving cel keeps its contour through narrow poses, palette changes and the loop seam', () => {
+  const symbols = {};
+  const frames = [8, 18, 7, 6, 17, 8].map((h, i) => {
+    const name = 'cel' + i, ink = i < 3 ? 'k' : 'b';
+    symbols[name] = Array.from({ length: h }, (_, y) => {
+      const row = Array.from({ length: 24 }, (_, x) =>
+        !y || y === h - 1 || !x || x === 23 ? ink : 'c');
+      if (!y) {
+        row[5 + i] = 'c'; // pale fill on the contour
+        row[18] = 'l'; // intentional glint
+      }
+      if (y === 2) row[0] = 'c';
+      return row.join('') + (y === 2 ? '...d' : '....');
+    });
+    return { name, layers: [{ name: 'shell', x: i, ops: [{ op: 'stamp', symbol: name, x: 2, y: 3 }] }] };
+  });
+  const input = { ...spec, palette: { ...spec.palette, d: '#613767' }, stableMotion: true, symbols, frames };
+  const original = renderProject({ ...input, stableRims: false });
+  const result = renderProject(input, { depth: true, widths: true });
+  for (const [i, f] of result.frames.entries()) {
+    const x = 2 + i, ink = i < 3 ? 23 : 66;
+    assert.equal(rgb(original.frames[i], x + 5 + i, 3), 152);
+    for (let j = 0; j < 24; j++) assert.equal(rgb(f, x + j, 3), j === 18 ? 255 : ink);
+    assert.equal(rgb(f, x, 5), ink);
+    assert.equal(rgb(f, x + 1, 5), 152);
+    assert.equal(rgb(f, x + 27, 5), 97, 'detached dot');
+    assert.equal(f.depth.layers[0].data[4 * (5 + i)], ink);
+    const sample = result.inkSamples[i].get('shell');
+    assert.equal(sample.rim, sample.edge - 2, 'only the glint and the detached dot differ');
+    assert.equal(sample.doubled, 0);
+    assert.deepEqual(f.data.filter((_, j) => j % 4 === 3), original.frames[i].data.filter((_, j) => j % 4 === 3));
+  }
+});
+
+test('changing static facings in separate clips do not make a moving cel', () => {
+  const symbols = { left: ['kkkkkkkkkkkk','kcccccccccck','kcccccccccck','kcccccccccck','kcccccccccck','kkcckkkkkkkk'],
+    right: ['kkkkkkkkkkkk','kcccccccccck','kcccccccccck','kcccccccccck','kcccccccccck','kkkkkkkkcckk'] };
+  const frames = ['left','right','left','right'].map((symbol, i) => ({
+    name: 'f' + i, layers: [{ name: 'body', ops: [{ op: 'stamp', symbol, x: 2 + i, y: 3 }] }]
+  }));
+  const animations = { walk: { frames: ['f0','f2'] }, turn: { frames: ['f1','f3'] } };
+  const drawing = { ...spec, frames, symbols, animations };
+  const matches = (s) => assert.deepEqual(renderProject(s).frames, renderProject({ ...s, stableRims: false }).frames);
+  matches(drawing);
+  matches({ ...drawing, animations: {} });
+  const shared = { ...animations, cross: { frames: ['f2','f3'] } };
+  const result = renderProject({ ...drawing, animations: shared });
+  assert.equal(rgb(result.frames[0], 4, 8), 23);
+  assert.deepEqual(renderProject({ ...drawing, animations: { cross: shared.cross, ...animations } }).frames, result.frames);
+});
+
+test('bright interior paint can meet a closed rim without opening it or outlining an uninked hole', () => {
+  const frames = [0, 1, 2].map((i) => ({
+    name: 'f' + i,
+    layers: [{ name: 'wing', ops: [
+      box('k', 4, 5, 34, 23), box('c', 5, 6, 33, 22),
+      box('c', 9 + i, 5, 12 + i, 9),
+      { op: 'pixel', color: 'l', x: 18, y: 5 },
+      { op: 'pixel', color: 'b', x: 42, y: 13 },
+      { op: 'clear', x: 22, y: 12, w: 2, h: 2 }
+    ] }]
+  }));
+  for (const f of renderProject({ ...spec, frames }).frames) {
+    for (let x = 5; x < 34; x++) assert.equal(rgb(f, x, 5), x === 18 ? 255 : 23);
+    assert.equal(rgb(f, 42, 13), 66);
+    assert.equal(rgb(f, 21, 12), 152);
+    assert.equal(rgb(f, 22, 12), 0);
+  }
+});
+
 test('a lit diagonal keeps its highlight when a step exposes an inked side', () => {
   const frames = [0, 1, 0].map((dy, i) => ({
     name: 'f' + i,
