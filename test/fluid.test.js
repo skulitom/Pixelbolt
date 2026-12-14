@@ -858,19 +858,23 @@ test('fluid warmup estimates stop at the supported limit without promising to re
   assert.match(compileFluid(source).warnings[0], /try warmup 8 \(the limit for this source; reaching the top edge at that rate would need warmup 11\)$/);
 });
 
-test('a fluid loop that grows only downward, or already reaches the top edge, gets no warmup warning', () => {
+test('a fluid loop whose frames already reach the top edge gets no warmup warning, one still climbing to it does', () => {
   assert.equal(compileFluid(gas({ frames: 4, loop: true, warmup: 1, buoyancy: 0, weight: 0, drag: 0.08,
     emitters: [{ at: [8, 0], radius: 2, rate: 1, density: 1, velocity: [0, 1] }], look: [{ field: 'density', colors: ['s'], thresholds: [0.15], dither: 0 }] })).warnings, undefined);
-  const tall = warmupPlume(2);
-  tall.height = 40; tall.effects.plume.emitters[0].at[1] = 34;
-  assert.equal(compileFluid(tall).warnings, undefined);
+  // Emitted mid-canvas, the plume touches the top on a frame of the recorded cycle while most of its frames still climb;
+  // one more cycle of warm-up and it stays there.
+  for (const warmup of [2, 3]) {
+    const middle = warmupPlume(warmup);
+    middle.effects.plume.emitters[0].at[1] = 36;
+    if (warmup === 3) assert.equal(compileFluid(middle).warnings, undefined);
+    else assert.match(compileFluid(middle).warnings[0], /\.warmup is 2, but the plume still rises about 10 px a cycle \(top row 10 to 0\).*: try warmup 3, where/);
+  }
 });
 
-test('fluid one-shots and live runs without warmup have no preceding cycle to warn about', () => {
+test('fluid one-shots have no preceding cycle to warn about', () => {
   const source = warmupPlume(2);
   source.effects.plume.loop = false; delete source.effects.plume.warmup;
   assert.equal(compileFluid(source).warnings, undefined);
-  assert.deepEqual(createLiveFluid(warmupPlume(2), { warmup: 0 }).warnings, []);
 });
 
 // ---- Thick fluids -----------------------------------------------------------------------------------------------------

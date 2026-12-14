@@ -680,14 +680,14 @@ export function compileFluid(source, { puffs, recordSpray = false } = {}) {
     };
     return run.output.map(frame => frame.ops);
   });
-  // A loop still rising when its warm-up ends: most of its frames reach higher than any frame of the cycle before, and
-  // its top by 2 rows and a sixteenth of the canvas or more, short of the top edge (a flame's tips or an arc's flicker don't).
-  // Suggestions share the whole source's work budget, including effects compiled after this one.
+  // A loop still rising when its warm-up ends: most of its frames reach higher than any frame of the cycle before, its
+  // top by the larger of 2 rows and a sixteenth of the canvas, and most don't touch the top edge yet (a flame's tips or
+  // an arc's flicker don't). Each suggestion fits what the whole source's work leaves; two growing effects share that.
   for (const { name, effect, context, reach: [before, after] } of warmups) {
     const top = Math.min(...before), now = Math.min(...after), rise = top - now, middle = after.toSorted((a, b) => a - b)[after.length >> 1];
-    if (rise < Math.max(2, context.height / 16) || middle >= top || now === 0) continue;
+    if (rise < Math.max(2, context.height / 16) || middle >= top || middle === 0) continue;
     const cost = context.width * context.height * effect.frames * effect.substeps * stepWork(effect), limit = Math.min(8, effect.warmup + Math.floor((LIMITS.work - work) / cost));
-    const estimate = effect.warmup + Math.ceil(now / rise);
+    const estimate = effect.warmup + Math.max(1, Math.ceil(now / rise));
     const advice = limit <= effect.warmup ? (effect.warmup === 8 ? 'warmup is already at its maximum of 8; shorten the plume or lengthen each cycle' : 'lower frames, substeps, iterations or the canvas size to allow a longer warmup')
       : `try warmup ${Math.min(estimate, limit)}${estimate <= limit ? ', where that rate would reach the top edge' : ` (the limit for this source; reaching the top edge at that rate would need warmup ${estimate})`}`;
     const note = `${context.path}.warmup is ${effect.warmup}, but the plume still rises about ${rise} px a cycle (top row ${top} to ${now}), so the loop grows and snaps back where it repeats: ${advice}`;
