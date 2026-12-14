@@ -755,7 +755,7 @@ Clients that negotiate MCP Apps (`io.modelcontextprotocol/ui`, with MIME type `t
 
 ## Editable PNGs
 
-With a source build, pass the following to `pixel_render` to get a looping
+In Pixelbolt 0.25.0 or newer, pass the following to `pixel_render` to get a looping
 GIF, a game atlas, an editable PNG and an inline preview. The check reports
 any differences from the requested delivery. Review it before using the files.
 

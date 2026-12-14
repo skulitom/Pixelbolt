@@ -5,13 +5,13 @@ They can recover its palette, named frames and timing from that one file,
 change a frame and export the animation again. Keep the original simulation
 source if you want to change how the effect was generated.
 
-Try it from this checkout with Node.js 20 or newer. There's no build step.
+Try it with Pixelbolt 0.25.0 or newer and Node.js 20 or newer.
 The first command makes a 24-frame campfire, a GIF and a contact sheet.
 The second reads only the PNG and holds the first frame for 120 ms.
 
 ```sh
-node bin/pixelbolt.js render --preset campfire --embed-recipe --look --gif --out first
-node bin/pixelbolt.js render --from-png first/campfire.png --changes '[{"set":"frames[campfire-0].duration","value":120}]' --embed-recipe --look --gif --out second
+npx -y pixelbolt@latest render --preset campfire --embed-recipe --look --gif --out first
+npx -y pixelbolt@latest render --from-png first/campfire.png --changes '[{"set":"frames[campfire-0].duration","value":120}]' --embed-recipe --look --gif --out second
 ```
 
 Open `second/gifs/campfire.gif` to see the loop. Reopen `second/campfire.png`
@@ -22,7 +22,6 @@ the encoded sheet reopened and whether its RGBA pixels match the input.
 loop setting. `gifMatchesFrameDurations` reports whether GIF rounding
 affected any frame. Run `pixelbolt --help` for a short overview or
 `pixelbolt help` for the full command reference.
-These shortcuts require the source build.
 [Use the same workflow over MCP](docs/agent-guide.md#editable-pngs).
 
 <img src="https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/gallery/library.gif" width="100%" alt="A library drawn with Pixelbolt: books circle the chandelier, a lectern book turns its page and a grey tabby sleeps on a shelf">

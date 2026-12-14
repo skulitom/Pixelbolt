@@ -2,7 +2,18 @@
 
 Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skulitom/Pixelbolt/releases).
 
-## Unreleased
+## 0.25.0 (2026-12-14)
+
+### Editing animation from a PNG
+
+- Reopen a sprite sheet with an embedded recipe, change the duration of a frame by name and export a new editable PNG and GIF. The render reply reports the changed timings, whether the pixels stayed identical and whether the encoded GIF preserves the requested delays and loop. Keep the original simulation source to change how the frames are generated.
+- `pixelbolt --help` gives a short overview with a timing edit. `pixelbolt help` retains the full reference. The same edit and verification are available through `pixel_render`.
+
+### Motion and materials
+
+- Inspect animated layer overlaps, trace motion and review changes in Studio. Bending strokes and fractional placement keep details visible between poses.
+- Painted layers can generate normals and respond to light, contact, heat and moving water. Effects can react to simulation fields and terrain.
+- Rendering has changed for some recipes. Review regenerated sheets and animations when updating a pinned build. The generated sword swing example now includes rotation metadata.
 
 ### New effects built from the shipped ones
 

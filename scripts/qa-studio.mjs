@@ -159,6 +159,7 @@ try {
         const source = document.querySelector('#source');
         return { url: location.href, readyState: document.readyState, readOnly: source?.readOnly,
           busy: source?.getAttribute('aria-busy'), samples: document.querySelectorAll('#examples .example').length,
+          dialogs: [...document.querySelectorAll('dialog[open]')].map(dialog => dialog.id),
           frames: document.querySelectorAll('#timeline .frame').length, status: document.querySelector('#compile-status')?.textContent,
           error: document.querySelector('#error:not([hidden])')?.textContent };
       })()`).catch(error => ({ unavailable: error.message }));
@@ -473,12 +474,26 @@ try {
     await studio.shot('layers'); await studio.size(390, 844);
     assert.ok(await evaluate("(() => { const d=document.querySelector('#layers-dialog'); return d.scrollWidth <= d.clientWidth+1 })()"), 'layer dialog horizontal overflow');
     await studio.shot('layers-narrow'); await studio.size(1440, 900);
+    // Device metrics can return before the resize handler fits the layer canvas. A click at the
+    // previous coordinates leaves the modal covering Frames, Play and the sample list.
+    await until(`innerWidth === 1440 && innerHeight === 900 && new Promise(resolve => {
+      const close = document.querySelector('#layers-close');
+      close.scrollIntoView({ block: 'center' });
+      const { x, y } = close.getBoundingClientRect();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const box = close.getBoundingClientRect();
+        resolve(box.x === x && box.y === y && close.contains(document.elementFromPoint(
+          box.x + box.width / 2, box.y + box.height / 2)));
+      }));
+    })`, 'the layer inspector close button to settle after resizing');
     await click('#layers-close');
+    await until("!document.querySelector('#layers-dialog').open", 'the layer inspector to close');
     assert.equal(await evaluate("document.querySelector('#source').value"),original);
     assert.equal((await canvas()).hash, plain.hash);
     // The Frames dialog's command reads the file Save JSON gave.
     await click('#frames'); await until(`document.getElementById('frames-dialog').open`, 'the frames dialog');
     const call = await text('frames-call'); await click('#frames-close');
+    await until("!document.querySelector('#frames-dialog').open", 'the frames dialog to close');
     assert.ok(call.startsWith(`pixelbolt sequence ${path.basename(saved)} `), call);
     const { root: { nodeId } } = await studio.page('DOM.getDocument'), input = await studio.page('DOM.querySelector', { nodeId, selector: '#file' });
     await studio.page('DOM.setFileInputFiles', { files: [saved], nodeId: input.nodeId });

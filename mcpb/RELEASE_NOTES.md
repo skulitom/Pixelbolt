@@ -1,19 +1,16 @@
-# 0.24.0
+# 0.25.0
 
-Turn an image model's pixel art into true pixels, build a project's icons, SVGs and editable Aseprite drawings from the same manifest as its sheets, and write one frame straight to a PNG.
+**Edit a sprite sheet directly from its PNG.** Embed the recipe when you render, then pass that PNG to `pixelbolt render --from-png` or `pixel_render`. You can change one named frame's duration and export a new sheet and looping GIF. The reply tells you which timings changed, whether the pixels stayed identical and whether the GIF delays match the recipe.
 
-- **Pixel art from an image model:** `pixelbolt import <image.png> --pixelize --out <recipe.json>` (MCP `pixel_import` with `pixelize: true`) imports pixel art that is not at its own size, such as a sheet from an image model or an enlarged export. It finds the pixel grid (whole or not: 3.5 and 5.25 screen pixels to an art pixel are common), takes one colour per art pixel, gathers the thousands of near-equal colours into at most `--colors` (16), makes alpha fully on or off, and cuts the sprites apart into equal frames that keep their heights against each other. The reply's `notes` say what it found. `--colors` also takes the colours a game already has, `--align ground` or `--align center` stands every sprite on one line or centres it, and `--names` names the frames. A plain import stays lossless. See `help guide "Enlarged or generated pixel art"`.
-- **Project builds:** a manifest makes three more kinds of file: `ico` (one PNG per size, each a whole 1–16× enlargement of a square frame, or another entry's frame for a size drawn on its own), `svg` (one frame as crisp rectangles) and `aseprite` (an editable drawing with the recipe's layers, frame durations, animation tags and palette). A sheet takes `filename`, `godot: true` (also a Godot 4 SpriteFrames `.tres`), `order` and `background`; sheets and stills draw one part of a recipe with `layers`, `keepColors` or `omitColors`; an entry's `palette` and `metadata` set colours, an anchor, points and animations; a scene can be an entry. `pixelbolt build --adopt` records unrecorded PNG, GIF, ICO and rectangle SVG outputs whose pixels and playback match what the build would write, and keeps their bytes; `pixelbolt build --check` judges such files as `build` does. The manifest's schema ships as `pixelbolt.build.schema.json`. [Build guide](https://github.com/skulitom/Pixelbolt/blob/main/docs/game-integration.md#build-every-asset-from-a-manifest)
-- **One frame as a PNG:** `pixelbolt still <recipe.json> --out <new.png> [--frame name] [--scale 1-16]` writes one frame straight to a PNG: the bytes `render` writes to `frames/<frame>.png`, the first frame unless `--frame` names one, at the recipe's `sheet.scale` unless `--scale` sets it.
-- **Speed and memory:** compiling fluids, powder, rigid bodies, effects, sprite stacks and tiles, rendering, and exporting PNG, APNG, GIF, Tiled and Godot files take less time or memory; the benchmark now covers every compiler, editing and export operation and cold CLI and MCP calls. Falling-sand recipes and clips allow 210 million cell steps (up from 200 million), FX compiles up to 88,000 particle drawing operations, and the MCP video allowance for body matches and powder clips grows to 550 million distinct-frame pixels.
-- **Fixes:** a rigid-body match or falling-sand clip written as video frames says which of its frames each video frame shows (`matchFrames` or `clipFrames` in `sequence.json`); the Aseprite extension's fluid baker fills pinholes where colour bands meet; build errors name the manifest field that was written.
+Run `npx -y pixelbolt@0.25.0 --help` with Node.js 20 or newer to see an example. The full command reference is available through `pixelbolt help`.
 
-Changed since 0.23.0, check before upgrading:
-- Every shipped example's golden hash is what 0.23.0 had (a `pixelize` set is added), so no recipe, preset or scene draws differently.
-- The command line's reply to `build` and `build --check` gives `skipped` as a count, not a list of paths, and lists at most 20 names in `written`, `removed`, `adopted`, `kept`, `rendered` and `orphaned`, with the whole number in `<key>Count`. A CI step that reads `skipped` as a list breaks.
-- An atlas JSON's `frameTags` carry each animation's `loop` (and `import` reads it), and the `player.js` a render or bundle writes has changed, so re-exported atlases and players show as changed in version control; PNG, GIF and still bytes don't change.
-- A manifest without a `pixelbolt` pin fails `build --check` with `version` until one `pixelbolt build` on 0.24.0 rewrites the lock and each sheet's atlas JSON. A manifest pinned to 0.23.0 is refused until its pin moves; moving only the pin keeps its outputs and lock.
-- A build's `still` output renders the recipe at its own `sheet.scale` and then enlarges the one frame, so a big atlas no longer stops it; a recipe that validates only below its own `sheet.scale` is refused there, where `pixelbolt still --scale` checks it at scale 1.
+- Compare an animation with similar shipped effects in one image using `inspect --beside shipped`. Nine new presets include ice shatter, rain splash and level up.
+- Review layer visibility and motion in Studio. Fractional placement and bending strokes keep thin details visible between poses.
+- Use surface normals, lighting and contact between painted layers to animate water, heat, erosion and reflections.
+
+### Upgrading from 0.24.0
+
+Review regenerated sprites if your project depends on exact pixels. Rendering and motion have changed for some recipes. Update the Pixelbolt pin on build manifests when upgrading. Keep the source for procedural effects if you want to change the simulation itself. An embedded PNG contains the editable compiled recipe.
 
 Known issues:
 - A slice sheet (`compile --slices`) leaves out moving parts, animations, facets and paths, and says so: those play from the baked frames.
