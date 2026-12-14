@@ -4,6 +4,88 @@
 const positions = new Set(['pixel', 'line', 'polygon', 'rect', 'ellipse', 'grid', 'stamp', 'copy']);
 const editable = new Set(['pixel', 'line', 'polygon', 'rect', 'ellipse']);
 
+// Inclusive polygon edges keep silhouettes connected, but two such edges can
+// round across the same narrow band of earlier paint. Track the last solid fill
+// and which samples (centre and four quadrants) survive all subsequent edges.
+// Work in drawing space, so the same rule applies when baking a single cel.
+export function paintBands(ops, data, width, scratch) {
+  if (!ops.every(op => editable.has(op?.op)) ||
+      ops.filter(op => op.op === 'polygon' && op.filled !== false).length < 3) return;
+  const pixels = new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
+  const size = pixels.length;
+  const owner = scratch.owner ??= new Int16Array(size);
+  const front = scratch.front ??= new Uint16Array(size);
+  const samples = scratch.samples ??= new Uint8Array(size);
+  const ink = scratch.ink ??= new Uint32Array(size);
+  const touched = scratch.touched ??= new Uint32Array(size);
+  let count = 0;
+  function mark(i, id, bits) {
+    if (!owner[i]) touched[count++] = i;
+    if (bits !== undefined && (samples[i] & ~bits)) {
+      front[i] = id;
+      ink[i] ||= pixels[i];
+      samples[i] &= ~bits;
+      return;
+    }
+    // Points, strokes and composited paint always win. Only an opaque
+    // polygon covering all five samples can start another band.
+    // Negative owners (translucent paint and grazing edges) cannot stand
+    // in for a solid neighbour at the end of a run.
+    owner[i] = bits === undefined || bits === 31 ? id : -id;
+    samples[i] = bits === 31 ? 31 : 0;
+    ink[i] = 0;
+  }
+  // Require different, later neighbours on opposite sides of a run up to
+  // three pixels thick. A single grazing contour cannot erode its own edge.
+  function narrow(i, step, left, right) {
+    let a = 1, b = 1;
+    while (a <= 3 && a <= left && owner[i-a*step] === owner[i]) a++;
+    while (a+b <= 4 && b <= right && owner[i+b*step] === owner[i]) b++;
+    if (a+b > 4 || a > left || b > right) return false;
+    const lo = owner[i-a*step], hi = owner[i+b*step];
+    if (lo <= owner[i] || hi <= owner[i] || lo === hi) return false;
+    // Strokes can mark a foreground boundary, but a highlight on the
+    // silhouette or on an earlier shape mustn't cut into a newer outline.
+    if (ops[lo-1].op !== 'polygon' && (lo < front[i] || a === left || !data[4*(i-(a+1)*step)+3])) return false;
+    if (ops[hi-1].op !== 'polygon' && (hi < front[i] || b === right || !data[4*(i+(b+1)*step)+3])) return false;
+    // Prefer centre coverage. Only when the entire run misses every
+    // centre, keep one cell with the most exposed quadrants (first on ties).
+    // Otherwise a moving one-pixel stripe can double in width.
+    if (samples[i] & 16) return true;
+    let best = 0, winner;
+    for (let k = 1-a; k < b; k++) {
+      const j = i+k*step, mask = samples[j];
+      if (mask & 16) return false;
+      const score = (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1) + ((mask >> 3) & 1);
+      if (score > best) { best = score; winner = j; }
+    }
+    return winner === i;
+  }
+  function finish() {
+    // All choices read the same owners. Leave the outer contour alone.
+    for (let j = 0; j < count; j++) {
+      const i = touched[j];
+      if (!ink[i] || ink[i] === pixels[i]) continue;
+      const x = i % width;
+      if (!x || x === width-1 || !data[4*(i-1)+3] || !data[4*(i+1)+3] ||
+          !data[4*(i-width)+3] || !data[4*(i+width)+3]) continue;
+      const y = Math.floor(i / width);
+      if (narrow(i, 1, x, width-1-x) || narrow(i, width, y, size/width-1-y)) pixels[i] = ink[i];
+    }
+    for (let j = 0; j < count; j++) {
+      const i = touched[j];
+      owner[i] = samples[i] = 0;
+    }
+  }
+  // An adjacent polygon can cover the last surviving sample without
+  // owning this cell in the integer trace. It cannot supply new paint.
+  function cover(i, bits) {
+    samples[i] &= ~bits;
+    if (!samples[i]) ink[i] = 0;
+  }
+  return { mark, cover, finish };
+}
+
 // A frame reused with different neighbours has no unique correction. A duration change
 // may be a deliberate accent. Keep such frames as endpoints, just like a non-looping cut.
 function neighbours(frames, animations) {

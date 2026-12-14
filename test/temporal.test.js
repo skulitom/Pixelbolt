@@ -176,6 +176,90 @@ test('each fractional line keeps both endpoints and one cell per major step', ()
   }
 });
 
+// The red underpaint is visible only through a gap between two inclusive edges.
+function stripe(start, gap, slope = 0, vertical = false) {
+  const box = (a,b,color) => ({ op:'polygon', color,
+    points:[[0,a],[11,a],[11,b],[0,b]].map(([x,y]) => vertical ? [y+slope*x,x] : [x,y+slope*x]) });
+  return [box(-3,11,'a'), box(-3,start,'b'), box(start+gap,11,'#0000fe')];
+}
+
+test('narrow paint stays continuous without doubling as either axis crosses the pixel grid', () => {
+  for (const vertical of [false,true]) for (const slope of [0,.25,-.25]) for (const gap of [.5,1,2]) {
+    const frames = Array.from({length:16}, (_,i) => {
+      const ops = stripe(5+i/16,gap,slope,vertical);
+      if (i%2) ops.forEach(op => op.points.reverse());
+      if (i%3) [ops[1],ops[2]] = [ops[2],ops[1]];
+      return {name:'pose'+i,layers:[{name:'stripe',ops}]};
+    });
+    const s = {...base,height:12,frames}, p = stable(s);
+    for (const [i,f] of p.frames.entries()) for (let x=1;x<11;x++) {
+      let count = 0;
+      for (let y=0;y<12;y++) {
+        const j = (vertical ? x*12+y : y*12+x)*4;
+        if (f.data[j] === 254) {
+          count++;
+          assert.ok(Math.abs(y-(5+i/16+slope*x+gap/2)) <= gap/2+.25*(1+Math.abs(slope)),JSON.stringify({x,y,slope,vertical,gap,i}));
+        }
+      }
+      assert.equal(count,Math.ceil(gap),JSON.stringify({x,slope,vertical,gap,i}));
+    }
+  }
+});
+
+test('touching or overlapping fills hide the band, including exact shared sample positions', () => {
+  for (const gap of [0,-.5]) for (const slope of [0,.25,-.25]) for (const start of [4,4.25,4.5,4.75]) {
+    const ops = stripe(start,gap,slope);
+    const p = stable({...base,frames:[{name:'pose',ops}]});
+    for (let x=0;x<12;x++) for (let y=0;y<8;y++) assert.equal(red(p,0,x,y),0);
+  }
+});
+
+test('a shared jagged edge occludes the underpaint even beside the traced span', () => {
+  const edge = [[-1,17.39],[3.25,8.3],[7.5,13.47],[11.75,16.38],[16,11.8],[20.25,14.78],[24.5,8.92]];
+  const panel = (points,color) => ({op:'polygon',points,color});
+  const bottom = panel([...edge,[24.5,24],[-1,24]],'b');
+  const top = panel([...edge,[24.5,-1],[-1,-1]],'#0000fe');
+  const paper = panel([[0,0],[23,0],[23,23],[0,23]],'a');
+  for (const pair of [[top,bottom],[bottom,top]]) {
+    const draw = ops => stable({...base,width:24,height:24,frames:[{name:'pose',ops}]}).frames[0].data;
+    assert.deepEqual(draw([paper,...pair]),draw(pair));
+  }
+});
+
+test('paint bands respect explicit marks, translucent paint, the perimeter and the motion switch', () => {
+  const ops = stripe(3,1);
+  const draw = (ops,stableMotion=true) => renderProject({...base,stableMotion,frames:[{name:'pose',ops}]});
+  const p = draw(ops), raw = draw(ops,false);
+  assert.equal(red(raw,0,5,3),0);
+  assert.equal(red(p,0,5,3),254);
+  assert.equal(red(p,0,0,3),0);
+  assert.equal(red(p,0,11,3),0);
+  for (const mark of [{op:'pixel',x:5,y:3},{op:'line',x:2,y:3,x2:9,y2:3},
+    {op:'rect',x:4,y:2,w:16,h:16},{op:'ellipse',x:4,y:2,w:3,h:3},
+    {...ops[1],filled:false}]) {
+    const s = [...ops,{...mark,color:'b'}];
+    assert.equal(red(draw(s),0,5,3),0);
+  }
+  const tint = [...ops,{op:'pixel',x:5,y:3,color:'#fe000080'}];
+  assert.equal(red(draw(tint),0,5,3),red(draw(tint,false),0,5,3));
+  const wash = [{...ops[0],color:'#fe000080'},...ops.slice(1)];
+  assert.deepEqual(draw(wash).frames[0].data,draw(wash,false).frames[0].data);
+});
+
+test('an earlier stroke cannot punch through the border of the next overlapping shape', () => {
+  const panel = (top,color) => ({op:'polygon',color,points:[[0,top],[11,top],[11,7],[0,7]]});
+  const ops = [panel(0,'a'),{op:'line',x:0,y:2,x2:11,y2:2,color:'#0000fe'},panel(3.25,'b'),panel(4.25,'a')];
+  const p = stable({...base,frames:[{name:'pose',layers:[{name:'feathers',ops}]}]});
+  for (let x=0;x<12;x++) assert.equal(red(p,0,x,3),0);
+});
+
+test('a highlight on the silhouette stays attached to the fill beneath it', () => {
+  const panel = (top,color) => ({op:'polygon',color,points:[[0,top],[11,top],[11,6],[0,6]]});
+  const ops = [panel(1,'a'),panel(4,'b'),panel(2.25,'b'),{op:'line',x:0,y:1,x2:11,y2:1,color:'#0000fe'}];
+  const p = stable({...base,frames:[{name:'pose',layers:[{name:'fin',ops}]}]});
+  for (let x=0;x<12;x++) assert.equal(red(p,0,x,2),0);
+});
+
 test('settle an interior colour boundary in canvas space while protecting isolated accents', () => {
   const s = series([0,0,0]);
   for (const [i,f] of s.frames.entries()) {

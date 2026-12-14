@@ -3,7 +3,7 @@
 import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf, idsOf, ruleVariants, rewriteIds, ease } from './craft.js';
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
-import { motionPlan, sampleMotion, settlePaint } from './temporal.js';
+import { motionPlan, paintBands, sampleMotion, settlePaint } from './temporal.js';
 import { sampleInk, rimGroups, rimRules } from './ink.js';
 import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
 export class PixelError extends Error {
@@ -431,7 +431,7 @@ function sampledLine([start,end], visit) {
 // left edge sloping that way. Every boundary pixel lies within half a pixel of its crossing, so
 // the boundary and interior meet with no gap. Trace each boundary from its upper endpoint so a
 // Bresenham tie selects the same pixel when the vertex order is reversed.
-export function polygonSpans(points, filled, spend, visit) {
+export function polygonSpans(points, filled, spend, visit, prepareRow) {
   const ys = points.map(([, y]) => Math.round(y)), top = Math.min(...ys), bottom = Math.max(...ys);
   const sides = points.map(([x, y], i) => {
     let [endX, endY] = points[(i + 1) % points.length];
@@ -467,6 +467,7 @@ export function polygonSpans(points, filled, spend, visit) {
       }
     }
     crossings.sort((a, b) => a - b);
+    prepareRow?.(row, sides, crossings);
     for (let i = 0; i < crossings.length; i += 2) {
       const left = Math.floor(crossings[i]) + 1, right = Math.ceil(crossings[i + 1]) - 1;
       if (left <= right) edges.push([left, right]);
@@ -480,6 +481,33 @@ export function polygonSpans(points, filled, spend, visit) {
     }
     visit(row, left, right);
   }
+}
+
+// Probe a small square around the pixel centre. Use half-open crossings as
+// in polygonSpans, so touching fills share a sample without leaving a crack.
+// Spans visit cells left to right, even when clipped or split by concavities.
+function coverageRow(row, sides, crossings) {
+  const radius = 1/4;
+  function scan(y) {
+    const cuts = [];
+    for (const side of sides) {
+      if (y >= side.y && y < side.endY) cuts.push(side.x + (y-side.y)*(side.endX-side.x)/(side.endY-side.y));
+    }
+    cuts.sort((a,b) => a-b);
+    let i = 0;
+    return x => {
+      while (i < cuts.length && cuts[i] <= x-radius) i++;
+      const left = i & 1;
+      while (i < cuts.length && cuts[i] <= x+radius) i++;
+      return left | ((i & 1) << 1);
+    };
+  }
+  const above = scan(row-radius), below = scan(row+radius);
+  let i = 0;
+  return x => {
+    while (i < crossings.length && crossings[i] <= x) i++;
+    return above(x) | (below(x) << 2) | ((i & 1) << 4);
+  };
 }
 
 // A part keeps its original vertices, including negative coordinates. Its instance scales around
@@ -794,6 +822,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     if (lost) clip(path, lost);
     for (let px = first; px <= last; px++) paint(px, row);
   }
+  const bandScratch = {};
   // Operations draw in list order; ground-sorted layers draw far to near and ties keep list order.
   // A part layer paints its transformed geometry first, then any canvas-space operations.
   function drawOps(data, ops, path, origins, bounds = null, sorted = false, instance = null) {
@@ -831,6 +860,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       }
     }
     list(ops, path);
+    const bands = spec.stableMotion && !checkGrids && !sorted && !instance
+      ? paintBands(ops, data, width, bandScratch) : null;
     const order = ops.map((_, index) => index), refused = new Set();
     if (sorted) {
       // An operation a sorted layer cannot take is noted like any other broken one, before the layer draws, and
@@ -850,9 +881,10 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (++operationCount > 20000) fail(path, 'project exceeds 20,000 drawing operations');
       if (refused.has(index)) continue;
       const p = `${path}[${index}]`;
-      try { drawOp(ops[index], p); } catch (error) { note(error, p); }
+      try { drawOp(ops[index], p, index+1); } catch (error) { note(error, p); }
     }
-    function drawOp(op, p) {
+    bands?.finish();
+    function drawOp(op, p, id) {
       object(op, p);
       fields ??= {
         pixel: ['x', 'y', 'color', 'ground'], rect: ['x', 'y', 'w', 'h', 'color', 'filled', 'ground'],
@@ -875,9 +907,11 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       object(op, p, ['op', ...fields[op.op]]);
       if (op.ground !== undefined && !sorted) fail(`${p}.ground`, 'ground orders a layer with sort "ground"; set sort on this layer, or remove ground');
       const x = integer(op.x ?? 0, `${p}.x`), y = integer(op.y ?? 0, `${p}.y`);
+      let coverage;
       const put = (px, py, c, erase = false, mixed = false) => {
         if (px < 0 || py < 0 || px >= width || py >= height) { clip(p, 1, !erase && c[3]); return; }
         const at = (py * width + px) * 4;
+        if (bands && c[3]) bands.mark(at / 4, c[3] === 255 ? id : -id, coverage?.(px-x));
         if (!erase && c[3]) touch(px, py);
         if (erase) { data.fill(0, at, at + 4); origins.set(at / 4, false); }
         else if (c[3] === 255) {
@@ -985,7 +1019,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         spend(w * h);
         if (checkGrids) return;
         const inside = (i, j) => ((i + .5 - w / 2) / (w / 2)) ** 2 + ((j + .5 - h / 2) / (h / 2)) ** 2 <= 1;
-        if (filled && (c[3] === 255 || op.op === 'clear') && w * h >= 256) {
+        if (!bands && filled && (c[3] === 255 || op.op === 'clear') && w * h >= 256) {
           const middle = Math.ceil(w / 2), words = new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
           // Reading and writing the same four bytes as a word also works on a big-endian engine.
           const ink = new Uint32Array(Uint8Array.from(c).buffer)[0];
@@ -1030,7 +1064,23 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const points = polygonPoints(op, p);
         const c = color(op.color, `${p}.color`), filled = boolean(op.filled ?? true, `${p}.filled`);
         const paint = (px, py) => put(px, py, c);
-        polygonSpans(motion?.paths.get(op) ?? points, filled, spend, (row, left, right) => paintSpan(row + y, left + x, right + x, p, paint));
+        const prepare = bands && filled && c[3] === 255
+          ? (row, sides, cuts) => { coverage = coverageRow(row, sides, cuts); } : undefined;
+        // A traced edge can miss a quadrant in the adjacent column. Count
+        // its coverage without painting there, even across a one-cell gap
+        // between spans. Never advance the crossing cursor twice for a cell.
+        let last;
+        const cover = (px, py) => {
+          const i = py * width + px;
+          if (px < 0 || px >= width || py < 0 || py >= height || i === last) return;
+          bands.cover(i, coverage(px-x));
+          last = i;
+        };
+        polygonSpans(motion?.paths.get(op) ?? points, filled, spend, (row, left, right) => {
+          if (coverage) cover(left+x-1, row+y);
+          paintSpan(row+y, left+x, right+x, p, paint);
+          if (coverage) cover(right+x+1, row+y);
+        }, prepare);
       } else if (op.op === 'grid' || op.op === 'stamp') {
         if (op.op === 'stamp' && typeof op.symbol !== 'string') fail(`${p}.symbol`, 'expected a string naming a symbol');
         const grid = op.op === 'grid' ? readRows(op.rows, `${p}.rows`, palette) : symbols[op.symbol];
