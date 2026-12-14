@@ -21,6 +21,7 @@ const routes = new Map([
   ['/core.js', ['./core.js', 'text/javascript; charset=utf-8']],
   ['/temporal.js', ['./temporal.js', 'text/javascript; charset=utf-8']],
   ['/finishes.js', ['./finishes.js', 'text/javascript; charset=utf-8']],
+  ['/material-physics.js', ['./material-physics.js', 'text/javascript; charset=utf-8']],
   ['/material-motion.js', ['./material-motion.js', 'text/javascript; charset=utf-8']],
   ['/materials.js', ['./materials.js', 'text/javascript; charset=utf-8']],
   ['/detail.js', ['./detail.js', 'text/javascript; charset=utf-8']],

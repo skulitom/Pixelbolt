@@ -139,6 +139,28 @@ Put the light at the sunset, give the heron a polished surface and let the fish 
 - Give a finish a `state` such as `{"kind":"heat","start":200,"duration":800}`. `wet` darkens and shines, `heat` brightens to orange, `melt` recedes into drops and a pool, `burn` leaves a glowing edge and embers, and `crack` grows a branching fracture. Glass also takes `crack` and carries it across objects behind the pane. `from` and `to` set the amounts (0–1, default 0 to 1). `start` defaults to 0 ms, `duration` to the clip length. Set `repeat: true` for a smooth out-and-back cycle. For irreversible changes use a non-looping animation and reach the end amount by the last frame's start.
 - New finishes and reactive media follow the animation clock. An explicit `frame.time` sets the shading and state clock. With `react` or `materialStyle` the default moving pattern fits the clip. An explicit `period` overrides it and zero freezes that pattern. Contact comes from actual neighbouring poses and frame holds, including the wrap on a looping clip. Reusing a frame shares its first playback occurrence. Give poses distinct names when their histories differ. Thinning or rearranging frames recomputes contact.
 
+### Automatic heat and impact
+
+Give each participating layer a material with `physics: true` or a `physics` object. Leave it off for scenery. Here a powered metal element can ignite the cloth and melt the ice. A fast moving sensor can break the pane. Use distinct layer names throughout the clip.
+
+```json
+{
+  "materials": {
+    "coil": { "type": "metal", "physics": { "power": 1.2, "range": 24 } },
+    "cloth": { "type": "fabric", "physics": true },
+    "frost": { "type": "ice", "physics": true },
+    "sensor": { "type": "metal", "physics": true },
+    "pane": { "type": "glass", "affects": ["picture"], "physics": { "breakSpeed": 36 } }
+  }
+}
+```
+
+- `solid`, all eight finishes, glass and water can participate. Use either physics or a timed `state` on a layer. Use `group` inside `physics` to separate objects on different planes. Only matching groups interact, with ungrouped objects sharing their own group. Overlap uses occupied pixels after depth protection and canvas clipping. Ordinary draw order alone does not block heat or impact.
+- Each layer has one `temperature` (−1 to 4). It starts at 0 for room air, −0.75 for ice or −0.18 for water. `power` (−4 to 4, default 0) adds heat per second. Negative values cool. Excess heat or cold travels up to `range` pixels (0–1024, default 12) with quadratic falloff from the nearest paint. Overlap conducts even at zero range. There is no ray tracing or insulation through intervening layers.
+- Hot objects glow. Ice absorbs heat at −0.5 while melting. Fabric, wood and rubber ignite at 0.43, 0.64 and 0.8 respectively. The disappearing front starts near the heat source and burning material can heat its neighbours. Water exchanges heat and wets objects on contact at or below `surfaceY` on screen. Use `react` and `affects` as before for wakes, spray and vapour displacement.
+- `breakSpeed` is the minimum closing speed in pixels per second (1–4096). Glass defaults to 36, ice to 52 and crystal to 72. A new impact anchors the fracture to the point of contact. Translation sweeps across gaps between frames when the shape stays the same. Deforming silhouettes use the sampled poses. Initial overlap causes no blow. This simulates material response on supplied motion, with no movement or bouncing of layers.
+- Use `loop: false` for lasting damage. Simulation starts fresh for each animation and follows its frame order and holds. `frame.time` still controls shading. Reused cells show their first playback occurrence, so use distinct frames for distinct histories. In JavaScript, `renderProject(recipe, {stats:true}).physics` gives one record per source frame, keyed by layer. Inspect `temperature`, `heat`, `wet`, `burn`, `melt`, `crack` and any `hit` (other layer, speed and normalized local point). Remove power, change distance or slow the motion to test the cause.
+
 ### Layer depth and visibility
 
 Open **Layers** beside Frames in Studio. Select the part you care about and click a pixel to see the layers under it, front first. Higher numbers draw later. The two tracks count covered paint and clipping separately. Click a bar or choose **Next issue**. The inspector follows the selected overlap until you click a pixel. **Follow** resumes tracking. **Mark overlap** shows the affected pixels in orange. Hide and solo change only the preview. The stack and counts always describe the complete render. Solo reveals the layer before selective masking. Disabled source layers have no paint to inspect.

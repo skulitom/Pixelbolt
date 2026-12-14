@@ -7,6 +7,7 @@ import { motionPlan, paintBands, sampleMotion, settlePaint } from './temporal.js
 import { DISPLAY_SCALE, drawDetail, hasDrawing, rememberDrawing, localGrid, rigidMotion, texture, turnTexture } from './detail.js';
 export { DISPLAY_SCALE, hasDrawing };
 import { FINISHES, STATES, shadeObject, finishTexture, paletteLock, stateAmount, erode, fracture, crackPaint } from './finishes.js';
+import { physicsProbe } from './material-physics.js';
 import { materialClocks, contactProbe, makeRoom, respond } from './material-motion.js';
 import { retainedMaterials, surfaceSettings, surfacePatch, throughSurface, paintNormals } from './materials.js';
 import { sampleInk, rimGroups, rimRules } from './ink.js';
@@ -621,11 +622,24 @@ function readMaterials(spec) {
     const fields = ['type','bevel','detail'];
     const medium=['water','smoke','fog','glass'].includes(rule?.type);
     const finish=FINISHES.includes(rule?.type);
+    if (!['smoke','fog'].includes(rule?.type)) fields.push('physics');
     if (medium || finish) fields.push('strength','period','state');
     if (medium) fields.push('affects','surfaceY','refraction','tint','paintSurface');
     if (medium && rule.type!=='glass') fields.push('react');
     object(rule,p,fields);
     if (!medium && !finish && rule.type!=='solid') fail(p+'.type','expected solid, water, glass, fog, smoke or '+FINISHES.join(', '));
+    if (rule.physics!==undefined && typeof rule.physics!=='boolean') {
+      const q=p+'.physics', config=object(rule.physics,q,['temperature','power','range','group','breakSpeed']);
+      if (config.temperature!==undefined) number(config.temperature,q+'.temperature',-1,4);
+      if (config.power!==undefined) number(config.power,q+'.power',-4,4);
+      if (config.range!==undefined) number(config.range,q+'.range',0,1024);
+      if (config.group!==undefined) name(config.group,q+'.group');
+      if (config.breakSpeed!==undefined) {
+        if (!['glass','crystal','ice'].includes(rule.type)) fail(q+'.breakSpeed','only glass, crystal and ice can fracture');
+        number(config.breakSpeed,q+'.breakSpeed',1,4096);
+      }
+    }
+    if (rule.physics && rule.state!==undefined) fail(p+'.state','choose physics or a timed state on this layer');
     if (rule.react!==undefined) boolean(rule.react,p+'.react');
     if (rule.state!==undefined) {
       const q=p+'.state', state=object(rule.state,q,['kind','from','to','start','duration','repeat']);
@@ -837,16 +851,24 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   const depthRules = readDepth(spec), visibility = [];
   const materials = learning ? null : readMaterials(spec);
   const style = !learning && (materials || spec.materialStyle!==undefined) ? readStyle(spec) : null;
-  let clocks, feedback;
-  if (materials && [...materials.values()].some(m=>m.react || m.autoPeriod || m.state || FINISHES.includes(m.type))) {
+  let clocks, feedback, physics=probe?.physics;
+  if (materials && [...materials.values()].some(m=>m.physics || m.react || m.autoPeriod || m.state || FINISHES.includes(m.type))) {
     const track=spec.frames.map((f,i)=>{
       const p=`project.frames[${i}]`;
       object(f,p);
       return { name:name(f.name,p+'.name'),duration:integer(f.duration ?? 100,p+'.duration',1,60000) };
     });
     clocks=materialClocks(isStills(spec) ? {} : readAnimations(spec,track),track);
+    // Advance object states before measuring water and smoke. Their dry
+    // pass must see receding material, including at translated positions.
+    const bodies = !probe && physicsProbe(materials,width,height,fail);
+    if (bodies) {
+      renderFrames(sourceRecipe, {}, null, false, BlendOrigins, null, null, bodies);
+      physics=bodies.finish(clocks);
+    }
     const dry = !probe && contactProbe(materials,width,height,fail);
     if (dry) {
+      dry.physics=physics;
       renderFrames(sourceRecipe, {}, null, false, BlendOrigins, null, null, dry);
       feedback=dry.finish(clocks);
     }
@@ -1731,21 +1753,24 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const material = base?.autoPeriod ? { ...base, period:clock.duration } : base;
         const state=material?.state, amount=material?.strength ? stateAmount(state,materialTime,clock) : 0;
         const events=history?.media.get(layer.name);
-        const erosion=amount && (state.kind==='burn' || state.kind==='melt');
+        const response=material?.physics && physics?.[index]?.[layer.name];
+        const erosion=response ? response.burn || response.melt :
+          (state?.kind==='burn' || state?.kind==='melt') ? amount : 0;
         if ((lx || ly) && (erosion || events?.some(e=>e.impact))) {
           shifted=makeRoom(pixels,layerOrigins,bounds,width,height,lx,ly);
           if (shifted) { lx-=shifted[0]; ly-=shifted[1]; }
         }
         const ctx=style && {pixels,width,height,lx,ly,bounds,origins:layerOrigins,spend,style,clock,time:materialTime};
         if (erosion) {
-          erode(state.kind,amount,ctx);
+          erode(response ? (response.burn ? 'burn' : 'melt') : state.kind,erosion,ctx,response?.origin);
           filtered=true;
         }
-        const wet=history?.wet.get(layer.name);
-        if (!probe && (wet || FINISHES.includes(material?.type))) {
+        const wet=Math.max(history?.wet.get(layer.name) ?? 0,response?.wet ?? 0);
+        const heat=response?.heat ?? 0;
+        if (!probe && (heat || wet || FINISHES.includes(material?.type))) {
           const original=retain && ['polygon','line'].includes(layer.ops?.[0]?.op) ? texture(pixels,width,bounds,lx,ly,opacity) : null;
-          if (shadeObject(material,ctx,wet,amount)) {
-            if (!filtered) finishDisplay={material,style,clock,time:materialTime,wet,amount,original};
+          if (shadeObject(material,ctx,wet,amount,heat)) {
+            if (!filtered) finishDisplay={material,style,clock,time:materialTime,wet,amount,heat,original};
           }
         }
         let cover, patch;
@@ -1781,8 +1806,9 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
             filtered=true;
           }
         }
-        if (!probe && amount && state.kind==='crack') {
-          const cracks=fracture(bounds[2]-bounds[0]+1,bounds[3]-bounds[1]+1,amount,style.pitch);
+        const cracking=response?.crack ?? (state?.kind==='crack' ? amount : 0);
+        if (!probe && cracking) {
+          const cracks=fracture(bounds[2]-bounds[0]+1,bounds[3]-bounds[1]+1,cracking,style.pitch,response?.hit?.point);
           crackPaint(cracks,ctx,material.strength);
           if (patch) patch.cracks=cracks;
           filtered=true;
@@ -1902,6 +1928,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     ...(headings && { headings }),
     ...(isStills(spec) && { stills: true }),
     ...(spec.animations === undefined && stillTileSet(spec, { name: projectName, frames }) && { stillTiles: true }),
+    ...(options.stats && physics && { physics }),
     ...(options.stats && { work: { pixels: work, layerPixels, operations: operationCount } }),
     ...(ownerNames && { ownerNames }),
     ...(inkSamples && { inkSamples }),

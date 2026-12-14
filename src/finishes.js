@@ -1,7 +1,7 @@
 // Object surfaces use the same cropped height field as automatic normals.
 // Patterns follow the drawing, highlights follow the light. Never scatter
 // random pixels between frames. Only explicit state changes can remove ink.
-import { sinDeg, cosDeg } from './craft.js';
+import { sinDeg, cosDeg, atan2Deg } from './craft.js';
 import { reliefField } from './materials.js';
 
 export const FINISHES = ['metal','wood','fabric','rubber','scales','wet','crystal','ice'];
@@ -44,12 +44,13 @@ export function stateAmount(state,time,clock) {
 
 // A small number of quantised tonal bands leave outlines and hand-painted
 // shading legible. The incident direction is shared by connected parts.
-export function shadeObject(m,ctx,wet=0,amount=0) {
+export function shadeObject(m,ctx,wet=0,amount=0,heat=0) {
   const {style,clock,bounds,width,pixels,spend,origins,lx,ly,time} = ctx;
   const {type='solid',strength=1,state} = m ?? {};
   if (state?.kind==='wet') wet=Math.max(wet,amount);
   const finish=FINISHES.includes(type);
-  if (!(finish && strength) && !wet && !(amount && state?.kind==='heat')) return false;
+  if (state?.kind==='heat') heat=amount;
+  if (!(finish && strength) && !wet && !heat) return false;
   const [x0,y0,right,bottom]=bounds, w=right-x0+1, h=bottom-y0+1;
   spend(w*h);
   // Ink already supplies high-frequency detail. A polished highlight
@@ -63,7 +64,7 @@ export function shadeObject(m,ctx,wet=0,amount=0) {
   const ay=light ? light[1]-ly-y0-h*.5 : -100;
   const distance=Math.max(1,Math.sqrt(ax*ax+ay*ay)), ux=ax/distance, uy=ay/distance;
   const swing=sinDeg(phase)*.115, keyX=ux*.52+swing, keyY=uy*.52;
-  const heat=state?.kind==='heat' ? amount : 0;
+
   for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
     const at=((y0+y)*width+x0+x)*4;
     if (!pixels[at+3]) continue;
@@ -181,7 +182,7 @@ export function finishTexture(source,finish) {
     }
     const bounds=[0,0,w-1,h-1];
     shadeObject(finish.material,{...finish,style,bounds,width:w,height:h,pixels,lx:x,ly:y,
-      origins:{set(){}},spend(){}},finish.wet,finish.amount);
+      origins:{set(){}},spend(){}},finish.wet,finish.amount,finish.heat);
     style.lock?.(pixels,w,bounds);
     cached={...cel,pixels};
     return cached;
@@ -191,9 +192,10 @@ export function finishTexture(source,finish) {
 // A fracture propagates outward from a fixed point in the object's local
 // grid. Short forks split off the main arms. The pane can carry this mask
 // over any number of objects behind it without generating a second crack.
-export function fracture(w,h,amount,pitch) {
-  const mask=new Uint8Array(w*h), cx=w*.43, cy=h*.41;
-  const reach=Math.sqrt(w*w+h*h)*.7*amount;
+export function fracture(w,h,amount,pitch,point) {
+  const mask=new Uint8Array(w*h);
+  const cx=point ? point[0]*(w-1) : w*.43, cy=point ? point[1]*(h-1) : h*.41;
+  const reach=Math.sqrt(w*w+h*h)*(point ? 1 : .7)*amount;
   function branch(x,y,angle,length,fork) {
     const c=cosDeg(angle), s=sinDeg(angle);
     for (let i=0;i<length;i+=.7) {
@@ -208,7 +210,11 @@ export function fracture(w,h,amount,pitch) {
       }
     }
   }
-  for (const angle of [8,78,132,198,234,296]) branch(cx,cy,angle,reach,true);
+  // Near an edge the long arms fan into the pane instead of escaping it.
+  if (point && Math.max(Math.abs(point[0]-.5),Math.abs(point[1]-.5))>.31) {
+    const inward=atan2Deg(h*.5-cy,w*.5-cx);
+    for (const angle of [-67,-37,-12,13,36,65]) branch(cx,cy,inward+angle,reach,true);
+  } else for (const angle of [8,78,132,198,234,296]) branch(cx,cy,angle,reach,true);
   return mask;
 }
 
@@ -229,12 +235,23 @@ export function crackPaint(mask,ctx,strength=1,patch) {
   }
 }
 
+// Physical fronts advance from the local point nearest the heat source.
+// The next contact pass sees the same remaining body, excluding loose sparks.
+export function erosionFront([l,t,r,b],point,amount) {
+  const x=l+(r-l)*point[0], y=t+(b-t)*point[1];
+  const dx=Math.max(x-l,r-x), dy=Math.max(y-t,b-y);
+  const reach=(Math.sqrt(dx*dx+dy*dy)+1)*amount;
+  const ripple=Math.min(2,reach*.24)*sinDeg(180*amount);
+  return (u,v)=>Math.sqrt((u-x)**2+(v-y)**2)-reach+ripple*sinDeg((u-l)*47+(v-t)*31);
+}
+
 // Burn and melt change the silhouette before contact and lighting. Embers
 // and drops travel from the actual erosion front, inside the canvas.
-export function erode(kind,amount,ctx) {
+export function erode(kind,amount,ctx,point) {
   const {bounds,pixels,width,height,origins,style,spend,lx,ly}=ctx;
   const [left,top,right,bottom]=bounds, h=bottom-top+1;
   const burn=kind==='burn', n=style.pitch;
+  const front=point && erosionFront(bounds,point,amount);
   spend((h+32)*(right-left+1));
   const mark=(x,y,c)=>{
     if (y<0 || y>=height || y+ly<0 || y+ly>=height || x+lx<0 || x+lx>=width) return;
@@ -251,12 +268,13 @@ export function erode(kind,amount,ctx) {
     for (let j=0;j<h;j++) {
       const y=top+j, at=(y*width+x)*4;
       if (!pixels[at+3]) continue;
-      if (j<edge-.01) {
+      const delta=front ? front(x,y) : j-edge;
+      if (front ? delta<0 : j<edge-.01) {
         pixels.fill(0,at,at+4);
         origins.set(at/4,false);
         last=y;
-      } else if (j-edge<2*n && burn) {
-        mark(x,y,j-edge<n ? [255,138,41,pixels[at+3]] : [94,38,33,pixels[at+3]]);
+      } else if (delta<2*n && burn) {
+        mark(x,y,delta<n ? [255,138,41,pixels[at+3]] : [94,38,33,pixels[at+3]]);
       }
     }
     if (last<0) continue;

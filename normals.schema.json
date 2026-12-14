@@ -2204,6 +2204,99 @@
             "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
           },
           "additionalProperties": {
+            "properties": {
+              "physics": {
+                "description": "Opt into heat transfer and impact between painted layers. Incompatible with a timed state.",
+                "oneOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "temperature": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 4,
+                        "description": "Starting temperature. Room air is zero."
+                      },
+                      "power": {
+                        "type": "number",
+                        "minimum": -4,
+                        "maximum": 4,
+                        "description": "Heat added per second. Negative cools."
+                      },
+                      "range": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1024,
+                        "description": "Heat exchange radius in pixels."
+                      },
+                      "group": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                        "description": "Portable name. CON, PRN, AUX, NUL, COM1–9 and LPT1–9 are reserved in any case. Frame and animation names must be unique ignoring case.",
+                        "not": {
+                          "pattern": "^(?:[cC][oO][nN]|[pP][rR][nN]|[aA][uU][xX]|[nN][uU][lL]|[cC][oO][mM][1-9]|[lL][pP][tT][1-9])$"
+                        }
+                      },
+                      "breakSpeed": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 4096,
+                        "description": "Minimum closing speed in pixels per second for a brittle layer."
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "state",
+                    "physics"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "physics": {
+                      "const": false
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "not": {
+                        "enum": [
+                          "glass",
+                          "ice",
+                          "crystal"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "physics": {
+                      "not": {
+                        "type": "object",
+                        "required": [
+                          "breakSpeed"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ],
             "oneOf": [
               {
                 "type": "object",
@@ -2211,6 +2304,7 @@
                   "type": {
                     "const": "solid"
                   },
+                  "physics": {},
                   "bevel": {
                     "type": "integer",
                     "minimum": 0,
@@ -2242,6 +2336,7 @@
                       "ice"
                     ]
                   },
+                  "physics": {},
                   "bevel": {
                     "type": "integer",
                     "minimum": 0,
@@ -2315,6 +2410,7 @@
                   "type": {
                     "const": "glass"
                   },
+                  "physics": {},
                   "bevel": {
                     "type": "integer",
                     "minimum": 0,
@@ -2414,8 +2510,76 @@
                 "type": "object",
                 "properties": {
                   "type": {
+                    "const": "water"
+                  },
+                  "physics": {},
+                  "bevel": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                  },
+                  "detail": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "affects": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                      "description": "Portable name. CON, PRN, AUX, NUL, COM1–9 and LPT1–9 are reserved in any case. Frame and animation names must be unique ignoring case.",
+                      "not": {
+                        "pattern": "^(?:[cC][oO][nN]|[pP][rR][nN]|[aA][uU][xX]|[nN][uU][lL]|[cC][oO][mM][1-9]|[lL][pP][tT][1-9])$"
+                      }
+                    },
+                    "maxItems": 64,
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  "tint": {
+                    "type": "string",
+                    "description": "Palette name, transparent, or #RGB/#RGBA/#RRGGBB/#RRGGBBAA."
+                  },
+                  "strength": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "surfaceY": {
+                    "type": "integer",
+                    "minimum": -4096,
+                    "maximum": 4096
+                  },
+                  "refraction": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2
+                  },
+                  "period": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                  },
+                  "paintSurface": {
+                    "type": "boolean",
+                    "description": "Extend the effect across the painted medium itself. Off by default."
+                  },
+                  "react": {
+                    "type": "boolean",
+                    "description": "Measure contact and motion of affected layers and disturb the medium."
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
                     "enum": [
-                      "water",
                       "fog",
                       "smoke"
                     ]

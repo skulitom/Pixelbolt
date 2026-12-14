@@ -105,13 +105,29 @@ const medium = {
   surfaceY:int(-4096,4096), refraction:int(0,2), period:int(0,60000),
   paintSurface: { type:'boolean', description:'Extend the effect across the painted medium itself. Off by default.' }
 };
-const material = { oneOf:[
-  object({ type:{ const:'solid' }, ...relief }, ['type']),
-  object({ type:{ enum:FINISHES }, ...relief, strength:num(0,1), period:int(0,60000), state:transition(STATES) }, ['type']),
-  object({ type:{ const:'glass' }, ...medium, state:transition(['crack']) }, ['type']),
-  object({ type:{ enum:['water','fog','smoke'] }, ...medium,
-    react:{type:'boolean',description:'Measure contact and motion of affected layers and disturb the medium.'} }, ['type'])
-] };
+const physics = { description:'Opt into heat transfer and impact between painted layers. Incompatible with a timed state.', oneOf:[bool,object({
+  temperature:num(-1,4,'Starting temperature. Room air is zero.'),
+  power:num(-4,4,'Heat added per second. Negative cools.'),
+  range:num(0,1024,'Heat exchange radius in pixels.'),
+  group:fileId,breakSpeed:num(1,4096,'Minimum closing speed in pixels per second for a brittle layer.')
+})] };
+const material = {
+  properties:{physics},
+  allOf:[
+    { if:{required:['state','physics']}, then:{properties:{physics:{const:false}}} },
+    { if:{properties:{type:{not:{enum:['glass','ice','crystal']}}}},
+      then:{properties:{physics:{not:{type:'object',required:['breakSpeed']}}}} }
+  ],
+  oneOf:[
+    object({ type:{ const:'solid' }, physics:{}, ...relief }, ['type']),
+    object({ type:{ enum:FINISHES }, physics:{}, ...relief, strength:num(0,1), period:int(0,60000), state:transition(STATES) }, ['type']),
+    object({ type:{ const:'glass' }, physics:{}, ...medium, state:transition(['crack']) }, ['type']),
+    object({ type:{ const:'water' }, physics:{}, ...medium,
+      react:{type:'boolean',description:'Measure contact and motion of affected layers and disturb the medium.'} }, ['type']),
+    object({ type:{ enum:['fog','smoke'] }, ...medium,
+      react:{type:'boolean',description:'Measure contact and motion of affected layers and disturb the medium.'} }, ['type'])
+  ]
+};
 const stableMotion = { type:'boolean', description:'Compose fractional placement before snapping and stabilize recurring layer details across playback. Off by default.' };
 const continuous = { properties:{ stableMotion:{const:true} }, required:['stableMotion'] };
 const fractionalPoint = { ...array(num(-4096,4096),2), minItems:2 };
