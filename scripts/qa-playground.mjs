@@ -17,7 +17,7 @@ async function playgroundServer(root, app) {
   for (const name of ['index.html', 'app.js', 'lib.js', 'characters.css']) {
     routes.set('/playground/characters/' + (name === 'index.html' ? '' : name), path.join(root, 'playground/characters', name));
   }
-  const modules = 'authoring source-fields spine stroke autotile bodies cloth constraints core craft depth detail materials electric fluid fluid-bodies fluid-grid fluid-heat fluid-render fluid-solvers fluid-source font fx gif godot tiled ink inspect light motions pose-geometry recipe scene shapes slopes stack stack-facets stack-paths temporal terrain territory wave';
+  const modules = 'authoring source-fields spine stroke autotile bodies cloth constraints core craft depth detail materials finishes material-motion electric fluid fluid-bodies fluid-grid fluid-heat fluid-render fluid-solvers fluid-source font fx gif godot tiled ink inspect light motions pose-geometry recipe scene shapes slopes stack stack-facets stack-paths temporal terrain territory wave';
   for (const name of modules.split(' ')) routes.set('/src/' + name + '.js', path.join(app, 'src', name + '.js'));
   routes.set('/src/runtime.js', path.join(app, 'src/runtime.js'));
   for (const name of ['forest-spirit.json', 'four-way-knight.poses.json', 'four-way-mage.poses.json']) {

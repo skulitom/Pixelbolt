@@ -118,6 +118,27 @@ Give each surface a unique layer name, then put `materials` on the recipe. A lak
 - Full sprite bundles include `.normal.png` (+Y down), `.normal_y_up.png`, `.canvas.tres` and an animated `.lit.tres` where applicable. The usual `.tres` still works with just the colour sheet. A deliberate `--plain` export (MCP, JavaScript or manifest bundle `plain:true`, or clear **Normals** in Studio) skips generated lighting files. Explicit `normal` overrides the automatic pass and cannot be combined with `plain:true`. If a trimmed sheet shares identical colour cells, it uses the first generated relief there. Disable trim for independent maps.
 - In a scene, assets with `materials` generate a pass automatically. Set `lighting.normals` to `true` to derive all missing passes or `false` to skip generation. Authored passes take priority. The scene's pixel budget counts every pass. Material links operate within one recipe. Use named layers for a subject and its medium.
 
+### Object materials and contact
+
+Put the light at the sunset, give the heron a polished surface and let the fish disturb the lake. This example uses a lake, fish and wing drawn on separate named layers. Apply the same rule to each metal part.
+
+```json
+{
+  "materialStyle": { "light": [205,51], "sun": "#fff0b6", "bounce": "#62cddd", "palette": true },
+  "materials": {
+    "lake": { "type": "water", "affects": ["fish"], "surfaceY": 122, "react": true },
+    "fish": { "type": "scales", "bevel": 4 },
+    "wing": { "type": "metal", "strength": 0.65 }
+  }
+}
+```
+
+- `react` defaults to false. Enable it on water, smoke or fog and list the moving actors in `affects`. Use a unique name for each actor. Water casts contact shadows and refracted light. Swimming leaves a wake. Crossings launch rings and drops according to the change in submerged area and vertical speed. Emerging paint dries over 1300 ms. A moving silhouette parts smoke or fog. The field closes behind it. Reactions belong to the medium, so later foreground layers cover them. Spray can travel above `surfaceY`. Omit pre-drawn ripples when testing automatic contact.
+- `metal` has a narrow highlight and reflected colour, `wood` follows horizontal grain, `fabric` has diffuse folds, `rubber` gives a broad soft sheen, `scales` catches light in staggered rows, `wet` adds beads and sheen, `crystal` has angular facets and `ice` has a frosted rim. Each accepts `strength` (0–1, default 1), `period`, `bevel` and `detail`. The colour sheet includes the finish. The lighting preview can still use the exported normals.
+- `materialStyle.light` is a canvas point in native pixels. By default light comes from upper left. Use opaque palette keys or hex for `sun` and `bounce`. `pitch` (1–8, default 1) groups texture samples into larger cells. `resolution` is `auto` (fine detail from 12 cells on the shorter side), `low` or `high`. `palette: true` matches material paint to opaque project colours before layer blending. Transparency and later lighting can still mix colours. Leave it off for continuous colour.
+- Give a finish a `state` such as `{"kind":"heat","start":200,"duration":800}`. `wet` darkens and shines, `heat` brightens to orange, `melt` recedes into drops and a pool, `burn` leaves a glowing edge and embers, and `crack` grows a branching fracture. Glass also takes `crack` and carries it across objects behind the pane. `from` and `to` set the amounts (0–1, default 0 to 1). `start` defaults to 0 ms, `duration` to the clip length. Set `repeat: true` for a smooth out-and-back cycle. For irreversible changes use a non-looping animation and reach the end amount by the last frame's start.
+- New finishes and reactive media follow the animation clock. An explicit `frame.time` sets the shading and state clock. With `react` or `materialStyle` the default moving pattern fits the clip. An explicit `period` overrides it and zero freezes that pattern. Contact comes from actual neighbouring poses and frame holds, including the wrap on a looping clip. Reusing a frame shares its first playback occurrence. Give poses distinct names when their histories differ. Thinning or rearranging frames recomputes contact.
+
 ### Layer depth and visibility
 
 Open **Layers** beside Frames in Studio. Select the part you care about and click a pixel to see the layers under it, front first. Higher numbers draw later. The two tracks count covered paint and clipping separately. Click a bar or choose **Next issue**. The inspector follows the selected overlap until you click a pixel. **Follow** resumes tracking. **Mark overlap** shows the affected pixels in orange. Hide and solo change only the preview. The stack and counts always describe the complete render. Solo reveals the layer before selective masking. Disabled source layers have no paint to inspect.

@@ -73,6 +73,48 @@
         "$ref": "#/$defs/rows"
       }
     },
+    "materialStyle": {
+      "type": "object",
+      "properties": {
+        "light": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "description": "[x, y] in unscaled canvas pixels; the top-left corner of that pixel."
+        },
+        "sun": {
+          "type": "string",
+          "description": "Palette name, transparent, or #RGB/#RGBA/#RRGGBB/#RRGGBBAA."
+        },
+        "bounce": {
+          "type": "string",
+          "description": "Palette name, transparent, or #RGB/#RGBA/#RRGGBB/#RRGGBBAA."
+        },
+        "pitch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "resolution": {
+          "enum": [
+            "auto",
+            "low",
+            "high"
+          ]
+        },
+        "palette": {
+          "type": "boolean",
+          "description": "Match material paint to opaque project palette colours before layer blending."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
     "materials": {
       "type": "object",
       "maxProperties": 64,
@@ -110,8 +152,190 @@
             "properties": {
               "type": {
                 "enum": [
+                  "metal",
+                  "wood",
+                  "fabric",
+                  "rubber",
+                  "scales",
+                  "wet",
+                  "crystal",
+                  "ice"
+                ]
+              },
+              "bevel": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "detail": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "strength": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "period": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60000
+              },
+              "state": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "wet",
+                      "heat",
+                      "melt",
+                      "burn",
+                      "crack"
+                    ]
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15360000
+                  },
+                  "duration": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 15360000
+                  },
+                  "from": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "to": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "repeat": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "glass"
+              },
+              "bevel": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "detail": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "affects": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                  "description": "Portable name. CON, PRN, AUX, NUL, COM1–9 and LPT1–9 are reserved in any case. Frame and animation names must be unique ignoring case.",
+                  "not": {
+                    "pattern": "^(?:[cC][oO][nN]|[pP][rR][nN]|[aA][uU][xX]|[nN][uU][lL]|[cC][oO][mM][1-9]|[lL][pP][tT][1-9])$"
+                  }
+                },
+                "maxItems": 64,
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "tint": {
+                "type": "string",
+                "description": "Palette name, transparent, or #RGB/#RGBA/#RRGGBB/#RRGGBBAA."
+              },
+              "strength": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "surfaceY": {
+                "type": "integer",
+                "minimum": -4096,
+                "maximum": 4096
+              },
+              "refraction": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "period": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60000
+              },
+              "paintSurface": {
+                "type": "boolean",
+                "description": "Extend the effect across the painted medium itself. Off by default."
+              },
+              "state": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "crack"
+                    ]
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15360000
+                  },
+                  "duration": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 15360000
+                  },
+                  "from": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "to": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "repeat": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
                   "water",
-                  "glass",
                   "fog",
                   "smoke"
                 ]
@@ -167,6 +391,10 @@
               "paintSurface": {
                 "type": "boolean",
                 "description": "Extend the effect across the painted medium itself. Off by default."
+              },
+              "react": {
+                "type": "boolean",
+                "description": "Measure contact and motion of affected layers and disturb the medium."
               }
             },
             "required": [

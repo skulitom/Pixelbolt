@@ -134,7 +134,7 @@ export function resizeRecipe(recipe, size, path = 'size') {
   // itself, and only a list that was cut. A render names up to sixteen places that were cut, so a recipe with more is
   // asked frame by frame (what a frame continues changes nothing that is cut), and in a frame with more than that any
   // list may have been. A replace is never cut, since it reaches every pixel of its canvas: the margins too.
-  const { animations, sheet, materials, ...single } = recipe;
+  const { animations, sheet, materials, materialStyle, ...single } = recipe;
   const timedFrames = pinTrackTimes(recipe);
   // The places cut in one frame, as paths within it (ops[2], layers[0], layers[1].ops[0]), or null for any.
   const cutIn = ({ from, ...frame }, index) => {
@@ -202,7 +202,9 @@ export function resizeRecipe(recipe, size, path = 'size') {
     };
   });
   return {
-    recipe: { ...recipe, width, height, ...(materials && { materials:Object.fromEntries(Object.entries(materials).map(([key,m]) =>
+    recipe: { ...recipe, width, height,
+      ...(materialStyle?.light && {materialStyle:{...materialStyle,light:point(materialStyle.light).map(v=>Math.max(-4096,Math.min(4096,v)))}}),
+      ...(materials && { materials:Object.fromEntries(Object.entries(materials).map(([key,m]) =>
       [key,m.surfaceY === undefined ? m : { ...m, surfaceY:Math.max(-4096,Math.min(4096,m.surfaceY+dy)) }])) }), ...(recipe.anchor && { anchor: point(recipe.anchor) }), frames },
     resized: { from: [oldWidth, oldHeight], offset: [ox, oy], cut: total === kept ? 0 : Math.max(0.001, Math.round((total - kept) / total * 1000) / 1000) }
   };

@@ -6,6 +6,8 @@ import { layoutText } from './font.js';
 import { motionPlan, paintBands, sampleMotion, settlePaint } from './temporal.js';
 import { DISPLAY_SCALE, drawDetail, hasDrawing, rememberDrawing, localGrid, rigidMotion, texture, turnTexture } from './detail.js';
 export { DISPLAY_SCALE, hasDrawing };
+import { FINISHES, STATES, shadeObject, finishTexture, paletteLock, stateAmount, erode, fracture, crackPaint } from './finishes.js';
+import { materialClocks, contactProbe, makeRoom, respond } from './material-motion.js';
 import { retainedMaterials, surfaceSettings, surfacePatch, throughSurface, paintNormals } from './materials.js';
 import { sampleInk, rimGroups, rimRules } from './ink.js';
 import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
@@ -321,7 +323,7 @@ const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither'
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
 // smaller canvas its own (pose sources compile to animations at most POSE_SIDE a side).
 function readProject(spec, { stills = true, side: most = CANVAS_SIDE } = {}) {
-  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims', 'stableMotion', 'depth', 'materials']);
+  object(spec, 'project', ['$schema', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'background', 'symbols', 'parts', 'scaleTracks', 'frames', 'animations', 'sheet', 'anchor', 'headings', 'stableRims', 'stableMotion', 'depth', 'materials', 'materialStyle']);
   if (spec.stableMotion !== undefined) boolean(spec.stableMotion, 'project.stableMotion');
   if (spec.stableRims !== undefined) boolean(spec.stableRims, 'project.stableRims');
   if (spec.version !== 1) fail('project.version', 'expected 1');
@@ -585,6 +587,27 @@ function sampleTrack({ keys, loop, easing }, time) {
 
 // Depth references are project-wide, with one unambiguous instance per participating frame.
 // Each frame resolves its own order because a beam or a foreground prop may come and go.
+function readStyle(spec) {
+  const p='project.materialStyle', s=spec.materialStyle ?? {};
+  if (spec.materialStyle !== undefined) object(spec.materialStyle,p,['light','sun','bounce','resolution','pitch','palette']);
+  const tint = (key,fallback) => {
+    if (s[key] === undefined) return fallback;
+    const c=parseColor(s[key],spec.palette,p+'.'+key);
+    if (c[3]!==255) fail(p+'.'+key,'use an opaque colour');
+    return c;
+  };
+  if (s.resolution!==undefined && !['auto','low','high'].includes(s.resolution)) fail(p+'.resolution','expected auto, low or high');
+  let lock;
+  if (s.palette!==undefined && boolean(s.palette,p+'.palette')) {
+    const colours=Object.values(spec.palette ?? {}).map(c=>parseColor(c)).filter(c=>c[3]===255);
+    if (!colours.length) fail(p+'.palette','add opaque colours to the project palette');
+    lock=paletteLock(colours);
+  }
+  return { light:s.light===undefined ? null : point(s.light,p+'.light'), sun:tint('sun',[255,248,221]),
+    bounce:tint('bounce',[85,178,213]), resolution:s.resolution ?? 'auto', lock,
+    pitch:s.pitch===undefined ? 1 : integer(s.pitch,p+'.pitch',1,8) };
+}
+
 function readMaterials(spec) {
   if (spec.materials === undefined) return null;
   const path = 'project.materials', known = new Set(spec.frames.flatMap(f => Array.isArray(f?.layers) ? f.layers.map(l => l?.name) : []));
@@ -596,9 +619,23 @@ function readMaterials(spec) {
     const key = p.slice(path.length+1);
     ref(key,p);
     const fields = ['type','bevel','detail'];
-    if (rule?.type !== 'solid') fields.push('affects','surfaceY','strength','period','refraction','tint','paintSurface');
+    const medium=['water','smoke','fog','glass'].includes(rule?.type);
+    const finish=FINISHES.includes(rule?.type);
+    if (medium || finish) fields.push('strength','period','state');
+    if (medium) fields.push('affects','surfaceY','refraction','tint','paintSurface');
+    if (medium && rule.type!=='glass') fields.push('react');
     object(rule,p,fields);
-    if (!['solid','water','glass','fog','smoke'].includes(rule.type)) fail(p+'.type','expected solid, water, glass, fog or smoke');
+    if (!medium && !finish && rule.type!=='solid') fail(p+'.type','expected solid, water, glass, fog, smoke or '+FINISHES.join(', '));
+    if (rule.react!==undefined) boolean(rule.react,p+'.react');
+    if (rule.state!==undefined) {
+      const q=p+'.state', state=object(rule.state,q,['kind','from','to','start','duration','repeat']);
+      const kinds=medium ? ['crack'] : STATES;
+      if ((medium && rule.type!=='glass') || !kinds.includes(state.kind)) fail(q+'.kind',medium ? 'only glass supports crack' : 'expected '+kinds.join(', '));
+      for (const k of ['from','to']) if (state[k]!==undefined) number(state[k],q+'.'+k,0,1);
+      if (state.start!==undefined) integer(state.start,q+'.start',0,15360000);
+      if (state.duration!==undefined) integer(state.duration,q+'.duration',1,15360000);
+      if (state.repeat!==undefined) boolean(state.repeat,q+'.repeat');
+    }
     if (rule.bevel !== undefined) integer(rule.bevel,p+'.bevel',0,32);
     if (rule.detail !== undefined) number(rule.detail,p+'.detail',0,1);
     if (rule.strength !== undefined) number(rule.strength,p+'.strength',0,1);
@@ -614,7 +651,8 @@ function readMaterials(spec) {
         if (other === key) fail(p+'.affects','a medium cannot affect itself');
       }
     }
-    const settings = surfaceSettings(rule);
+    const settings = finish ? { bevel:5, detail:.32, strength:1, ...rule } : surfaceSettings(rule);
+    settings.autoPeriod = rule.period===undefined && (rule.react || (spec.materialStyle && medium && rule.type!=='glass'));
     if (rule.tint !== undefined) {
       settings.tint = parseColor(rule.tint,spec.palette,p+'.tint');
       if (settings.tint[3] !== 255) fail(p+'.tint','use an opaque tint and adjust strength');
@@ -732,7 +770,7 @@ function localTexture(grid, spec, bounds, opacity, fallback) {
   };
 }
 
-function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null, motion = null) {
+function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null, motion = null, probe = null) {
   object(options, 'render', ['layers', 'stats', 'owners', 'widths', 'depth', 'jitter', 'normals']);
   if (options.normals !== undefined) boolean(options.normals,'render.normals');
   if (options.jitter !== undefined) boolean(options.jitter, 'render.jitter');
@@ -765,8 +803,9 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     return renderProject(isolated, { ...options, layers: undefined }, Origins);
   }
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
+  const sourceRecipe=spec;
   const original = spec.frames, references = new Map(), turns = new WeakMap();
-  const display = !learning && !checkGrids && !visit;
+  const display = !learning && !checkGrids && !visit && !probe;
   let groups = learning?.groups;
   if (!learning && (spec.stableMotion || spec.stableRims || options.jitter)) {
     let count = 0;
@@ -797,6 +836,21 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   }
   const depthRules = readDepth(spec), visibility = [];
   const materials = learning ? null : readMaterials(spec);
+  const style = !learning && (materials || spec.materialStyle!==undefined) ? readStyle(spec) : null;
+  let clocks, feedback;
+  if (materials && [...materials.values()].some(m=>m.react || m.autoPeriod || m.state || FINISHES.includes(m.type))) {
+    const track=spec.frames.map((f,i)=>{
+      const p=`project.frames[${i}]`;
+      object(f,p);
+      return { name:name(f.name,p+'.name'),duration:integer(f.duration ?? 100,p+'.duration',1,60000) };
+    });
+    clocks=materialClocks(isStills(spec) ? {} : readAnimations(spec,track),track);
+    const dry = !probe && contactProbe(materials,width,height,fail);
+    if (dry) {
+      renderFrames(sourceRecipe, {}, null, false, BlendOrigins, null, null, dry);
+      feedback=dry.finish(clocks);
+    }
+  }
   const capture = options.depth || (depthRules?.watch && !learning) || depthRules?.protectedBy.size;
   // Learn rims and optional local motion samples once, before any playback.
   // All frames read the same immutable reference, including at the loop seam.
@@ -1472,6 +1526,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     const duration = integer(frame.duration ?? 100, `${p}.duration`, 1, 60000);
     const time = integer(frame.time ?? elapsed, `${p}.time`, 0, trackLimit);
     elapsed += duration;
+    const clock=clocks?.[index], history=feedback?.[index];
+    const materialTime=frame.time ?? clock?.time ?? time;
     if (frame.groups !== undefined) {
       object(frame.groups, `${p}.groups`);
       if (Object.keys(frame.groups).length > 64) fail(`${p}.groups`, 'at most 64 layer groups per frame');
@@ -1563,13 +1619,14 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     const retain = display && !noted.length && (spec.stableMotion || frame.ops?.[0]?.turn ||
       frame.layers?.some(l => l?.ops?.[0]?.turn));
     let moving = false;
-    function place(raw, layer, image, bounds, lx, ly, opacity, instance, clipped, key, filtered = false) {
+    function place(raw, layer, image, bounds, lx, ly, opacity, instance, clipped, key, filtered = false, finish) {
       const first = layer.ops?.[0], op = raw.ops?.[0];
       const [dx, dy] = instance || layer === frame ? [0, 0] : layerOffset(raw, source.groups, p, true);
       const x = dx + (op?.x ?? 0), y = dy + (op?.y ?? 0);
       if (!filtered && turns.has(first)) {
         const { pixels, w, h, turn } = turns.get(first);
-        planes.push(turnTexture(pixels, w, h, x, y, turn, opacity));
+        const turned=turnTexture(pixels,w,h,x,y,turn,opacity);
+        planes.push(finish ? finishTexture(turned,finish) : turned);
         moving = true;
         return;
       }
@@ -1587,7 +1644,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           !instance && !clipped && !dx && !dy && first && ['polygon','line'].includes(first.op)) {
         if (key) {
           const ref = references.get(key);
-          if (!ref) references.set(key, {ops: raw.ops, cel});
+          if (!ref) references.set(key, {ops: raw.ops, cel:finish?.original ?? cel});
           else {
             const transform = rigidMotion(ref.ops, raw.ops);
             if (transform) placed = {...ref.cel, opacity, motion: transform};
@@ -1599,7 +1656,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         }
       }
       moving ||= !!placed || tx !== lx || ty !== ly;
-      planes.push(placed ?? cel);
+      planes.push(placed && finish ? finishTexture(placed,{...finish,fallback:cel}) : placed ?? cel);
     }
     if (retain) {
       const box = [0, 0, width-1, height-1];
@@ -1614,9 +1671,10 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     const order = layerOrder(frame.layers ?? [], depthRules, `${p}.layers`, fail);
     if (materials) {
       const seen = new Set();
+      const subjects = new Set([...materials.values()].flatMap(m=>m.react ? m.affects ?? [] : []));
       for (const li of order) {
         const key = frame.layers[li]?.name, rule = materials.get(key);
-        if (rule && seen.has(key)) fail(`${p}.layers[${li}].name`,'a material needs a unique layer name');
+        if ((rule || subjects.has(key)) && seen.has(key)) fail(`${p}.layers[${li}].name`,'a material needs a unique layer name');
         if (rule?.affects?.some(other => seen.has(other))) fail(`${p}.layers[${li}]`,`draw "${key}" before the layers it affects, or use depth to set the order`);
         seen.add(key);
       }
@@ -1659,7 +1717,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       } else for (const key of ['flipX', 'flipY', 'scale', 'delay']) {
         if (layer[key] !== undefined) fail(`${lp}.${key}`, `${key} needs a polygon part on this layer`);
       }
-      let filtered = false;
+      let filtered = false, finishDisplay, shifted;
       const bounds = [width, height, -1, -1], beforeClip = clippedSamples;
       drawOps(pixels, layer.ops ?? [], `${lp}.ops`, layerOrigins, bounds, layer.sort === 'ground', instance);
       activePalette = framePalette;
@@ -1669,29 +1727,79 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         if (motion && spec.stableMotion && learning) sampleMotion(motion,index,layer,bounds,pixels,width,lx,ly);
         if (motion && spec.stableMotion && !learning) settlePaint(motion,index,layer,pixels,width,layerOrigins);
         if ((learning && spec.stableRims) || rules.size || metrics) readInk(pixels,bounds,layer.name ?? `layers[${li}]`,layer.ops);
-        const material = materials?.get(layer.name);
-        let cover, patch;
-        for (const surface of surfaces) if (surface.rule.affects.includes(layer.name)) {
-          spend(area);
-          if (normals) cover ??= new Uint8Array(area);
-          if (throughSurface(surface,pixels,width,bounds,lx,ly,time,layerOrigins,cover)) filtered = true;
+        const base = materials?.get(layer.name);
+        const material = base?.autoPeriod ? { ...base, period:clock.duration } : base;
+        const state=material?.state, amount=material?.strength ? stateAmount(state,materialTime,clock) : 0;
+        const events=history?.media.get(layer.name);
+        const erosion=amount && (state.kind==='burn' || state.kind==='melt');
+        if ((lx || ly) && (erosion || events?.some(e=>e.impact))) {
+          shifted=makeRoom(pixels,layerOrigins,bounds,width,height,lx,ly);
+          if (shifted) { lx-=shifted[0]; ly-=shifted[1]; }
         }
-        if (material?.strength && (material.affects || material.paintSurface)) {
+        const ctx=style && {pixels,width,height,lx,ly,bounds,origins:layerOrigins,spend,style,clock,time:materialTime};
+        if (erosion) {
+          erode(state.kind,amount,ctx);
+          filtered=true;
+        }
+        const wet=history?.wet.get(layer.name);
+        if (!probe && (wet || FINISHES.includes(material?.type))) {
+          const original=retain && ['polygon','line'].includes(layer.ops?.[0]?.op) ? texture(pixels,width,bounds,lx,ly,opacity) : null;
+          if (shadeObject(material,ctx,wet,amount)) {
+            if (!filtered) finishDisplay={material,style,clock,time:materialTime,wet,amount,original};
+          }
+        }
+        let cover, patch;
+        const span=()=> (bounds[2]-bounds[0]+1)*(bounds[3]-bounds[1]+1);
+        for (const surface of surfaces) if (surface.rule.affects.includes(layer.name)) {
+          spend(span());
+          if (normals) cover ??= new Uint8Array(span());
+          if (throughSurface(surface,pixels,width,bounds,lx,ly,surface.time,layerOrigins,cover)) {
+            if (surface.cracks) crackPaint(surface.cracks,ctx,surface.rule.strength,surface);
+            filtered = true;
+          }
+        }
+        if (!probe && material?.strength && (material.affects || material.paintSurface)) {
           if (material.affects) {
             stored += area;
             if (stored > FRAME_AREA) fail(lp,'medium masks exceed 4,194,304 pixels in this frame');
           }
           patch = surfacePatch(material,pixels,width,bounds,lx,ly,opacity);
+          patch.time=material.autoPeriod ? materialTime : time;
+          patch.style=style;
           if (material.paintSurface) {
             spend(area);
-            if (throughSurface(patch,pixels,width,bounds,lx,ly,time,layerOrigins,null,true)) filtered = true;
+            if (throughSurface(patch,pixels,width,bounds,lx,ly,patch.time,layerOrigins,null,true)) filtered = true;
+          }
+          if (material.react && respond(patch,events,ctx)) {
+            if (span()>area && cover) {
+              const expanded=new Uint8Array(span());
+              const stride=bounds[2]-bounds[0]+1;
+              for (let j=0;j<patch.h;j++) expanded.set(cover.subarray(j*patch.w,(j+1)*patch.w),
+                (patch.y-ly-bounds[1]+j)*stride+patch.x-lx-bounds[0]);
+              cover=expanded;
+            }
+            filtered=true;
           }
         }
+        if (!probe && amount && state.kind==='crack') {
+          const cracks=fracture(bounds[2]-bounds[0]+1,bounds[3]-bounds[1]+1,amount,style.pitch);
+          crackPaint(cracks,ctx,material.strength);
+          if (patch) patch.cracks=cracks;
+          filtered=true;
+        }
+        if (span()>area) { spend(span()-area); layerPixels+=span()-area; }
+        if (!probe && (filtered || finishDisplay)) style.lock?.(pixels,width,bounds);
+
         if (depth) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
+        if (materials && depth?.layers.at(-1).mask) filtered=true;
+        probe?.record(index,layer.name,pixels,bounds,lx,ly,opacity);
         if (patch?.rule.affects) {
           // Keep the unshaded surface for later actors, minus protected pixels.
           const mask = depth?.layers.at(-1).mask;
-          if (mask) for (let i = 0; i < mask.length; i++) if (mask[i]) patch.data[i*4+3] = 0;
+          if (mask) for (let j=0; j<patch.h; j++) for (let i=0; i<patch.w; i++) {
+            const k=(patch.y-ly-bounds[1]+j)*(bounds[2]-bounds[0]+1)+patch.x-lx-bounds[0]+i;
+            if (mask[k]) patch.data[(j*patch.w+i)*4+3]=0;
+          }
           surfaces.push(patch);
         }
         if (normals) paintNormals(normals,pixels,width,bounds,lx,ly,opacity,material,cover);
@@ -1709,7 +1817,12 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       }
       if (retain && !noted.length && visible && opacity > 0) {
         const key = layer.name && motion?.layers[index].get(layer.name) && layer.name;
-        place(source.layers[li], layer, pixels, bounds, lx, ly, opacity, instance, beforeClip !== clippedSamples, key, filtered);
+        if (shifted) {
+          const [x,y]=layerOffset(source.layers[li],source.groups,lp,true);
+          const tx=lx+x-Math.round(x), ty=ly+y-Math.round(y);
+          planes.push(texture(pixels,width,bounds,tx,ty,opacity));
+          moving ||= tx!==lx || ty!==ly;
+        } else place(source.layers[li], layer, pixels, bounds, lx, ly, opacity, instance, beforeClip !== clippedSamples, key, filtered, finishDisplay);
       }
       if (depth && (!visible || !opacity || bounds[2] < 0)) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
       for (let y = bounds[1]; y <= bounds[3]; y++) {

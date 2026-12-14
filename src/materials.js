@@ -76,9 +76,11 @@ function pane(surface,x,y,s,phase) {
   const { w, h, data, low, high } = surface;
   if (!x || !y || !data[s-1] || !data[s-4*w+3]) return 1.18;
   if (x === w-1 || y === h-1 || !data[s+7] || !data[s+4*w+3]) return -.55;
-  if (high-low >= 48) return (luma(data,s)-low)/(high-low) > .68 ? 1.24 : 0;
-  const span = Math.max(14,Math.min(48,w));
-  const u = repeat(x+.75*y-(w+.75*h)*.5+sinDeg(phase)*span*.25+3,span);
+  if (high-low >= 48 && (!surface.rule.state || high>=155)) return (luma(data,s)-low)/(high-low) > .68 ? 1.24 : 0;
+  const pitch=surface.style?.pitch ?? 1;
+  x=Math.floor(x/pitch); y=Math.floor(y/pitch);
+  const span = Math.max(14,Math.min(48,w/pitch));
+  const u = repeat(x+.75*y-(w+.75*h)*.5/pitch+sinDeg(phase)*span*.25+3,span);
   if (u < 1.15) return 1.65;
   if (u < span*.12) return .83;
   if (u > span*.18 && u < span*.18+1.2) return .98;
@@ -131,6 +133,8 @@ const smokeCover = [.12,.49,.77,.9,1.07,1.22,1.4], smokeLight = [0,60,9,61,25,-1
 export function throughSurface(surface, pixels, width, bounds, lx, ly, time, origins, cover, painting = false) {
   const { rule, data, x, y, w, h, opacity } = surface;
   const level = Math.max(y,rule.surfaceY ?? y);
+  const pitch = surface.style?.pitch ?? 1;
+  const bands = surface.style?.resolution;
   const left = Math.max(bounds[0],x-lx), top = Math.max(bounds[1],level-ly);
   const right = Math.min(bounds[2],x+w-1-lx), bottom = Math.min(bounds[3],y+h-1-ly);
   if (left > right || top > bottom || !rule.strength) return false;
@@ -141,7 +145,8 @@ export function throughSurface(surface, pixels, width, bounds, lx, ly, time, ori
   for (let j = top; j <= bottom; j++) {
     const row = j+ly-y, depth = j+ly-level, offset = j*width;
     // Traverse towards the source so even a two-pixel bend reads fresh paint.
-    const bend = sinDeg(44*depth+phase)+.28*sinDeg(71*depth-phase);
+    const v=Math.floor(depth/pitch);
+    const bend = sinDeg(44*v+phase)+.28*sinDeg(71*v-phase);
     const shift = painting || !depth ? 0 : bend > .85 ? refraction : bend < -.85 ? -refraction : 0;
     const step = shift < 0 ? -1 : 1;
     for (let i = step > 0 ? left : right; i >= left && i <= right; i += step) {
@@ -156,16 +161,27 @@ export function throughSurface(surface, pixels, width, bounds, lx, ly, time, ori
       }
       let absorption = 0, reflection = 0, highlight = 0, shade = 0, rim = 0, light = shine;
       if (type === 'water') {
-        const crest = wave(col,depth,phase);
+        const u=Math.floor(col/pitch);
+        const crest = wave(u,v,phase);
         const brightness = luma(data,s);
         // Bright paint already contains sky reflections. Let these show
         // through, reserving added foam for darker, flatter water.
         const sun = brightness > 185;
-        absorption = depth < 4 ? .24 : depth < 12 ? .46 : .65;
+        absorption = v < 4 ? .24 : v < 12 ? .46 : .65;
         reflection = sun ? (crest > 0 ? 1.18 : .24) : .16;
         highlight = sun && depth ? 0 : Math.max(0,crest)*(!depth && !painting ? .8 : 1);
         shade = Math.min(0,crest);
         light = foam;
+        if (rule.react && v>1) {
+          // Narrow converging light bands below the surface. Both the
+          // submerged subject and the lake use the same water coordinates.
+          const focus=sinDeg(22*u+v*9+phase+29*sinDeg(v*17-phase))+
+            .67*sinDeg(13*u-23*v-phase+16*sinDeg(u*16+phase));
+          if (focus>1.26 && bands!=='low') {
+            light=surface.style.sun;
+            highlight=Math.max(highlight,(focus>1.52 ? .64 : .34)*clamp(1-v/48));
+          }
+        }
       } else if (type === 'glass') {
         const glint = pane(surface,col,row,s,phase);
         absorption = .1;
@@ -173,10 +189,10 @@ export function throughSurface(surface, pixels, width, bounds, lx, ly, time, ori
         highlight = Math.max(0,glint);
         shade = Math.min(0,glint);
       } else if (type === 'fog') {
-        absorption = mist(col,depth,y+h-level,phase);
+        absorption = mist(Math.floor(col/pitch),v,(y+h-level)/pitch,phase);
         reflection = .16;
       } else {
-        const band = billow(col,depth,y+h-level,phase);
+        const band = billow(Math.floor(col/pitch),v,(y+h-level)/pitch,phase);
         absorption = smokeCover[band];
         rim = smokeLight[band];
       }
@@ -206,9 +222,9 @@ export function throughSurface(surface, pixels, width, bounds, lx, ly, time, ori
 // A bounded chamfer distance approximates a rounded cross section. A
 // separate low-amplitude luminance gradient keeps relief on opaque artwork.
 // Work and storage are linear in the dirty rectangle, independent of bevel.
-export function paintNormals(out, pixels, width, bounds, lx = 0, ly = 0, opacity = 1, material, cover) {
+export function reliefField(pixels, width, bounds, material) {
   const { bevel = 5, detail = .32 } = material ?? {};
-  const [x0,y0,x1,y1] = bounds, stride = x1-x0+3, height = out.length/(4*width);
+  const [x0,y0,x1,y1] = bounds, stride = x1-x0+3;
   const z = new Float32Array(stride*(y1-y0+3));
   // An unbroken edge across the whole picture is usually the crop of a
   // background plane. Treat it as continuous, even with margins or an
@@ -241,6 +257,12 @@ export function paintNormals(out, pixels, width, bounds, lx = 0, ly = 0, opacity
       if (y === y1) z[i+stride] = z[i];
     }
   }
+  return z;
+}
+
+export function paintNormals(out, pixels, width, bounds, lx = 0, ly = 0, opacity = 1, material, cover) {
+  const [x0,y0,x1,y1] = bounds, stride = x1-x0+3, height = out.length/(4*width);
+  const z = reliefField(pixels,width,bounds,material);
   for (let y = Math.max(y0,-ly); y <= Math.min(y1,height-1-ly); y++) {
     for (let x = Math.max(x0,-lx); x <= Math.min(x1,width-1-lx); x++) {
       const at = (y*width+x)*4, i = (y-y0+1)*stride+x-x0+1;

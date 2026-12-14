@@ -55,7 +55,26 @@ test('every operation field the schema lists is one the renderer accepts, and no
     for (const key of keys) assert.equal(unknown(() => draw(key), `project.frames[0].ops[0].${key}`), false, `${name}.${key} is in the schema but the renderer rejects it`);
     assert.equal(unknown(() => draw('notAField'), 'project.frames[0].ops[0].notAField'), true, name);
   }
-  assert.deepEqual(Object.keys(schema.properties).sort(), ['$schema', 'anchor', 'animations', 'background', 'depth', 'frames', 'headings', 'height', 'materials', 'name', 'palette', 'parts', 'ramps', 'scaleTracks', 'sheet', 'stableMotion', 'stableRims', 'symbols', 'version', 'width']);
+  assert.deepEqual(Object.keys(schema.properties).sort(), ['$schema', 'anchor', 'animations', 'background', 'depth', 'frames', 'headings', 'height', 'materialStyle', 'materials', 'name', 'palette', 'parts', 'ramps', 'scaleTracks', 'sheet', 'stableMotion', 'stableRims', 'symbols', 'version', 'width']);
+});
+
+test('material style, finishes, transitions and medium fields are accepted by the recipe reader',async()=>{
+  const {properties}=await read('schema.json');
+  const input={version:1,name:'test',width:4,height:4,palette:{k:'#fff'},frames:[{name:'f',layers:[{name:'subject',ops:[]}]}]};
+  function fields(group,build,path){
+    for(const key of [...Object.keys(group.properties),'notAField']){
+      assert.equal(unknown(()=>renderProject({...input,...build({[key]:0})}),path+'.'+key),key==='notAField',path+'.'+key);
+    }
+  }
+  fields(properties.materialStyle,materialStyle=>({materialStyle}),'project.materialStyle');
+  for(const group of properties.materials.additionalProperties.oneOf){
+    const {type,state}=group.properties;
+    for(const kind of type.enum ?? [type.const]){
+      const subject=values=>({materials:{subject:{...values,type:kind}}});
+      fields(group,subject,'project.materials.subject');
+      if (state) fields(state,values=>subject({state:{...values,kind:state.properties.kind.enum[0]}}),'project.materials.subject.state');
+    }
+  }
 });
 
 test('scene schema covers authoring rules and the ordinary scenes consumed by prepareScene', async () => {

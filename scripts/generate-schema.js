@@ -6,6 +6,7 @@ import { DITHER_PATTERNS, EASINGS } from '../src/craft.js';
 import { FLUID_KINDS, FLUID_FIELDS, FLUID_WALLS } from '../src/fluid.js';
 import { FX_EVENTS, SPRITE_PIXELS, EMITTER_DEPTHS, EDGE_SIDES } from '../src/fx.js';
 import { SHAPE_KINDS, LAYER_DEPTHS } from '../src/shapes.js';
+import { FINISHES, STATES } from '../src/finishes.js';
 import { NORMAL_DIRECTIONS } from '../src/authoring.js';
 const NORMAL_KEYS = Object.keys(NORMAL_DIRECTIONS);
 // A map from a heading in whole degrees ("0" to "359") to a value.
@@ -93,12 +94,23 @@ const depthRule = {
   if: { required: ['allowCoverBy'] }, then: { required: ['requireVisible'], properties: { requireVisible: { const: true } } }
 };
 const relief = { bevel:int(0,32), detail:num(0,1) };
+const transition = kinds => object({kind:{enum:kinds}, start:int(0,15360000), duration:int(1,15360000),
+  from:num(0,1), to:num(0,1), repeat:bool},['kind']);
+const materialStyle = object({
+  light:point, sun:color, bounce:color, pitch:int(1,8), resolution:{enum:['auto','low','high']},
+  palette:{type:'boolean',description:'Match material paint to opaque project palette colours before layer blending.'}
+});
+const medium = {
+  ...relief, affects:{ ...array(fileId,64), minItems:1, uniqueItems:true }, tint:color, strength:num(0,1),
+  surfaceY:int(-4096,4096), refraction:int(0,2), period:int(0,60000),
+  paintSurface: { type:'boolean', description:'Extend the effect across the painted medium itself. Off by default.' }
+};
 const material = { oneOf:[
   object({ type:{ const:'solid' }, ...relief }, ['type']),
-  object({ type:{ enum:['water','glass','fog','smoke'] }, ...relief,
-    affects:{ ...array(fileId,64), minItems:1, uniqueItems:true }, tint:color, strength:num(0,1),
-    surfaceY:int(-4096,4096), refraction:int(0,2), period:int(0,60000),
-    paintSurface: { type:'boolean', description:'Extend the effect across the painted medium itself. Off by default.' } }, ['type'])
+  object({ type:{ enum:FINISHES }, ...relief, strength:num(0,1), period:int(0,60000), state:transition(STATES) }, ['type']),
+  object({ type:{ const:'glass' }, ...medium, state:transition(['crack']) }, ['type']),
+  object({ type:{ enum:['water','fog','smoke'] }, ...medium,
+    react:{type:'boolean',description:'Measure contact and motion of affected layers and disturb the medium.'} }, ['type'])
 ] };
 const stableMotion = { type:'boolean', description:'Compose fractional placement before snapping and stabilize recurring layer details across playback. Off by default.' };
 const continuous = { properties:{ stableMotion:{const:true} }, required:['stableMotion'] };
@@ -114,6 +126,7 @@ const schema = {
     palette: { type: 'object', maxProperties: 257, properties: { $ref: { type: 'string', description: 'Shared palette file, resolved by the CLI and MCP relative to this recipe. Local entries add to or override it.' } }, additionalProperties: { type: 'string', pattern: hex } },
     ramps: { ...array({ ...array({ type: 'string', minLength: 1, maxLength: 64 }, 32), minItems: 2 }, 64), description: 'Palette keys from dark to light, one list per material. shade and scene ramp lighting move a colour along its ramp instead of inventing one. A key belongs to one ramp. A shared palette file ({"palette": {...}, "ramps": [...]}) can supply them.' },
     background: color, symbols: { type: 'object', propertyNames: id, additionalProperties: ref('rows') },
+    materialStyle,
     materials: { ...definitions(material), description: 'Surface relief and interactions keyed by layer name. Paint a medium before its affected subjects.' },
     depth: { type: 'object', maxProperties: 64, propertyNames: id, additionalProperties: depthRule, description: 'Layer order, visibility checks and selective masks keyed by unique layer names.' },
     stableMotion,
