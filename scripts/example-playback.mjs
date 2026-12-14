@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { sequenceAction } from '../src/actions.js';
+import { displayPixels, displayScale } from '../src/core.js';
 import { animationGIF } from '../src/gif.js';
 import { folderGIF } from '../src/frame-folder.js';
 import { sceneGIF } from '../src/scene-export.js';
@@ -45,8 +46,12 @@ export async function spriteGIFs(delivery, project, plays) {
       remainder = exact < 20 ? 0 : exact - ms;
       return ms;
     });
-    await gif(delivery, 'gifs/' + name + '.gif', () => animationGIF(project, name), frames, delays,
-      [project.width, project.height], sequence.loop);
+    // The GIF is a playback view. Verify its decoded colours against the
+    // screen compositor at the same pitch, independently of GIF indexing.
+    const s = displayScale(project, frames.length);
+    const shown = s === 1 ? frames : frames.map(f => ({ data: displayPixels(f.data, project.width, project.height, s) }));
+    await gif(delivery, 'gifs/' + name + '.gif', () => animationGIF(project, name), shown, delays,
+      [project.width * s, project.height * s], sequence.loop);
   }
 }
 

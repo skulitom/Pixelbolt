@@ -1,7 +1,7 @@
 // What a render delivered, and how it differs from what the user asked for (`expect`). Each problem names the file
 // and the call that fixes it, so an agent can correct an export before handing it on. Read-only: it never changes
 // the bundle.
-import { PixelError, isObject, renderProject, CANVAS_SIDE as CANVAS, FRAME_LIMIT, frameFits, frameAreaProblem, STILL_SIDE, FRAME_AREA, sheetColumns, stillsHaveNoAnimation, stillTileSet } from './core.js';
+import { PixelError, isObject, renderProject, displayScale, CANVAS_SIDE as CANVAS, FRAME_LIMIT, frameFits, frameAreaProblem, STILL_SIDE, FRAME_AREA, sheetColumns, stillsHaveNoAnimation, stillTileSet } from './core.js';
 import { autotileFrames } from './autotile.js';
 import { briefPixelFaults } from './inspect.js';
 import { idsOf } from './craft.js';
@@ -591,12 +591,14 @@ export function checkDelivery(project, { recipe, gifs, expect, animation, call, 
     const gifScale = expect.gifScale ?? 1, sized = expect.width !== undefined || expect.height !== undefined || expect.gifScale !== undefined;
     const wantW = (expect.width ?? width * scale) * gifScale, wantH = (expect.height ?? height * scale) * gifScale, k = wholeScale([[wantW, width], [wantH, height]], Infinity);
     // "gif" writes every animation, and one render's GIFs hold at most 67,108,864 pixels in all.
-    const gifPixels = k === null ? 0 : Object.values(animations).reduce((sum, item) => sum + item.frames.length, 0) * width * height * k * k;
+    const played = Object.values(animations).reduce((sum, item) => sum + item.frames.length, 0);
+    const gifPixels = k === null ? 0 : played * width * height * k * k;
+    const automatic = displayScale(project, played);
     const gifFix = k === null ? 'fix the frame size first (see the problem above), then render the GIFs again'
       : k > 16 ? `a GIF that size needs scale ${k}, above the limit of 16: ask for a smaller gifScale, or lower sheet.scale`
         : gifPixels > GIF_PIXELS ? `the GIFs of every animation at scale ${k} pass the 67,108,864 pixels a render's GIFs hold: ask for a smaller size or gifScale, or shorten the animations`
           : call === 'cli' ? `render again with --gif-scale ${k}`
-            : `render again with "gif": { "scale": ${k} }${k === 1 ? ' or "gif": {}' : ''}`;
+            : `render again with "gif": { "scale": ${k} }${k === 1 && automatic === 1 ? ' or "gif": {}' : ''}`;
     if (gifs === undefined) notes.push(`No GIF was written. To measure expect.gifScale, ${gifFix}.`);
     else if (expect.gifScale !== undefined && !scoped.length) problems.push({ file: 'gifs/', asked: { width: wantW, height: wantH }, got: 'no GIF', fix: gifFix });
     const wrong = sized ? scoped.filter(gif => gif.width !== wantW || gif.height !== wantH) : [];
@@ -604,7 +606,9 @@ export function checkDelivery(project, { recipe, gifs, expect, animation, call, 
     // often because the user asked for a larger one to post. That is not a mismatch, so it is a note: it says the size
     // and how to have it checked, and how to get GIFs of the frames' own size if that was wanted.
     const times = wrong.length && expect.gifScale === undefined && wantW === width * scale && wantH === height * scale && wrong.every(gif => gif.width === wrong[0].width && gif.height === wrong[0].height) && wrong[0].width % wantW === 0 && wrong[0].width / wantW === wrong[0].height / wantH ? wrong[0].width / wantW : 1;
-    if (times > 1) notes.push(`The GIFs are ${times} times the frame size (${wrong[0].width}×${wrong[0].height}), as the scale asked for makes them. If the user asked for GIFs that size, "gifScale": ${times} in expect checks it; if they asked for GIFs at the frames' own size, ${gifFix}.`);
+    if (times > 1 && automatic > 1)
+      notes.push(`The GIFs use ${times}× playback (${wrong[0].width}×${wrong[0].height}). Set "gifScale" to ${times} in expect to check that size. For native GIFs, ${gifFix}.`);
+    else if (times > 1) notes.push(`The GIFs are ${times} times the frame size (${wrong[0].width}×${wrong[0].height}), as the scale asked for makes them. If the user asked for GIFs that size, "gifScale": ${times} in expect checks it; if they asked for GIFs at the frames' own size, ${gifFix}.`);
     else if (wrong.length) problems.push({ file: gifFiles(wrong), asked: { width: wantW, height: wantH }, got: { width: wrong[0].width, height: wrong[0].height }, fix: gifFix });
     // A GIF background blends every pixel onto one colour, so GIFs can miss a request the frames meet. (Opaque frames
     // always make an opaque GIF, so only the transparent side needs a GIF check.)

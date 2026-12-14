@@ -1,4 +1,4 @@
-export { PixelError, errorReply, MAX_REQUEST_BYTES, parseColor, renderProject, previewDepth, depthPixel, buildAtlas, scalePixels, inspectProject, stackViews, paletteUse, compareProjects, analyzeProject, briefDiagnostics, briefCells, briefComparison, reviewPixels, animationPosition, animationNeighbors, onionPixels, tileRepeat, tileReport, readGuides, drawGuides, pictureSheet } from './core.js';
+export { PixelError, errorReply, MAX_REQUEST_BYTES, parseColor, renderProject, previewDepth, depthPixel, buildAtlas, scalePixels, displayPixels, DISPLAY_SCALE, inspectProject, stackViews, paletteUse, compareProjects, analyzeProject, briefDiagnostics, briefCells, briefComparison, reviewPixels, animationPosition, animationNeighbors, onionPixels, tileRepeat, tileReport, readGuides, drawGuides, pictureSheet } from './core.js';
 export { patchRecipe } from './patch.js';
 export { recolorRecipe, recolorColor, readRecolor, RECOLOR_THEMES, RECOLOR_FORMATS } from './recolor.js';
 export { encodePNG, encodeAPNG } from './png.js';

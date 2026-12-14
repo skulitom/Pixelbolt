@@ -1,5 +1,5 @@
 // Build deterministic sprite bundles and write their members together. Every animation reuses its frames' PNG streams.
-import { renderProject, buildAtlas, scalePixels, PixelError, isObject, animationFps, namesAnimations, exportsStill, exportAtlas, stillTileSet, largestScale } from './core.js';
+import { renderProject, buildAtlas, scalePixels, displayPixels, displayScale, PixelError, isObject, animationFps, namesAnimations, exportsStill, exportAtlas, stillTileSet, largestScale } from './core.js';
 import { encodePNG, pngFrameEncoder, animationFromPNGFrames, crc32 } from './png.js';
 import { readFile, readdir, mkdir, access, rmdir, stat, realpath } from 'node:fs/promises';
 import path from 'node:path';
@@ -173,7 +173,26 @@ export async function createBundle(spec, { normal, origins, motionTrack, paper2d
   }), frameWidth, frameHeight, anim.loop));
   if (raised.size) project.warnings.push(`${raised.size} frame${raised.size === 1 ? '' : 's'} of 10 ms or less (${[...raised].slice(0, 8).join(', ')}${raised.size > 8 ? ', …' : ''}) last 11 ms in the animated PNGs: browsers play such short frames at 100 ms. The atlas, CSS and player keep the exact durations.`);
   if (!still) files.set('player.js', await readFile(new URL('./runtime.js', import.meta.url)));
-  files.set('preview.html', Buffer.from(still ? sheetHTML(project, Boolean(tiles)) : previewHTML(project)));
+  // Game assets always use the requested sheet grid, including trimmed or
+  // paired material passes. Embed a separate screen render for playback.
+  const views = new Map();
+  const pitch = still ? 1 : displayScale(project, animationPixels / (frameWidth * frameHeight));
+  if (pitch > 1) {
+    const screen = pngFrameEncoder(width * pitch, height * pitch);
+    const seen = new Map();
+    for (const [key, anim] of Object.entries(project.animations)) {
+      const played = anim.frames.map(i => {
+        if (!seen.has(i)) {
+          const { data, duration } = frames[i];
+          const { compressed } = screen(displayPixels(data, width, height, pitch));
+          seen.set(i, { duration: Math.max(11, duration), compressed });
+        }
+        return seen.get(i);
+      });
+      views.set(key, 'data:image/png;base64,' + animationFromPNGFrames(played, width * pitch, height * pitch, anim.loop).toString('base64'));
+    }
+  }
+  files.set('preview.html', Buffer.from(still ? sheetHTML(project, Boolean(tiles)) : previewHTML(project, views, pitch)));
   const lit = normal === undefined ? '' : `\n${name}.normal.png: the normal pass on the same grid, +Y down as Pixelbolt draws it\n${name}.normal_y_up.png: the same with green flipped, as Godot and Unity read a normal map\n${name}.canvas.tres: a Godot 4 CanvasTexture of ${name}.png and ${name}.normal_y_up.png; ${still ? `a Sprite2D takes ${name}.canvas.tres as its texture and is shaded by PointLight2D and DirectionalLight2D nodes. Keep the three files together` : `${name}.tres draws through it, so an AnimatedSprite2D with ${name}.tres is shaded by PointLight2D and DirectionalLight2D nodes, and a Sprite2D takes ${name}.canvas.tres as its texture. Keep the four files together`}\n`;
   // The sheet is called transparent only when it holds a pixel that is not fully opaque.
   let kind = 'opaque RGBA';
@@ -371,9 +390,9 @@ function sheetHTML(project, tiles) {
   const { name, width, sheet } = project, zoom = Math.max(1, Math.min(4, Math.floor(1024 / (sheet.columns * (width + sheet.padding * 2) * sheet.scale))));
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${name} · Pixelbolt</title><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}figure{margin:0;padding:24px;background:#252930;border-radius:12px;display:inline-block;max-width:100%;box-sizing:border-box;overflow:auto}img{image-rendering:pixelated}a{color:#c4b9f3}</style><h1>${name}</h1><p>${tiles ? 'Tile sheet with' : 'Sheet of'} ${project.frames.length} ${tiles ? 'tiles' : 'stills'}.</p><figure><img src="${name}.png" alt="${name} ${tiles ? 'tile ' : ''}sheet"></figure><p>${tiles ? `<a href="${name}.tileset.tres">Godot TileSet</a> · ` : ''}<a href="${name}.atlas.json">Atlas metadata</a> · <a href="${name}.pixel.json">Editable source</a></p>${previewFit(0, zoom)}</html>`;
 }
-function previewHTML(project) {
-  const { name, animations } = project, zoom = Math.min(8, Math.max(1, Math.floor(256 / project.width)));
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${name} · Pixelbolt</title><link rel="stylesheet" href="${name}.css"><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}main{display:flex;gap:32px;flex-wrap:wrap}figure{margin:0;padding:24px;background:#252930;border-radius:12px;max-width:100%;box-sizing:border-box;overflow:auto}img{width:${project.width * zoom}px;image-rendering:pixelated}figcaption{margin-top:20px}a{color:#c4b9f3}</style><h1>${name}</h1><p>Animated PNGs. Original frame timing and transparency are preserved.</p><main>${Object.keys(animations).map(key => `<figure><img src="animations/${key}.png" alt="${key} animation"><figcaption>${key}</figcaption></figure>`).join('')}</main><p><a href="${name}.png">Sprite sheet</a> · <a href="${name}.atlas.json">Atlas metadata</a> · <a href="${name}.pixel.json">Editable source</a></p>${previewFit(project.width, zoom)}</html>`;
+function previewHTML(project, views, pitch) {
+  const { name, animations } = project, zoom = views.size ? pitch : Math.min(8, Math.max(1, Math.floor(256 / project.width)));
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${name} · Pixelbolt</title><link rel="stylesheet" href="${name}.css"><style>body{font:16px system-ui;background:#17191d;color:#e6e7eb;margin:48px}main{display:flex;gap:32px;flex-wrap:wrap}figure{margin:0;padding:24px;background:#252930;border-radius:12px;max-width:100%;box-sizing:border-box;overflow:auto}img{width:${project.width * zoom}px;image-rendering:pixelated}figcaption{margin-top:20px}a{color:#c4b9f3}</style><h1>${name}</h1><p>Animated PNGs. Original frame timing and transparency are preserved.</p><main>${Object.keys(animations).map(key => `<figure><img src="${views.get(key) ?? `animations/${key}.png`}" alt="${key} animation"><figcaption>${key}</figcaption></figure>`).join('')}</main><p><a href="${name}.png">Sprite sheet</a> · <a href="${name}.atlas.json">Atlas metadata</a> · <a href="${name}.pixel.json">Editable source</a></p>${previewFit(project.width, zoom)}</html>`;
 }
 
 // Store-mode ZIP keeps the already-compressed PNGs intact and needs no dependency.

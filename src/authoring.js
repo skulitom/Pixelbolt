@@ -160,7 +160,7 @@ export function compilePoses(source, within) {
   if (source.ramps !== undefined && (!Array.isArray(source.ramps) || source.ramps.length > 64)) fail('poses.ramps', 'expected at most 64 colour ramps');
   if (source.rig !== undefined) validateRig(source.rig, source.height);
   if (!source.parts || Array.isArray(source.parts) || typeof source.parts !== 'object' || Object.keys(source.parts).length > 256) fail('poses.parts', 'expected at most 256 part definitions');
-  const symbols = Object.create(null);
+  const symbols = Object.create(null), turns = new Map();
   for (const [name, part] of Object.entries(source.parts)) {
     identifier(name, `poses.parts.${name}`);
     fields(part, ['rows', 'bone', 'mass', 'anchor', 'points', 'views'], `poses.parts.${name}`);
@@ -272,6 +272,9 @@ export function compilePoses(source, within) {
       const turned = rotateRows(rows, angle, local(anchor), { cleanup: tidy, stableRims: source.stableRims });
       if (turned.rows.length > POSE_SIDE || turned.rows[0].length > POSE_SIDE) fail(where, `rotating ${name} by ${angle}° exceeds ${POSE_SIDE}×${POSE_SIDE} pixels`);
       symbols[symbol] = turned.rows;
+      // Keep the exact source pivot through serialization. The native rows
+      // remain the editable 1x version and are still used for collisions.
+      if (angle % 90) turns.set(symbol,{source:name,angle,pivot:local(anchor),at:turned.pivot,...(flipX && {flipX:true})});
       shapes.set(key, { symbol, flipX: false, anchor: turned.pivot, point: p => turned.map(local(p)) });
     }
     return shapes.get(key);
@@ -536,6 +539,10 @@ export function compilePoses(source, within) {
     return { name: pose.name, ...(duration !== undefined && { duration }), ...(palette && { palette: palette.authored }), anchor: origin, ...(markers.length && { points: Object.fromEntries(markers.map(m => [m.name, m.at])) }), layers, ...(lines.length && { pixels: lines }) };
   });
   if (mode === PROBE) return { metadata: { poses: metadata.poses } };
+  for (const frame of posed) for (const layer of frame.layers) {
+    const op = layer.ops[0], turn = turns.get(op.symbol);
+    if (turn) op.turn = turn;
+  }
   // A rig's rest pose is what the motions are made from. It is a frame only when an animation plays it: left in the
   // sheet otherwise, a four-frame idle would export five cells. Its metadata stays, since the review tools measure it.
   const played = new Set(Object.values(source.animations ?? {}).flatMap(animation => Array.isArray(animation?.frames) ? animation.frames : []));
@@ -565,6 +572,17 @@ export function compilePoses(source, within) {
     }
     const drawn = new Set(frames.flatMap(frame => frame.layers.map(layer => layer.ops[0].symbol)));
     recipe.symbols = frames === posed ? unique : Object.fromEntries(Object.entries(unique).filter(([name]) => drawn.has(name)));
+  }
+  if (source.rig?.rest !== undefined && turns.size) {
+    // The canonical native row may already be the unturned picture. Keep
+    // one copy of each source, including when only angled poses are played.
+    const byRows = new Map(Object.entries(recipe.symbols).map(([k,rows]) => [JSON.stringify(rows), k]));
+    for (const turn of new Set(frames.flatMap(frame => frame.layers.map(layer => layer.ops[0].turn)))) {
+      if (!turn) continue;
+      const rows = symbols[turn.source], key = JSON.stringify(rows);
+      if (byRows.has(key)) turn.source = byRows.get(key);
+      else { recipe.symbols[turn.source] = rows; byRows.set(key, turn.source); }
+    }
   }
   const project = describeStampRecipe(recipe);
   // An expanded source cut down to fewer animations still carries the other motions' notes: those are skipped with a

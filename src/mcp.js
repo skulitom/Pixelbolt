@@ -543,7 +543,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           normalDoc = given;
           normalSources = [...relativeToRoot(files), ...(await Promise.all(referenced.map(sourcesOf))).flat()];
         }
-        // A GIF named in saveAs needs GIFs: the frames' own size unless gif says otherwise. Stills have none, and saveAs
+        // A GIF named in saveAs uses the automatic playback scale unless gif specifies one. Stills have none, and saveAs
         // says so.
         const impliedGif = options.gif === undefined && saveAs !== null && typeof saveAs === 'object' && Object.keys(saveAs).some(key => key === 'gif' || key.startsWith('gifs/')) && !(isObject(from.recipe?.animations) && !Object.keys(from.recipe.animations).length);
         const { recipe, bundle, view, gifs, gifNotes, check, weak, next } = await renderAction(from.recipe, {

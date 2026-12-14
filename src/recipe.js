@@ -4,6 +4,8 @@ import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
 import { motionPlan, paintBands, sampleMotion, settlePaint } from './temporal.js';
+import { DISPLAY_SCALE, drawDetail, hasDrawing, rememberDrawing, localGrid, rigidMotion, texture, turnTexture } from './detail.js';
+export { DISPLAY_SCALE, hasDrawing };
 import { sampleInk, rimGroups, rimRules } from './ink.js';
 import { layerOrder, depthFrame, captureLayer, measureDepth, visibilityWarning, showDepth } from './depth.js';
 export class PixelError extends Error {
@@ -668,6 +670,29 @@ function compositeLayer(data, origins, pixels, layerOrigins, bounds, width, heig
   }
 }
 
+// Defer the extra native draw until a screen view is requested. A single
+// anonymous list has no markers or layers and cannot request another local draw.
+function localTexture(grid, spec, bounds, opacity, fallback) {
+  const {width, height, stableRims} = spec;
+  const palette = {...spec.palette}, ops = structuredClone(grid.ops);
+  const crop = [Math.max(0, bounds[0]-1), Math.max(0, bounds[1]-1),
+    Math.min(width-1, bounds[2]+1), Math.min(height-1, bounds[3]+1)];
+  let saved;
+  return () => {
+    if (saved) return saved;
+    try {
+      const p = renderProject({ version:1, name:'local', width, height, palette, stableMotion:true,
+        stableRims, frames:[{ name:'local', ops }] });
+      saved = texture(p.frames[0].data, width, crop, grid.dx, grid.dy, opacity);
+    } catch (error) {
+      // A legal input coordinate can cross the coordinate limit after a shift.
+      if (!(error instanceof PixelError)) throw error;
+      saved = fallback;
+    }
+    return saved;
+  };
+}
+
 function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendOrigins, learning = null, motion = null) {
   object(options, 'render', ['layers', 'stats', 'owners', 'widths', 'depth', 'jitter']);
   if (options.jitter !== undefined) boolean(options.jitter, 'render.jitter');
@@ -699,6 +724,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     return renderProject(isolated, { ...options, layers: undefined }, Origins);
   }
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
+  const original = spec.frames, references = new Map(), turns = new WeakMap();
+  const display = !learning && !checkGrids && !visit;
   let groups = learning?.groups;
   if (!learning && (spec.stableMotion || spec.stableRims || options.jitter)) {
     let count = 0;
@@ -892,7 +919,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         polygon: ['x', 'y', 'points', 'color', 'filled', 'ground'],
         clear: ['x', 'y', 'w', 'h'], fill: ['x', 'y', 'color'],
         grid: ['x', 'y', 'rows', ...transform, 'remap', 'ground'],
-        stamp: ['x', 'y', 'symbol', ...transform, 'remap', 'ground'], replace: ['from', 'to'],
+        stamp: ['x', 'y', 'symbol', ...transform, 'remap', 'ground', 'turn'], replace: ['from', 'to'],
         text: ['x', 'y', 'text', 'color', 'align', 'spacing', 'lineHeight', ...transform, 'ground'],
         copy: ['x', 'y', 'from', 'symbol', 'sx', 'sy', 'w', 'h', ...transform, 'remap', 'ground'],
         autotile: ['x', 'y', 'symbol', 'mask', 'mode', 'remap', 'ground'],
@@ -1086,6 +1113,32 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const grid = op.op === 'grid' ? readRows(op.rows, `${p}.rows`, palette) : symbols[op.symbol];
         if (!grid) fail(`${p}.symbol`, `unknown symbol ${JSON.stringify(op.symbol)}`);
         const sample = paletteSampler();
+        if (op.turn !== undefined) {
+          object(op.turn, p+'.turn', ['source','angle','pivot','at','flipX']);
+          const source = symbols[name(op.turn.source,p+'.turn.source')];
+          if (!source) fail(p+'.turn.source','expected the original symbol of this turn');
+          if (op.rotate || op.flipY || (op.scale ?? 1) !== 1 || ops.length !== 1 || instance)
+            fail(p+'.turn','a turned stamp needs its own layer without another transform');
+          const turn = { angle:integer(op.turn.angle,p+'.turn.angle',-360,360),
+            pivot:point(op.turn.pivot,p+'.turn.pivot'), at:point(op.turn.at,p+'.turn.at'),
+            flipX:boolean(op.turn.flipX ?? false,p+'.turn.flipX') };
+          const {width:w,height:h,rows} = source;
+          if (op.flipX) {
+            turn.pivot[0] = w - 1 - turn.pivot[0];
+            turn.at[0] = grid.width - 1 - turn.at[0];
+            turn.angle = -turn.angle;
+            turn.flipX = !turn.flipX;
+          }
+          spend(w*h);
+          if (display) {
+            const pixels = new Uint8ClampedArray(w*h*4);
+            for (let j=0;j<h;j++) for (let i=0;i<w;i++) {
+              const c = sample(rows[j][turn.flipX ? w-1-i : i]);
+              if (c) pixels.set(c,4*(j*w+i));
+            }
+            turns.set(op, { pixels,w,h,turn });
+          }
+        }
         drawCells(grid.width, grid.height, (gx, gy) => sample(grid.rows[gy][gx]));
       } else if (op.op === 'text') {
         // Text in the built-in font. x is the block's left edge, its centre or its right edge, by `align`; y is the
@@ -1447,6 +1500,57 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     list(frame.layers ?? [], `${p}.layers`, 64);
     const depth = capture ? depthFrame(width, height, frame, data, options.depth) : null;
     const framePalette = activePalette, layerPalettes = [];
+    // The native compositor owns the edit grid. Save separate paint only
+    // where the screen compositor can use a more precise placement.
+    const source = original[index], corrections = [], planes = [];
+    const retain = display && !noted.length && (spec.stableMotion || frame.ops?.[0]?.turn ||
+      frame.layers?.some(l => l?.ops?.[0]?.turn));
+    let moving = false;
+    function place(raw, layer, image, bounds, lx, ly, opacity, instance, clipped, key) {
+      const first = layer.ops?.[0], op = raw.ops?.[0];
+      const [dx, dy] = instance || layer === frame ? [0, 0] : layerOffset(raw, source.groups, p, true);
+      const x = dx + (op?.x ?? 0), y = dy + (op?.y ?? 0);
+      if (turns.has(first)) {
+        const { pixels, w, h, turn } = turns.get(first);
+        planes.push(turnTexture(pixels, w, h, x, y, turn, opacity));
+        moving = true;
+        return;
+      }
+      if (bounds[2] < 0) return;
+      const single = !instance && layer.ops?.length === 1 && ['stamp','grid','pixel','rect','ellipse'].includes(first?.op);
+      // A stack of integer-aligned marks moves as one cel. Their individual
+      // offsets were already snapped together with the group in motionPlan.
+      const group = !instance && (dx !== lx || dy !== ly) && raw.ops?.every(o =>
+        ['stamp','grid','pixel','rect','ellipse'].includes(o?.op) && Number.isInteger(o.x ?? 0) && Number.isInteger(o.y ?? 0));
+      const tx = single ? x - (first.x ?? 0) : group ? dx : lx;
+      const ty = single ? y - (first.y ?? 0) : group ? dy : ly;
+      const cel = texture(image, width, bounds, tx, ty, opacity);
+      let placed;
+      if (spec.stableMotion && !noted.length && !layer.palette && !frame.palette && !layer.sort &&
+          !instance && !clipped && !dx && !dy && first && ['polygon','line'].includes(first.op)) {
+        if (key) {
+          const ref = references.get(key);
+          if (!ref) references.set(key, {ops: raw.ops, cel});
+          else {
+            const transform = rigidMotion(ref.ops, raw.ops);
+            if (transform) placed = {...ref.cel, opacity, motion: transform};
+          }
+        }
+        if (!placed && raw.ops.length > 1) {
+          const grid = localGrid(raw.ops, source.points);
+          if (grid) placed = localTexture(grid, spec, bounds, opacity, cel);
+        }
+      }
+      moving ||= !!placed || tx !== lx || ty !== ly;
+      planes.push(placed ?? cel);
+    }
+    if (retain) {
+      const box = [0, 0, width-1, height-1];
+      if (!frame.from && frame.ops?.length && (!background[3] || turns.has(frame.ops[0]))) {
+        if (background[3]) planes.push({ pixels: Uint8ClampedArray.from(background), background: true });
+        place(source, frame, data, box, 0, 0, 1, null, clippedSamples > 0, framePalette);
+      } else if (frame.from || frame.ops?.length || background[3]) planes.push(texture(data, width, box));
+    }
     // Reuse a layer scratch buffer; clear only dirty rows after compositing. Empty layers allocate nothing extra.
     const pixels = (frame.layers ?? []).length ? new Uint8ClampedArray(data.length) : null;
     const layerOrigins = new Origins(width * height);
@@ -1509,6 +1613,10 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           }
         }
       }
+      if (retain && !noted.length && visible && opacity > 0) {
+        const key = layer.name && motion?.layers[index].get(layer.name) && layer.name;
+        place(source.layers[li], layer, pixels, bounds, lx, ly, opacity, instance, beforeClip !== clippedSamples, key);
+      }
       if (depth && (!visible || !opacity || bounds[2] < 0)) captureLayer(depth, layer, li, pixels, bounds, lx, ly, clippedSamples - beforeClip, depthRules);
       for (let y = bounds[1]; y <= bounds[3]; y++) {
         const start = y * width + bounds[0], end = y * width + bounds[2] + 1;
@@ -1523,6 +1631,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       object(pixel, pp, ['x', 'y', 'color']);
       const x = integer(pixel.x, `${pp}.x`, 0, width - 1), y = integer(pixel.y, `${pp}.y`, 0, height - 1);
       const rgba = color(pixel.color, `${pp}.color`);
+      if (moving) corrections.push({x,y,color:rgba});
       data.set(rgba, (y * width + x) * 4);
       if (depth) depth.corrections.set(y * width + x, rgba);
       origins.set(y * width + x, false);
@@ -1532,6 +1641,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     }
     activePalette = palette;
     const result = { name: frameName, duration, data, ...(owner && { owners: owner }), ...(frameAnchor && { anchor: frameAnchor }), ...(points && { points }), ...(tile && { tile }), ...(overrides && { palette: overrides }), ...(layerPalettes.length && { layerPalettes }), ...(taken.size && { inherited: [...taken] }) };
+    if (moving) rememberDrawing(data, width, height, planes, corrections);
     if (depth && !learning && (options.depth || depthRules?.watch)) measureDepth(depth, depthRules, frameName, visibility);
     if (options.depth) {
       if (motion) for (const l of depth.layers) l.jitter = motion.rows[index].get(frame.layers[l.index]) ?? 0;
@@ -1641,11 +1751,12 @@ export function describeStampRecipe(spec) {
       if (layer.ops.length !== 1) fail(`${lp}.ops`, 'expected one compiler stamp');
       if (++operations > 20000) fail(`${lp}.ops`, 'project exceeds 20,000 drawing operations');
       const op = layer.ops[0], at = `${lp}.ops[0]`;
-      object(op, at, ['op', 'symbol', 'x', 'y', 'flipX']);
+      object(op, at, ['op', 'symbol', 'x', 'y', 'flipX', 'turn']);
       if (op.op !== 'stamp' || typeof op.symbol !== 'string' || !own(symbols, op.symbol)) fail(`${at}.symbol`, 'expected a known compiler stamp');
       const x = integer(op.x ?? 0, `${at}.x`), y = integer(op.y ?? 0, `${at}.y`);
       const flip = boolean(op.flipX ?? false, `${at}.flipX`), grid = symbols[op.symbol], box = symbolBounds(op.symbol, alpha);
       spend(grid.width * grid.height);
+      if (op.turn) spend(symbols[op.turn.source].width * symbols[op.turn.source].height);
       if (drawn) for (const key of symbolKeys(op.symbol)) drawn.add(key);
       if (box[2] < 0) continue;
       let x0 = x + (flip ? grid.width - 1 - box[2] : box[0]), x1 = x + (flip ? grid.width - 1 - box[0] : box[2]);
@@ -1885,6 +1996,19 @@ function packBoxes(boxes, padding, scale, same = () => true) {
   }
   for (const [box, twin] of twins) cells[box.index] = { ...cells[twin.index], sx: box.sx, sy: box.sy };
   return { width: used, height: cursorY + shelf, cells };
+}
+
+// Bound automatic review renders by both the per-image and full playback limits.
+export function displayScale({frames,width,height}, played = frames.length) {
+  if (!frames.some(frame => hasDrawing(frame.data))) return 1;
+  const area = width * height;
+  return Math.max(1, largestScale(area * Math.max(4, frames.length, played), 67108864, DISPLAY_SCALE + 1));
+}
+
+export function displayPixels(data, width, height, scale = DISPLAY_SCALE) {
+  integer(scale,'scale',1,16);
+  if (scale>1 && hasDrawing(data)) return drawDetail(data,width,height,scale,blend) ?? scalePixels(data,width,height,scale);
+  return scalePixels(data,width,height,scale);
 }
 
 export function scalePixels(data, width, height, scale = 1) {

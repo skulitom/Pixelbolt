@@ -2,7 +2,7 @@
 // video's size. Editors read these directly and keep the alpha; nothing here encodes video. Timing is exact integer
 // arithmetic on the frame rate as a fraction, so 29.97 means 30000/1001 and a sequence is the same on every machine.
 // Separate powder poses own their encoded bytes, including when consecutive poses draw the same pixels.
-import { optionColor, fillColor, fail, stillsHaveNoAnimation } from './core.js';
+import { optionColor, fillColor, fail, stillsHaveNoAnimation, hasDrawing, displayPixels } from './core.js';
 import { renderScene, SCENE_SIDE, SCENE_AREA } from './scene.js';
 import { bodiesFrames } from './bodies.js';
 import { powderFrames } from './powder.js';
@@ -256,8 +256,8 @@ sequence.json holds the same facts for programs${info.timing ? ', with the timin
 `;
 // How many times finer than its own pixels a match is drawn for a placement: the whole enlargement where a frame that
 // size is within a still's limits, else the largest part of it that is (the rest enlarges the drawn frame).
-function fineness(width, height, scale) {
-  for (let k = scale; k > 1; k--) if (scale % k === 0 && width * k <= 4096 && height * k <= 4096 && width * k * height * k <= 16777216) return k;
+function fineness(width, height, scale, max = scale) {
+  for (let k = Math.min(scale, max); k > 1; k--) if (scale % k === 0 && width * k <= 4096 && height * k <= 4096 && width * k * height * k <= 16777216) return k;
   return 1;
 }
 // `late` adds what is only known once every frame is made (a match's figures). A streamed sequence writes sequence.json
@@ -286,7 +286,14 @@ export function createSequence(project, options = {}, pitchNote, track) {
   if (!Object.hasOwn(project.animations, animation)) fail('sequence.animation', `no animation named "${animation}"; choose one of: ${names.join(', ')}`);
   const sequence = project.animations[animation], frames = sequence.frames.map(index => project.frames[index]);
   const plan = planSequence(frames.map(frame => frame.duration), { fps: rate, loop: sequence.loop, loops: options.loops ?? 1, seconds: options.seconds, step: options.step ?? 1 });
-  const built = build(`${project.name}-${animation}`, project.width, project.height, plan.count, frame => ({ key: sequence.frames[plan.poses[frame]], pixels: () => frames[plan.poses[frame]].data }), { ...options, rate, palette: project.palette }, { source: 'recipe', recipe: project.name, animation });
+  const fine = frames.some(frame => hasDrawing(frame.data))
+    ? fineness(project.width, project.height, placeSprite(project.width, project.height, options).scale, 16) : 1;
+  const imageAt = frame => {
+    const pose = plan.poses[frame], data = frames[pose].data;
+    return { key: sequence.frames[pose], pixels: () => fine === 1 ? data : displayPixels(data, project.width, project.height, fine) };
+  };
+  const built = build(`${project.name}-${animation}`, project.width, project.height, plan.count, imageAt,
+    { ...options, rate, palette: project.palette }, { source: 'recipe', recipe: project.name, animation }, false, fine);
   const timing = plan.timing.map(entry => ({ pose: frames[entry.pose].name, frames: entry.frames, wanted: entry.wanted, got: entry.got })), notes = [];
   const pitch = pitchNote?.([...new Set(plan.poses)].map(i => frames[i]));
   if (pitch) notes.push(pitch);

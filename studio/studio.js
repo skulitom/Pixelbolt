@@ -1,5 +1,5 @@
 // Run the Studio editor and its previews. Recover unsaved text from this browser and keep each tab’s draft separate.
-import { renderProject, buildAtlas, portableName, parseColor, reviewPixels, onionPixels, partColors, animationPosition, animationNeighbors, inlineSharedPalette, MAX_REQUEST_BYTES } from '/core.js';
+import { renderProject, buildAtlas, displayPixels, hasDrawing, portableName, parseColor, reviewPixels, onionPixels, partColors, animationPosition, animationNeighbors, inlineSharedPalette, MAX_REQUEST_BYTES } from '/core.js';
 import { animationGIF } from '/gif.js';
 import { createDraftStore, claimTab, openTabs } from '/draft.js';
 import { compilePoses } from '/authoring.js';
@@ -152,8 +152,6 @@ function render() {
   catch (error) { $('motion-summary').textContent = error.message; return; }
   const motionSheet = review?.nativeSheet ?? review?.sheet;
   const width = isMotion ? motionSheet.width : isSheet ? atlas.width : project.width, height = isMotion ? motionSheet.height : isSheet ? atlas.height : project.height;
-  canvas.width = width; canvas.height = height;
-  context.imageSmoothingEnabled = false;
   const animation = project.animations[$('animation').value], view = $('review-view').value;
   // Parts colours one frame at a time, onion skin or not; the sheet and the motion review stay in colour.
   // Scrubbing during a paint bake gives that heading priority too.
@@ -168,7 +166,19 @@ function render() {
   const parts = view === 'parts' && !isSheet && !isMotion;
   $('parts-legend').hidden = !parts;
   const pixels = parts ? reviewParts().pixels.get(selected) ?? project.frames[selected].data : isMotion ? motionSheet.data : isSheet ? atlas.data : $('onion').getAttribute('aria-pressed') === 'true' ? onionPixels(project, animation, position) : project.frames[selected].data;
-  context.putImageData(new ImageData(new Uint8ClampedArray(view === 'parts' ? pixels : reviewPixels(pixels, view)), width, height), 0, 0);
+  const fit = Math.max(1, Math.floor(($('artboard').clientWidth - 48) / width));
+  const requested = zoom === 'fit' ? fittedScale(width, height) : isSheet || isMotion ? Math.min(zoom, fit) : zoom;
+  const displayScale = screenZoom(requested, zoom === 'fit');
+  const device = Math.round(displayScale * (window.devicePixelRatio || 1));
+  const pitch = requested > 1 && hasDrawing(pixels) && view === 'color' && $('grid').getAttribute('aria-pressed') !== 'true'
+    ? Math.max(1, Math.min(device, 16, Math.floor(Math.sqrt(16777216 / (width * height))))) : 1;
+  const image = pitch > 1 ? displayPixels(pixels, width, height, pitch)
+    : new Uint8ClampedArray(view === 'parts' ? pixels : reviewPixels(pixels, view));
+  canvas.width = width * pitch; canvas.height = height * pitch;
+  canvas.dataset.pitch = pitch;
+  context.imageSmoothingEnabled = false;
+  context.setTransform(pitch, 0, 0, pitch, 0, 0);
+  context.putImageData(new ImageData(image, canvas.width, canvas.height), 0, 0);
   if (!isSheet && !isMotion && poseMetadata && $('contacts').getAttribute('aria-pressed') === 'true') {
     const pose = poseMetadata.poses[project.frames[selected].name], ground = $('motion-ground').value;
     context.fillStyle = '#506473';
@@ -181,9 +191,6 @@ function render() {
   const native = $('native-canvas');
   native.parentElement.hidden = isLarge(project) || project.height > 38; // 59 px bar minus padding and border.
   if (!native.parentElement.hidden) { native.width = project.width; native.height = project.height; native.getContext('2d').drawImage(frameImages[selected], 0, 0); }
-  const fit = Math.max(1, Math.floor(($('artboard').clientWidth - 48) / width));
-  const requested = zoom === 'fit' ? fittedScale(width, height) : isSheet || isMotion ? Math.min(zoom, fit) : zoom;
-  const displayScale = screenZoom(requested, zoom === 'fit');
   shownScale = requested;
   canvas.style.width = `${width * requested}px`; canvas.style.height = `${height * requested}px`;
   canvas.classList.toggle('smooth', requested < 1 && !stackOpen);
@@ -420,7 +427,7 @@ function zoomTo(next, clientX, clientY) {
 // Steps stop where the enlarged picture would pass 32,768 px, which browsers draw unreliably.
 function zoomStep(direction, clientX, clientY) {
   if (!project) return;
-  const s = shownScale, width = canvas.width, height = canvas.height, fits = z => width * z <= 32768 && height * z <= 32768;
+  const s = shownScale, width = canvas.width / canvas.dataset.pitch, height = canvas.height / canvas.dataset.pitch, fits = z => width * z <= 32768 && height * z <= 32768;
   let next = direction > 0 ? ZOOMS.find(z => z > s + 1e-9 && fits(z)) : [...ZOOMS].reverse().find(z => z < s - 1e-9);
   if (next === undefined && direction < 0 && fittedScale(width, height) < s - 1e-9) next = 'fit';
   if (next !== undefined) zoomTo(next, clientX, clientY);

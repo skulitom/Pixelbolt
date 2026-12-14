@@ -53,8 +53,10 @@ function onCanvas(op, { width, height, symbols }) {
   if (bottom <= top || right <= left) return null;
   if (!top && !left && bottom === rows.length && right === wide) return op;
   const at = { x: op.x + left, y: op.y + top };
+  // Cropping a stamp bakes its visible native window into a copy.
+  const { turn, ...stamp } = op;
   return op.op === 'grid' ? { ...op, ...at, rows: rows.slice(top, bottom).map(row => row.slice(left, right).join('')) }
-    : { ...op, op: 'copy', ...at, sx: left, sy: top, w: right - left, h: bottom - top };
+    : { ...stamp, op: 'copy', ...at, sx: left, sy: top, w: right - left, h: bottom - top };
 }
 
 // What ties a recipe to its own canvas, so that no other size can draw it: an operation that reads the whole canvas,

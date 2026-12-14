@@ -8,7 +8,7 @@ export {
   frameFits, FRAME_LIMIT, frameAreaProblem, frameTotalProblem, sheetColumns, largestScale,
   inlineSharedPalette, renderProject, describeStampRecipe, previewDepth,
   isStills, namesAnimations, stillsHaveNoAnimation, stillTileSet, exportsStill, exportAtlas,
-  columnsOfCall, scalePixels, readGuides, drawGuides, buildAtlas, frameTag
+  columnsOfCall, scalePixels, displayPixels, displayScale, hasDrawing, DISPLAY_SCALE, readGuides, drawGuides, buildAtlas, frameTag
 } from './recipe.js';
 export { depthPixel } from './depth.js';
 export {

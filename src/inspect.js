@@ -6,7 +6,7 @@ import { layoutText, FONT_HEIGHT, hasGlyph } from './font.js';
 import {
   PixelError, fail, own, object, integer, boolean, list, name,
   parseColor, optionColor, fillColor, blend, BlendOrigins, frameColours, grouped, PNG_PIXELS,
-  stillsHaveNoAnimation, scalePixels, readGuides, drawGuides, toHex
+  stillsHaveNoAnimation, scalePixels, displayPixels, hasDrawing, readGuides, drawGuides, toHex
 } from './recipe.js';
 
 // Inspection and comparison build in-memory contact sheets and palette-key text. Nothing is written.
@@ -137,14 +137,14 @@ function drawSheet(sources, width, region, { scale, background = null, columns, 
   // Each cell pixel's source colour is read into one reused buffer for blend, rather than a new view of the frame a pixel.
   fillColor(data, gutterColor);
   const color = new Uint8ClampedArray(4);
-  const paintCell = (target, start, stride, source) => {
-    for (let y = 0; y < region.h; y++) for (let x = 0; x < region.w; x++) {
-      const at = (start + y * stride + x) * 4, from = ((region.y + y) * width + region.x + x) * 4;
+  const paintCell = (target, start, stride, source, pitch = 1) => {
+    for (let y = 0; y < region.h * pitch; y++) for (let x = 0; x < region.w * pitch; x++) {
+      const at = (start + y * stride + x) * 4, from = ((region.y * pitch + y) * width * pitch + region.x * pitch + x) * 4;
       if (source && source[from + 3] === 255) {
         target[at] = source[from]; target[at + 1] = source[from + 1]; target[at + 2] = source[from + 2]; target[at + 3] = 255;
         continue;
       }
-      const under = background ?? checkerColors[(Math.floor(x / square) + Math.floor(y / square)) % 2];
+      const under = background ?? checkerColors[(Math.floor(x / (square * pitch)) + Math.floor(y / (square * pitch))) % 2];
       target[at] = under[0]; target[at + 1] = under[1]; target[at + 2] = under[2]; target[at + 3] = under[3];
       if (source) blendPixel(target, at, source, from, color);
     }
@@ -164,6 +164,11 @@ function drawSheet(sources, width, region, { scale, background = null, columns, 
         data.copyWithin((start + row * layout.width) * 4, from, from + w * 4);
       }
       return;
+    }
+    if (!composed.has(source) && hasDrawing(source) && source.length * layout.scale ** 2 <= 4 * PNG_PIXELS) {
+      const pixels = new Uint8ClampedArray(w * h * 4);
+      paintCell(pixels, 0, w, displayPixels(source, width, source.length / (4 * width), layout.scale), layout.scale);
+      composed.set(source, pixels);
     }
     if (!composed.has(source)) {
       const pixels = new Uint8ClampedArray(region.w * region.h * 4);

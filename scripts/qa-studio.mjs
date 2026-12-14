@@ -223,7 +223,7 @@ try {
   const studio = await openPage(), { evaluate, until, click, key, choose } = studio;
   const text = id => evaluate(`document.getElementById(${JSON.stringify(id)}).textContent`);
   // What the preview canvas shows: its size, how many pixels are drawn, the colours and a hash of every pixel.
-  const canvas = () => evaluate(`(() => { const c = document.getElementById('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, colors = new Set(); let drawn = 0, hash = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3]) { drawn++; colors.add((d[i] << 16 | d[i + 1] << 8 | d[i + 2]).toString(16).padStart(6, '0')); } hash = (hash * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7 + d[i + 3] * 11) >>> 0; } return { width: c.width, height: c.height, shown: c.style.width, drawn, hash, colors: [...colors] }; })()`);
+  const canvas = () => evaluate(`(() => { const c = document.getElementById('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, colors = new Set(); let drawn = 0, hash = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3]) { drawn++; colors.add((d[i] << 16 | d[i + 1] << 8 | d[i + 2]).toString(16).padStart(6, '0')); } hash = (hash * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7 + d[i + 3] * 11) >>> 0; } return { width: c.width, height: c.height, pitch: Number(c.dataset.pitch), shown: c.style.width, drawn, hash, colors: [...colors] }; })()`);
   const pressed = id => evaluate(`document.getElementById(${JSON.stringify(id)}).getAttribute('aria-pressed')`);
   // Loaded means started: the editor is read-only until start-up has put its recipe there.
   const ready = async (page = studio) => {
@@ -416,6 +416,8 @@ try {
     if (await evaluate(`document.getElementById('play').getAttribute('aria-label') === 'Play animation'`)) await click('#play');
     const before = await text('frame-counter'); await until(`document.getElementById('frame-counter').textContent !== ${JSON.stringify(before)}`, 'the figure to move');
     await click('#timeline .frame:nth-child(1)');
+    // Compare the restored colour view at the same display pitch.
+    await choose('zoom', '4');
     const plain = await canvas(); await click('#contacts'); assert.notEqual((await canvas()).hash, plain.hash); await click('#contacts');
     await click('#motion-view');
     // No check fails, and each is named with its measure. This rig's two knee checks have nothing to measure in its run:
@@ -424,7 +426,10 @@ try {
     const summary = await text('motion-summary');
     assert.match(summary, /pass/); assert.doesNotMatch(summary, /: check|undefined/);
     assert.deepEqual(summary.split(' · ').filter(part => part.endsWith(': unavailable')), ['Knees at contact: unavailable', 'Knee lift: unavailable'], summary);
-    assert.ok((await canvas()).width > plain.width); await studio.shot('figure-motion');
+    // The animation canvas may already be painted at device resolution.
+    assert.ok(Number.isInteger(plain.pitch) && plain.pitch >= 1);
+    assert.equal(plain.width, heroRig().width * plain.pitch);
+    assert.ok((await canvas()).width > plain.width / plain.pitch); await studio.shot('figure-motion');
     await choose('motion-speed', '0'); assert.match(await text('motion-summary'), /check/); await choose('motion-speed', '48');
     await click('#animation-view'); await choose('zoom', '4'); await click('#contacts'); await studio.shot('figure-contacts');
     await studio.size(390, 844);

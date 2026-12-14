@@ -2,13 +2,14 @@
 // including its format's native restrictions. Here the same inventory gets an additional enlargement
 // wherever the format has a scale. Pillow reduces each result to its native sample, re-enlarges that
 // sample, compares *every* byte and checks the reduced image against the independent 1× render.
+// For playback with fractional placement, check the file directly against the screen render.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { bodiesFrames } from '../src/bodies.js';
-import { buildAtlas, inspectProject, renderProject } from '../src/core.js';
+import { buildAtlas, inspectProject, renderProject, hasDrawing, displayPixels } from '../src/core.js';
 import { compileAction, sequenceAction } from '../src/actions.js';
 import { createBundle } from '../src/export.js';
 import { animationGIF } from '../src/gif.js';
@@ -31,6 +32,11 @@ const work = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-grid-'));
 const sizeOf = (w, h, scale) => [w * scale, h * scale];
 function sample(frame, scale, gif = false) {
   return { scale, ...(gif ? gifFrame(frame) : { rgba: sha(frame.data) }) };
+}
+function playback(frame, project, scale, gif = false) {
+  if (scale <= 1 || !hasDrawing(frame.data)) return sample(frame, scale, gif);
+  const data = displayPixels(frame.data, project.width, project.height, scale);
+  return sample({ data }, 1, gif);
 }
 async function picture(delivery, name, bytes, native, scale) {
   await delivery.image(name, bytes, { size: sizeOf(native.width, native.height, scale), frames: [sample(native, scale)] });
@@ -64,6 +70,22 @@ async function contact(delivery, project) {
     return { data, width, height: height * cells.length };
   }
   const big = strip(sheet);
+  const sources = cells.map(cell => project.frames.find(frame => frame.name === cell.frame).data);
+  if (sources.some(hasDrawing)) {
+    // Independently composite each screen frame on the prescribed matte.
+    const pieces = sources.map(source => {
+      const data = displayPixels(source, w, h, sheet.scale);
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i+3] / 255;
+        for (let k = 0; k < 3; k++) data[i+k] = Math.round(a * data[i+k] + (1-a) * [56,64,82][k]);
+        data[i+3] = 255;
+      }
+      return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+    });
+    await picture(delivery, 'contact.png', encodePNG(big.data, big.width, big.height),
+      { width: big.width, height: big.height, data: Buffer.concat(pieces) }, 1);
+    return;
+  }
   await picture(delivery, 'contact.png', encodePNG(big.data, big.width, big.height), strip(native.sheet), sheet.scale);
 }
 
@@ -99,7 +121,7 @@ async function sprite(delivery, recipe, row, slices = false) {
     let gif;
     try { gif = animationGIF(project, key, { scale: s }); }
     catch (error) { assert.match(error.message, /GIF frame holds 256/); continue; }
-    await delivery.image('gifs/' + key + '.gif', gif.data, { size: sizeOf(width, height, s), frames: played.map(f => sample(f, s, true)) });
+    await delivery.image('gifs/' + key + '.gif', gif.data, { size: sizeOf(width, height, s), frames: played.map(f => playback(f, project, s, true)) });
   }
   return project;
 }
@@ -121,8 +143,8 @@ async function numbered(delivery, document, row, project, scene) {
     const frame = scene ? renderScene(scene, { time: i * 100 }) : match ? { data: match.image(pos) } : frames[pos];
     const file = info.pattern.replace(/%0(\d+)d/, (_, digits) => String(i + 1).padStart(Number(digits), '0'));
     const size = [info.width, info.height];
-    await delivery.image('clip/' + file, files.get(file), { size, frames: [sample(frame, 2 / fine)] });
-    gif.push(sample(frame, 2 / fine, true));
+    await delivery.image('clip/' + file, files.get(file), { size, frames: [playback(frame, project, 2 / fine)] });
+    gif.push(playback(frame, project, 2 / fine, true));
   }
   if (typeof row['GIF from numbered PNGs'] === 'number' && info.width * info.height * info.frames <= 134217728) {
     let movie;

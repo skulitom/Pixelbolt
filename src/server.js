@@ -20,6 +20,7 @@ const routes = new Map([
   ['/studio.js', ['../studio/studio.js', 'text/javascript; charset=utf-8']],
   ['/core.js', ['./core.js', 'text/javascript; charset=utf-8']],
   ['/temporal.js', ['./temporal.js', 'text/javascript; charset=utf-8']],
+  ['/detail.js', ['./detail.js', 'text/javascript; charset=utf-8']],
   ['/depth.js', ['./depth.js', 'text/javascript; charset=utf-8']],
   ['/layer-review.js', ['../studio/layer-review.js', 'text/javascript; charset=utf-8']],
   ['/recipe.js', ['./recipe.js', 'text/javascript; charset=utf-8']],

@@ -26,7 +26,11 @@ for (let start = 0; start < entries.length; start += 8) {
         width: project.width, height: project.height,
         frames: project.frames.map(frame => ({ name: frame.name, rgba: sha(frame.data) })),
         timing: sha(JSON.stringify(project.animations)),
-        ...(compiled && { compiled: sha(JSON.stringify(compiled)) })
+        // The pre-M0 format predates the optional display transform. Compare
+        // every original field, including the turned rows and pose metadata.
+        ...(compiled && { compiled: sha(JSON.stringify(compiled, function (key, value) {
+          return this?.op === 'stamp' && key === 'turn' ? undefined : value;
+        })) })
       }, expected, reference);
     }
   });

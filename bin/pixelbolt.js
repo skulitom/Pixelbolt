@@ -47,7 +47,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            sheet.scale, for this export; the largest depends on frame size and count).
                                            --columns sets the row length up to the frame count.
                                            --look adds an enlarged contact sheet.
-                                           --gif writes each animation in gifs/ at native size or --gif-scale.
+                                           --gif writes each animation in gifs/. Use --gif-scale 1 for native size.
                                            --normal adds a matching normal recipe or pixelforge-normals source and
                                            a Godot CanvasTexture. --motion-track adds timing and footfalls.
                                            --paper2d includes the editor importer and optional --emissive pass.
@@ -208,7 +208,7 @@ Patch accepts correction overlays as --changes; a changed base fails with a fing
 A cleanup change ({"cleanup": "frames[run-2]", "value": {"corners": true, "strays": true}}) previews
 proposed fixes for doubled corners and stray pixels. Use inspect --diagnostics to count both per frame.
 GIF keeps up to 256 exact colours per frame with 1-bit transparency and 10 ms timing steps. Use gif --background
-to blend onto a colour. The notes list what changed. Default scale: 1, the frames' own size.
+to blend onto a colour. The notes list what changed. Moving parts with finer placement default to up to 4x. Plain cels default to 1x.
 --background takes a palette name or a hex colour. A shell reads # as a comment, so quote it or leave it out: six
 or eight hex digits that are no palette name are read as the colour (--background 17191d).
 gif-frames reads the folder's numbered PNGs in number order, one GIF frame each, by the same rules; frames whose

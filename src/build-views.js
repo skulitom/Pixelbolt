@@ -1,7 +1,7 @@
 // Manifest views are inputs to the ordinary renderer. Select ink by palette key before drawing,
 // so two equal colours can be separated and a hidden mark cannot cover the one underneath.
 // Order and flattening operate on completed frames. Neither edits the source or a sibling view.
-import { buildAtlas, exportAtlas, fail, renderProject, scalePixels } from './core.js';
+import { buildAtlas, exportAtlas, fail, renderProject, displayPixels } from './core.js';
 import { readSheet } from './recipe.js';
 import { asGIFShows, gifBackground } from './gif.js';
 import { spriteFrames } from './godot.js';
@@ -113,7 +113,7 @@ export function buildView(recipe, out, map, cache, stats) {
   if (out.kind === 'still') {
     const frame = frameOf(project, options.frame, where + '.frame'), s = scale ?? project.sheet.scale;
     if (width * height * s * s > 16777216) fail(where + '.scale', 'choose a scale that fits 16,777,216 pixels');
-    return new Map([[out.dest, png(scalePixels(frame.data, width, height, s), width * s, height * s)]]);
+    return new Map([[out.dest, png(displayPixels(frame.data, width, height, s), width * s, height * s)]]);
   }
   if (columns > frames.length) fail(where + '.columns', `choose 1 to the frame count, ${frames.length}`);
   const split = selectors.some(k => options[k]);

@@ -1,7 +1,7 @@
 // Browser-compatible GIF89a export for sharing an animation where APNG or CSS scaling is not an option. Colours are
 // exact: nothing is quantized or dithered, so a frame that needs more than 256 colours is refused rather than
 // approximated. GIF has no partial transparency and times frames in 10 ms steps; both conversions are reported.
-import { PixelError, optionColor, stillsHaveNoAnimation, largestScale } from './core.js';
+import { PixelError, optionColor, stillsHaveNoAnimation, largestScale, displayPixels, hasDrawing, displayScale } from './core.js';
 
 const MAX_PIXELS = 67108864;
 // Integer arithmetic only, so table sizes never depend on an engine's logarithm.
@@ -242,6 +242,7 @@ export function encodeGIF(frames, width, height, { loop = true, scale = 1, backg
     // One frame has no animation to shorten.
     throw new PixelError('gif', `${plural(frames.length, 'frame')} at ${width * scale}×${height * scale} exceed${frames.length === 1 ? 's' : ''} 67,108,864 pixels; ${fits ? `scale ${fits} is the largest that fits${frames.length === 1 ? '' : ', or shorten the animation'}` : 'shorten the animation'}`);
   }
+  const fine = scale > 1 && frames.some(frame => hasDrawing(frame?.data)) ? scale : 1;
   const area = width * height, indexed = [], delays = [];
   let partialAlpha = 0, carry = 0;
   for (const [position, frame] of frames.entries()) {
@@ -251,11 +252,11 @@ export function encodeGIF(frames, width, height, { loop = true, scale = 1, backg
     // Browsers play anything under 20 ms at 100 ms, so 20 ms is the floor.
     const exact = frame.duration + carry, delay = Math.max(2, Math.round(exact / 10));
     carry = exact < 20 ? 0 : exact - delay * 10; delays.push(delay * 10);
-    const entry = indexFrame(frame.data, area, background, () => `frame ${position + 1} of the animation`);
+    const entry = indexFrame(fine === 1 ? frame.data : displayPixels(frame.data, width, height, fine), area * fine * fine, background, () => `frame ${position + 1} of the animation`);
     partialAlpha += entry.partialAlpha;
     indexed.push({ ...entry, delay });
   }
-  const gif = writeGIF(indexed, width, height, { loops: loop ? 0 : 1, scale });
+  const gif = writeGIF(indexed, width * fine, height * fine, { loops: loop ? 0 : 1, scale: scale / fine });
   return { data: gif.data, width: width * scale, height: height * scale, colors: gif.colors, transparent: gif.transparent, delays, partialAlpha, backgroundClears: gif.backgroundClears };
 }
 
@@ -316,14 +317,14 @@ export function framesGIF(frames, { fps, loops = 0, background = null } = {}) {
 
 // What a render asked for GIFs says of stills, which it writes none of.
 export const STILLS_GIF_NOTE = 'gif: none written, since the frames are stills ("animations": {}) and a GIF plays an animation';
-// One animation of a rendered project as a GIF, at the frames' own size unless `scale` enlarges it by a whole number.
+// A playback GIF uses the display pitch when available. An explicit scale always wins.
 // `notes` says, in words, what GIF could not keep. Stills (a recipe whose "animations" is {}) have none and are refused.
 export function animationGIF(project, animation, options = {}) {
   const names = Object.keys(project.animations), name = animation ?? names[0];
   for (const key of Object.keys(options)) if (!['scale', 'background'].includes(key)) throw new PixelError(`gif.${key}`, 'unknown option; use scale or background');
   if (project.stills || project.stillTiles) throw new PixelError('gif', stillsHaveNoAnimation('make a GIF of', project.stillTiles));
   if (!Object.hasOwn(project.animations, name)) throw new PixelError('gif.animation', `no animation named "${name}"; choose one of: ${names.join(', ')}`);
-  const sequence = project.animations[name], scale = options.scale ?? 1;
+  const sequence = project.animations[name], scale = options.scale ?? displayScale(project, sequence.frames.length);
   const background = gifBackground(options.background, project.palette);
   const frames = sequence.frames.map(index => ({ data: project.frames[index].data, duration: project.frames[index].duration }));
   const gif = encodeGIF(frames, project.width, project.height, { loop: sequence.loop, scale, background }), notes = [];

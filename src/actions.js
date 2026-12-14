@@ -6,7 +6,7 @@
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 export { projectSummary, validateAction } from './validate.js';
-import { PixelError, isObject, portableName, renderProject, inspectProject, stackViews, paletteUse, compareProjects, briefDiagnostics, briefComparison, stillsHaveNoAnimation, largestScale, columnsOfCall } from './core.js';
+import { PixelError, isObject, portableName, renderProject, inspectProject, stackViews, paletteUse, compareProjects, briefDiagnostics, briefComparison, stillsHaveNoAnimation, largestScale, displayScale, columnsOfCall } from './core.js';
 import { patchRecipe } from './patch.js';
 import { applyOverlay } from './overlays.js';
 import { compilePoses, compileAutotile } from './authoring.js';
@@ -704,7 +704,9 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
   if (wantsGif && (gif === null || typeof gif !== 'object' || Array.isArray(gif))) throw new PixelError('gif', 'expected an object such as {} or { "scale": 8 }');
   if (wantsGif && bundle.still) bundle.project.warnings.push(bundle.project.stillTiles ? 'gif: none written; ' + stillsHaveNoAnimation('make a GIF of', true) : STILLS_GIF_NOTE);
   if (wantsGif && !bundle.still) {
-    const at = gif.scale ?? 1, played = Object.values(bundle.project.animations).reduce((sum, item) => sum + item.frames.length, 0) * bundle.project.width * bundle.project.height;
+    const played = Object.values(bundle.project.animations).reduce((sum, item) => sum + item.frames.length, 0) * bundle.project.width * bundle.project.height;
+    if (gif.scale === undefined) gif = { ...gif, scale: displayScale(bundle.project, played / (bundle.project.width * bundle.project.height)) };
+    const at = gif.scale;
     if (Number.isInteger(at) && at >= 1 && at <= 16 && played * at * at > RENDER_GIF_PIXELS) {
       const fits = largestScale(played, RENDER_GIF_PIXELS, at);
       const pathKey = call === 'cli' ? (gifScalePath ?? (gif.scale === undefined ? '--gif' : '--gif-scale')) : 'gif';
