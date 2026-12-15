@@ -14,7 +14,7 @@
   "headline": "Pixel art and sprite tools for AI agents: Pixelbolt, aseprite-mcp, pixel-mcp, pixscii, pixelart-mcp, pixelforge-mcp and SpriteCook compared",
   "description": "By the Pixelbolt maintainers: seven of the pixel art and sprite tools an AI agent can call over MCP (Pixelbolt, aseprite-mcp, pixel-mcp, pixscii, pixelart-mcp, pixelforge-mcp and SpriteCook), compared on how each makes the art, what it needs, exports, single-pixel edits, repeatable output and cost. Pixelbolt 0.15.0 measured; the others read from their code and docs. Also: which of five hosted AI sprite generators (SpriteCook, Retro Diffusion, PixelLab, Sprite AI, SpriteFuse) document an effects tool, and Pixelbolt 0.16.0 adding effects to a generator-style PNG sprite sheet, measured. Added 13 December 2026: Pixelbolt 0.24.0's import --pixelize and build, run on files from its own repository.",
   "datePublished": "2026-10-17",
-  "dateModified": "2026-12-13",
+  "dateModified": "2026-12-15",
   "inLanguage": "en",
   "url": "https://skulitom.github.io/Pixelbolt/compare/pixel-art-mcp-servers-for-ai-agents/",
   "mainEntityOfPage": "https://skulitom.github.io/Pixelbolt/compare/pixel-art-mcp-servers-for-ai-agents/",
@@ -354,7 +354,37 @@ the defaults 0.24.0 reported 64 pixels to an art pixel and returned one 17×17 f
 and a note that the grid is faint. Its changelog says a picture with no pixel grid is refused, so we count that as a
 bug in 0.24.0. With <code>--pitch 4</code> the same sheet returned 15 frames of 57×54 in 16 colours, and that reply
 added that the picture has "a clear pixel grid at 64 pixels to an art pixel: leave pitch out to use it", which leads
-back to the wrong frame: don't follow that note. In the 12 December run those 15 frames were recognisable but not
+back to the wrong frame: don't follow that note.
+<strong id="v0250">Corrected 15 December 2026:</strong> on the sheet above, which we take to be an image model's work,
+Pixelbolt 0.25.0 (released 14 December) refuses the import at the defaults with exit code 1 and writes no recipe,
+where 0.24.0 wrote the wrong 17×17 frame with exit code 0; with <code>--pitch 4</code> both write the same 15 frames,
+and 0.25.0's reply no longer says to leave pitch out. The three sentences before this correction describe 0.24.0. On
+15 December a script ran three commands on that sheet, each on npm's 0.24.0 and then on npm's 0.25.0 (<code>npm
+pack</code>; npm's record of 0.25.0 gives <code>gitHead</code> <code>8abcbab</code>, the commit of tag
+<code>v0.25.0</code>), on the command line only, with Node.js 24.19.0 on the same PC. We ran it twice in fresh
+folders, and the two results were equal apart from their time stamps (<a
+href="data/pixelbolt-0.25.0-pixelize-recheck-2026-12-15.json">results</a>, <a
+href="data/pixelbolt-0.25.0-pixelize-recheck.mjs">script</a>; the sheet is still not in the data, and the script takes
+the PNG you give it). <code>pixelbolt import sheet.png --pixelize --out back.json</code>: 0.25.0's reply said it
+"found no pixel grid: the picture is smooth, blurred or already at its own size", that 64 pixels to an art pixel "fits
+how its sprites are spaced, not their pixels", and to give <code>--pitch</code> to shrink the picture anyway; 0.24.0
+again wrote one 17×17 frame in 2 colours. With <code>--pitch 4</code> added, both exited with code 0 and wrote the
+same recipe, byte for byte (15 frames of 57×54 in 16 colours); 0.24.0's reply again said to leave pitch out, and
+0.25.0's said instead that "the picture has no pixel grid at this pitch" and to expect softer pixels than drawn pixel
+art. With <code>--frame 256x256</code> added as well, both refused that option with exit code 1, as 0.24.0 had on 12
+and 13 December. 0.25.0's <a
+href="https://github.com/skulitom/Pixelbolt/blob/8abcbabfbcba5cb96a5710e1ba40cce9d05a38ec/CHANGELOG.md">changelog</a>
+has the change under "Import fixes". <strong>What this does not show:</strong> it is one sheet and three commands, and
+a refusal is not a result: you still have to find a pitch yourself (we used 4). The recipe at <code>--pitch 4</code>
+is byte for byte 0.24.0's, so what the next sentences say of those 15 frames holds for 0.25.0 too; <code>--pitch
+8</code> was not run again. The fix's <a href="https://github.com/skulitom/Pixelbolt/pull/255">pull request</a> names
+two kinds of sheet with a real pixel grid that 0.25.0 handles badly. A sheet whose sprites are all under 8 art pixels
+and whose grid lines hold little of the picture's change is refused, where by the pull request the code before the fix
+read its example at the right pitch; that code, <code>src/pixelize.js</code>, was unchanged from 0.24.0, so on that
+example 0.25.0 is a step back. A sheet whose layout grid outscores its real grid can be refused too, where by the pull
+request the code before the fix returned a wrong picture with exit code 0. Both cases are the pull request's and are
+not in the run above.
+In the 12 December run those 15 frames were recognisable but not
 ready for a game: <code>--frame</code> is refused with <code>--pixelize</code>, so the sheet's own 256-pixel cells
 could not be given, and a sideways lunge inside its cell was flattened; and the sheet's four rows of motion came
 back as one 15-frame loop. At <code>--pitch 8</code> (frames of 29×28), one or both eyes dropped out or smeared in 9

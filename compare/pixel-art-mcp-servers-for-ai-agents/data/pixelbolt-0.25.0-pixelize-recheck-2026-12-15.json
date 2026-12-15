@@ -1,0 +1,221 @@
+{
+  "what": "pixelbolt import --pixelize on one sheet: three commands, each on pixelbolt 0.24.0 and then on 0.25.0",
+  "generated": "2026-12-15T18:36:33.553Z",
+  "node": "v24.19.0",
+  "platform": "win32 x64",
+  "packages": [
+    {
+      "name": "pixelbolt",
+      "version": "0.24.0"
+    },
+    {
+      "name": "pixelbolt",
+      "version": "0.25.0"
+    }
+  ],
+  "sheet": {
+    "width": 1024,
+    "height": 1024,
+    "note": "not published with this result; every command ran on a copy named sheet.png"
+  },
+  "sheetUnchangedByEveryCommand": true,
+  "steps": [
+    {
+      "label": "defaults",
+      "pixelbolt": "0.24.0",
+      "command": "pixelbolt import sheet.png --pixelize --out back.json",
+      "exit": 0,
+      "replyOn": "stdout",
+      "reply": {
+        "ok": true,
+        "recipe": "back.json",
+        "notes": [
+          "pixelize: 64 pixels to an art pixel, a 17×17 canvas; 1 frame of 17×17; 32 colours made 2. Look at the frames (inspect) before building on them",
+          "the grid is faint (soft or uneven pixels in the picture): compare the frames with the picture, and give pitch if pixels look doubled or smeared"
+        ]
+      },
+      "recipeWritten": true,
+      "recipe": {
+        "bytes": 857,
+        "sha256": "8c45f43f10b9947ccbf80ea5410f6d779d43cbf022b7fd17c4ec95ea4c472a1f",
+        "canvas": "17x17",
+        "frames": 1,
+        "colours": 2,
+        "durations": [
+          100
+        ],
+        "animations": 0
+      },
+      "sheetSameAsGiven": true,
+      "sheetUnchanged": true,
+      "filesInFolderAfter": [
+        "back.json",
+        "sheet.png"
+      ]
+    },
+    {
+      "label": "defaults",
+      "pixelbolt": "0.25.0",
+      "command": "pixelbolt import sheet.png --pixelize --out back.json",
+      "exit": 1,
+      "replyOn": "stderr",
+      "reply": {
+        "ok": false,
+        "error": "import: pixelize: found no pixel grid: the picture is smooth, blurred or already at its own size (64 pixels to an art pixel fits how its sprites are spaced, not their pixels: no sprite comes out 8 art pixels long). To shrink it anyway give pitch (--pitch), the picture's width divided by the width of the canvas you want (1024 ÷ 512 is 2); 1 keeps every pixel and only reduces the colours and cuts the frames apart",
+        "path": "import"
+      },
+      "recipeWritten": false,
+      "recipe": null,
+      "sheetSameAsGiven": true,
+      "sheetUnchanged": true,
+      "filesInFolderAfter": [
+        "sheet.png"
+      ]
+    },
+    {
+      "label": "pitch 4",
+      "pixelbolt": "0.24.0",
+      "command": "pixelbolt import sheet.png --pixelize --pitch 4 --out back.json",
+      "exit": 0,
+      "replyOn": "stdout",
+      "reply": {
+        "ok": true,
+        "recipe": "back.json",
+        "notes": [
+          "pixelize: 4 pixels to an art pixel, a 256×257 canvas; 15 frames of 57×54; 3370 colours made 16. Look at the frames (inspect) before building on them",
+          "the picture has a clear pixel grid at 64 pixels to an art pixel: leave pitch out to use it"
+        ]
+      },
+      "recipeWritten": true,
+      "recipe": {
+        "bytes": 61978,
+        "sha256": "960544f1caac4affedc42c0994d1d239600eda057aaf0b4e808b91e48ef2db95",
+        "canvas": "57x54",
+        "frames": 15,
+        "colours": 16,
+        "durations": [
+          100
+        ],
+        "animations": 0
+      },
+      "sheetSameAsGiven": true,
+      "sheetUnchanged": true,
+      "filesInFolderAfter": [
+        "back.json",
+        "sheet.png"
+      ]
+    },
+    {
+      "label": "pitch 4",
+      "pixelbolt": "0.25.0",
+      "command": "pixelbolt import sheet.png --pixelize --pitch 4 --out back.json",
+      "exit": 0,
+      "replyOn": "stdout",
+      "reply": {
+        "ok": true,
+        "recipe": "back.json",
+        "notes": [
+          "pixelize: 4 pixels to an art pixel, a 256×257 canvas; 15 frames of 57×54; 3370 colours made 16. Look at the frames (inspect) before building on them",
+          "the picture has no pixel grid at this pitch, so each art pixel is the middle colour of its cell: expect softer, less even pixels than drawn pixel art, and try a pitch a little either side if lines double or break"
+        ]
+      },
+      "recipeWritten": true,
+      "recipe": {
+        "bytes": 61978,
+        "sha256": "960544f1caac4affedc42c0994d1d239600eda057aaf0b4e808b91e48ef2db95",
+        "canvas": "57x54",
+        "frames": 15,
+        "colours": 16,
+        "durations": [
+          100
+        ],
+        "animations": 0
+      },
+      "sheetSameAsGiven": true,
+      "sheetUnchanged": true,
+      "filesInFolderAfter": [
+        "back.json",
+        "sheet.png"
+      ]
+    },
+    {
+      "label": "pitch 4 and frame 256x256",
+      "pixelbolt": "0.24.0",
+      "command": "pixelbolt import sheet.png --pixelize --pitch 4 --frame 256x256 --out back.json",
+      "exit": 1,
+      "replyOn": "stderr",
+      "reply": {
+        "ok": false,
+        "error": "import: frame: pixelize finds the frames itself, at a size it reports; leave frame out (frames, their count, corrects it when it finds the wrong number)",
+        "path": "import"
+      },
+      "recipeWritten": false,
+      "recipe": null,
+      "sheetSameAsGiven": true,
+      "sheetUnchanged": true,
+      "filesInFolderAfter": [
+        "sheet.png"
+      ]
+    },
+    {
+      "label": "pitch 4 and frame 256x256",
+      "pixelbolt": "0.25.0",
+      "command": "pixelbolt import sheet.png --pixelize --pitch 4 --frame 256x256 --out back.json",
+      "exit": 1,
+      "replyOn": "stderr",
+      "reply": {
+        "ok": false,
+        "error": "import: frame: pixelize finds the frames itself, at a size it reports; leave frame out (frames, their count, corrects it when it finds the wrong number)",
+        "path": "import"
+      },
+      "recipeWritten": false,
+      "recipe": null,
+      "sheetSameAsGiven": true,
+      "sheetUnchanged": true,
+      "filesInFolderAfter": [
+        "sheet.png"
+      ]
+    }
+  ],
+  "pairs": [
+    {
+      "label": "defaults",
+      "exit": {
+        "0.24.0": 0,
+        "0.25.0": 1
+      },
+      "recipeWritten": {
+        "0.24.0": true,
+        "0.25.0": false
+      },
+      "recipesByteIdentical": null,
+      "repliesEqual": false
+    },
+    {
+      "label": "pitch 4",
+      "exit": {
+        "0.24.0": 0,
+        "0.25.0": 0
+      },
+      "recipeWritten": {
+        "0.24.0": true,
+        "0.25.0": true
+      },
+      "recipesByteIdentical": true,
+      "repliesEqual": false
+    },
+    {
+      "label": "pitch 4 and frame 256x256",
+      "exit": {
+        "0.24.0": 1,
+        "0.25.0": 1
+      },
+      "recipeWritten": {
+        "0.24.0": false,
+        "0.25.0": false
+      },
+      "recipesByteIdentical": null,
+      "repliesEqual": true
+    }
+  ]
+}
