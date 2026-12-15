@@ -118,7 +118,7 @@ test('native pixel corrections a later frame inherits give way where it draws ov
   for (const i of [0, 1, 2]) assert.deepEqual(flatten(doc, doc.frames[i]), project.frames[i].data, 'frame ' + i);
 });
 
-test('native files flatten to the render where a later frame replaces, fills or copies corrected pixels', async t => {
+test('native files flatten to the render where a later frame replaces, copies or paints over corrected pixels', async t => {
   const f = await fixture(t), corrected = { name: 'a', ops: [{ op: 'rect', x: 0, y: 0, w: 4, h: 3, color: 'a' }], pixels: [{ x: 1, y: 0, color: 'b' }] };
   const recipe = { ...art, palette: { ...art.palette, g: '#00ff00' }, animations: {}, frames: [corrected,
     { name: 'b', from: 'a', ops: [{ op: 'replace', from: 'b', to: 'g' }], layers: [{ name: 'ink', ops: [dot(3, 'g')] }] },

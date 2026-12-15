@@ -4,7 +4,6 @@
 // File specification: https://github.com/aseprite/aseprite/blob/main/docs/ase-file-specs.md
 import { deflateSync } from 'node:zlib';
 import { fail, frameTag, parseColor, renderProject } from './core.js';
-import { blend } from './recipe.js';
 import { frameOf, selectRecipe } from './build-views.js';
 
 function word(n) {
@@ -100,13 +99,24 @@ function nativeRecipe(recipe, part) {
   }) };
 }
 
-// The top layer of a native split: the render's exact pixel wherever the visible cels below would show another, with
-// those cels cleared there when it isn't opaque, so the file flattens to the render whatever a frame drew from another.
+// Aseprite's own normal blend of a cel's pixel s[j] over out[k] (rgba_blender_normal, in 8-bit integers), so the top
+// layer is decided on what Aseprite will show, not on the renderer's rounding.
+const mul = (a, b) => { const t = a * b + 0x80; return ((t >> 8) + t) >> 8; };
+function aseBlend(out, k, s, j) {
+  const Ba = out[k + 3], Sa = s[j + 3];
+  if (!Ba) { out[k] = s[j]; out[k + 1] = s[j + 1]; out[k + 2] = s[j + 2]; out[k + 3] = Sa; return; }
+  if (!Sa) return;
+  const Ra = Sa + Ba - mul(Ba, Sa);
+  for (let c = 0; c < 3; c++) out[k + c] = out[k + c] + Math.trunc((s[j + c] - out[k + c]) * Sa / Ra);
+  out[k + 3] = Ra;
+}
+// The top layer of a native split whose recipe has corrections: the render's exact pixel wherever the visible cels
+// below would show another, with those cels cleared there when it isn't opaque, so the file flattens to the render.
 function corrections(project, layers, cels) {
   return project.frames.map(({ data: shown }, index) => {
     const below = new Uint8ClampedArray(shown.length), top = new Uint8ClampedArray(shown.length);
     const visible = cels.filter((_, i) => layers[i].visible ?? !layers[i].entry);
-    for (const drawn of visible) for (let k = 0; k < shown.length; k += 4) blend(below, k, drawn[index].subarray(k, k + 4));
+    for (const drawn of visible) for (let k = 0; k < shown.length; k += 4) aseBlend(below, k, drawn[index], k);
     let copied = false;
     for (let k = 0; k < shown.length; k += 4) {
       if (below[k] === shown[k] && below[k + 1] === shown[k + 1] && below[k + 2] === shown[k + 2] && below[k + 3] === shown[k + 3]) continue;
@@ -128,6 +138,15 @@ export async function aseprite(recipe, project, out, map, reference, stats) {
   if (width * height * frames.length * layers.length > 134217728)
     fail(where + '.layers', 'choose fewer layers or frames to fit 134217728 cel pixels');
   const header = Buffer.alloc(128), first = [], records = frames.map(() => []), occupied = frames.map(() => []), cels = [];
+  // Drawings are kept uncompressed only while a top layer of corrections still has to read them.
+  const keep = layers.some(layer => layer.corrections);
+  const emit = (i, layer, drawings) => drawings.forEach((data, index) => {
+    // Preserve every explicitly referenced frame, including blank reference drawings.
+    // A gap in a local drawing must stay empty in linked holds too.
+    if (!layer.entry && !data.some((value, k) => k % 4 === 3 && value)) return;
+    occupied[index].push(i);
+    records[index].push(cel(i, width, height, data));
+  });
   header.writeUInt16LE(0xa5e0, 4);
   header.writeUInt16LE(frames.length + links.length, 6);
   header.writeUInt16LE(width, 8);
@@ -157,15 +176,10 @@ export async function aseprite(recipe, project, out, map, reference, stats) {
       fail(at + '.entry', 'choose a reference with the same canvas, ' + width + 'x' + height);
     const drawn = layer.frames ? layer.frames.map((name, j) => frameOf(source, name, at + '.frames[' + j + ']')) : source.frames;
     if (drawn.length !== frames.length) fail(at + '.frames', 'choose one source frame for each of the ' + frames.length + ' frames');
-    cels.push(drawn.map(frame => frame.data));
+    if (keep) cels.push(drawn.map(frame => frame.data));
+    else emit(i, layer, drawn.map(frame => frame.data));
   }
-  for (const [i, layer] of layers.entries()) for (const [index, data] of cels[i].entries()) {
-    // Preserve every explicitly referenced frame, including blank reference drawings.
-    // A gap in a local drawing must stay empty in linked holds too.
-    if (!layer.entry && !data.some((value, k) => k % 4 === 3 && value)) continue;
-    occupied[index].push(i);
-    records[index].push(cel(i, width, height, data));
-  }
+  if (keep) layers.forEach((layer, i) => emit(i, layer, cels[i]));
   const parts = [header];
   function writeFrame(index, chunks) {
     const head = Buffer.alloc(16);
