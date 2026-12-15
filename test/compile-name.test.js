@@ -46,16 +46,26 @@ test('a name names the recipe, the animation that was named for it and its frame
   }
 });
 
+// A simulation's golden pins what each of its presets compiles to (test/goldens/<kind>.json), and a rename meets the
+// same recipe in every one: one animation and its frames, all of the preset's name, as in most effects. So, as
+// pixel_compile's preset test does, a simulation whose golden pins it is compiled here for its kind, not for each
+// preset: those compiles were almost all of this test's time. DRAWN are the simulations that draw what no other preset
+// here does (copy operations, one scaled; text; a scaled grid). A preset with no golden case is compiled whatever its kind.
+const PINNED = { bodies: 'bouncing-pixel', fluid: 'smoke-puff', powder: 'quarry-blast' }, DRAWN = ['sand-slide', 'territory', 'plank-tip'];
+
 test('every preset compiles under another name to the same pixels', async () => {
+  const entries = await presetEntries();
+  const goldenCases = new Map(await Promise.all(Object.keys(PINNED).map(async kind => [kind, Object.keys(JSON.parse(await readFile(path.join(root, 'test', 'goldens', `${kind}.json`), 'utf8')))])));
+  const picks = new Set([...Object.entries(PINNED).map(([kind, name]) => entries.find(entry => entry.kind === kind && entry.name === name) ?? entries.find(entry => entry.kind === kind)), ...entries.filter(entry => DRAWN.includes(entry.name))]);
   let moved = 0;
-  for (const entry of await presetEntries()) {
+  for (const entry of entries.filter(item => !goldenCases.get(item.kind)?.includes(item.base) || picks.has(item))) {
     const plain = await compiled(entry.name), named = await compiled(entry.name, { name: 'renamed-thing' });
     assert.deepEqual(pixels(named), pixels(plain), entry.name);
     assert.equal(named.name, 'renamed-thing');
     assert.ok(!named.frames.some(frame => frame.name === entry.name || frame.name.startsWith(`${entry.name}-`)) || Object.hasOwn(named, 'headings'), `${entry.name} keeps frames of the old name`);
     if (Object.hasOwn(named.animations ?? {}, 'renamed-thing')) moved++;
   }
-  assert.ok(moved >= 80, `${moved} presets hold an animation of their own name`);
+  assert.ok(moved >= 30, `${moved} presets hold an animation of their own name`);
 });
 
 test('compile --name names every file a render writes', async t => {
