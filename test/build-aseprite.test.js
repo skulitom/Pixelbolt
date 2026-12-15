@@ -6,6 +6,7 @@ import { mkdtemp, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { build } from '../src/build.js';
+import { renderProject } from '../src/core.js';
 import { readAseprite } from './read-aseprite.js';
 
 const dot = (x, color) => ({ op: 'pixel', x, y: 1, color });
@@ -26,6 +27,110 @@ async function fixture(t, output = {}, more = []) {
   return { dir, put, read, run: options => build(dir, options) };
 }
 const pixel = (cel, x) => [...cel.data.subarray((4 + x) * 4, (5 + x) * 4)];
+
+function flatten(doc, frame) {
+  const data = new Uint8ClampedArray(doc.width * doc.height * 4);
+  for (const [i, layer] of doc.layers.entries()) {
+    const cel = frame.cels[i];
+    if (!layer.visible || !cel) continue;
+    for (let y = 0; y < cel.h; y++) for (let x = 0; x < cel.w; x++) {
+      const from = (y * cel.w + x) * 4, to = ((y + cel.y) * doc.width + x + cel.x) * 4;
+      const alpha = cel.data[from + 3] / 255 * cel.opacity / 255 * layer.opacity / 255;
+      if (!alpha) continue;
+      const back = data[to + 3] / 255 * (1 - alpha), both = alpha + back;
+      for (let k = 0; k < 3; k++) data[to + k] = Math.round((cel.data[from + k] * alpha + data[to + k] * back) / both);
+      data[to + 3] = Math.round(both * 255);
+    }
+  }
+  return data;
+}
+
+const fill = { op: 'rect', x: 0, y: 0, w: 4, h: 3, color: 'a' };
+for (const [name, color] of [['opaque', '#0000ff'], ['transparent', 'transparent'], ['semi-transparent', '#0000ff80']]) {
+  test('native ' + name + ' pixel corrections replace layer ink exactly', async t => {
+    const f = await fixture(t), recipe = { ...art, background: '#203040', animations: {}, frames: [{ name: 'a',
+      palette: { b: color === 'transparent' ? '#00000000' : color }, ops: [fill], layers: [
+        { name: 'Base', ops: [fill] }, { name: 'Pixels', ops: [fill] }
+      ], pixels: [{ x: 1, y: 1, color: 'a' }, { x: 1, y: 1, color: color === 'transparent' ? color : 'b' }] }] };
+    await f.put('art.json', recipe);
+    const result = await f.run();
+    assert.ok(result.ok, JSON.stringify(result.failed));
+    const doc = readAseprite(await f.read()), frame = doc.frames[0];
+    assert.deepEqual(flatten(doc, frame), renderProject(recipe).frames[0].data);
+    assert.deepEqual(doc.layers.map(l => l.name), ['Base layer', 'Base', 'Pixels', 'Pixels layer']);
+    // An opaque correction covers the layers' ink, which stays for editing; any other clears every cel below it there.
+    for (let i = 0; i < 3; i++) assert.deepEqual(pixel(frame.cels[i], 1), name !== 'opaque' ? [0, 0, 0, 0] : i ? [34, 51, 68, 255] : [0, 0, 255, 255]);
+    if (color === 'transparent') assert.equal(frame.cels[3], undefined);
+    else assert.deepEqual(pixel(frame.cels[3], 1), [0, 0, 255, name === 'opaque' ? 255 : 128]);
+  });
+}
+
+test('native pixel corrections nothing covers stay in Base, with no top cel', async t => {
+  const f = await fixture(t), recipe = { ...art, animations: {}, frames: [{ name: 'a', ops: [dot(0, 'a')],
+    layers: [{ name: 'ink', ops: [dot(0, 'a')] }], pixels: [{ x: 3, y: 1, color: 'b' }] }] };
+  await f.put('art.json', recipe);
+  assert.ok((await f.run()).ok);
+  const doc = readAseprite(await f.read()), frame = doc.frames[0];
+  assert.deepEqual(flatten(doc, frame), renderProject(recipe).frames[0].data);
+  assert.deepEqual(pixel(frame.cels[0], 3), [240, 128, 32, 128]);
+  assert.deepEqual(doc.layers.map(l => l.name), ['Base', 'ink', 'Pixels']);
+  assert.equal(frame.cels[2], undefined);
+});
+
+test('native pixel corrections leave hidden cels hidden and untouched', async t => {
+  const f = await fixture(t), recipe = { ...art, animations: {}, frames: [{ name: 'a', layers: [
+    { name: 'ink', ops: [dot(1, 'a'), dot(2, 'a')] }, { name: 'guide', visible: false, ops: [fill] }
+  ], pixels: [{ x: 1, y: 1, color: 'b' }, { x: 2, y: 1, color: 'transparent' }] }] };
+  await f.put('art.json', recipe);
+  assert.ok((await f.run()).ok);
+  const doc = readAseprite(await f.read()), frame = doc.frames[0];
+  assert.deepEqual(flatten(doc, frame), renderProject(recipe).frames[0].data);
+  const hidden = doc.layers.findIndex(l => l.name === 'guide');
+  assert.equal(doc.layers[hidden].visible, false);
+  for (const x of [0, 1, 2]) assert.deepEqual(pixel(frame.cels[hidden], x), [34, 51, 68, 255]);
+});
+
+test('native pixel corrections stay local to their frame and linked holds', async t => {
+  const f = await fixture(t), recipe = structuredClone(art);
+  recipe.frames[1].pixels = [{ x: 1, y: 1, color: 'b' }, { x: 3, y: 2, color: 'b' }];
+  recipe.animations = { hold: { frames: ['b', 'a', 'b'] } };
+  await f.put('art.json', recipe);
+  assert.ok((await f.run()).ok);
+  const doc = readAseprite(await f.read()), project = renderProject(recipe);
+  for (const [i, source] of [0, 1, 2, 1, 0, 1].entries())
+    assert.deepEqual(flatten(doc, doc.frames[i]), project.frames[source].data, 'frame ' + i);
+  const top = doc.layers.findIndex(l => l.name === 'Pixels');
+  assert.equal(top, doc.layers.length - 1);
+  for (const i of [0, 2, 4]) assert.equal(doc.frames[i].cels[top], undefined);
+  for (const i of [3, 5]) assert.equal(doc.frames[i].cels[top].link, 1);
+});
+
+test('native pixel corrections a later frame inherits give way where it draws over them', async t => {
+  const f = await fixture(t), red = { op: 'rect', x: 0, y: 0, w: 4, h: 3, color: 'a' };
+  const recipe = { ...art, animations: {}, frames: [
+    { name: 'a', layers: [{ name: 'ink', ops: [red] }], pixels: [{ x: 1, y: 1, color: 'b' }, { x: 2, y: 1, color: 'b' }] },
+    { name: 'b', from: 'a', layers: [{ name: 'ink', ops: [dot(1, 'a')] }] },
+    { name: 'c', from: 'a', ops: [dot(2, 'a')] }
+  ] };
+  await f.put('art.json', recipe);
+  assert.ok((await f.run()).ok);
+  const doc = readAseprite(await f.read()), project = renderProject(recipe);
+  for (const i of [0, 1, 2]) assert.deepEqual(flatten(doc, doc.frames[i]), project.frames[i].data, 'frame ' + i);
+});
+
+test('native files flatten to the render where a later frame replaces, copies or paints over corrected pixels', async t => {
+  const f = await fixture(t), corrected = { name: 'a', ops: [{ op: 'rect', x: 0, y: 0, w: 4, h: 3, color: 'a' }], pixels: [{ x: 1, y: 0, color: 'b' }] };
+  const recipe = { ...art, palette: { ...art.palette, g: '#00ff00' }, animations: {}, frames: [corrected,
+    { name: 'b', from: 'a', ops: [{ op: 'replace', from: 'b', to: 'g' }], layers: [{ name: 'ink', ops: [dot(3, 'g')] }] },
+    { name: 'c', ops: [{ op: 'copy', from: 'a', x: 0, y: 0 }], layers: [{ name: 'ink', ops: [dot(0, 'b')] }] },
+    { name: 'd', from: 'a', ops: [{ op: 'pixel', x: 1, y: 0, color: '#00ff0080' }] }
+  ] };
+  await f.put('art.json', recipe);
+  const result = await f.run();
+  assert.ok(result.ok, JSON.stringify(result.failed));
+  const doc = readAseprite(await f.read()), project = renderProject(recipe);
+  for (const i of [0, 1, 2, 3]) assert.deepEqual(flatten(doc, doc.frames[i]), project.frames[i].data, 'frame ' + i);
+});
 
 test('editable RGBA layers retain hidden ink, swatches, durations, tag ranges and linked holds', async t => {
   const f = await fixture(t);
