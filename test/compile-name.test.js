@@ -49,17 +49,19 @@ test('a name names the recipe, the animation that was named for it and its frame
 // A fluid or powder preset's golden pins what it compiles to (test/goldens/<kind>.json), and a rename meets the same
 // recipe in every one: one animation and its frames, all of the preset's name, as in most effects. So, as
 // pixel_compile's preset test does, those are compiled here for their kind, not for each preset: their compiles were
-// most of this test's time. DRAWN are the ones that draw what no other preset here does (copy operations, one scaled;
-// a scaled grid); were one renamed, every preset is compiled again. Bodies are all compiled: bodies.js keeps drawing
-// caches for a worker's whole life, so a second compile in one process is a check of its own.
-const PINNED = { fluid: 'smoke-puff', powder: 'quarry-blast' }, DRAWN = ['sand-slide', 'plank-tip'];
+// most of this test's time. KEPT are compiled too: two that draw what no other preset here does (sand-slide copy
+// operations, one scaled; plank-tip a scaled grid) and eight quick ones, so the count below still notices fluids losing
+// their own-name animation. Were one renamed, every preset is compiled again. Bodies are all compiled: bodies.js keeps
+// drawing caches for a worker's whole life, so a second compile in one process is a check of its own.
+const PINNED = { fluid: 'smoke-puff', powder: 'quarry-blast' };
+const KEPT = ['sand-slide', 'plank-tip', 'torch', 'drip', 'dust-wave', 'campfire', 'steam-vent', 'explosion', 'magic-swirl', 'splash'];
 
 test('every preset compiles under another name to the same pixels', async () => {
   const entries = await presetEntries();
   const goldenCases = new Map(await Promise.all(Object.keys(PINNED).map(async kind => [kind, Object.keys(JSON.parse(await readFile(path.join(root, 'test', 'goldens', `${kind}.json`), 'utf8')))])));
-  const drawn = entries.filter(entry => DRAWN.includes(entry.name));
-  const picks = new Set([...Object.entries(PINNED).map(([kind, name]) => entries.find(entry => entry.kind === kind && entry.name === name) ?? entries.find(entry => entry.kind === kind)), ...drawn]);
-  const pinned = item => drawn.length === DRAWN.length && goldenCases.get(item.kind)?.includes(item.base) && !picks.has(item);
+  const kept = entries.filter(entry => KEPT.includes(entry.name));
+  const picks = new Set([...Object.entries(PINNED).map(([kind, name]) => entries.find(entry => entry.kind === kind && entry.name === name) ?? entries.find(entry => entry.kind === kind)), ...kept]);
+  const pinned = item => kept.length === KEPT.length && goldenCases.get(item.kind)?.includes(item.base) && !picks.has(item);
   let moved = 0;
   for (const entry of entries.filter(item => !pinned(item))) {
     const plain = await compiled(entry.name), named = await compiled(entry.name, { name: 'renamed-thing' });
@@ -68,7 +70,7 @@ test('every preset compiles under another name to the same pixels', async () => 
     assert.ok(!named.frames.some(frame => frame.name === entry.name || frame.name.startsWith(`${entry.name}-`)) || Object.hasOwn(named, 'headings'), `${entry.name} keeps frames of the old name`);
     if (Object.hasOwn(named.animations ?? {}, 'renamed-thing')) moved++;
   }
-  assert.ok(moved >= 37, `${moved} presets hold an animation of their own name`);
+  assert.ok(moved >= 45, `${moved} presets hold an animation of their own name`);
 });
 
 test('compile --name names every file a render writes', async t => {
