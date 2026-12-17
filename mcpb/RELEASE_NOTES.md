@@ -1,16 +1,15 @@
-# 0.25.0
+# 0.26.0
 
-**Edit a sprite sheet directly from its PNG.** Embed the recipe when you render, then pass that PNG to `pixelbolt render --from-png` or `pixel_render`. You can change one named frame's duration and export a new sheet and looping GIF. The reply tells you which timings changed, whether the pixels stayed identical and whether the GIF delays match the recipe.
+**An `.aseprite` drawing from a build now matches the render.** For a recipe with named layers and `pixels` corrections, `pixelbolt build`'s native `.aseprite` output adds a top Pixels layer with the render's pixel wherever a correction lies on a layer's ink, and erases the layers below where that pixel is not opaque. Before, a correction on a layer's ink showed the ink, and an erased pixel came back.
 
-Run `npx -y pixelbolt@0.25.0 --help` with Node.js 20 or newer to see an example. The full command reference is available through `pixelbolt help`.
+Run `npx -y pixelbolt@0.26.0 --help` with Node.js 20 or newer to see an example. The full command reference is available through `pixelbolt help`.
 
-- Compare an animation with similar shipped effects in one image using `inspect --beside shipped`. Nine new presets include ice shatter, rain splash and level up.
-- Review layer visibility and motion in Studio. Fractional placement and bending strokes keep thin details visible between poses.
-- Use surface normals, lighting and contact between painted layers to animate water, heat, erosion and reflections.
+- `compile` warns when a looping fluid effect is recorded while its plume is still rising, so the loop grows and snaps back where it repeats. The warning names the `warmup` field, the rise in pixels per cycle and a warm-up to try, or what to lower when the source's work allows no longer one. `--metadata` keeps it under the effect's `warnings`. No shipped preset warns.
+- `import --pixelize --colors palette.json` refuses an `--out` or `--metadata` that names the palette file it read, even with `--force`. It used to write over the palette.
 
-### Upgrading from 0.24.0
+### Upgrading from 0.25.0
 
-Review regenerated sprites if your project depends on exact pixels. Rendering and motion have changed for some recipes. Update the Pixelbolt pin on build manifests when upgrading. Keep the source for procedural effects if you want to change the simulation itself. An embedded PNG contains the editable compiled recipe.
+An `aseprite` output without a `layers` option, from a recipe with named layers and `pixels` corrections, can change on its next build: a top Pixels layer where a correction lies on a layer's ink, and the layers below erased where that correction is not opaque. Recipes without named layers or without corrections write the same file. A hand-edited `.aseprite` file is still kept. Other outputs and renders are unchanged. Update the Pixelbolt pin on build manifests when upgrading.
 
 Known issues:
 - A slice sheet (`compile --slices`) leaves out moving parts, animations, facets and paths, and says so: those play from the baked frames.
@@ -24,7 +23,7 @@ Known issues:
 - Pose, bodies, crystal, normals and falling-sand sources keep 256 pixels a side, and fluid and wave sources 128.
 - Where an effect is too long for its frame total, following the reply's "once the loop has N frames" route can end in a particle limit.
 - Light on a screen-sized effect is slow to compile: 640 × 360 over 256 frames takes about half a minute.
-- Hand-drawn recipes have no `shine`, and a fluid one-shot that is cut off is not warned about.
+- Hand-drawn recipes have no `shine`, and a liquid one-shot that is cut off is not warned about.
 - A one-row sheet wider than 16,384 pixels (`--columns` with 1024-wide frames) can't be imported again.
 - The particle examples in `effects.fx.json` (sparks, dust, leaves, shards) still end with a few pixels on screen.
 - Scenes with `breaks`, liquids with bodies stacked in them, the plasma presets' arcs and every falling-sand scene play out differently from 0.16.0: review before re-rendering a piece published from 0.16.0 or earlier.
