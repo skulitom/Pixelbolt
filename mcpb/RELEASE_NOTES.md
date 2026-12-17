@@ -1,16 +1,15 @@
-# 0.25.0
+# 0.26.0
 
-**Edit a sprite sheet directly from its PNG.** Embed the recipe when you render, then pass that PNG to `pixelbolt render --from-png` or `pixel_render`. You can change one named frame's duration and export a new sheet and looping GIF. The reply tells you which timings changed, whether the pixels stayed identical and whether the GIF delays match the recipe.
+**An `.aseprite` drawing from a build now matches the render.** `pixelbolt build`'s native `.aseprite` output puts a recipe's `pixels` corrections on a top Pixels layer at the render's exact colour. Before, a correction on a layer's ink showed the ink, and an erased pixel came back.
 
-Run `npx -y pixelbolt@0.25.0 --help` with Node.js 20 or newer to see an example. The full command reference is available through `pixelbolt help`.
+Run `npx -y pixelbolt@0.26.0 --help` with Node.js 20 or newer to see an example. The full command reference is available through `pixelbolt help`.
 
-- Compare an animation with similar shipped effects in one image using `inspect --beside shipped`. Nine new presets include ice shatter, rain splash and level up.
-- Review layer visibility and motion in Studio. Fractional placement and bending strokes keep thin details visible between poses.
-- Use surface normals, lighting and contact between painted layers to animate water, heat, erosion and reflections.
+- `compile` warns when a looping fluid effect is recorded while its plume is still rising, so the loop grows and snaps back where it repeats. The warning names the `warmup` field, the rise in pixels per cycle and a warm-up to try. No shipped preset warns.
+- `import --pixelize --colors palette.json` refuses an `--out` or `--metadata` that names the palette file it read, even with `--force`. It used to write over the palette.
 
-### Upgrading from 0.24.0
+### Upgrading from 0.25.0
 
-Review regenerated sprites if your project depends on exact pixels. Rendering and motion have changed for some recipes. Update the Pixelbolt pin on build manifests when upgrading. Keep the source for procedural effects if you want to change the simulation itself. An embedded PNG contains the editable compiled recipe.
+An `aseprite` output without a `layers` option, from a recipe with `pixels` corrections, changes on its next build: it gains a top Pixels layer. A hand-edited `.aseprite` file is still kept. Other outputs and renders are unchanged. Update the Pixelbolt pin on build manifests when upgrading.
 
 Known issues:
 - A slice sheet (`compile --slices`) leaves out moving parts, animations, facets and paths, and says so: those play from the baked frames.
