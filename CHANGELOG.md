@@ -2,6 +2,10 @@
 
 Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skulitom/Pixelbolt/releases).
 
+## Unreleased
+
+- The playground, the fluid toy and Character Studio load 0.26.0 by default. Links that name an earlier version still open on it.
+
 ## 0.26.0 (2026-12-18)
 
 ### Fixes and warnings
