@@ -119,7 +119,8 @@ async function list(dir, prefix = '') {
 
 const args = process.argv.slice(2), match = args.indexOf('--match'), save = args.indexOf('--report');
 const filter = match >= 0 ? new RegExp(args[match + 1]) : null;
-const names = (await list(examples)).filter(name => !filter || filter.test(name));
+// The folder's README is a page about the examples, not one of them.
+const names = (await list(examples)).filter(name => name !== 'README.md' && (!filter || filter.test(name)));
 assert.ok(names.length, 'No matching examples');
 const work = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-deliveries-'));
 const engines = path.join(work, 'engines');
