@@ -7,7 +7,9 @@
 // What must stay true: the image stays a PNG any reader opens, with the pixels it had; and a PNG that carries no
 // such chunk, or a file that is cut short, damaged or unreadable, says nothing. It is a count, never a reason to
 // refuse an image or a look. A painted picture's drafts aren't counted: a comparison of it is noted with no drafts,
-// and earlierDrafts names the numbered files to compare it with. The MCP server keeps the same count in its store (mcp.js), where it has no folder.
+// and earlierDrafts names the numbered files to compare it with. A round's comparison (one version beside the one
+// before it, at its own size too) also notes that version as `round`. The MCP server keeps the same count in its store
+// (mcp.js), where it has no folder. What a painted picture's maker is told is worded here for both.
 import { readdir, open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chunk, crc32 } from './png.js';
@@ -16,7 +18,7 @@ const KEYWORD = 'pixelbolt-look', SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 
 
 // The PNG with what its look showed. One too long to be read back from the head of the file is left out.
 export function embedLook(png, look) {
-  const text = JSON.stringify({ name: look.name, drafts: look.drafts }).replace(/[^\x20-\x7e]/g, each => `\\u${each.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  const text = JSON.stringify({ name: look.name, drafts: look.drafts, ...(look.round !== undefined && { round: look.round }) }).replace(/[^\x20-\x7e]/g, each => `\\u${each.charCodeAt(0).toString(16).padStart(4, '0')}`);
   const note = chunk('tEXt', Buffer.from(`${KEYWORD}\0${text}`, 'latin1'));
   return png.length < AFTER_HEADER || AFTER_HEADER + note.length > HEAD ? png : Buffer.concat([png.subarray(0, AFTER_HEADER), note, png.subarray(AFTER_HEADER)]);
 }
@@ -29,7 +31,7 @@ export function lookOf(head) {
   if (head.toString('latin1', AFTER_HEADER + 8, AFTER_HEADER + 9 + KEYWORD.length) !== `${KEYWORD}\0` || crc32(head.subarray(AFTER_HEADER + 4, end)) !== head.readUInt32BE(end)) return null;
   try {
     const look = JSON.parse(head.toString('latin1', AFTER_HEADER + 9 + KEYWORD.length, end));
-    return look !== null && typeof look === 'object' && typeof look.name === 'string' && Array.isArray(look.drafts) && look.drafts.every(key => typeof key === 'string' && /^[a-f0-9]{18}$/.test(key)) ? { name: look.name, drafts: look.drafts } : null;
+    return look !== null && typeof look === 'object' && typeof look.name === 'string' && Array.isArray(look.drafts) && look.drafts.every(key => typeof key === 'string' && /^[a-f0-9]{18}$/.test(key)) ? { name: look.name, drafts: look.drafts, ...(typeof look.round === 'string' && { round: look.round }) } : null;
   } catch { return null; }
 }
 
@@ -49,6 +51,12 @@ export async function looksIn(folders) {
   }
   return found;
 }
+
+// What a painted picture or character is told before it is handed over, given the calls as the interface makes them:
+// first to look at it beside two earlier drafts, then to draw its worst spots again, in ROUNDS rounds.
+export const ROUNDS = 2;
+export const compareNext = compare => `Before you hand it over, look at it beside two of its earlier drafts, since a late fix often loses something else: ${compare}. Go area by area and copy back the shapes or rows that were better.`;
+export const roundsNext = (done, version, compare) => done >= ROUNDS ? undefined : `${done ? 'One round more, the same way.' : 'Before you hand it over, two rounds more.'} Look at it enlarged and at its own size, name the worst two or three things in it and draw those again in a new version (${version}), not a pixel here and there, adding nothing new and leaving the rest as it is. Then ${compare}, and put back whatever got worse. ${done ? 'After that, hand it over.' : 'Then once more from there. On finished pictures each round won 25 blind votes of 30 or more.'}`;
 
 // Two earlier drafts of a recipe or source, by its file's name: beside `dragon-7.json` or `final.json`, the last
 // numbered file before it that says something else, and the one halfway back. A draft carries the name the recipe has

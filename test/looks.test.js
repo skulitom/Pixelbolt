@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cp, mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
+import { createInterface } from 'node:readline';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -379,5 +380,42 @@ test('a painted picture is offered two of its earlier drafts to compare with, un
   await writeFile(path.join(dir, 'final-2.json'), picture(7));
   assert.equal(cli('render', 'final.json', '--out', 'six').next, undefined, 'its first round is begun');
   assert.equal(cli('inspect', 'final-2.json', '--beside', 'final.json', '--out', 'final-2.compare.png').next, undefined, 'a numbered version is only being looked at');
-  assert.match(cli('render', 'final-2.json', '--out', 'seven').next, /inspect final-3\.json --beside final-2\.json .* After two, hand it over\.$/);
+  assert.match(cli('render', 'final-2.json', '--out', 'seven').next, /^Before .* inspect final-3\.json --beside final-2\.json /, 'not compared at its own size, it was no round');
+  // Each round's own comparison is counted once, however often it is made, and after two it stops.
+  for (const out of ['r1.png', 'r1b.png']) cli('inspect', 'final-2.json', '--beside', 'final.json', '--native', '--out', out);
+  assert.match(cli('render', 'final-2.json', '--out', 'eight').next, /^One round more, the same way\. .* inspect final-3\.json --beside final-2\.json --native .* After that, hand it over\.$/);
+  await writeFile(path.join(dir, 'final-3.json'), picture(6));
+  cli('inspect', 'final-3.json', '--beside', 'final-2.json', '--native', '--out', 'r2.png');
+  assert.equal(cli('render', 'final-3.json', '--out', 'nine').next, undefined);
+});
+
+test('over MCP a painted picture is asked for the same comparison and rounds', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-paintings-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = new PassThrough(), output = new PassThrough(), waiting = new Map(); let id = 0;
+  t.after(() => input.end());
+  createInterface({ input: output }).on('line', line => { const reply = JSON.parse(line); waiting.get(reply.id)?.(reply); });
+  startMCP({ input, output, root: dir, directory: path.join(dir, 'output') });
+  const call = (method, params) => new Promise(resolve => { waiting.set(++id, resolve); input.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+  const tool = async (name, args) => { const text = (await call('tools/call', { name, arguments: args })).result.content[0].text, reply = JSON.parse(text); assert.equal(reply.ok, true, text); return reply; };
+  await call('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'paintings-test', version: '1' } });
+  const picture = (size, name = 'plum') => ({ version: 1, name, width: 24, height: 24, palette: { a: '#201020', b: '#604080', c: '#a070c0' }, ramps: [['a', 'b', 'c']], frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ ellipse: [12, 12, size, 8], color: 'b' }] }] }] });
+  // A name a shipped preset has is a name like any other here.
+  for (const size of [4, 5]) await tool('pixel_inspect', { project: picture(size, 'knight') });
+  assert.match((await tool('pixel_render', { project: picture(6, 'knight') })).next, /two of its earlier drafts/);
+  const looked = async (...args) => (await tool('pixel_inspect', { project: picture(...args) })).revision;
+  const drafts = [await looked(4), await looked(5)], pear = await looked(5, 'pear');
+  assert.equal((await tool('pixel_render', { project: picture(5) })).next, undefined, 'one earlier draft is not two');
+  drafts.push(await looked(6), await looked(7));
+  const final = await tool('pixel_render', { project: picture(8) });
+  assert.match(final.next, new RegExp(`pixel_inspect with this revision and "beside": \\["${drafts[3]}","${drafts[1]}"\\]\\. Go area by area`));
+  // Another picture beside it is a reference, and leaves the comparison to be made.
+  assert.match((await tool('pixel_inspect', { revision: final.revision, beside: [pear] })).next, /two of its earlier drafts/);
+  const compared = await tool('pixel_inspect', { revision: final.revision, beside: [drafts[3], drafts[1]] });
+  assert.match(compared.next, new RegExp(`^Before you hand it over, two rounds more\\. .* pixel_inspect with its revision and "beside": \\["${final.revision}"\\], "native": true, and put back`));
+  // Several versions beside the same one are one round.
+  for (const size of [9, 10]) assert.match((await tool('pixel_inspect', { project: picture(size), beside: [final.revision], native: true })).next, /^One round more, /);
+  const second = await looked(10);
+  assert.equal((await tool('pixel_inspect', { project: picture(11), beside: [second], native: true })).next, undefined);
+  assert.equal((await tool('pixel_render', { project: picture(11) })).next, undefined);
+  assert.equal((await tool('pixel_render', { project: picture(6, 'pear') })).next, undefined, 'a picture is counted by its own name');
 });
