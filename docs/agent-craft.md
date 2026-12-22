@@ -36,7 +36,7 @@ For anything drawn that is bigger than about 20 pixels: a character ([in motion]
 - `shapes` go back to front, a later one covering an earlier. Each is one of `points` (a closed outline; `curve: true` runs smoothly through them, and a point given twice stays a corner), `limb` (`[x, y, radius]` along a smooth line: arms, tails, branches, hair locks, handles, trim) or `ellipse` (`[cx, cy, rx, ry]`, with `turn` in degrees). Numbers may be fractions; a whole number is a pixel's centre.
 - `color` is the palette key of the material **in plain light**, and has to be in one of the recipe's `ramps` (lists, dark to light) to be shaded; a key belongs to one ramp, so each ramp has a dark of its own. Give it from the middle or upper middle of a ramp of five: two steps darker are its shadows, one lighter its lit side, the next its `shine`.
 - `form` is how the surface turns: `round` (the default), `column` (a bottle, trunk, tower), `roll` (a log, a hull, a rolled edge) or `flat` (a wall, a door, a lid). A flat face leans with `facing` (`[0, -1]` a top, `[1, 0]` a right side, `[0, 1]` an underside), so a box is three flat shapes of one colour, and `bevel` rounds its rim by that many pixels.
-- `on` lays a mark on a named earlier shape, clipped to it and lit as it is: a spot, an emblem, a stripe, blush, an eye, a mouth. Use it for everything painted on a surface, or the mark reads as a sticker.
+- `on` lays a mark on a named earlier shape, clipped to it and lit as it is: a spot, an emblem, a stripe, blush, an eye, a mouth. Everything painted on a surface needs it, or it reads as a sticker.
 - `lift` is how far a shape stands off what is behind it, which is how long a shadow it throws (1 to 3 by its size). Raise it for a hat brim, a roof, a held object; `0` for what lies flush.
 - `tone` shifts a whole shape along its ramp: `-1` for the far arm and leg, so near and far limbs part.
 - `texture` is `hair`, `grain`, `leaves`, `stone`, `planks` or `bricks`, or `{type, size, depth, along}`: `along` is its direction in degrees, `depth` 0 to 1 how strong. It shows where light turns to shade: keep `depth` at 0.5 or less except at the focal point.
@@ -47,7 +47,7 @@ For anything drawn that is bigger than about 20 pixels: a character ([in motion]
 
 Write these down in a line each; they decide more than the shading does.
 
-1. **Pose or view.** Three-quarter beats dead front or dead side for a portrait, a chest, a house, a vehicle: show a second plane (the top of the lid, the side of the box, the far cheek narrower than the near one). A figure puts its weight on one leg, bends its elbows, leans or turns its head, and holds its prop with a hand round it. Nothing stands like a post, and the two halves are not mirror images.
+1. **Pose or view.** Three-quarter beats dead front or dead side for a portrait, a chest, a house, a vehicle: show a second plane (the top of the lid, the side of the box, the far cheek narrower than the near one). A figure puts its weight on one leg, bends its elbows, leans or turns its head, and holds its prop with a hand round it. The two halves are not mirror images.
 2. **Silhouette.** Three things that name the subject from its outline alone, one of them large (a hat, a sail, a tail). Exaggerate them: a small figure's head a third of its height, big hands and boots.
 3. **Colours.** Three or four materials that differ in lightness and hue, side by side: not hair, belt, boots and handle all in one brown. One small spot of the strongest contrast where the eye should land. Each ramp has five steps, its darks turned toward blue or violet and its lights toward yellow, not one hue made lighter and darker. The first key is nearly black, even of glass, steel or cloth that is pale: it draws only outline, seams and cracks (shade stops a step above it), so nothing sinks into black.
 4. **Light.** One side for everything. A lit window, fire or gem gets a `lamp`, which raises each material along its own ramp; on a violet coat add an `on` mark in the flame's orange along the edge that faces it.
@@ -79,23 +79,25 @@ Make four drafts or more, each a new file, and look at each one enlarged and at 
 
 ### The weakest spot, last
 
-When the rest is done, name the three weakest spots and draw the worst again as pixels: a roof that reads as cloth, feet that melt into the ground, a gem with no setting, a muddled muzzle. It won 21 blind votes of 24.
+When the rest is done, name the three weakest spots and draw the worst again as pixels: a roof that reads as cloth, feet that melt into the ground, a gem with no setting, a muddled muzzle.
 
 - `inspect <recipe> --grid --region x,y,w,h` prints what is there as palette keys, ready to change and place as a `grid` after `forms`, at the same `x`, `y` (in a poses source, a part of `rows` and no `shapes`). A `.` leaves the painting as it is, so take out the shapes you replace.
-- Show how the thing is made and what holds it: courses of straw, claws round the branch, toes with a dark gap between them. Redraw what is there: the one picture that lost had an extra object in the spot.
+- Show how the thing is made and what holds it: courses of straw, claws round the branch, toes with a dark gap between them. Redraw what is there, adding nothing.
 
-Then the hands, on a character (38 votes of 48):
+Then the hands, on a character:
 
 ```json
 { "op": "grid", "x": 38, "y": 31, "rows": ["..aaa...", ".aeeda..", ".adedaaa", "adeeceea", "addcbbba", "adecdeea", "acdbbbba", "acccddca", ".abccba.", "..aaaa.."] }
 ```
 
-- One squared block with an outline of its own (`a`), the thumb up the shaft, two or three lit fingers (`e`, `d`) across it with one dark row (`b`) between them. More fingers turn to noise; a plain fist is better.
+- One squared block with an outline of its own (`a`), the thumb up the shaft, two or three lit fingers (`e`, `d`) across it with one dark row (`b`) between them. More fingers turn to noise.
 - No more than a pixel or two wider than the fist it replaces: 6 to 8 across on a figure 48 to 64 tall, about 15 in a portrait. It touches the cuff and lies over what it holds.
 - An empty hand hangs as a block with a thumb and three finger ends.
-- The same pass gives a face a mood (15 votes of 24): a slanted brow, an eye narrowed under it, a mouth that grins or snarls, each two or three pixels of strong contrast. Keep the head's outline and the way it faces. Where they clot (under 10 pixels wide), go back to one dark eye.
+- The same pass gives a face a mood: a slanted brow, an eye narrowed under it, a mouth that grins or snarls, each two or three pixels of strong contrast. Keep the head's outline and the way it faces. Where they clot (under 10 pixels wide), go back to one dark eye.
 
-Last of all, compare: `inspect <recipe> --beside <variant.json>,<other.json> --out <new.png>`, two earlier drafts (named `draft-1.json`, `draft-2.json` …, `render` picks them for you in `next`). A fix often loses something else: of 30 finals, 9 were worse than an earlier draft. Go area by area and copy back what was better, inventing nothing (28 votes of 33).
+Then compare: `inspect <recipe> --beside <variant.json>,<other.json> --out <new.png>`, two earlier drafts (`render` picks them in `next` when they are named `draft-1.json`, `draft-2.json` …). A fix often loses something: copy back, area by area, what was better.
+
+Last, two rounds more, which `next` asks for: draw the worst two or three things again in a new file, not a pixel here and there, add nothing, compare, and put back what got worse. On finished pictures the first won 30 blind votes of 30, the second 25.
 
 ## Painted characters
 
@@ -127,7 +129,7 @@ A character in motion on a canvas 40 pixels tall or more: bones and motion templ
 - **What sits, perches or only stands** needs no skeleton: start from `examples/owl.poses.json` (`presets owl`), five to eight parts of `shapes` in hand-set `poses`. The body rises a pixel, the head a pose later, wing and tail after it; one act (a look round, a caw) has its own drawing of the head; long holds (300 to 900 ms) lie between short moves. A pose's `at` is whole pixels; `shapes` take fractions.
 - **In flight** the body lies level, feet folded back, and has no `motions`: one pose a beat, eight of them, the wing up, up and back, level, down and back, down (held longest), folded, half up. The wing pointing up and the wing pointing down are two drawings, since its feathers trail behind it in both; the far one is `like` it, `tone: -1`, a few degrees ahead. The body rises while the wings press down and sinks as they lift. A folded wing is its own drawing, tapered and close to the body, not the open one squeezed: a bat's or a dragon's is an arm limb to the wrist, three finger limbs fanning from there and one skin shape between their tips, scalloped inward, in a colour well away from the body's (orange on green, not teal); it keeps all of them and one clear edge in every frame, folding by bringing the fingers together. Test each frame as a black shape.
 - `rig.ground` is the ankle's row, not the sole's: the pose's `origin` row less the boot's depth below its joint.
-- Look with `inspect <recipe> --scale 6`, at the rest pose alone until it is good, then at the whole walk, then at the GIF. Answer the six questions of [Painted forms](#painted-forms); then: does the figure lean and spring, do the arms swing against the legs, does something trail? Finish with that section's last pass: the weakest spot and the hands as typed parts, then the last source beside the ones before it (`--beside`), putting back what a late change lost.
+- Look with `inspect <recipe> --scale 6`, at the rest pose alone until it is good, then at the whole walk, then at the GIF. Answer the six questions of [Painted forms](#painted-forms); then: does the figure lean and spring, do the arms swing against the legs, does something trail? Finish with that section's last pass: the weakest spot and the hands as typed parts, then the last source beside the ones before it (`--beside`), putting back what a late change lost, and its last two rounds.
 
 ## Drawing by hand
 

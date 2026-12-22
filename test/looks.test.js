@@ -372,5 +372,12 @@ test('a painted picture is offered two of its earlier drafts to compare with, un
   await writeFile(path.join(dir, 'pear.json'), picture(8, 'pear'));
   assert.equal(cli('render', 'pear.json', '--out', 'three').next, undefined);
   cli('inspect', 'final.json', '--beside', 'draft-4.json,draft-2.json', '--out', 'final.compare.png');
-  assert.equal(cli('render', 'final.json', '--out', 'four').next, undefined, 'compared: nothing more to say');
+  // Compared, it is asked for two rounds more, in a version that takes the next number.
+  assert.match(cli('render', 'final.json', '--out', 'four').next, /two rounds more\. .* pixelbolt inspect final-2\.json --beside final\.json --native --out final-2\.compare\.png,/);
+  assert.match(cli('inspect', 'final.json', '--beside', 'draft-4.json', '--out', 'again.png').next, /two rounds more/, 'the reply of the comparison goes on to it');
+  assert.match(cli('render', 'draft-5.json', '--out', 'five').next, /pixelbolt inspect draft-6\.json --beside draft-5\.json /);
+  await writeFile(path.join(dir, 'final-2.json'), picture(7));
+  assert.equal(cli('render', 'final.json', '--out', 'six').next, undefined, 'its first round is begun');
+  assert.equal(cli('inspect', 'final-2.json', '--beside', 'final.json', '--out', 'final-2.compare.png').next, undefined, 'a numbered version is only being looked at');
+  assert.match(cli('render', 'final-2.json', '--out', 'seven').next, /inspect final-3\.json --beside final-2\.json .* After two, hand it over\.$/);
 });

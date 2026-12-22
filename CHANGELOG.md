@@ -13,7 +13,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - An animation drawn with `forms` reports what the canvas edge cuts off, as other drawing does; a still may run off its canvas on purpose.
 - An idle can live: `dip` sinks the body onto its knees with the head a beat behind, `sway` swings the arms late, and `blink` draws another part for one frame. `act` adds a gesture after the breathing: up to sixteen poses, each with its own time, that turn, move or swap parts of the rest pose. The `courier` hitches up its satchel.
 - A part of `rows` on a painted figure can turn to any angle. Angles off the quarter turns used to fail with an unrelated message.
-- `render` of a painted picture whose folder holds numbered drafts of it (`draft-1.json`, `draft-2.json` …) gives the command that compares it with two of them in `next`, until that comparison has been made.
+- `render` of a painted picture whose folder holds numbered drafts of it (`draft-1.json`, `draft-2.json` …) gives the command that compares it with two of them in `next`. Once that has been done, `next` asks for two rounds more: draw the worst two or three things again in a new version, compare it with the one before, put back what got worse. On ten finished pictures, judged blind, the first round won 30 votes of 30 and the second 25; nine new pictures whose artists only followed the reply won 22 of 27.
 - A typed `rows` part of a painted figure lies in its place in the list of parts: an arm listed after it passes in front, where it used to be covered.
 - The warning for shapes that drew nothing names every one of them, up to twelve, instead of the first.
 - `inspect --frame NAME` works like `--frames NAME`.

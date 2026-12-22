@@ -549,13 +549,23 @@ const shown = file => { const from = path.relative(process.cwd(), file); return 
 // The command that draws a recipe beside the two shipped effects nearest it, as the replies of compile, render and
 // inspect give it: the look an effect made by hand is judged by.
 const besideLook = (file, force) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --beside shipped --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.look.png${force ? ' --force' : ''}`; };
-// What a painted picture or character is told once it is rendered, or looked at under a name with no number: the call that
-// puts it beside two drafts before it. The guide says so too, at its end, where one agent of twelve did it. A comparison
-// written to the folder says it was made (its look, with no drafts to count), and the line stops.
+// What a painted picture or character is told once it is rendered, or looked at under a name with no number: first the
+// call that puts it beside two drafts before it, then, once a comparison written to the folder says that was done (its
+// look, with no drafts to count), the two rounds that draw its worst spots again. The next version takes the next number, as
+// its maker's drafts do, and once that file is there the line stops: a later version is told again, and to stop after
+// two, since no name says which round it is. The guide says all this too, at its end, where one agent of twelve did it.
 const draftsNext = async (file, name, force) => {
   if (file === '-') return undefined;
-  const at = path.resolve(file), drafts = await earlierDrafts(at);
-  if (!drafts || (await looksIn([path.dirname(at)])).some(look => look.name === name)) return undefined;
+  const at = path.resolve(file);
+  if ((await looksIn([path.dirname(at)])).some(look => look.name === name)) {
+    const [, stem, number, ending] = /^(.*?)(\d*)((?:\.poses)?\.json)$/i.exec(path.basename(at)) ?? [];
+    if (stem === undefined) return undefined;
+    const later = path.join(path.dirname(at), number ? `${stem}${Number(number) + 1}${ending}` : `${stem}-2${ending}`);
+    if (await stat(later).then(() => true, () => false)) return undefined;
+    return `Before you hand it over, two rounds more. Look at it enlarged and at its own size, name the worst two or three things in it and draw those again in a new version (${shown(later)}), not a pixel here and there, adding nothing new and leaving the rest as it is. Then pixelbolt inspect ${shown(later)} --beside ${shown(at)} --native --out ${shown(later).replace(/\.json$/i, '')}.compare.png${force ? ' --force' : ''}, and put back whatever got worse. Then once more from there. On finished pictures each round won 25 blind votes of 30 or more. After two, hand it over.`;
+  }
+  const drafts = await earlierDrafts(at);
+  if (!drafts) return undefined;
   return `Before you hand it over, look at it beside two of its earlier drafts, since a late fix often loses something else: pixelbolt inspect ${shown(at)} --beside ${drafts.map(shown).join(',')} --out ${shown(at).replace(/\.json$/i, '')}.compare.png${force ? ' --force' : ''}. Go area by area and copy back the shapes or rows that were better.`;
 };
 // And the call that shows some of its frames enlarged, which the reply of that look gives with frames to start from.
@@ -956,13 +966,14 @@ try {
       const { data, ...sheet } = drawn.sheet;
       if (options.out && !/\.png$/i.test(options.out)) throw new Error('inspect --out must name a .png file');
       const look = inspected.look ?? (project.painted && besideFiles.length ? { name: project.name, drafts: [] } : undefined);
-      const next = drawn.next ?? (project.painted && !besideFiles.length && !/\d(?:\.[a-z]+)*\.json$/i.test(positional[0]) ? await draftsNext(positional[0], project.name, options.force) : undefined);
       const review = {};
       if (options.out && inspected.playback) {
         const { reviewFiles } = await import('../src/review-files.js');
         for (const [name, data] of reviewFiles(inspected.playback)) review[name.split('.')[0]] = [options.out.replace(/\.png$/i, '.' + name), data, 'The motion preview beside --out'];
       }
       const written = await writeOutputs(options.out ? { ...review, image: [options.out, look ? embedLook(encodePNG(data, sheet.width, sheet.height), look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
+      // After the files: a comparison written just now is one made, so its reply goes on to the rounds.
+      const next = drawn.next ?? (project.painted && !/\d(?:\.[a-z]+)*\.json$/i.test(positional[0]) ? await draftsNext(positional[0], project.name, options.force) : undefined);
       // Grid rows line up for reading; a short row of a table (a cell, a frame's counts, a box) stays on one line.
       // `weak` comes before what was drawn: under the list of --diagnostics, two agents of twelve never read as far as it.
       // `next`, what to do with the look, follows it for the same reason.
