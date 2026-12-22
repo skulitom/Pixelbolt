@@ -160,7 +160,11 @@ export const courier = { format: 'pixelforge-poses', version: 1, name: 'courier'
     { name: 'head', part: 'head', attach: { part: 'chest', point: 'brow' } }, { name: 'scarf', part: 'scarf', attach: { part: 'chest', point: 'neck' } },
     { name: 'nearUpper', part: 'upper', attach: { part: 'chest', point: 'near' }, angle: -174 }, { name: 'nearFore', part: 'fore', attach: { part: 'nearUpper', point: 'end' }, angle: -25 }, { name: 'nearHand', part: 'hand', attach: { part: 'nearFore', point: 'end' } }] }],
   rig: { body: 'hips', head: 'head', ground: 58, rest: 'stand', legs: [['nearThigh', 'nearShin'], ['farThigh', 'farShin']], arms: [['nearUpper', 'nearFore'], ['farUpper', 'farFore']], tail: ['tail', 'tip'] },
-  motions: { idle: { template: 'idle', frames: 8, duration: 130, dip: 1, sway: 5 }, walk: { template: 'walk', speed: 40, stride: 18, lift: 4, bob: 1 } }, sheet: { columns: 8 } };
+  motions: { idle: { template: 'idle', frames: 8, duration: 130, dip: 1, sway: 5, act: [
+    // Hitches up the satchel, lets it settle, then leans to look ahead.
+    { dip: 2, turn: { nearUpper: -10, nearFore: -14 }, duration: 110 }, { dip: -1, turn: { nearUpper: -16, nearFore: -40 }, move: { satchel: [0, -3] }, duration: 90 },
+    { dip: 2, turn: { nearUpper: -6, nearFore: -12 }, move: { satchel: [0, 1] }, duration: 100 }, { dip: 1, turn: { chest: 5, nearUpper: -4 }, move: { head: [2, 1] }, duration: 520 },
+    { dip: 1, turn: { chest: 2 }, move: { head: [1, 0] }, duration: 100 }] }, walk: { template: 'walk', speed: 40, stride: 18, lift: 4, bob: 1 } }, sheet: { columns: 8 } };
 
 // A whole character in 48 x 48 pixels: few parts, each large (hat, beard, coat, boots, rod), and an idle that breathes,
 // bends its knees, lets the arms and the rod follow and blinks.

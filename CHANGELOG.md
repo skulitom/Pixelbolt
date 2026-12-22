@@ -11,8 +11,11 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - Ten examples to start from: `ranger` (a character standing), `captain` (a portrait), `windmill` (a building), `supplies` (icons), `hand-props` (a sword, a bow, a lantern and ten more things for a hand, drawn round the grip) and the presets `courier` (a character that walks and idles), `fisher` (a whole character in 48 x 48 pixels), `pony` (an animal that walks, runs and idles), `kingfisher` (a bird in flight) and `owl` (a creature that perches, in hand-set poses).
 - `help craft` has two new sections, "Painted forms" and "Painted characters": what to decide before the first draft, how to build it, six questions to ask of each look, a last pass that draws the weakest spot, the hands and the face again in pixels, and a comparison with the drafts before it, to put back what a late change lost. The skill sends pictures and characters there.
 - An animation drawn with `forms` reports what the canvas edge cuts off, as other drawing does; a still may run off its canvas on purpose.
-- An idle can live: `dip` sinks the body onto its knees with the head a beat behind, `sway` swings the arms late, and `blink` draws another part for one frame.
+- An idle can live: `dip` sinks the body onto its knees with the head a beat behind, `sway` swings the arms late, and `blink` draws another part for one frame. `act` adds a gesture after the breathing: up to sixteen poses, each with its own time, that turn, move or swap parts of the rest pose. The `courier` hitches up its satchel.
 - A part of `rows` on a painted figure can turn to any angle. Angles off the quarter turns used to fail with an unrelated message.
+- `render` of a painted picture whose folder holds numbered drafts of it (`draft-1.json`, `draft-2.json` …) gives the command that compares it with two of them in `next`, until that comparison has been made.
+- A typed `rows` part of a painted figure lies in its place in the list of parts: an arm listed after it passes in front, where it used to be covered.
+- The warning for shapes that drew nothing names every one of them, up to twelve, instead of the first.
 - `inspect --frame NAME` works like `--frames NAME`.
 - A part with both `rows` and `shapes` is painted from its shapes; the compile now says that the rows are not drawn.
 - A picture or character painted from shapes is no longer sent to be compared with shipped effects.

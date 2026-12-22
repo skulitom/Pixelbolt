@@ -168,6 +168,7 @@ test('every form and texture draws, a large one as a small one does', () => {
 
 test('a shape that draws nothing is named in a warning', () => {
   assert.match(renderProject(recipe({ shapes: [ball, { ellipse: [90, 90, 3, 3], color: 'c' }] })).warnings.join(' '), /A shape drew nothing: project\.frames\[0\]\.ops\[0\]\.shapes\[1\]/);
+  assert.match(renderProject(recipe({ shapes: [ball, { ellipse: [90, 90, 3, 3], color: 'c' }, { ellipse: [80, 90, 3, 3], color: 'c' }] })).warnings.join(' '), /2 shapes drew nothing: [^;]*shapes\[1\][^;]*; [^;]*shapes\[2\]/);
 });
 
 test('mistakes are refused at their path', () => {
@@ -222,13 +223,18 @@ test('like copies a part, tone darkens it, and a grid part is stamped over the p
   assert.equal(plain[36][20], 'q');
   assert.equal(dark[36][20], 'p');
   const source = figure({ badge: { rows: ['xx', 'xx'] } });
-  source.poses[0].parts.unshift({ name: 'badge', part: 'badge', at: [-1, -21] });
+  // Listed first it lies behind the body, which is laid over it again; listed last, on top.
+  const behind = structuredClone(source); behind.poses[0].parts.unshift({ name: 'badge', part: 'badge', at: [-1, -21] });
+  const under = compilePoses(behind).recipe;
+  assert.deepEqual(under.frames[0].layers.map(layer => layer.name), ['figure', 'badge', 'figure-over-0']);
+  assert.deepEqual(cellsOf(under, 'rest'), plain);
+  source.poses[0].parts.push({ name: 'badge', part: 'badge', at: [-1, -21] });
   const { recipe } = compilePoses(source);
   assert.deepEqual(recipe.frames[0].layers.map(layer => layer.name), ['figure', 'badge']);
   assert.equal(cellsOf(recipe, 'rest')[23][19], 'x');
   // At any angle: a turned grid part keeps the drawing it is a turn of.
   for (const angle of [6, 90, 200]) {
-    const turned = structuredClone(source); turned.parts.badge.rows = ['xxxx', 'xxxx']; turned.poses[0].parts[0].angle = angle;
+    const turned = structuredClone(source); turned.parts.badge.rows = ['xxxx', 'xxxx']; turned.poses[0].parts.at(-1).angle = angle;
     assert.ok(cellsOf(compilePoses(turned).recipe, 'rest').join('').split('x').length > 5, `${angle}`);
   }
   // Rows typed into a part that has shapes change nothing, so the compile says so; an expanded source holds the shapes' own.
@@ -295,4 +301,24 @@ test('an idle dips onto planted feet, follows with the arms and blinks once', ()
   const plain = shot(idle({ dip: 1 })), blinking = shot(idle({ dip: 1, blink: { head: 'shut' } }));
   assert.deepEqual(plain.flatMap((data, i) => data.equals(blinking[i]) ? [] : [i]), [6]);
   for (const [motion, message] of [[{ blink: { head: 'nothing' } }, /blink\.head: expected the part/], [{ blink: { nobody: 'shut' } }, /blink/], [{ dip: 9 }, /dip/], [{ sway: -1 }, /sway/]]) assert.throws(() => idle(motion), message);
+});
+
+test('an idle acts once after its breathing, each pose its own time, on the same planted feet', () => {
+  const compiled = (motion, source = fisher) => compilePoses({ ...structuredClone(source), animations: undefined, motions: { idle: { template: 'idle', frames: 8, duration: 100, dip: 1, sway: 5, ...motion } } });
+  const act = [{ dip: 1, turn: { nearUpper: 12 } }, { turn: { nearUpper: -20 }, move: { head: [1, 0] }, swap: { head: 'shut' }, duration: 400 }, { dip: -1, turn: { chest: -4 }, duration: 90 }];
+  const plain = compiled({}), acting = compiled({ act }), frames = result => renderProject(result.recipe).animations.idle.frames;
+  assert.equal(acting.warnings, undefined);
+  assert.equal(frames(acting).length, 11);
+  const shown = result => { const project = renderProject(result.recipe); return project.animations.idle.frames.map(index => project.frames[index]); };
+  assert.deepEqual(shown(acting).slice(8).map(frame => frame.duration), [100, 400, 90]);
+  const soles = shown(acting).map(({ data }) => Buffer.from(data).subarray(43 * 48 * 4).toString('hex'));
+  assert.equal(new Set(soles).size, 1, 'the soles stay where they are');
+  // The rod is a tail on springs and eases into the act; without it the breathing is untouched.
+  const still = structuredClone(fisher); delete still.rig.tail;
+  const before = shown(compiled({}, still)), after = shown(compiled({ act }, still));
+  before.forEach((frame, i) => assert.deepEqual(after[i].data, frame.data, `breathing ${i}`));
+  assert.ok(shown(plain).length === 8);
+  assert.throws(() => compiled({ act: [] }), /1 to 16 poses/);
+  for (const [beat, message] of [[{ turn: { nobody: 4 } }, /act\[0\]\.turn\.nobody: unknown/], [{ turn: { nearThigh: 4 } }, /planted foot; dip/], [{ turn: { rod: 4 } }, /rig\.tail/], [{ move: { farFore: [1, 0] } }, /turn it instead/],
+    [{ move: { head: [1] } }, /\[x, y\]/], [{ swap: { head: 'none' } }, /one of poses\.parts/], [{ dip: 9 }, /dip/], [{ hold: 3 }, /unknown field/], [{ duration: 0 }, /duration/]]) assert.throws(() => compiled({ act: [beat] }), message);
 });

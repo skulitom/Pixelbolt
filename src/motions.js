@@ -269,6 +269,32 @@ export function expandMotions(input, compileRest, probeJoints) {
     }
     return deeper;
   };
+  // What an idle's act may do to an instance. Planted feet hold the legs and springs carry the tail, so neither is posed.
+  const readAct = (act, path, grounded) => {
+    if (!Array.isArray(act) || !act.length || act.length > 16) fail(path, 'expected 1 to 16 poses, such as [{"turn": {"arm": -60}, "duration": 90}, {"turn": {"arm": -70}, "duration": 400}]');
+    act.forEach((beat, i) => {
+      const at = `${path}[${i}]`;
+      object(beat, ['duration', 'dip', 'turn', 'move', 'swap'], at);
+      if (beat.duration !== undefined) number(beat.duration, 0, 1, 60000, `${at}.duration`, true);
+      if (beat.dip !== undefined) number(beat.dip, 0, -8, 8, `${at}.dip`, true);
+      if (grounded && beat.dip) fail(`${at}.dip`, 'squash keeps the body on rig.ground, so an act cannot raise or lower it');
+      for (const key of ['turn', 'move', 'swap']) if (beat[key] !== undefined) {
+        object(beat[key], Object.keys(beat[key] ?? {}), `${at}.${key}`);
+        for (const [name, value] of Object.entries(beat[key])) {
+          const where = `${at}.${key}.${name}`;
+          requireInstance(name, where);
+          if (key !== 'swap' && legChains.some(leg => leg.chain.includes(name))) fail(where, `${name} is a leg, held by its planted foot; dip bends the knees`);
+          if (key === 'turn' && (rig.tail ?? []).includes(name)) fail(where, `${name} is in rig.tail, whose springs turn it; take it out of rig.tail to pose it`);
+          if (key !== 'swap' && grounded && name === rig.body) fail(where, 'squash keeps the body on rig.ground, so an act cannot turn or move it');
+          if (key === 'move' && used.has(name)) fail(where, `${name} is an arm bone on the end of another part; turn it instead`);
+          if (key === 'turn') number(value, 0, -360, 360, where);
+          if (key === 'move' && (!Array.isArray(value) || value.length !== 2 || value.some(v => !Number.isInteger(v) || Math.abs(v) > 64))) fail(where, 'expected [x, y] in whole pixels from -64 to 64');
+          if (key === 'swap' && (typeof value !== 'string' || !Object.hasOwn(source.parts, value))) fail(where, `expected the part drawn instead of ${name}, one of poses.parts`);
+        }
+      }
+    });
+    return act;
+  };
   // Each arm's hand: what hangs from the arm's last bone, with whatever that holds. The rest of the arm is its bones and
   // anything else on them.
   const subtree = roots => {
@@ -336,7 +362,7 @@ export function expandMotions(input, compileRest, probeJoints) {
     const template = motion?.template;
     if (!MOTION_TEMPLATES.includes(template)) fail(`${path}.template`, `expected ${MOTION_TEMPLATES.join(', ')}`);
     const gait = ['speed', 'stride', 'lift', 'bob', 'lean', 'swapDepth'];
-    const fields = { walk: gait, trot: gait, run: [...gait, ...(quad ? ['flex'] : [])], idle: ['breath', 'squash', 'dip', 'sway', 'blink'], jump: ['crouch', 'stretch', 'apex'], attack: ['arm', 'windup', 'strike', 'hold'], hurt: ['recoil', 'squash'] };
+    const fields = { walk: gait, trot: gait, run: [...gait, ...(quad ? ['flex'] : [])], idle: ['breath', 'squash', 'dip', 'sway', 'blink', 'act'], jump: ['crouch', 'stretch', 'apex'], attack: ['arm', 'windup', 'strike', 'hold'], hurt: ['recoil', 'squash'] };
     if (template === 'run' && !quad && motion.flex !== undefined) fail(`${path}.flex`, 'flex bends a four-legged spine in its gallop; this rig has no rig.fore and rig.hind');
     object(motion, ['template', 'frames', 'duration', 'follow', 'palette', ...fields[template]], path);
     // A palette recolours every pose the motion makes (a hurt's flash); without one they keep the rest pose's, and an
@@ -380,6 +406,8 @@ export function expandMotions(input, compileRest, probeJoints) {
         if (typeof part !== 'string' || !Object.hasOwn(source.parts, part)) fail(`${path}.blink.${name}`, `expected the part drawn instead of ${name} while it is shut, one of poses.parts`);
       }
     }
+    // An idle's act: poses shown once after the breathing, each a change to the rest pose with a time of its own.
+    const act = motion.act === undefined ? [] : readAct(motion.act, `${path}.act`, grounded);
     const crouch = template === 'jump' ? p('crouch', .8, .5, 1) : 1, stretch = template === 'jump' ? p('stretch', 1.15, 1, 2) : 1, apex = template === 'jump' ? p('apex', 4, 1, 32, true) : 0;
     const arm = template === 'attack' ? p('arm', 0, 0, rig.arms.length - 1, true) : 0;
     const windup = template === 'attack' ? p('windup', -130, -360, 360, true) : 0, strike = template === 'attack' ? p('strike', 50, -360, 360, true) : 0;
@@ -471,13 +499,13 @@ export function expandMotions(input, compileRest, probeJoints) {
       if (rig.neck !== undefined) setAngleOf(parts.get(rig.neck), restAngle(rig.neck) - direction * (pitch + (chest ? bend / 2 : 0)) / 2);
     };
     const names = [];
-    for (let i = 0; i < count; i++) {
-      const pose = structuredClone(rest), label = locomotion ? labels.get(i) ?? `between-${i}` : fixedLabels[template][i];
-      pose.name = id(`${name}-${label}`, path); pose.duration = duration;
+    for (let i = 0; i < count + act.length; i++) {
+      const beat = act[i - count], pose = structuredClone(rest), label = beat ? `act-${i - count}` : locomotion ? labels.get(i) ?? `between-${i}` : fixedLabels[template][i];
+      pose.name = id(`${name}-${label}`, path); pose.duration = beat?.duration ?? duration;
       generatedBy.set(pose, name);
       if (motion.palette !== undefined) pose.palette = structuredClone(motion.palette);
       pose.origin = [...(rest.origin ?? [0, 0])]; pose.contacts = []; pose.markers = [...(rest.markers ?? [])];
-      const parts = new Map(pose.parts.map(p => [p.name, p])), torso = parts.get(rig.body), angle = Math.round(i * 360 / count) + (template === 'idle' && count === 2 ? 90 : 0);
+      const parts = new Map(pose.parts.map(p => [p.name, p])), torso = parts.get(rig.body), angle = beat ? 0 : Math.round(i * 360 / count) + (template === 'idle' && count === 2 ? 90 : 0);
       const setAngle = setAngleOf;
       let dy = 0, bodySquash = 1;
       // A walking or running body's height comes from its legs and the bob, once every pose is made (below).
@@ -513,8 +541,13 @@ export function expandMotions(input, compileRest, probeJoints) {
       else if (template === 'hurt') { setAngle(torso, restAngle(rig.body) + (i ? 0 : recoil)); bodySquash = i ? 1 : hurtSquash; }
       // One slow cycle, each thing a little behind what carries it: hips, then trunk and head, upper arms, forearms.
       const late = lag => Math.round(dip * (1 - cosDeg(angle - lag)) / 2);
-      if (template === 'idle' && dip) dy = late(0);
-      if (template === 'idle' && sway) {
+      if (beat) {
+        dy = beat.dip ?? 0;
+        for (const [part, by] of Object.entries(beat.turn ?? {})) setAngle(parts.get(part), restAngle(part) + by);
+        for (const [part, [x, y]] of Object.entries(beat.move ?? {})) { const at = parts.get(part).at ?? [0, 0]; parts.get(part).at = [at[0] + x, at[1] + y]; }
+        for (const [part, drawn] of Object.entries(beat.swap ?? {})) parts.get(part).part = drawn;
+      } else if (template === 'idle' && dip) dy = late(0);
+      if (template === 'idle' && sway && !beat) {
         if (!grounded && legs.length && !quad) setAngle(torso, restAngle(rig.body) + sway / 4 * (1 - cosDeg(angle - 30)));
         for (const [j, chain] of (rig.arms ?? []).entries()) {
           setAngle(parts.get(chain[0]), restAngle(chain[0]) + sway * (j % 2 ? .7 : 1) * sinDeg(angle - 60));
@@ -531,7 +564,7 @@ export function expandMotions(input, compileRest, probeJoints) {
         torso.at = [...(torso.at ?? [0, 0])];
         torso.at[1] += rig.ground - (pose.origin[1] + torso.at[1] + raster.rows.findLastIndex(row => /[^.]/.test(row)) - raster.pivot[1]);
       }
-      if (rig.head && template === 'idle') { const head = parts.get(rig.head); head.at = [...(head.at ?? [0, 0])]; head.at[1] += dip ? late(50) - late(0) : -Math.round(sinDeg(angle)); }
+      if (rig.head && template === 'idle' && !beat) { const head = parts.get(rig.head); head.at = [...(head.at ?? [0, 0])]; head.at[1] += dip ? late(50) - late(0) : -Math.round(sinDeg(angle)); }
       // Arms swing against the legs: the arm on the leading leg's side is furthest back when the legs are furthest
       // apart, and the arms pass the body when the legs do. An elbow bends as its arm comes forward; a runner's stays
       // bent.
@@ -617,7 +650,7 @@ export function expandMotions(input, compileRest, probeJoints) {
       const lifted = legs.filter(leg => !pose.contacts.includes(leg.marker)), placed = lifted.length ? place(pose, lifted) : null;
       for (const leg of lifted) if (placed[leg.last].reach?.unreachable && placed[leg.last].reach.error <= 2) pose.parts.find(p => p.name === leg.last).reach = [...placed[leg.last].joints.end];
     };
-    const motionPoses = generated.slice(-count);
+    const motionPoses = generated.slice(-count - act.length);
     let lowered = 0;
     if (locomotion) {
       // A walking or running body rides its legs: each pose sinks only as far as its planted feet need, so a planted
@@ -631,12 +664,16 @@ export function expandMotions(input, compileRest, probeJoints) {
       // The other templates lower every pose by the deepest sink, so the motion keeps its shape and no frame dips alone.
       // A foot in the air keeps its target, which never lies below rig.ground. A four-legged body pitches as it jumps,
       // carrying its hips and shoulders away from where its feet were aimed, so its lifted feet are aimed as in a run.
-      lowered = Math.max(...motionPoses.map(sink));
-      if (lowered) for (const pose of motionPoses) pose.origin[1] += lowered;
+      // An act's pose may sink further by itself: one that rises on its toes shouldn't make the breathing squat.
+      const sinks = motionPoses.map(sink);
+      lowered = Math.max(...sinks.slice(0, count));
+      motionPoses.forEach((pose, i) => { pose.origin[1] += i < count ? lowered : Math.max(lowered, sinks[i]); });
       if (quad && template === 'jump') motionPoses.forEach(aimLifted);
     }
     const playback = template === 'attack' ? [names[0], ...Array(hold).fill(names[1]), ...names.slice(2)] : names, loop = locomotion || template === 'idle';
-    if (tails) followTails(tails, motionPoses, { playback, loop, duration, speed, template, follow, lowered, probeParts });
+    // The springs run on one time step, so a pose an act holds longer is shown to them as many times over.
+    const timed = names.flatMap((shown, i) => Array(act.length ? Math.max(1, Math.min(64, Math.round(motionPoses[i].duration / duration))) : 1).fill(shown));
+    if (tails) followTails(tails, motionPoses, { playback: act.length ? timed : playback, loop, duration, speed, template, follow, lowered, probeParts });
     if (locomotion || template === 'jump') for (const pose of motionPoses) attachHands(pose, direction);
     if (Object.hasOwn(animations, name)) fail(`${path}`, 'the generated animation name is already authored; choose another motion name');
     animations[name] = { frames: playback, loop };

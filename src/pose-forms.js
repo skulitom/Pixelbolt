@@ -7,8 +7,9 @@
 // shades the chest it crosses, and one outline goes round it.
 //
 // What must stay true: a source without shapes is untouched; a bone or mass with none of its own is drawn as a plain
-// limb or ellipse; a grid part of a painted figure is stamped over the painting; a mirrored pose is its source's
-// picture flipped. Browser-compatible, and deterministic as forms.js is.
+// limb or ellipse; a grid part of a painted figure is stamped over the painting, and the painted parts listed after it
+// are laid over it again where they cross it, so the list is back to front for every part; a mirrored pose is its
+// source's picture flipped. Browser-compatible, and deterministic as forms.js is.
 import { parseColor, fail, isObject, object } from './recipe.js';
 import { paintForms } from './forms.js';
 import { atan2Deg, cosDeg, sinDeg } from './craft.js';
@@ -102,16 +103,27 @@ export function paintFigure(source, frames, poses, symbols, turns) {
   if (source.outline !== undefined && source.outline !== false && source.outline !== 'self' && (typeof source.outline !== 'string' || source.outline.length !== 1 || !Object.hasOwn(palette, source.outline))) fail('poses.outline', 'expected "self" (each material\'s own dark), a one-character palette key, or false');
   const light = source.light === undefined ? undefined : [0.8 * cosDeg(source.light), 0.8 * sinDeg(source.light), 0.8];
   const plain = new Map(), pictures = new Map(), stamps = new Map(), settled = new Map();
+  const picture = rows => {
+    const key = rows.join('\n');
+    if (!pictures.has(key)) {
+      const symbol = `figure-${pictures.size}`;
+      if (Object.hasOwn(source.parts, symbol)) fail(`poses.parts.${symbol}`, 'the painted figure needs this name; rename the part');
+      symbols[symbol] = rows; pictures.set(key, symbol);
+    }
+    return pictures.get(key);
+  };
+  const flipped = (stamp, origin) => ({ op: 'stamp', symbol: stamp.symbol, x: 2 * origin - stamp.x - symbols[stamp.symbol][0].length, y: stamp.y, ...(!stamp.flipX && { flipX: true }) });
   frames.forEach((frame, index) => {
     const pose = source.poses[index], overlays = frame.layers.filter(layer => source.parts[poses[frame.name].placed[layer.name].definition].shapes === undefined && source.parts[poses[frame.name].placed[layer.name].definition].rows);
     const from = pose.mirror !== undefined && !pose.relight ? stamps.get(pose.mirror) : undefined;
-    let stamp;
+    let stamp, covers = new Map();
     if (from) {
-      const w = symbols[from.symbol][0].length;
-      stamp = { op: 'stamp', symbol: from.symbol, x: 2 * poses[frame.name].origin[0] - from.x - w, y: from.y, ...(!from.flipX && { flipX: true }) };
+      const origin = poses[frame.name].origin[0];
+      stamp = flipped(from.stamp, origin);
+      covers = new Map([...from.covers].map(([name, cover]) => [name, flipped(cover, origin)]));
     } else {
-      const shapes = [], placed = [], groups = new Map(), attached = new Map((poses[frame.name].inputs?.parts ?? []).map(part => [part.name, part.attach]));
-      for (const layer of frame.layers) {
+      const shapes = [], placed = [], depths = [], groups = new Map(), attached = new Map((poses[frame.name].inputs?.parts ?? []).map(part => [part.name, part.attach]));
+      for (const [depth, layer] of frame.layers.entries()) {
         const at = poses[frame.name].placed[layer.name], part = source.parts[at.definition];
         if (!part.shapes && part.rows) continue;
         const parent = attached.get(layer.name), host = parent && source.parts[poses[frame.name].placed[parent.part].definition], continues = Boolean(part.bone && host?.bone && host.points?.[parent.point] === 'end');
@@ -125,7 +137,7 @@ export function paintFigure(source, frames, poses, symbols, turns) {
         } else if (part.mass) where.stretch = [1 / (at.squash ?? 1), at.squash ?? 1];
         if (!part.shapes && !plain.has(at.definition)) plain.set(at.definition, plainShapes(part, ramps));
         (part.shapes ?? plain.get(at.definition)).forEach((shape, i) => {
-          shapes.push(shape);
+          shapes.push(shape); depths.push(depth);
           placed.push({ ...where, at: where.at.map(v => v + ROOM), group: `limb ${group}`, socket: continues, scope: layer.name, tone: part.tone, path: `poses.parts.${at.definition}.shapes[${i}]` });
         });
       }
@@ -134,18 +146,27 @@ export function paintFigure(source, frames, poses, symbols, turns) {
       for (const group of groups.values()) sizes.set(`limb ${group}`, (sizes.get(`limb ${group}`) ?? 0) + 1);
       for (const one of placed) if (sizes.get(one.group) < 2) delete one.group;
       if (shapes.length) {
-        const { cells } = paintForms({ shapes, ...(light && { light }), ...(source.outline !== undefined && { outline: source.outline }) }, { path: `poses.poses (${frame.name})`, width: W, height: H, ramps, brightness, fail, object, placed, settled });
-        const { x, y, rows } = crop(cells, W, H), key = rows.join('\n');
-        if (!pictures.has(key)) {
-          const symbol = `figure-${pictures.size}`;
-          if (Object.hasOwn(source.parts, symbol)) fail(`poses.parts.${symbol}`, 'the painted figure needs this name; rename the part');
-          symbols[symbol] = rows; pictures.set(key, symbol);
+        const { cells, from: shapeAt } = paintForms({ shapes, ...(light && { light }), ...(source.outline !== undefined && { outline: source.outline }) }, { path: `poses.poses (${frame.name})`, width: W, height: H, ramps, brightness, fail, object, placed, settled });
+        const { x, y, rows } = crop(cells, W, H);
+        stamp = { op: 'stamp', symbol: picture(rows), x: x - ROOM, y: y - ROOM };
+        // Where a painted part listed after a grid part crosses it, the painting shows again. A line of the outline
+        // belongs to the nearest part it goes round.
+        const depthAt = i => { const shape = shapeAt(i); return shape < 0 ? -1 : depths[shape]; };
+        const nearest = i => { const own = depthAt(i); return own >= 0 ? own : Math.max(depthAt(i - 1), depthAt(i + 1), depthAt(i - W), depthAt(i + W)); };
+        for (const layer of overlays) {
+          const { symbol, x: left, y: top, flipX } = layer.ops[0], grid = symbols[symbol], depth = frame.layers.indexOf(layer), over = new Array(W * H).fill(null);
+          let any = false;
+          grid.forEach((row, v) => { for (let u = 0; u < row.length; u++) {
+            const X = left + u + ROOM, Y = top + v + ROOM, i = Y * W + X;
+            if ('. '.includes(row[flipX ? row.length - 1 - u : u]) || X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1 || cells[i] === null || nearest(i) <= depth) continue;
+            over[i] = cells[i]; any = true;
+          } });
+          if (any) { const part = crop(over, W, H); covers.set(layer.name, { op: 'stamp', symbol: picture(part.rows), x: part.x - ROOM, y: part.y - ROOM }); }
         }
-        stamp = { op: 'stamp', symbol: pictures.get(key), x: x - ROOM, y: y - ROOM };
       }
     }
-    if (stamp) stamps.set(frame.name, stamp);
-    frame.layers = [...(stamp ? [{ name: 'figure', ops: [stamp] }] : []), ...overlays];
+    if (stamp) stamps.set(frame.name, { stamp, covers });
+    frame.layers = [...(stamp ? [{ name: 'figure', ops: [stamp] }] : []), ...overlays.flatMap((layer, k) => covers.has(layer.name) ? [layer, { name: `figure-over-${k}`, ops: [covers.get(layer.name)] }] : [layer])];
   });
   // A turned symbol is written as a turn of the part it came from, so that part stays while a turned one is drawn.
   const drawn = new Set(frames.flatMap(frame => frame.layers.map(layer => layer.ops[0].symbol)));

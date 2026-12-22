@@ -6,12 +6,13 @@
 // actions.js). An image written over an earlier one carries what that one said, since it was read first.
 // What must stay true: the image stays a PNG any reader opens, with the pixels it had; and a PNG that carries no
 // such chunk, or a file that is cut short, damaged or unreadable, says nothing. It is a count, never a reason to
-// refuse an image or a look. The MCP server keeps the same count in its store (mcp.js), where it has no folder.
-import { readdir, open } from 'node:fs/promises';
+// refuse an image or a look. A painted picture's drafts aren't counted: a comparison of it is noted with no drafts,
+// and earlierDrafts names the numbered files to compare it with. The MCP server keeps the same count in its store (mcp.js), where it has no folder.
+import { readdir, open, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chunk, crc32 } from './png.js';
 
-const KEYWORD = 'pixelbolt-look', SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), AFTER_HEADER = 33, HEAD = 4096, FILES = 4096;
+const KEYWORD = 'pixelbolt-look', SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), AFTER_HEADER = 33, HEAD = 4096, FILES = 4096, DRAFT_FILES = 32;
 
 // The PNG with what its look showed. One too long to be read back from the head of the file is left out.
 export function embedLook(png, look) {
@@ -47,4 +48,26 @@ export async function looksIn(folders) {
     }
   }
   return found;
+}
+
+// Two earlier drafts of a recipe or source, by its file's name: beside `dragon-7.json` or `final.json`, the last
+// numbered file before it that says something else, and the one halfway back. A draft carries the name the recipe has
+// inside, so another sprite's files are none. Null where there are not two.
+// Unnumbered, it is held against the numbered files of its own folder and ending with one name, the most of them.
+export async function earlierDrafts(file) {
+  const folder = path.dirname(path.resolve(file)), parse = name => /^(.*?)(\d+)((?:\.[a-z]+)*\.json)$/i.exec(name), base = path.basename(file), own = parse(base);
+  const ending = own ? own[3] : /((?:\.poses)?\.json)$/i.exec(base)?.[1];
+  const groups = new Map();
+  for (const name of (await readdir(folder).catch(() => [])).slice(0, FILES)) {
+    const at = parse(name);
+    if (!at || at[3] !== ending || own && (at[1] !== own[1] || Number(at[2]) >= Number(own[2]))) continue;
+    if (!groups.has(at[1])) groups.set(at[1], []);
+    groups.get(at[1]).push({ name, number: Number(at[2]) });
+  }
+  const numbered = [...groups.values()].sort((a, b) => b.length - a.length)[0]?.sort((a, b) => a.number - b.number).slice(-DRAFT_FILES) ?? [];
+  if (numbered.length < 2) return null;
+  const read = name => readFile(path.join(folder, name), 'utf8').catch(() => null), named = text => { try { return JSON.parse(text).name; } catch { return undefined; } };
+  const now = await read(base), name = named(now), drafts = [];
+  for (const each of numbered) { const text = await read(each.name); if (text !== null && text !== now && named(text) === name) drafts.push(each); }
+  return drafts.length < 2 ? null : [drafts.at(-1).name, drafts[Math.floor((drafts.length - 1) / 2)].name].map(name => path.join(folder, name));
 }

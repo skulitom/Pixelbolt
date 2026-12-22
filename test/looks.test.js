@@ -355,3 +355,22 @@ test('where the shipped frames are not known, every animation is told what each 
   assert.match(look(3).weak, new RegExp(`^v3\\.json is draft 3 ${flat}: `));
   assert.deepEqual(done('render', 'v3.json', '--out', 'out3', '--expect', JSON.stringify(asked)).check.problems, [short(3)]);
 });
+
+test('a painted picture is offered two of its earlier drafts to compare with, until it has been', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-drafts-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const cli = (...args) => { const run = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { cwd: dir, encoding: 'utf8' }); assert.equal(run.status, 0, run.stderr); return JSON.parse(run.stdout); };
+  const picture = (color, name = 'plum') => JSON.stringify({ version: 1, name, width: 24, height: 24, palette: { a: '#201020', b: '#604080', c: '#a070c0' }, ramps: [['a', 'b', 'c']], frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ ellipse: [12, 12, color, 8], color: 'b' }] }] }] });
+  for (let n = 1; n <= 5; n++) await writeFile(path.join(dir, `draft-${n}.json`), picture(3 + n));
+  await writeFile(path.join(dir, 'final.json'), picture(8));
+  // Draft 5 is the final one, so the last that differs is 4, and 2 lies halfway back.
+  const { next } = cli('render', 'final.json', '--out', 'one');
+  assert.match(next, /pixelbolt inspect final\.json --beside draft-4\.json,draft-2\.json --out final\.compare\.png\./);
+  assert.match(cli('inspect', 'final.json', '--out', 'a.png').next, /--beside draft-4/);
+  assert.equal(cli('inspect', 'draft-5.json', '--out', 'b.png').next, undefined, 'a numbered draft is only being looked at');
+  assert.match(cli('render', 'draft-3.json', '--out', 'two').next, /--beside draft-2\.json,draft-1\.json/);
+  // Another picture's numbered files are not its drafts.
+  await writeFile(path.join(dir, 'pear.json'), picture(8, 'pear'));
+  assert.equal(cli('render', 'pear.json', '--out', 'three').next, undefined);
+  cli('inspect', 'final.json', '--beside', 'draft-4.json,draft-2.json', '--out', 'final.compare.png');
+  assert.equal(cli('render', 'final.json', '--out', 'four').next, undefined, 'compared: nothing more to say');
+});

@@ -147,7 +147,7 @@ Mass `size` is `[width,height]`, each 2–64. An instance's `squash` is 0.5–2 
 
 A part may have `shapes`, the shapes of a recipe's [`forms` operation](agent-guide.md#painted-shapes): alone (a head, a hand, a boot, a bag), or on a `bone` or `mass` as what it looks like. A source with any such part is painted: every pose is drawn whole, one light falls on it at every angle, parts shade one another and one outline goes round. On a bone, x runs along it from its start and y across it; on a mass they count from its centre; in a part of shapes alone, from `[0, 0]`, the spot it is attached or turned by, which its `points` count from too. Bones and masses without shapes are drawn as plain limbs and ellipses in ramp `ramp`, colour `base`. Bones joined end to end have no seam between them.
 
-`like` names another part to copy, with the fields given beside it in place of its own, and `tone` darkens (−) or lightens a whole part along its ramps. The source's `light` is the direction the light comes from in degrees (225 is up and left), and `outline` is `"self"`, a palette key or `false`. `innerLines` and a part's own `outline` have no effect here. A part with `rows` is stamped over the painting. A mirrored pose is the picture flipped, and a relit one is painted afresh. In a walk, a foot of shapes rolls from heel to toe without `views`. The compiled frame holds one layer, `figure`. `examples/courier.poses.json` is a whole one.
+`like` names another part to copy, with the fields given beside it in place of its own, and `tone` darkens (−) or lightens a whole part along its ramps. The source's `light` is the direction the light comes from in degrees (225 is up and left), and `outline` is `"self"`, a palette key or `false`. `innerLines` and a part's own `outline` have no effect here. A part with `rows` is stamped as typed, in its place in the back-to-front list: painted parts listed after it cross in front of it. A mirrored pose is the picture flipped, and a relit one is painted afresh. In a walk, a foot of shapes rolls from heel to toe without `views`. The compiled frame holds one layer, `figure`. `examples/courier.poses.json` is a whole one.
 
 ### Relative joints, targets and views
 
@@ -172,7 +172,7 @@ The rest pose is what the motions are made from, so it is a frame of the compile
 | `walk` | `speed:24`, `stride:10`, `lift:2`, `bob:1`, `lean:0`, `swapDepth:false`, `duration:80` | 8 by default; even 4–64 |
 | `trot` | four-legged rigs only: `speed:36`, `stride:10`, `lift:3`, `bob:1`, `lean:0`, `swapDepth:false`, `duration:80` | 8 by default; even 4–64 |
 | `run` | `speed:48`, `stride:10`, `lift:4`, `bob:1`, `lean:8` (0 on four legs), `swapDepth:false`, `duration:80`; four legs add `flex:10` (0–30) | 10 by default; even 6–64 |
-| `idle` | `breath:0.05` or `squash` (0.05–0.5), `dip:0` (0–8), `sway:0` (0–30), `blink`, `duration:200`; without `dip` the head moves at most one pixel; the tail sways gently | 4 by default; 2–16 (from 5, named `idle-0`, `idle-1`…) |
+| `idle` | `breath:0.05` or `squash` (0.05–0.5), `dip:0` (0–8), `sway:0` (0–30), `blink`, `act`, `duration:200`; without `dip` the head moves at most one pixel; the tail sways gently | 4 by default; 2–16 (from 5, named `idle-0`, `idle-1`…), then up to 16 of an `act` (`idle-act-0`…) |
 | `jump` | `crouch:0.8`, `stretch:1.15`, `apex:4`, `duration:80` | crouch, take-off, rise, apex, fall, land, recover |
 | `attack` | `arm:0`, `windup:-130`, `strike:50`, `hold:2`, `duration:80` | anticipation, strike, follow-through, recover; strike repeats `hold` times |
 | `hurt` | `recoil:-20`, `squash:0.85`, `duration:80` | recoil, recover |
@@ -198,6 +198,17 @@ An idle breathes as a biped's does. A jump crouches with its back curled, rears 
 ### Idle squash, expanded poses and limits
 
 Three settings make an idle live. `dip` is how many pixels the body sinks and rises again over the loop: planted feet stay where they are and the knees bend, and the head follows a beat later. `sway` is how many degrees the arms swing, the forearms later than the upper arms and the far arm less, while a two-legged body leans a quarter as far. `blink` names instances and the part drawn instead of each for one frame, about seven tenths through the loop: `{"head": "headShut"}`. `{"template": "idle", "frames": 8, "duration": 120, "dip": 1, "sway": 6}` suits a figure 48 to 64 pixels tall. All three are off by default, and `dip` is refused with `squash`.
+
+`act` gives the idle a gesture of its own: up to sixteen poses shown once after the breathing, before it starts again. Each is the rest pose with the changes it lists, so nothing carries over from the pose before:
+
+```json
+"idle": { "template": "idle", "frames": 8, "duration": 130, "dip": 1, "sway": 5, "act": [
+  { "dip": -1, "turn": { "nearFore": -40 }, "move": { "satchel": [0, -3] }, "duration": 90 },
+  { "dip": 2, "move": { "satchel": [0, 1] }, "duration": 100 },
+  { "dip": 1, "turn": { "chest": 5 }, "move": { "head": [2, 1] }, "duration": 520 }] }
+```
+
+`turn` adds degrees to an instance's rest angle, clockwise: in a figure facing right a negative turn brings a hanging arm forward and up. `move` shifts an instance by `[x, y]` pixels, `swap` draws another part in its place, and `dip` sinks the body onto its knees, or raises it when negative. `duration` is the pose's own and defaults to the motion's. Planted feet hold the legs and springs carry the `rig.tail`, through the holds too, so neither can be turned. `examples/courier.poses.json` hitches up its satchel this way.
 
 `squash` on an idle replaces `breath` with a grounded squash and stretch: over the loop the body stretches by up to that share and then squashes, along a sine, in 0.05 steps, and each generated pose moves the body (and what is attached to it) so the body's lowest drawn pixel, outline included, sits on `rig.ground`. The pose origin stays, so the frames share one anchor. It suits a body that sits on the ground; a rig with `legs` stands on them, so it is refused there, as is `squash` with `breath`. The head bob and the tail's swing move their instances after grounding, so the body can't also be `rig.head` or part of `rig.tail`. Give it a `flat` mass body for a flat base. From five frames the poses are numbered and the motion review's pose spread compares the quarter phases (rest, full stretch, rest, full squash). Name the rest pose `idle-0` to make it the loop's first frame, so the sheet holds only the loop. An authored pose that stands in for a generated pose this way is yours and is never moved, so its body must already stand on `rig.ground` (lowest drawn pixel, outline included); a stand-in that doesn't is refused with its path and the row it reaches. [examples/slime-idle.poses.json](../examples/slime-idle.poses.json) is the quick start's slime at 32 × 32 doing this: eight frames, `squash: 0.15`, 140 ms.
 

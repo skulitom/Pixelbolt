@@ -9,7 +9,7 @@ import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectP
 import { PNG_PIXELS } from '../src/recipe.js';
 import { embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
-import { embedLook, looksIn } from '../src/looks.js';
+import { embedLook, looksIn, earlierDrafts } from '../src/looks.js';
 import { encodePNG, pngFrameEncoder } from '../src/png.js';
 import { briefCheck } from '../src/check.js';
 import { projectSummary, validateAction } from '../src/validate.js';
@@ -549,6 +549,15 @@ const shown = file => { const from = path.relative(process.cwd(), file); return 
 // The command that draws a recipe beside the two shipped effects nearest it, as the replies of compile, render and
 // inspect give it: the look an effect made by hand is judged by.
 const besideLook = (file, force) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --beside shipped --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.look.png${force ? ' --force' : ''}`; };
+// What a painted picture or character is told once it is rendered, or looked at under a name with no number: the call that
+// puts it beside two drafts before it. The guide says so too, at its end, where one agent of twelve did it. A comparison
+// written to the folder says it was made (its look, with no drafts to count), and the line stops.
+const draftsNext = async (file, name, force) => {
+  if (file === '-') return undefined;
+  const at = path.resolve(file), drafts = await earlierDrafts(at);
+  if (!drafts || (await looksIn([path.dirname(at)])).some(look => look.name === name)) return undefined;
+  return `Before you hand it over, look at it beside two of its earlier drafts, since a late fix often loses something else: pixelbolt inspect ${shown(at)} --beside ${drafts.map(shown).join(',')} --out ${shown(at).replace(/\.json$/i, '')}.compare.png${force ? ' --force' : ''}. Go area by area and copy back the shapes or rows that were better.`;
+};
 // And the call that shows some of its frames enlarged, which the reply of that look gives with frames to start from.
 const closeLook = (file, force) => ({ frames, scale }) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --frames ${frames.join(',')} --scale ${scale} --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.zoom.png${force ? ' --force' : ''}`; };
 // --frames 8: how many frames each animation keeps.
@@ -946,16 +955,18 @@ try {
       const { image: referenceImage, ...comparisonReport } = comparison ?? {};
       const { data, ...sheet } = drawn.sheet;
       if (options.out && !/\.png$/i.test(options.out)) throw new Error('inspect --out must name a .png file');
+      const look = inspected.look ?? (project.painted && besideFiles.length ? { name: project.name, drafts: [] } : undefined);
+      const next = drawn.next ?? (project.painted && !besideFiles.length && !/\d(?:\.[a-z]+)*\.json$/i.test(positional[0]) ? await draftsNext(positional[0], project.name, options.force) : undefined);
       const review = {};
       if (options.out && inspected.playback) {
         const { reviewFiles } = await import('../src/review-files.js');
         for (const [name, data] of reviewFiles(inspected.playback)) review[name.split('.')[0]] = [options.out.replace(/\.png$/i, '.' + name), data, 'The motion preview beside --out'];
       }
-      const written = await writeOutputs(options.out ? { ...review, image: [options.out, inspected.look ? embedLook(encodePNG(data, sheet.width, sheet.height), inspected.look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
+      const written = await writeOutputs(options.out ? { ...review, image: [options.out, look ? embedLook(encodePNG(data, sheet.width, sheet.height), look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
       // Grid rows line up for reading; a short row of a table (a cell, a frame's counts, a box) stays on one line.
       // `weak` comes before what was drawn: under the list of --diagnostics, two agents of twelve never read as far as it.
       // `next`, what to do with the look, follows it for the same reason.
-      print({ ok: true, ...projectSummary(project, recipe), ...(drawn.weak && { weak: drawn.weak }), ...(drawn.next && { next: drawn.next }), ...drawn, cells: briefCells(drawn.cells), warnings: [...(compiled?.warnings ?? []), ...project.warnings], sheet, nativeSheet: view.nativeSheet ? { ...view.nativeSheet, data: undefined } : undefined, ...(inspected.palette && { palette: inspected.palette }), ...(comparison && { comparison: briefComparison(comparisonReport) }), ...written, ...referenced(input) });
+      print({ ok: true, ...projectSummary(project, recipe), ...(drawn.weak && { weak: drawn.weak }), ...(next && { next }), ...drawn, cells: briefCells(drawn.cells), warnings: [...(compiled?.warnings ?? []), ...project.warnings], sheet, nativeSheet: view.nativeSheet ? { ...view.nativeSheet, data: undefined } : undefined, ...(inspected.palette && { palette: inspected.palette }), ...(comparison && { comparison: briefComparison(comparisonReport) }), ...written, ...referenced(input) });
     } else if (command === 'patch') {
       if (!options.changes) throw new Error('patch requires --changes <file.json|->');
       if (options.out && !/\.json$/i.test(options.out)) throw new Error('patch --out must name a .json file');
@@ -1188,7 +1199,8 @@ try {
         const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,
           ...trackFiles, ...(glow ? inputsOf(glow) : []), ...(options.metadata ? filesRead(options.metadata) : []), ...(lit ? inputsOf(lit) : [])] });
-        print({ ok: true, ...revisionInfo, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
+        const comparing = bundle.project.painted ? await draftsNext(positional[0], bundle.project.name, options.force) : undefined;
+        print({ ok: true, ...revisionInfo, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...((next ?? comparing) && { next: next ?? comparing }), check: briefCheck(check), ...referenced(input) });
       }
     }
   }

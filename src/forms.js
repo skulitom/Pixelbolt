@@ -327,7 +327,8 @@ function textured({ type, size, depth, along, seed }, x, y, run) {
 // ---- Painting ---------------------------------------------------------------------------------------------------
 
 // Paints `op` on a width x height canvas. Returns the palette key of each cell it covers (null elsewhere), and the
-// shapes that left no cell. `brightness(key)` is a colour's lightness from 0 to 1.
+// shapes that left no cell; `from(cell)` is which of op.shapes a cell shows (-1 for the outline and where nothing is).
+// `brightness(key)` is a colour's lightness from 0 to 1.
 // `placed` (a compiler's own) sets each shape on the canvas from the frame of the part it belongs to. `settled` is kept
 // by the caller from one frame of an animation to the next: what contact() decided for a pair of shapes stays decided.
 export function paintForms(op, { path, width, height, ramps, brightness, fail, object, spend = () => {}, placed, settled = new Map() }) {
@@ -345,7 +346,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     if (shape.mirror !== undefined) shape.mirror += ox;
     const index = read.length, both = shape.mirror === undefined ? [shape] : [shape, reflect(shape, shape.mirror)];
     // The name a shape keeps from frame to frame: which part it is of and which shape of that part.
-    both.forEach((one, k) => read.push({ ...(frame ? settle(one, frame) : one), index: read.length, key: `${scope || i}${frame ? `:${at}` : ''}${k ? ':mirror' : ''}` }));
+    both.forEach((one, k) => read.push({ ...(frame ? settle(one, frame) : one), index: read.length, from: i, key: `${scope || i}${frame ? `:${at}` : ''}${k ? ':mirror' : ''}` }));
     if (source.name !== undefined) {
       if (typeof source.name !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(source.name)) fail(`${at}.name`, 'use 1-64 letters, digits, underscores or hyphens, starting with a letter');
       if (known.has(source.name)) fail(`${at}.name`, `"${source.name}" is taken; name each shape once`);
@@ -445,7 +446,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
 
   const joined = seams({ cells, body, read, owner, width, height, brightness, same, cellAt, at });
   outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
-  return { cells: joined, empty, lost };
+  return { cells: joined, empty, lost, from: i => body[i] < 0 ? -1 : read[body[i]].from };
 }
 
 // Where a form lies over one of much the same lightness, the one behind goes a step darker for a pixel or two beside the
