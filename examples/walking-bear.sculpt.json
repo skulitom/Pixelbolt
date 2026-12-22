@@ -1,0 +1,131 @@
+{
+  "format": "pixelforge-sculpt",
+  "version": 1,
+  "name": "walking-bear",
+  "width": 76,
+  "height": 54,
+  "origin": [38, 43],
+  "pitch": 20,
+  "outline": "k",
+  "headings": [0, 45, 90, 135, 180, 225, 270, 315],
+  "directions": { "s": 0, "sw": 45, "w": 90, "nw": 135, "n": 180, "ne": 225, "e": 270, "se": 315 },
+  "palette": {
+    "k": "#1a1016",
+    "a": "#38202a",
+    "b": "#5a3230",
+    "c": "#824a38",
+    "d": "#a96a48",
+    "e": "#cf9562",
+    "f": "#7d5a4a",
+    "g": "#b98d6c",
+    "h": "#e2c096",
+    "n": "#22141c"
+  },
+  "materials": {
+    "fur": { "colors": ["a", "b", "c", "d", "e"], "pattern": { "type": "fur", "size": 4, "from": 0.25, "to": 0.8 } },
+    "muzzle": { "colors": ["b", "f", "g", "h"] }
+  },
+  "masses": {
+    "torso": {
+      "material": "fur",
+      "group": "bear",
+      "blend": 5,
+      "points": [[0, -12, 20, 10.5], [0, -2, 20, 9.6], [0, 9, 21, 9.8]]
+    },
+    "hump": {
+      "material": "fur",
+      "group": "bear",
+      "blend": 5,
+      "on": "torso",
+      "point": 2,
+      "ball": { "at": [0, 7, 25], "size": [6, 7, 6] }
+    },
+    "head": {
+      "material": "fur",
+      "group": "bear",
+      "blend": 4,
+      "on": "torso",
+      "points": [[0, 13, 24, 7], [0, 19, 25, 7]]
+    },
+    "muzzle": { "material": "muzzle", "blend": 1, "on": "head", "points": [[0, 22, 23, 4.4], [0, 26.5, 22.4, 3.2]] },
+    "ear": {
+      "material": "fur",
+      "on": "head",
+      "mirror": true,
+      "ball": { "at": [5.4, 17.5, 30.6], "size": [2.5, 2.1, 2.5] }
+    },
+    "tail": {
+      "material": "fur",
+      "group": "bear",
+      "blend": 5,
+      "on": "torso",
+      "point": 0,
+      "ball": { "at": [0, -22, 24], "size": 2.2 }
+    },
+    "arm": {
+      "material": "fur",
+      "blend": 3,
+      "mirror": true,
+      "points": [[6, 10, 17, 5.4], [6.3, 11, 8, 3.35], [6.3, 11.5, 3, 3.24]]
+    },
+    "paw": {
+      "material": "fur",
+      "blend": 1,
+      "mirror": true,
+      "on": "arm",
+      "ball": { "at": [6.3, 12.8, 2.6], "size": [3.4, 4.4, 2.6] }
+    },
+    "leg": {
+      "material": "fur",
+      "blend": 3,
+      "mirror": true,
+      "points": [[6, -12, 17, 6], [6.3, -11, 8, 3.72], [6.3, -10.5, 3, 3.6]]
+    },
+    "foot": {
+      "material": "fur",
+      "blend": 1,
+      "mirror": true,
+      "on": "leg",
+      "ball": { "at": [6.3, -9.2, 2.6], "size": [3.4, 4.6, 2.6] }
+    }
+  },
+  "marks": [
+    {
+      "name": "nose",
+      "on": "head",
+      "at": [0, 29, 24.2],
+      "rows": [
+        "nn",
+        "nn"
+      ],
+      "anchor": [1, 0],
+      "reach": 2,
+      "clip": "muzzle"
+    },
+    {
+      "name": "eye",
+      "on": "head",
+      "mirror": true,
+      "at": [4.6, 23.8, 27.4],
+      "rows": [
+        "n",
+        "n"
+      ],
+      "reach": 2
+    }
+  ],
+  "animations": {
+    "walk": {
+      "frames": 12,
+      "duration": 80,
+      "motion": {
+        "arm": { "sway": { "turn": [23, 0, 0], "phase": 0 } },
+        "arm-mirror": { "sway": { "turn": [23, 0, 0], "phase": 0.5 } },
+        "leg": { "sway": { "turn": [23, 0, 0], "phase": 0.25 } },
+        "leg-mirror": { "sway": { "turn": [23, 0, 0], "phase": 0.75 } },
+        "torso": { "sway": { "cycles": 2, "move": [0, 0, 0.8], "turn": [1.5, 0, 0] } },
+        "head": { "sway": { "cycles": 2, "phase": 0.2, "turn": [3, 0, 0] } }
+      }
+    }
+  }
+}

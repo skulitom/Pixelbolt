@@ -8,6 +8,7 @@ import { FX_EVENTS, SPRITE_PIXELS, EMITTER_DEPTHS, EDGE_SIDES } from '../src/fx.
 import { SHAPE_KINDS, LAYER_DEPTHS } from '../src/shapes.js';
 import { FINISHES, STATES } from '../src/finishes.js';
 import { NORMAL_DIRECTIONS } from '../src/authoring.js';
+import { SCULPT_PATTERNS } from '../src/sculpt.js';
 const NORMAL_KEYS = Object.keys(NORMAL_DIRECTIONS);
 // A map from a heading in whole degrees ("0" to "359") to a value.
 const byHeading = value => ({ type: 'object', minProperties: 1, propertyNames: { pattern: '^(0|[1-9][0-9]?|[12][0-9][0-9]|3[0-5][0-9])$' }, additionalProperties: value });
@@ -424,7 +425,7 @@ const stack = { $schema: schema.$schema, title:'Pixelbolt sprite stack', ...obje
 },['format','version','name','palette','slices']),
   if:{required:['projection'],properties:{projection:{const:'iso'}}},then:{not:{required:['squash']}} };
 const assetRef = { oneOf: [ref('recipe'), { type: 'string', description: 'Recipe file, resolved by the CLI relative to the scene or inside the MCP root.' }, object({ revision: { type: 'string', pattern: '^[a-f0-9]{12}$' } }, ['revision'])] };
-const sceneAssetRef = { oneOf: [ref('recipe'), { type: 'string', description: 'Recipe or source file (poses, autotile, fx, fluid, wave, crystal, powder, bodies, stack), resolved and compiled by the CLI and MCP relative to the scene.' }, object({ revision: { type: 'string', pattern: '^[a-f0-9]{12}$' } }, ['revision'])] };
+const sceneAssetRef = { oneOf: [ref('recipe'), { type: 'string', description: 'Recipe or source file (poses, autotile, fx, fluid, wave, crystal, powder, bodies, sculpt, stack), resolved and compiled by the CLI and MCP relative to the scene.' }, object({ revision: { type: 'string', pattern: '^[a-f0-9]{12}$' } }, ['revision'])] };
 const normalsDetail = {
   oneOf: [
     num(0, 1, 'How far lighter colours stand out of the surface, up to 2 pixels: 0 (default) keeps only the silhouette\'s shape; 0.5–1 embosses textured surfaces such as brick, bark or rock. A colour on a ramp counts its step along the ramp, any other its brightness.'),
@@ -1148,6 +1149,89 @@ const crystal = {
       }, ['frames', 'crystals']) }
   }, ['format', 'version', 'name', 'width', 'height', 'palette', 'looks', 'effects'])
 };
+// Figures built from posed masses: limbs, balls and boxes that blend by group, sheets between ribs, marks and motion.
+const sculptXYZ = (description, bound = 2048) => ({ ...array(num(-bound, bound), 3), minItems: 3, ...(description && { description }) });
+const sculptNames = (value, maxProperties, description, minProperties = 0) => ({ type: 'object', minProperties, maxProperties, propertyNames: fileId, additionalProperties: value, ...(description && { description }) });
+// Joints and masses: a name ending in -mirror is a copy's.
+const sculptNodes = (...args) => ({ ...sculptNames(...args), propertyNames: { ...fileId, not: { anyOf: [fileId.not, { pattern: '-mirror$' }] } } });
+const sculptKey = { type: 'string', minLength: 1, maxLength: 1, not: { enum: ['.', ' '] }, description: 'A one-character palette key.' };
+const sculptRide = {
+  on: { type: 'string', description: 'The joint or mass it rides: it turns, moves and bends with it. Positions are still given for the figure at rest.' },
+  point: int(0, 31, 'With on naming a limb: which of its points to ride, counted from 0. Default the last, its tip.')
+};
+const sculptMirror = { type: 'boolean', description: 'Also makes the copy across the figure\'s middle (x becomes -x), named <name>-mirror. It rides its carrier\'s own copy where there is one, and moves as the original does, mirrored, unless the motion names it.' };
+const sculptTone = num(-1, 1, 'Light added everywhere on it: below 0 is darker, for a far limb or a belly in shade. Default 0.');
+const sculptHeadings = description => ({ ...array(int(0, 359), 256), minItems: 1, uniqueItems: true, description });
+const sculptMoves = {
+  turn: sculptXYZ('Degrees about x, y and z at its own point. About x, positive raises the front; about z, positive turns the front toward -x.', 3600),
+  move: sculptXYZ('Units along x, y and z.'),
+  bend: sculptXYZ('Degrees shared out along a limb\'s points, so it curls: a tail, a neck, a tentacle. Only for a mass with two or more points.', 3600),
+  swell: num(-1, 4, 'How much larger its radius or size grows: 0.05 is a breath.')
+};
+const sculptBody = extra => object({ at: sculptXYZ('Its centre.'), size: { oneOf: [num(.1, 2048), { ...array(num(.1, 2048), 3), minItems: 3 }], description: extra.size }, angle: sculptXYZ('Degrees about x, y and z. Default [0, 0, 0].', 3600), ...(extra.cut && { cut: extra.cut }) }, ['at', 'size']);
+const sculptMark = {
+  name: fileId, at: sculptXYZ('The point of the model it is held to, at rest. It shows while nothing stands in front of that point.'), ...sculptRide, mirror: sculptMirror,
+  rows: { ...array({ type: 'string', minLength: 1, maxLength: 256 }, 256), minItems: 1, description: 'A small pixel grid of palette keys, such as an eye; dot or space leaves the figure showing.' },
+  anchor: { ...pairOf(int(-512, 512)), description: 'With rows: the column and row that sit on at. Default the middle.' },
+  polygon: { ...array(pairOf(int(-512, 512)), 64), minItems: 3, description: 'A filled shape in pixels from at, y down: a tooth, a claw.' },
+  line: { ...array(pairOf(int(-512, 512)), 64), minItems: 1, description: 'A line through pixels from at, y down: a nostril, a mouth. One point is one pixel.' },
+  path: { ...array(sculptXYZ(), 64), minItems: 2, description: 'Instead of at: a line through points of the model, for a seam or a strap that turns with it.' },
+  color: sculptKey, shift: int(-16, 16, 'Instead of color: moves what is there this many colours along its material, lighter above 0 and darker below.'),
+  clip: { type: 'string', description: 'A mass or group: the mark draws only over it.' },
+  reach: num(0, 1024, 'How many units behind the surface its point may lie and still show. Default 5.'),
+  drawn: int(0, 359, 'The heading the pixels were drawn for: they narrow as the figure turns away from it and are gone side on. Leave out for a mark that keeps its shape.'),
+  headings: sculptHeadings('Draw it only at these headings.'),
+  during: { type: 'object', additionalProperties: { ...array(int(0, 255), 256), minItems: 1 }, description: 'Draw it only in these frames of these animations, counted from 0: {"idle": [11]} for a blink.' }
+};
+const sculpt = {
+  $schema: schema.$schema, title: 'Pixelbolt sculpted figure',
+  description: 'A figure built from simple masses in three dimensions and shaded by one light, compiled to editable palette grids: creatures, characters, golems, props. Limbs (points with a radius each), balls and boxes blend into one body where they share a group and stay apart, with a line between, where they do not; sheets of skin hang between ribs; marks (eyes, teeth, seams) are drawn last in pixels. Joints and limbs turn, move and bend by animation, and one figure gives every heading and frame. x points to the right of the screen at heading 0, y out of its front, toward the viewer at heading 0, and z up. At heading 90 it faces left.',
+  ...object({ format: { const: 'pixelforge-sculpt' }, version: { const: 1 }, name: fileId,
+    width: int(1, 1024), height: int(1, 1024), palette: schema.properties.palette,
+    scale: num(.05, 16, 'Pixels per unit. Default 1, so sizes are pixels.'),
+    origin: { ...pairOf(num(-4096, 4096)), description: 'Where [0, 0, 0], the ground under the figure, sits on the canvas; also the recipe\'s anchor. Default the middle, 85% of the way down.' },
+    pitch: num(0, 90, 'Degrees the camera looks down: 0 is level, 30 a dimetric view, 90 from straight above. Default 10.'),
+    light: sculptXYZ('Toward the light as the camera sees it: x right, y toward the viewer, z up. Default [-1, 1, 2], the upper left.'),
+    shadows: { type: 'boolean', description: 'Parts cast shadows on what is behind them. Default true.' },
+    headings: sculptHeadings('The headings to draw, as frames heading-<degrees> in the animation turn. Default [0], the front.'),
+    directions: { type: 'object', maxProperties: 64, propertyNames: fileId, additionalProperties: int(0, 359), description: 'Names for headings, used in the names of animations and their frames: {"south": 0, "east": 270}.' },
+    duration: int(1, 60000, 'Milliseconds a frame. Default 100.'),
+    outline: { ...sculptKey, description: 'A line of this colour round the whole figure. Left out, it has none.' },
+    materials: sculptNames(object({
+      colors: { ...array(sculptKey, 16), minItems: 1, description: 'Palette keys from the darkest shade to the brightest highlight; five to seven read as round.' },
+      levels: { ...array(num(0, 2), 15), description: 'The light, rising from 0, at which each colour gives way to the next: one fewer than colors. Default keeps the ends for the deepest shade and the highlight.' },
+      edge: { ...sculptKey, description: 'The line where one part passes in front of another. Default the darkest colour.' },
+      shine: num(0, 1, 'A highlight where the light glances off: wet scales, metal. Default 0.'),
+      glow: { type: 'boolean', description: 'Lit from inside: neither light nor shadow falls on it. For embers, eyes, lava.' },
+      pattern: { ...object({ type: { enum: SCULPT_PATTERNS, description: 'scales in rows, plates across a belly or tail, cells in uneven patches (a turtle\'s shell, dry mud), fur in tufts, veins across a sheet of skin (on a mass they draw nothing).' }, size: num(1, 128, 'Units a scale, plate, tuft or crack cell covers. Default 7; under 3 pixels it is left out.'), steps: int(1, 8, 'How many colours darker its lines are. Default 1, plates 2.'),
+        from: num(0, 2, 'Drawn only where the light is at least this. Default 0.17, plates 0.'), to: num(0, 2, 'And at most this. Default 0.66, plates 2.') }, ['type']), description: 'A texture that lies on the surface and turns with it. from and to keep it to the middle tones, so lit and shaded sides stay calm.' }
+    }, ['colors']), 32, 'What surfaces are made of. A mass names its material; with only one it need not.', 1),
+    joints: sculptNodes(object({ at: sculptXYZ('The pivot, at rest.'), ...sculptRide, mirror: sculptMirror }, ['at']), 64, 'Pivots that carry what rides them: a neck, a jaw, a hip. Each is also a named point of every frame, for a scene to attach to.'),
+    masses: sculptNodes({ ...object({
+      points: { ...array({ type: 'array', prefixItems: [num(-2048, 2048), num(-2048, 2048), num(-2048, 2048), num(0, 1024)], minItems: 4, maxItems: 4 }, 32), minItems: 1, description: 'A limb: [x, y, z, radius] from its root to its tip, round between. One point is a sphere.' },
+      ball: { ...sculptBody({ size: 'Radius, or [x, y, z] radii.' }), description: 'An ellipsoid.' },
+      box: { ...sculptBody({ size: 'Full width, or [x, y, z] widths.', cut: num(0, 1, 'How much of its edges is cut away, for flat facets: 0 is a sharp box. Default 0.15.') }), description: 'A block with cut edges.' },
+      curve: { type: 'boolean', description: 'With points: a smooth curve through them instead of straight lengths.' },
+      material: { type: 'string' }, group: { ...fileId, description: 'Masses of one group melt into one another; masses of different groups keep a line between them. Default a group of its own.' },
+      blend: num(0, 256, 'Units over which it melts into its group. Default 2.'),
+      ...sculptRide, mirror: sculptMirror, tone: sculptTone,
+      facing: { ...object({ toward: sculptXYZ('A direction at rest.'), material: { type: 'string' }, above: num(-1, 1, 'How squarely the surface must face it: 1 exactly, 0 the whole half. Default 0.5.') }, ['toward', 'material']), description: 'Another material on the side that faces a direction: a pale belly, moss on top.' }
+    }), oneOf: [{ required: ['points'] }, { required: ['ball'] }, { required: ['box'] }] }, 128, 'The figure\'s solids, by name.', 1),
+    sheets: sculptNames(object({
+      ribs: { ...array({ oneOf: [{ ...array(sculptXYZ(), 16), minItems: 2 }, object({ points: { ...array(sculptXYZ(), 16), minItems: 2 }, ...sculptRide }, ['points'])] }, 16), minItems: 2, description: 'Lines of points from the root to the free edge; skin is stretched from each to the next. A rib may ride something of its own.' },
+      material: { type: 'string' }, ...sculptRide, mirror: sculptMirror, scallop: num(0, .9, 'How far the free edge draws in between ribs. Default 0.2.'), sag: num(-512, 512, 'Units the skin bellies out between ribs. Default 0.'), tone: sculptTone
+    }, ['ribs']), 32, 'Thin skin between ribs: a wing, a frill, a fin, a cape.'),
+    marks: { ...array({ ...object(sculptMark), allOf: [{ oneOf: ['rows', 'polygon', 'line', 'path'].map(key => ({ required: [key] })) }] }, 256), description: 'Details drawn last in pixels, in order: each has one of rows, polygon, line or path. A polygon, line or path takes color or shift.' },
+    animations: sculptNames(object({
+      frames: int(1, 256, 'Frames at each heading.'), duration: int(1, 60000), durations: { ...array(int(1, 60000), 256), minItems: 1, description: 'Milliseconds for each frame, in place of duration.' },
+      loop: { type: 'boolean', description: 'Default true.' }, headings: sculptHeadings('The headings it is drawn at; the figure\'s when left out.'),
+      motion: { type: 'object', minProperties: 1, additionalProperties: object({
+        keys: { ...array(object({ frame: int(0, 256), ease: { enum: EASINGS, description: 'How the move to this key from the one before is eased. Default linear.' }, ...sculptMoves }, ['frame']), 64), minItems: 1, description: 'Poses by frame, in rising order; a key at the frame count is the pose a loop comes round to.' },
+        sway: { ...object({ cycles: int(1, 32, 'Times it comes and goes in the animation. Default 1.'), phase: num(-1, 1, 'Where in a cycle it starts: 0.5 is opposite. Default 0.'), lag: num(-2, 2, 'With bend: how far, in cycles, the tip runs behind the root, for a wave down a tail. Default 0.'), ...sculptMoves }), description: 'A smooth to and fro that always loops, up to these amounts either way.' }
+      }), description: 'What moves, by the name of a joint or mass: keys, sway, or both added together.' }
+    }, ['frames', 'motion']), 32, 'Each plays at a heading as <name>-<heading>, or <name>-<direction> where directions names it, with frames <that>-0, <that>-1 and so on. Headings and frames together are at most 256.')
+  }, ['format', 'version', 'name', 'width', 'height', 'palette', 'materials', 'masses'])
+};
 // Falling-sand grids: a material table, a starting scene, scripted inputs and clips sampled into palette grids.
 const opaque = { type: 'string', pattern: opaqueHex, description: 'An opaque colour: #RGB or #RRGGBB.' };
 const powderName = { type: 'string', pattern: '^[a-z][a-z0-9-]{0,23}$', description: 'A material: lower-case letters, digits and hyphens, starting with a letter (to clear cells, erase).' };
@@ -1284,7 +1368,7 @@ export const SCHEMAS = [
   ['pixelbolt.build.schema.json', manifestSchema()],
   ['schema.json', schema], ['stack.schema.json', stack], ['poses.schema.json', poses], ['scene.schema.json', scene],
   ['autotile.schema.json', autotile], ['fx.schema.json', fx], ['fluid.schema.json', fluid], ['wave.schema.json', wave],
-  ['crystal.schema.json', crystal], ['powder.schema.json', powder], ['bodies.schema.json', bodies], ['normals.schema.json', normals]
+  ['crystal.schema.json', crystal], ['sculpt.schema.json', sculpt], ['powder.schema.json', powder], ['bodies.schema.json', bodies], ['normals.schema.json', normals]
 ];
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const write = await generatedWriter(new URL('../', import.meta.url));

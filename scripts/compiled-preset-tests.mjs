@@ -15,6 +15,7 @@ import { compilePoses, compileAutotile } from '../src/authoring.js';
 import { compileEffects } from '../src/fx.js';
 import { compileFluid } from '../src/fluid.js';
 import { compileStack } from '../src/stack.js';
+import { compileSculpt } from '../src/sculpt.js';
 import { compileWaves } from '../src/wave.js';
 import { compileCrystals } from '../src/crystal.js';
 import { compilePowder } from '../src/powder.js';
@@ -25,7 +26,7 @@ import { presetEntries, listPresets, FIND_NOTE, BRIEF_NOTE, COMPILERS } from '..
 import { decodeGIF } from '../test/fixtures/decode-gif.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), examples = path.join(root, 'examples');
-const COMPILE = { 'pixelforge-stack': compileStack, 'pixelforge-poses': compilePoses, 'pixelforge-fx': compileEffects, 'pixelforge-fluid': compileFluid, 'pixelforge-wave': compileWaves, 'pixelforge-crystal': compileCrystals, 'pixelforge-powder': compilePowder, 'pixelforge-bodies': compileBodies, 'pixelforge-autotile': compileAutotile };
+const COMPILE = { 'pixelforge-stack': compileStack, 'pixelforge-sculpt': compileSculpt, 'pixelforge-poses': compilePoses, 'pixelforge-fx': compileEffects, 'pixelforge-fluid': compileFluid, 'pixelforge-wave': compileWaves, 'pixelforge-crystal': compileCrystals, 'pixelforge-powder': compilePowder, 'pixelforge-bodies': compileBodies, 'pixelforge-autotile': compileAutotile };
 const temp = async (t, label) => {
   const base = path.resolve(os.tmpdir()), dir = await mkdtemp(path.join(base, `pixelbolt-${label}-`));
   t.after(async () => { assert.ok(dir.startsWith(base + path.sep)); await rm(dir, { recursive: true, force: true }); });
@@ -57,8 +58,8 @@ export function checkCompiledPresets(fluidExamples) {
   const prepare = () => loading ??= readFixtures();
   async function readFixtures() {
     files = (await readdir(examples, { withFileTypes: true })).filter(entry => entry.isFile() && entry.name.endsWith('.json')).map(entry => entry.name);
-    sources = files.filter(file => /\.(fluid|fx|wave|crystal|powder|bodies|poses|autotile|stack)\.json$/.test(file));
-    const bases = new Set(sources.map(file => file.replace(/\.(fluid|fx|wave|crystal|powder|bodies|poses|autotile|stack)\.json$/, '')));
+    sources = files.filter(file => /\.(fluid|fx|wave|crystal|powder|bodies|poses|autotile|stack|sculpt)\.json$/.test(file));
+    const bases = new Set(sources.map(file => file.replace(/\.(fluid|fx|wave|crystal|powder|bodies|poses|autotile|stack|sculpt)\.json$/, '')));
     // A plain recipe is a preset when every animation loops and no source in the folder compiles to it. Anything else
     // in the folder (a shared palette, a scene, a normals source) is not one.
     recipes = [];
@@ -159,6 +160,7 @@ export function checkCompiledPresets(fluidExamples) {
       assert.ok(typeof entry.for === 'string' && entry.for.length > 3, `${entry.name} says what it is for`);
       // A rigid-body preset says what it shows before what it is made of, so a search by subject finds it.
       if (entry.kind === 'stack') assert.match(entry.for, /^[A-Z][^.]+\. (A solid of \d+ slices|A solid with \d+ moving part|\d+ moving parts)/, `${entry.name}: ${entry.for}; add its line to STACK_SHOW in src/presets.js`);
+      if (entry.kind === 'sculpt') assert.match(entry.for, /^[A-Z][^.]+\. Sculpted from \d+ masses, at /, `${entry.name}: ${entry.for}; add its line to SCULPT_SHOW in src/presets.js`);
       if (entry.kind === 'bodies') assert.match(entry.for, /^[A-Z][^.]+\. (Simulated rigid bodies: |Cloth)/, `${entry.name}: ${entry.for}; add its line to BODIES_SHOW in src/presets.js`);
       for (const [name, item] of Object.entries(project.animations).slice(0, 12)) assert.equal(entry.animations[name], `${item.frames.length} frames, ${item.loop ? 'loop' : 'one-shot'}`);
       // A liquid simulation reads as an effect, never as a character's idle.

@@ -162,7 +162,7 @@ test('finding a character lists the rigs, never the liquids that say they are no
   // The line an agent reads still says a liquid is not a character.
   assert.match(findListing(listing, 'honey').presets.honey, /not a character/);
   const miss = findListing(listing, 'wizard');
-  assert.match(miss.guide, /^No preset matches "wizard".*start from a rig and redraw it \(hero, fox; .*help craft "Characters"\)\. Anything animated that no preset covers, an effect or not \(a pickup, an icon or a piece of UI that moves, a prop\), is built from pieces of the shipped effects: .+ eight drafts or more before one is delivered: .+ --beside shipped --out <look\.png>\)\. What the pieces draw, .+ says what to copy from it:$/);
+  assert.match(miss.guide, /^No preset matches "wizard".*start from a rig and redraw it \(hero, fox; .*help craft "Characters"\); a large or round one is sculpted from masses .*help workflow "Sculpted figures"\)\. Anything animated that no preset covers, an effect or not \(a pickup, an icon or a piece of UI that moves, a prop\), is built from pieces of the shipped effects: .+ eight drafts or more before one is delivered: .+ --beside shipped --out <look\.png>\)\. What the pieces draw, .+ says what to copy from it:$/);
   assert.deepEqual([miss.names, miss.pieces], [undefined, partsMenu()]);
 });
 

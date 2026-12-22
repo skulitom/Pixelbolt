@@ -28,7 +28,7 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 
 // Source formats and the kind each one is; a recipe without `format` is a plain project.
 const KINDS = { 'pixelforge-poses': 'poses', 'pixelforge-scene': 'scene', 'pixelforge-fx': 'fx', 'pixelforge-fluid': 'fluid', 'pixelforge-normals': 'normals', 'pixelforge-autotile': 'autotile',
-  'pixelforge-wave': 'wave', 'pixelforge-crystal': 'crystal', 'pixelforge-powder': 'powder', 'pixelforge-bodies': 'bodies' };
+  'pixelforge-wave': 'wave', 'pixelforge-crystal': 'crystal', 'pixelforge-powder': 'powder', 'pixelforge-bodies': 'bodies', 'pixelforge-sculpt': 'sculpt' };
 export function recipeKind(document) {
   if (!isObject(document)) fail('A recipe must be a JSON object.');
   if (document.format === undefined) return 'project';

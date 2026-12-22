@@ -411,7 +411,7 @@
               },
               {
                 "type": "string",
-                "description": "Recipe or source file (poses, autotile, fx, fluid, wave, crystal, powder, bodies, stack), resolved and compiled by the CLI and MCP relative to the scene."
+                "description": "Recipe or source file (poses, autotile, fx, fluid, wave, crystal, powder, bodies, sculpt, stack), resolved and compiled by the CLI and MCP relative to the scene."
               },
               {
                 "type": "object",
@@ -450,7 +450,7 @@
                   },
                   {
                     "type": "string",
-                    "description": "Recipe or source file (poses, autotile, fx, fluid, wave, crystal, powder, bodies, stack), resolved and compiled by the CLI and MCP relative to the scene."
+                    "description": "Recipe or source file (poses, autotile, fx, fluid, wave, crystal, powder, bodies, sculpt, stack), resolved and compiled by the CLI and MCP relative to the scene."
                   },
                   {
                     "type": "object",

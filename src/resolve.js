@@ -191,7 +191,7 @@ async function resolveScene(scene, baseDir, context) {
   return document;
 }
 // Sidecar source formats whose top-level palette references are resolved by resolveReferences.
-export const SIDECARS = { 'pixelforge-stack': 'stack', 'pixelforge-poses': 'poses', 'pixelforge-autotile': 'autotile', 'pixelforge-fx': 'fx', 'pixelforge-fluid': 'fluid', 'pixelforge-wave': 'wave', 'pixelforge-crystal': 'crystal', 'pixelforge-powder': 'powder', 'pixelforge-bodies': 'bodies' };
+export const SIDECARS = { 'pixelforge-stack': 'stack', 'pixelforge-sculpt': 'sculpt', 'pixelforge-poses': 'poses', 'pixelforge-autotile': 'autotile', 'pixelforge-fx': 'fx', 'pixelforge-fluid': 'fluid', 'pixelforge-wave': 'wave', 'pixelforge-crystal': 'crystal', 'pixelforge-powder': 'powder', 'pixelforge-bodies': 'bodies' };
 /**
  * Returns the document with references inlined, plus the files it read. Works for recipes, pose sources,
  * autotile templates, effect, fluid, crystal and body sources, normal sources and scenes. `revisions(id)` supplies saved recipes for
@@ -225,7 +225,7 @@ export function restorePaletteReference(original, edited, resolution) {
 // The documents whose shared-palette link carries over to the recipe they are or compile to (a normal source's recipe
 // and a scene's assets do not): every kind src/resolve.js resolves a palette for but powder, whose source has no
 // palette to link (its colours are its materials', and the compiler refuses a `palette` field).
-export const LINKED_SOURCES = ['stack', 'poses', 'autotile', 'fx', 'fluid', 'wave', 'crystal', 'bodies', 'project'];
+export const LINKED_SOURCES = ['stack', 'sculpt', 'poses', 'autotile', 'fx', 'fluid', 'wave', 'crystal', 'bodies', 'project'];
 // Compiled output keeps a shared-palette link, rewritten relative to where the output is written.
 export function linkPalette(recipe, input, outFile) {
   const link = input.resolution.palettes.find(entry => LINKED_SOURCES.includes(entry.where));

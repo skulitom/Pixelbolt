@@ -6,7 +6,7 @@ import { hash } from '../src/craft.js';
 import { encodePNG } from '../src/png.js';
 
 export const GENERATOR = 1;
-export const formats = ['poses', 'autotile', 'fx', 'fluid', 'wave', 'crystal', 'powder', 'bodies', 'stack', 'normals'];
+export const formats = ['poses', 'autotile', 'fx', 'fluid', 'wave', 'crystal', 'powder', 'bodies', 'stack', 'sculpt', 'normals'];
 export const exportsList = ['bundle', 'gif', 'apng', 'godot', 'tiled', 'sequence', 'scene', 'zip', 'share', 'embedded', 'still'];
 export const inspections = ['color', 'silhouette', 'grayscale', 'onion', 'tile', 'parts', 'walks', 'motion',
   'diagnostics', 'palette', 'reference', 'beside', 'stack', 'under', 'native', 'grid', 'region', 'guides', 'layers', 'pin', 'rotate', 'poseSheet'];

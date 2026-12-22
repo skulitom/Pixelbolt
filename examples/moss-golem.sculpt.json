@@ -1,0 +1,105 @@
+{
+  "format": "pixelforge-sculpt",
+  "version": 1,
+  "name": "moss-golem",
+  "width": 88,
+  "height": 88,
+  "origin": [44, 80],
+  "pitch": 18,
+  "outline": "k",
+  "headings": [30],
+  "palette": {
+    "k": "#0e1118",
+    "a": "#1f2734",
+    "b": "#354254",
+    "c": "#52647a",
+    "d": "#7a8f9f",
+    "e": "#a9bcc0",
+    "f": "#dbe6dc",
+    "m": "#1d3a2c",
+    "n": "#33603a",
+    "o": "#5d8f45",
+    "p": "#9cc25c",
+    "g": "#5ef0d0"
+  },
+  "materials": {
+    "stone": { "colors": ["a", "b", "c", "d", "e", "f"] },
+    "moss": { "colors": ["m", "n", "o", "p"] },
+    "glow": { "colors": ["g"], "glow": true }
+  },
+  "masses": {
+    "hips": { "material": "stone", "box": { "at": [0, 0, 24], "size": [22, 15, 12], "cut": 0.3 } },
+    "chest": {
+      "material": "stone",
+      "box": { "at": [0, 1, 44], "size": [36, 22, 26], "cut": 0.3 },
+      "on": "hips",
+      "facing": { "toward": [0, 0, 1], "material": "moss", "above": 0.75 }
+    },
+    "head": {
+      "material": "stone",
+      "box": { "at": [0, 8, 62], "size": [17, 15, 13], "cut": 0.3 },
+      "on": "chest",
+      "facing": { "toward": [0, 0, 1], "material": "moss", "above": 0.75 }
+    },
+    "brow": {
+      "material": "stone",
+      "box": { "at": [0, 16, 64.5], "size": [15, 3, 3], "cut": 0.3 },
+      "on": "head",
+      "group": "head",
+      "blend": 0.5
+    },
+    "core": { "material": "glow", "on": "chest", "ball": { "at": [0, 12, 44], "size": [4.5, 1.5, 4.5] } },
+    "shoulder": {
+      "material": "stone",
+      "box": { "at": [23, 1, 52], "size": [15, 17, 15], "angle": [0, 20, 0], "cut": 0.3 },
+      "on": "chest",
+      "mirror": true,
+      "facing": { "toward": [0, 0, 1], "material": "moss", "above": 0.75 }
+    },
+    "arm": {
+      "material": "stone",
+      "box": { "at": [27, 2, 38], "size": [9, 10, 15], "cut": 0.3 },
+      "on": "shoulder",
+      "mirror": true
+    },
+    "fist": {
+      "material": "stone",
+      "box": { "at": [28, 5, 22], "size": [15, 17, 18], "angle": [0, 0, 12], "cut": 0.3 },
+      "on": "arm",
+      "mirror": true
+    },
+    "thigh": { "material": "stone", "box": { "at": [8, 1, 15], "size": [10, 11, 11], "cut": 0.3 }, "mirror": true },
+    "boot": { "material": "stone", "box": { "at": [9, 3, 5], "size": [14, 18, 10], "cut": 0.3 }, "mirror": true }
+  },
+  "marks": [
+    {
+      "name": "eye",
+      "on": "head",
+      "mirror": true,
+      "drawn": 0,
+      "reach": 3,
+      "at": [4, 16.5, 60.5],
+      "polygon": [[-1, 0], [2, 0], [2, 1], [-1, 1]],
+      "color": "g"
+    },
+    {
+      "name": "crack",
+      "on": "chest",
+      "path": [[14, 12.5, 54], [9, 12.5, 49], [11, 12.5, 45], [7, 12.5, 38]],
+      "shift": -2
+    },
+    { "name": "chip", "on": "fist", "path": [[26, 14, 28], [29, 14, 22], [27, 14, 17]], "shift": -2 }
+  ],
+  "animations": {
+    "sway": {
+      "frames": 16,
+      "duration": 90,
+      "motion": {
+        "hips": { "sway": { "move": [0, 0, 1] } },
+        "shoulder": { "sway": { "turn": [9, 0, 0] } },
+        "shoulder-mirror": { "sway": { "turn": [9, 0, 0], "phase": 0.5 } },
+        "head": { "sway": { "turn": [0, 0, 8] } }
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ import { sandPresets } from './sand-presets.mjs';
 import { bodiesPresets } from './bodies-presets.mjs';
 import { fluidBodyPresets } from './fluid-body-presets.mjs';
 import { crystalPresets } from './crystal-presets.mjs';
+import { sculptPresets } from './sculpt-presets.mjs';
 import { powderPresets } from './powder-presets.mjs';
 import { spriteWalk } from './sprite-presets.mjs';
 const rows = source => source.map(row => row.padEnd(16, '.'));
@@ -1249,6 +1250,8 @@ for (const [name, source] of Object.entries(bodiesPresets)) authored[`${name}.bo
 for (const [name, source] of Object.entries(fluidBodyPresets)) authored[`${name}.fluid`] = source;
 // Crystal growth: a geode, a quartz cluster, pyrite cubes and snowflakes (scripts/crystal-presets.mjs).
 for (const [name, source] of Object.entries(crystalPresets)) authored[`${name}.crystal`] = source;
+// Figures sculpted from posed masses: a dragon, a bear and a golem (scripts/sculpt-presets.mjs).
+for (const [name, source] of Object.entries(sculptPresets)) authored[`${name}.sculpt`] = source;
 // Falling sand: a hut that burns and falls into its pool, lava pouring into water, a quarry blast and rain on a campfire
 // (scripts/powder-presets.mjs).
 for (const [name, source] of Object.entries(powderPresets)) authored[`${name}.powder`] = source;

@@ -23,6 +23,7 @@ export { planScene } from './scene-plan.js';
 export { inspectWalks } from './walk-scan.js';
 export { compileEffects } from './fx.js';
 export { compileStack, stackSide } from './stack.js';
+export { compileSculpt, SCULPT_PATTERNS } from './sculpt.js';
 export { compileWaves, WAVE_KINDS } from './wave.js';
 export { compileCrystals, CRYSTAL_HABITS } from './crystal.js';
 export { compilePowder, createLivePowder, POWDER_STATES, POWDER_INPUTS, SANDBOX, sandboxSource, packStrokes, unpackStrokes, replayStrokes, applyStroke } from './powder.js';

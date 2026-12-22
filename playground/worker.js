@@ -7,7 +7,7 @@ import { compareVersions, engineAllowed, engineBase, examplePath, framePNGScale,
 let loadedBase, loadedEngine, cached;
 // These compilers shipped after the first supported engine. Import only the one this source needs, so older links
 // keep loading without requesting modules their release never shipped.
-const SOURCE_ENGINES = { wave: ['0.9.2', 'Wave'], crystal: ['0.13.0', 'Crystal'], powder: ['0.14.0', 'Falling-sand'], bodies: ['0.12.0', 'Rigid-body'] };
+const SOURCE_ENGINES = { wave: ['0.9.2', 'Wave'], crystal: ['0.13.0', 'Crystal'], powder: ['0.14.0', 'Falling-sand'], bodies: ['0.12.0', 'Rigid-body'], sculpt: ['0.27.0', 'Sculpt'] };
 const encoder = new TextEncoder();
 function checkText(text) {
   if (typeof text !== 'string') throw new Error('Expected recipe text.');

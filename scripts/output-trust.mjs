@@ -10,7 +10,7 @@ import { compareResults } from './output-result.mjs';
 const compilers = {
   poses: 'authoring.compilePoses', autotile: 'authoring.compileAutotile', normals: 'authoring.compileNormals',
   fx: 'fx.compileEffects', fluid: 'fluid.compileFluid', wave: 'wave.compileWaves', crystal: 'crystal.compileCrystals',
-  powder: 'powder.compilePowder', bodies: 'bodies.compileBodies', stack: 'stack.compileStack'
+  powder: 'powder.compilePowder', bodies: 'bodies.compileBodies', stack: 'stack.compileStack', sculpt: 'sculpt.compileSculpt'
 };
 const damage = {
   render: ['recipe.renderProject', 'r.frames[0].duration++'],

@@ -1,0 +1,444 @@
+{
+  "format": "pixelforge-sculpt",
+  "version": 1,
+  "name": "perched-dragon",
+  "width": 184,
+  "height": 196,
+  "origin": [90, 142],
+  "pitch": 9,
+  "light": [-0.62, 0.62, 0.62],
+  "outline": "k",
+  "headings": [56],
+  "palette": {
+    "0": "#2a0f22",
+    "1": "#4d162c",
+    "2": "#7c2031",
+    "3": "#ad3134",
+    "4": "#d5523c",
+    "5": "#f0875a",
+    "6": "#ffc08a",
+    "k": "#120c18",
+    "a": "#3a1c2c",
+    "b": "#6e3a35",
+    "c": "#a8683f",
+    "d": "#d89e55",
+    "e": "#f5d38c",
+    "m": "#2e1230",
+    "n": "#562040",
+    "o": "#8a3346",
+    "p": "#bd5449",
+    "q": "#e38a58",
+    "u": "#5a4a55",
+    "v": "#9a8a86",
+    "w": "#d8cbb4",
+    "x": "#fbf3da",
+    "r": "#181a2c",
+    "s": "#292d44",
+    "t": "#42485f",
+    "y": "#666e83",
+    "z": "#939cab",
+    "g": "#ffe14a",
+    "h": "#ff9a2a"
+  },
+  "materials": {
+    "hide": { "colors": ["0", "1", "2", "3", "4", "5", "6"], "pattern": { "type": "scales", "size": 7 } },
+    "skin": { "colors": ["0", "1", "2", "3", "4", "5", "6"] },
+    "belly": { "colors": ["a", "b", "c", "d", "e"], "pattern": { "type": "plates", "size": 7 } },
+    "bone": { "colors": ["u", "v", "w", "x"] },
+    "web": { "colors": ["m", "n", "o", "p", "q"], "pattern": { "type": "veins" } },
+    "rock": { "colors": ["r", "s", "t", "y", "z"], "levels": [0.2, 0.42, 0.66, 0.95], "edge": "k" }
+  },
+  "masses": {
+    "body": {
+      "material": "hide",
+      "group": "trunk",
+      "blend": 6,
+      "facing": { "toward": [0, 0.91, -0.41], "material": "belly", "above": 0.3 },
+      "points": [[0, -20, 22, 17], [0, -10, 36, 15.5], [0, 5, 52, 16], [0, 8, 66, 12]]
+    },
+    "neck": {
+      "material": "hide",
+      "group": "trunk",
+      "blend": 6,
+      "facing": { "toward": [0, 0.91, -0.41], "material": "belly", "above": 0.3 },
+      "on": "body",
+      "points": [[0, 8, 66, 12], [0, 1, 80, 9.5], [0, -1, 93, 8.5], [0, 7, 105, 8]]
+    },
+    "skull": {
+      "material": "skin",
+      "group": "head",
+      "blend": 3,
+      "on": "neck",
+      "points": [[0, 9, 107, 8.6], [0, 20, 108, 7.2], [0, 31, 104, 5], [0, 38, 101, 4]]
+    },
+    "brow": {
+      "material": "skin",
+      "group": "head",
+      "blend": 2,
+      "on": "skull",
+      "point": 0,
+      "mirror": true,
+      "points": [[4, 14, 113, 3], [4.6, 27, 110, 1.8]]
+    },
+    "cheek": {
+      "material": "skin",
+      "group": "head",
+      "blend": 3,
+      "on": "skull",
+      "point": 0,
+      "mirror": true,
+      "points": [[6, 10, 103, 4], [5, 18, 100, 2.6]]
+    },
+    "jaw": {
+      "material": "skin",
+      "blend": 2,
+      "on": "skull",
+      "point": 0,
+      "points": [[0, 10, 102, 6.5], [0, 20, 95, 4.6], [0, 32, 90, 3]]
+    },
+    "horn": {
+      "material": "bone",
+      "curve": true,
+      "on": "skull",
+      "point": 0,
+      "mirror": true,
+      "points": [[5, 7, 113, 4], [9, -3, 121, 3.2], [12, -13, 125, 2.2], [13, -22, 124, 0.8]]
+    },
+    "frill-0": { "material": "bone", "on": "skull", "point": 0, "points": [[7, 4, 107, 2], [13, -6, 109, 0.4]] },
+    "frill-1": { "material": "bone", "on": "skull", "point": 0, "points": [[7, 5, 102, 1.8], [13, -3, 101, 0.4]] },
+    "frill-2": { "material": "bone", "on": "skull", "point": 0, "points": [[6, 8, 97, 1.5], [11, 2, 93, 0.4]] },
+    "foreleg": {
+      "material": "hide",
+      "blend": 5,
+      "mirror": true,
+      "points": [[10, 7, 50, 11], [15, 1, 32, 7], [15, 6, 16, 4.8], [15, 9, 7, 4.6]]
+    },
+    "finger-0": { "material": "hide", "mirror": true, "points": [[12.75, 9, 5, 3.4], [10.5, 17, 3.4, 2.8]] },
+    "claw-0": { "material": "bone", "mirror": true, "points": [[10.27, 18, 4, 1.9], [9.82, 23, 0.4, 0.4]] },
+    "finger-1": { "material": "hide", "mirror": true, "points": [[15, 9, 5, 3.4], [15, 17, 3.4, 2.8]] },
+    "claw-1": { "material": "bone", "mirror": true, "points": [[15, 18, 4, 1.9], [15, 23, 0.4, 0.4]] },
+    "finger-2": { "material": "hide", "mirror": true, "points": [[17.25, 9, 5, 3.4], [19.5, 17, 3.4, 2.8]] },
+    "claw-2": { "material": "bone", "mirror": true, "points": [[19.73, 18, 4, 1.9], [20.18, 23, 0.4, 0.4]] },
+    "thigh": { "material": "hide", "blend": 5, "mirror": true, "points": [[13, -20, 24, 14.5], [17, -9, 21, 9.5]] },
+    "shin": { "material": "hide", "blend": 4, "mirror": true, "points": [[18, -6, 18, 8], [19, -23, 8, 5.5]] },
+    "foot": {
+      "material": "hide",
+      "blend": 3,
+      "mirror": true,
+      "points": [[19, -23, 6, 5.5], [20, -10, 5, 5], [21, -1, 4.4, 4.4]]
+    },
+    "toe-0": { "material": "hide", "points": [[19, -2, 4.5, 3.5], [16, 6, 3.2, 2.7]] },
+    "toe-1": { "material": "hide", "points": [[21, -2, 4.5, 3.5], [21, 6, 3.2, 2.7]] },
+    "nail-1": { "material": "bone", "points": [[21, 7, 3.8, 1.9], [21, 12, 0.2, 0.4]] },
+    "toe-2": { "material": "hide", "points": [[23, -2, 4.5, 3.5], [26, 6, 3.2, 2.7]] },
+    "nail-2": { "material": "bone", "points": [[26.25, 7, 3.8, 1.9], [26.75, 12, 0.2, 0.4]] },
+    "tail": {
+      "material": "hide",
+      "blend": 5,
+      "curve": true,
+      "on": "body",
+      "point": 0,
+      "points": [
+        [0, -32, 18, 13],
+        [4, -50, 11, 10.5],
+        [22, -63, 5, 8.6],
+        [42, -60, -8, 7.2],
+        [52, -44, -17, 5.8],
+        [56, -24, -18, 4.4],
+        [57, -7, -15, 2.8]
+      ]
+    },
+    "spade": { "material": "skin", "on": "tail", "points": [[57, -8, -15, 4], [57, 1, -12, 4], [56, 11, -8, 0.4]] },
+    "spine-0": { "material": "bone", "on": "neck", "point": 3, "points": [[0, -2, 102, 3.4], [0, -16, 108.6, 0.4]] },
+    "spine-1": { "material": "bone", "on": "neck", "point": 2, "points": [[0, -6.5, 93, 3.4], [0, -20.5, 100.4, 0.4]] },
+    "spine-2": { "material": "bone", "on": "neck", "point": 1, "points": [[0, -6, 83, 3.4], [0, -20, 91.2, 0.4]] },
+    "spine-3": { "material": "bone", "on": "body", "point": 3, "points": [[0, -2, 74, 3.4], [0, -16, 82.2, 0.4]] },
+    "spine-4": { "material": "bone", "on": "body", "point": 3, "points": [[0, -4, 65, 3.4], [0, -18, 72.4, 0.4]] },
+    "spine-5": { "material": "bone", "on": "body", "point": 2, "points": [[0, -12, 56, 3.4], [0, -26, 63.4, 0.4]] },
+    "spine-6": { "material": "bone", "on": "body", "point": 1, "points": [[0, -20, 47, 3.4], [0, -34, 53.6, 0.4]] },
+    "spine-7": { "material": "bone", "on": "body", "point": 0, "points": [[0, -28, 38, 3.4], [0, -42, 43.8, 0.4]] },
+    "arm-near": {
+      "material": "skin",
+      "group": "wing-near",
+      "on": "body",
+      "tone": 0,
+      "points": [[9, -4, 60, 6.5], [18, -22, 82, 4.4], [28, -14, 113, 2.8]]
+    },
+    "thumb-near": { "material": "bone", "on": "arm-near", "points": [[28, -14, 113, 2.2], [30, -7, 120, 0.4]] },
+    "digit-near-0": {
+      "material": "skin",
+      "group": "wing-near",
+      "on": "arm-near",
+      "blend": 0.6,
+      "tone": 0,
+      "points": [
+        [28, -14, 113, 2.5],
+        [33.5, -25.5, 117.75, 2.2],
+        [39, -37, 120.5, 1.9],
+        [44.5, -48.5, 120.25, 1.6],
+        [50, -60, 118, 1.3]
+      ]
+    },
+    "digit-near-1": {
+      "material": "skin",
+      "group": "wing-near",
+      "on": "arm-near",
+      "blend": 0.6,
+      "tone": 0,
+      "points": [
+        [28, -14, 113, 2.5],
+        [34.5, -27.5, 108.75, 2.2],
+        [41, -41, 102.5, 1.9],
+        [47.5, -54.5, 93.25, 1.6],
+        [54, -68, 82, 1.3]
+      ]
+    },
+    "digit-near-2": {
+      "material": "skin",
+      "group": "wing-near",
+      "on": "arm-near",
+      "blend": 0.6,
+      "tone": 0,
+      "points": [
+        [28, -14, 113, 2.5],
+        [32, -24.5, 100.25, 2.2],
+        [36, -35, 85.5, 1.9],
+        [40, -45.5, 67.75, 1.6],
+        [44, -56, 48, 1.3]
+      ]
+    },
+    "arm-far": {
+      "material": "skin",
+      "group": "wing-far",
+      "on": "body",
+      "tone": -0.18,
+      "points": [[-9, -2, 60, 6.5], [-26, -4, 84, 4.4], [-38, 8, 110, 2.8]]
+    },
+    "thumb-far": { "material": "bone", "on": "arm-far", "points": [[-38, 8, 110, 2.2], [-36, 15, 117, 0.4]] },
+    "digit-far-0": {
+      "material": "skin",
+      "group": "wing-far",
+      "on": "arm-far",
+      "blend": 0.6,
+      "tone": -0.18,
+      "points": [
+        [-38, 8, 110, 2.5],
+        [-50.5, 9, 115, 2.2],
+        [-63, 10, 118, 1.9],
+        [-75.5, 11, 118, 1.6],
+        [-88, 12, 116, 1.3]
+      ]
+    },
+    "digit-far-1": {
+      "material": "skin",
+      "group": "wing-far",
+      "on": "arm-far",
+      "blend": 0.6,
+      "tone": -0.18,
+      "points": [[-38, 8, 110, 2.5], [-52, 6.5, 107, 2.2], [-66, 5, 102, 1.9], [-80, 3.5, 94, 1.6], [-94, 2, 84, 1.3]]
+    },
+    "digit-far-2": {
+      "material": "skin",
+      "group": "wing-far",
+      "on": "arm-far",
+      "blend": 0.6,
+      "tone": -0.18,
+      "points": [[-38, 8, 110, 2.5], [-46.5, 4, 100, 2.2], [-55, 0, 88, 1.9], [-63.5, -4, 73, 1.6], [-72, -8, 56, 1.3]]
+    },
+    "crag-0": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [-4.97, -3.36, -20.25], "size": [96, 60, 39.5], "angle": [0, 0, -56], "cut": 0.3 }
+    },
+    "crag-1": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [-12.38, 32.66, -23.25], "size": [40, 44, 37.5], "angle": [0, 0, -84.65], "cut": 0.3 }
+    },
+    "crag-2": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [14.38, 7.29, -24.25], "size": [48, 32, 39.5], "angle": [0, 0, -41.67], "cut": 0.3 }
+    },
+    "crag-3": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [25.64, -23.71, -23.25], "size": [44, 48, 33.5], "angle": [0, 0, -76.05], "cut": 0.3 }
+    },
+    "crag-4": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [12.07, 25.03, -30.25], "size": [52, 32, 23.5], "angle": [0, 0, -73.19], "cut": 0.3 }
+    },
+    "crag-5": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [34.97, -5.36, -32.25], "size": [48, 32, 23.5], "angle": [0, 0, -33.08], "cut": 0.3 }
+    },
+    "crag-6": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [-23.53, 42.03, -30.25], "size": [40, 48, 19.5], "angle": [0, 0, -67.46], "cut": 0.3 }
+    },
+    "crag-7": {
+      "material": "rock",
+      "group": "crag",
+      "blend": 0.1,
+      "box": { "at": [29.62, -40.33, -32.25], "size": [40, 48, 19.5], "angle": [0, 0, -44.54], "cut": 0.3 }
+    }
+  },
+  "sheets": {
+    "web-near": {
+      "material": "web",
+      "ribs": [
+        {
+          "on": "arm-near",
+          "points": [[28, -14, 113], [33.5, -25.5, 117.75], [39, -37, 120.5], [44.5, -48.5, 120.25], [50, -60, 118]]
+        },
+        {
+          "on": "arm-near",
+          "points": [[28, -14, 113], [34.5, -27.5, 108.75], [41, -41, 102.5], [47.5, -54.5, 93.25], [54, -68, 82]]
+        },
+        {
+          "on": "arm-near",
+          "points": [[28, -14, 113], [32, -24.5, 100.25], [36, -35, 85.5], [40, -45.5, 67.75], [44, -56, 48]]
+        },
+        { "on": "arm-near", "points": [[28, -14, 113], [23, -18, 97.5], [18, -22, 82], [13, -25, 62], [8, -28, 42]] }
+      ],
+      "scallop": 0.24,
+      "sag": 8,
+      "tone": 0
+    },
+    "web-far": {
+      "material": "web",
+      "ribs": [
+        {
+          "on": "arm-far",
+          "points": [[-38, 8, 110], [-50.5, 9, 115], [-63, 10, 118], [-75.5, 11, 118], [-88, 12, 116]]
+        },
+        { "on": "arm-far", "points": [[-38, 8, 110], [-52, 6.5, 107], [-66, 5, 102], [-80, 3.5, 94], [-94, 2, 84]] },
+        { "on": "arm-far", "points": [[-38, 8, 110], [-46.5, 4, 100], [-55, 0, 88], [-63.5, -4, 73], [-72, -8, 56]] },
+        { "on": "arm-far", "points": [[-38, 8, 110], [-32, 2, 97], [-26, -4, 84], [-17, -11, 65], [-8, -18, 46]] }
+      ],
+      "scallop": 0.24,
+      "sag": -8,
+      "tone": -0.18
+    }
+  },
+  "marks": [
+    {
+      "name": "mouth",
+      "on": "skull",
+      "point": 0,
+      "drawn": 56,
+      "mirror": true,
+      "at": [6, 14, 98],
+      "polygon": [[-23, 3], [-15, 2], [-5, -1], [0, -1], [-7, 4], [-15, 7], [-20, 7]],
+      "color": "0"
+    },
+    {
+      "name": "fire",
+      "on": "skull",
+      "point": 0,
+      "drawn": 56,
+      "mirror": true,
+      "at": [6, 14, 98],
+      "polygon": [[-17, 5], [-10, 2], [-4, 0], [-6, 3], [-13, 6]],
+      "color": "h"
+    },
+    {
+      "name": "teeth",
+      "on": "skull",
+      "point": 0,
+      "drawn": 56,
+      "mirror": true,
+      "at": [6, 14, 98],
+      "anchor": [25, 1],
+      "rows": [
+        "x...x....x...x.....",
+        "xx..xx..xx..xx.....",
+        "xx..xx..xx..xx.....",
+        "x...x....x...x....."
+      ]
+    },
+    {
+      "name": "nostril",
+      "on": "skull",
+      "point": 0,
+      "drawn": 56,
+      "mirror": true,
+      "at": [3, 37, 104],
+      "anchor": [1, 1],
+      "rows": [
+        ".00",
+        "000",
+        "00."
+      ]
+    },
+    {
+      "name": "eye",
+      "on": "skull",
+      "point": 0,
+      "drawn": 56,
+      "mirror": true,
+      "at": [6, 22, 109],
+      "anchor": [8, 3],
+      "rows": [
+        "..55555555.......",
+        "..0000000000.....",
+        ".000000000000....",
+        "000gxgkkhhg0000..",
+        "..00ggkkhg000....",
+        "....0000000......"
+      ]
+    },
+    {
+      "name": "blink",
+      "on": "skull",
+      "point": 0,
+      "drawn": 56,
+      "mirror": true,
+      "at": [6, 22, 109],
+      "anchor": [8, 3],
+      "during": { "idle": [11] },
+      "rows": [
+        "..55555555.......",
+        "..4444444433.....",
+        ".334444443333....",
+        "003333333330000..",
+        "..0000000000.....",
+        "....0000000......"
+      ]
+    }
+  ],
+  "animations": {
+    "idle": {
+      "frames": 16,
+      "duration": 140,
+      "motion": {
+        "body": { "sway": { "swell": 0.03 } },
+        "neck": { "sway": { "bend": [5, 0, 4], "lag": 0.25 } },
+        "skull": { "sway": { "turn": [4, 0, 3], "phase": -0.25 } },
+        "jaw": {
+          "keys": [
+            { "frame": 0 },
+            { "frame": 4 },
+            { "frame": 7, "turn": [6, 0, 0], "ease": "inOut" },
+            { "frame": 10, "turn": [6, 0, 0] },
+            { "frame": 14, "ease": "inOut" }
+          ]
+        },
+        "tail": { "sway": { "bend": [0, 0, 12], "lag": 0.35 } },
+        "arm-near": { "sway": { "turn": [0, 5, 4], "phase": -0.1 } },
+        "arm-far": { "sway": { "turn": [0, -5, -4], "phase": -0.1 } }
+      }
+    }
+  }
+}

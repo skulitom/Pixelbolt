@@ -55,6 +55,9 @@ function sources(seed) {
     stack: [{ format: 'pixelforge-stack', version: 1, name, palette, slices: Array.from({ length: integer(1, 3) }, () => ['ab', 'ba']),
       headings: [direction, (direction + 90) % 360], sockets: { hinge: { at: [0, 0, 0] } } },
       'sockets.hinge', 'headings[0]', 'slices', ['headings[0]', 360]],
+    sculpt: [source('sculpt', { materials: { skin: { colors: ['a', 'b'] } }, pitch: integer(0, 30), headings: [direction], joints: { hip: { at: [0, 0, 1] } },
+      masses: { body: { points: [[0, 0, 2, integer(1, 3)]], on: 'hip' } } }),
+      'masses.body', 'pitch', 'masses', ['headings[0]', 360]],
     normals: [{ format: 'pixelforge-normals', version: 1, name, recipe, bevel: integer(1, 3), detail: { amount: integer(0, 4) / 4 } },
       'detail', 'detail.amount', 'recipe', ['bevel', 0]],
     scene: [source('scene', { assets: { actor: recipe }, instances: [{ asset: 'actor', at: point() }], duration: integer(4, 10) * 10 }),
@@ -83,7 +86,7 @@ const otherFaults = {
   recipe: ['animations.play.loop', 'false'], poses: ['poses[0].parts[0].flipX', 'false'],
   autotile: ['collision', 'false'], fx: ['effects.run.loop', 'false'], fluid: ['effects.run.loop', 'false'],
   wave: ['sheet.trim', 'false'], crystal: ['effects.run.crystals[0].double', 'false'], powder: ['base', 'unknown'],
-  bodies: ['effects.run.bodies[0].fixed', 'false'], stack: ['lightTurns', 'false'],
+  bodies: ['effects.run.bodies[0].fixed', 'false'], stack: ['lightTurns', 'false'], sculpt: ['shadows', 'false'],
   normals: ['axis', 'diagonal'], scene: ['instances[0].hidden', 'false']
 };
 

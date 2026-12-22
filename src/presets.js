@@ -1,6 +1,6 @@
 // Node-side: the shipped examples an agent can start from instead of drawing an effect or a character from scratch.
 // They are read from examples/ whenever they are asked for, so the listing always matches the folder. A preset is a
-// top-level examples/*.fluid.json, *.fx.json, *.wave.json, *.crystal.json, *.powder.json, *.bodies.json or *.poses.json source, or a
+// top-level examples/*.fluid.json, *.fx.json, *.wave.json, *.crystal.json, *.powder.json, *.bodies.json, *.sculpt.json or *.poses.json source, or a
 // plain recipe whose animations all loop (a coin spin, a flickering ember) and that no source there compiles to. Titles
 // and notes come from the Fluid, Effects and Powder labs' lists where those have one; anything else is described from its own
 // name and animations. A listing reuses shipped measurements only for the same engine and resolved source.
@@ -21,6 +21,7 @@ import { compilePoses, compileAutotile, compileNormals } from './authoring.js';
 import { compileEffects } from './fx.js';
 import { compileFluid } from './fluid.js';
 import { compileStack } from './stack.js';
+import { compileSculpt } from './sculpt.js';
 import { compileWaves } from './wave.js';
 import { compileCrystals } from './crystal.js';
 import { compilePowder } from './powder.js';
@@ -30,12 +31,12 @@ import { FLUID_PRESETS } from '../studio/fluid-controls.js';
 import { POWDER_PRESETS } from '../studio/powder-controls.js';
 
 export const PRESET_FOLDER = fileURLToPath(new URL('../examples/', import.meta.url));
-const SOURCE = /^(.+)\.(fluid|fx|wave|crystal|powder|bodies|poses|autotile|stack)\.json$/;
+const SOURCE = /^(.+)\.(fluid|fx|wave|crystal|powder|bodies|poses|autotile|stack|sculpt)\.json$/;
 // A shipped scene is no preset (nothing compiles it to a recipe), but it is the example to start a scene from, so its
 // name finds its source too.
 const SCENE = /^(.+)\.scene\.json$/;
 // What compiles each source format: the one table, which the CLI and the MCP server use too.
-export const COMPILERS = { [SCENE_RULES]: lowerScene, 'pixelforge-stack': compileStack, 'pixelforge-poses': compilePoses, 'pixelforge-autotile': compileAutotile, 'pixelforge-fx': compileEffects, 'pixelforge-fluid': compileFluid, 'pixelforge-wave': compileWaves, 'pixelforge-crystal': compileCrystals, 'pixelforge-powder': compilePowder, 'pixelforge-bodies': compileBodies, 'pixelforge-normals': compileNormals };
+export const COMPILERS = { [SCENE_RULES]: lowerScene, 'pixelforge-stack': compileStack, 'pixelforge-sculpt': compileSculpt, 'pixelforge-poses': compilePoses, 'pixelforge-autotile': compileAutotile, 'pixelforge-fx': compileEffects, 'pixelforge-fluid': compileFluid, 'pixelforge-wave': compileWaves, 'pixelforge-crystal': compileCrystals, 'pixelforge-powder': compilePowder, 'pixelforge-bodies': compileBodies, 'pixelforge-normals': compileNormals };
 const TITLES = new Map([...FLUID_PRESETS.map(entry => [`fluid:${entry.file}`, entry]), ...EFFECT_PRESETS.map(entry => [`fx:${entry.file}`, entry]), ...POWDER_PRESETS.map(entry => [`powder:${entry.file}`, entry])]);
 
 // How to use the listing. Fewer frames come from compiling with `frames`: a source's own `frames` is its simulation
@@ -244,6 +245,10 @@ function about(entry, source, animations) {
     const drawn = source.slices.some(rows => Array.isArray(rows) && rows.some(row => /[^. ]/.test(row))), count = `${parts} moving part${parts === 1 ? '' : 's'}`;
     const made = !parts ? `A solid of ${source.slices.length} slices seen from every heading` : drawn ? `A solid with ${count}` : `${count}`;
     return `${Object.hasOwn(STACK_SHOW, entry.base) ? `${STACK_SHOW[entry.base]}. ` : ''}${made}${moving.length ? `; ${listNames(moving)} at every heading` : source.ramps ? ', shaded by its ramps' : ''}.`;
+  }
+  if (entry.kind === 'sculpt') {
+    const headings = source.headings?.length ?? 1, moving = isObject(source.animations) ? Object.keys(source.animations) : [];
+    return `${Object.hasOwn(SCULPT_SHOW, entry.base) ? `${SCULPT_SHOW[entry.base]}. ` : ''}Sculpted from ${Object.keys(source.masses).length} masses, at ${headings === 1 ? 'one heading' : `${headings} headings`}${moving.length ? `; ${listNames(moving)}` : ''}.`;
   }
   if (entry.kind === 'wave') return `A looping wave pattern: ${listNames(names)}.`;
   if (entry.kind === 'crystal') {
@@ -521,9 +526,15 @@ const STACK_SHOW = {
   'copper-rally': 'A rally car: the vehicle to start a car, truck or tank from',
   'lodekeeper-faceted': 'A crane with a turning reel and a glass grab: sockets, facets and moving parts'
 };
+// The same for each shipped sculpted figure.
+const SCULPT_SHOW = {
+  'perched-dragon': 'A dragon breathing on a crag: the large creature or boss to start from',
+  'walking-bear': 'A bear walking in eight directions: the heavy animal to start from',
+  'moss-golem': 'A mossy stone golem with a glowing core, built of blocks'
+};
 const NOT_A_CHARACTER = /,? not a character/g;
 // What each kind of preset is called, for a search word that names a kind rather than a preset.
-const KIND_WORDS = { powder: 'sand powder sandbox grains falling', bodies: 'bodies body rigid physics ball balls box boxes crate crates rope ropes chain chains joint joints hinge hinges pendulum swinging hanging cloth', wave: 'wave waves ripple ripples portal', autotile: 'tile tiles tileset tilesets terrain terrains autotile ground floor platform', crystal: 'crystal crystals gem gems', fluid: 'fluid liquid gas smoke', fx: 'particles particle spell spells', poses: 'character rig' };
+const KIND_WORDS = { powder: 'sand powder sandbox grains falling', bodies: 'bodies body rigid physics ball balls box boxes crate crates rope ropes chain chains joint joints hinge hinges pendulum swinging hanging cloth', wave: 'wave waves ripple ripples portal', autotile: 'tile tiles tileset tilesets terrain terrains autotile ground floor platform', crystal: 'crystal crystals gem gems', fluid: 'fluid liquid gas smoke', fx: 'particles particle spell spells', poses: 'character rig', sculpt: 'creature monster figure sculpted sculpt shaded' };
 // Words that say nothing about which preset: left out of a search that has others.
 const STOP = new Set(['a', 'an', 'the', 'of', 'for', 'with', 'and', 'in', 'on', 'to', 'up', 'effect', 'effects', 'animation', 'animated', 'pixel', 'art', 'sprite', 'loop', 'looping']);
 // Other words for what presets show: the searches to make instead, then the words that mean them. A search is a
@@ -760,7 +771,7 @@ export function findListing(listing, query, where = 'find', all = listing.preset
     // The reply was every preset by name, which the agents who got it called noise and searched on by other words of
     // their request. It is now what the shipped pieces draw, for the next search, and the look every draft is held
     // to: agents who drew by hand or from a script never compiled, so never saw the compile's hint of that look.
-    return { guide: `No preset matches "${query}". Presets are effects, simulations, tile sets and character rigs (pixel_help {"topic": "presets"}, pixelbolt presets, lists them); a still icon, prop or piece of UI is drawn by hand (the quick start says how).${rigs.length ? ` For a character or creature, start from a rig and redraw it (${rigs.join(', ')}; pixel_help {"topic": "craft", "name": "Characters"}, pixelbolt help craft "Characters").` : ''} Anything animated that no preset covers, an effect or not (a pickup, an icon or a piece of UI that moves, a prop), is built from pieces of the shipped effects: pixel_help {"topic": "craft", "name": "New effects"} (pixelbolt help craft "New effects") has the steps. It is drawn large in its canvas, however small the request calls the thing: its fullest frame fills a fifth of the canvas, and render and inspect call one that fills little of it weak. Every draft of it, however it is made (a source compiled, or a recipe written by hand or by a script), is looked at beside shipped effects, eight drafts or more before one is delivered: pixel_inspect with "beside": ["shipped"] (pixelbolt inspect <recipe.json> --beside shipped --out <look.png>). What the pieces draw, each with the preset it is in; pixel_help {"topic": "presets", "find": "<one, as written>"} (pixelbolt presets --find "<one, as written>") says what to copy from it:`, pieces: partsMenu() };
+    return { guide: `No preset matches "${query}". Presets are effects, simulations, tile sets and character rigs (pixel_help {"topic": "presets"}, pixelbolt presets, lists them); a still icon, prop or piece of UI is drawn by hand (the quick start says how).${rigs.length ? ` For a character or creature, start from a rig and redraw it (${rigs.join(', ')}; pixel_help {"topic": "craft", "name": "Characters"}, pixelbolt help craft "Characters"); a large or round one is sculpted from masses (pixel_help {"topic": "workflow", "name": "Sculpted figures"}, pixelbolt help workflow "Sculpted figures").` : ''} Anything animated that no preset covers, an effect or not (a pickup, an icon or a piece of UI that moves, a prop), is built from pieces of the shipped effects: pixel_help {"topic": "craft", "name": "New effects"} (pixelbolt help craft "New effects") has the steps. It is drawn large in its canvas, however small the request calls the thing: its fullest frame fills a fifth of the canvas, and render and inspect call one that fills little of it weak. Every draft of it, however it is made (a source compiled, or a recipe written by hand or by a script), is looked at beside shipped effects, eight drafts or more before one is delivered: pixel_inspect with "beside": ["shipped"] (pixelbolt inspect <recipe.json> --beside shipped --out <look.png>). What the pieces draw, each with the preset it is in; pixel_help {"topic": "presets", "find": "<one, as written>"} (pixelbolt presets --find "<one, as written>") says what to copy from it:`, pieces: partsMenu() };
   }
   return { guide: FIND_NOTE, presets: Object.fromEntries(found.map(entry => [entry.name, lines[entry.name]])), ...(recolor && { recolor }), ...(animations && { animations }), ...parts, ...(also && { also: `Kinds of preset those words also name: ${also}.` }), ...(listing.note && { note: listing.note }) };
 }

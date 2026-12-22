@@ -302,7 +302,7 @@ function frameEditTools(text, line) {
 const compileExamples = {
   scene: 'cloudship',
   poses: 'hero', autotile: 'meadow', fx: 'healing-circle', fluid: 'smoke-puff', wave: 'portal',
-  crystal: 'quartz-cluster', powder: 'stilt-hut', bodies: 'bouncing-pixel', stack: 'iso-barrel', normals: 'forest-spirit'
+  crystal: 'quartz-cluster', powder: 'stilt-hut', bodies: 'bouncing-pixel', stack: 'iso-barrel', sculpt: 'moss-golem', normals: 'forest-spirit'
 };
 function compileToolExamples(page, line, text) {
   const calls = [];
@@ -452,9 +452,9 @@ function indexToolExamples(line) {
     add({ tool: 'pixel_patch', command: 'pixel_patch ' + JSON.stringify(change), editExample: true, paint: change });
   }
   if (line.includes('pixel_compile') && !line.startsWith('MCP:')) {
-    const kind = /^(?:Rigid bodies|Crystal growth|Falling sand|Looping interference|[-] \[Fluid effects)/.exec(line);
+    const kind = /^(?:Rigid bodies|Sculpted figures|Crystal growth|Falling sand|Looping interference|[-] \[Fluid effects)/.exec(line);
     if (kind) {
-      const format = { 'Rigid bodies': 'bodies', 'Crystal growth': 'crystal', 'Falling sand': 'powder',
+      const format = { 'Rigid bodies': 'bodies', 'Sculpted figures': 'sculpt', 'Crystal growth': 'crystal', 'Falling sand': 'powder',
         'Looping interference': 'wave', '- [Fluid effects': 'fluid' }[kind[0]];
       add({ tool: 'pixel_compile', kind: format, compileExample: true, command: 'pixel_compile ' + format });
       if (line.includes('pixel_compile with sequence')) add({ tool: 'pixel_compile', kind: format, suppliedFile: 'clip.' + format + '.json',

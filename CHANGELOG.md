@@ -4,6 +4,11 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+### Sculpted figures
+
+- `pixelforge-sculpt` is a new source format for creatures and figures. Limbs, balls and blocks placed in three dimensions blend into one body, skin stretches between ribs, and one light shades it all with the source's palette, with scales, plates, cells, fur or veins where a material asks for them. Faces and details are drawn on top in pixels. One figure gives every heading and every frame of its animations, as an ordinary recipe. See `pixelbolt help workflow "Sculpted figures"`.
+- Three presets: `perched-dragon`, `walking-bear` (eight directions) and `moss-golem`.
+
 - The playground, the fluid toy and Character Studio load 0.26.0 by default. Links that name an earlier version still open on it.
 
 ## 0.26.0 (2026-12-18)

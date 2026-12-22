@@ -778,6 +778,58 @@ A `pixelforge-bodies` source drops balls, boxes and convex polygons into a canva
 
 **Presets.** [ring escape](../examples/ring-escape.bodies.json) (a ball knocks a ring of sleeping blocks loose until it escapes), [bouncing pixel](../examples/bouncing-pixel.bodies.json) (one pixel thrown into a room with a ledge and stairs, coming to rest), [spinning hoop](../examples/spinning-hoop.bodies.json) (three balls in a turning hoop with a gap) [crate topple](../examples/crate-topple.bodies.json) (a heavy ball thrown into a pyramid of crates), [territory](../examples/territory.bodies.json) (tide against ember: each side's balls claim the other's cells, with a triple split, a giant, a warp, a rush and a vortex, the score under the board and the leader at the end) and [blade bloom](../examples/blade-bloom.bodies.json) (a sword turning about its hilt in a ring cuts through every ball it touches, leaving three pieces in its wake in the colour of its turn, until 900 balls fill the ring and each turn washes a new colour round behind the blade; then the ring vanishes and lets them burst out) and [crate smash](../examples/crate-smash.bodies.json) (a heavy iron ball thrown through a pane of glass into a pyramid of crates: the glass shatters, the ball ploughs through the bottom row, the crates it and the flying pieces knock hard enough break into planks, and the rest come down in a heap on it). With joints, ropes and cloth: [rope bridge](../examples/rope-bridge.bodies.json) (planks hung between two posts sag and bounce under a dropped crate), [wrecking ball](../examples/wrecking-ball.bodies.json) (a heavy ball on a rope swings through a pyramid of crates), [lantern](../examples/lantern.bodies.json) (a lantern on a chain, pushed by a gust, swings and settles: the one to change for a hanging sign or a pendulum), [ragdoll](../examples/ragdoll.bodies.json) (six hinged blocks fall into a heap), [flag](../examples/flag.bodies.json) (a cloth pinned to a pole waves in a loop), [banner](../examples/banner.bodies.json) (a tattered cloth with a gold stripe, hung from a rod, sways in a loop; its `mask` cuts the ragged hem and draws the stripe) and [cape](../examples/cape.bodies.json) (a cloth pinned at a walking figure's shoulders trails behind it).
 
+## Sculpted figures
+
+A `pixelforge-sculpt` source builds a creature, character or prop from simple masses in three dimensions, shades them with your palette under one light and draws every heading and animation from the same figure. Use it for large or round subjects (a dragon, a bear, a golem, a boss, a statue), where shading drawn by hand comes out flat. Small characters in motion are still quicker as `pixelforge-poses`, and buildings and vehicles as sprite stacks. The result is an ordinary recipe of palette grids, so patches, scenes and exports work as usual.
+
+Start from the nearest preset: [perched dragon](../examples/perched-dragon.sculpt.json) (scales, a pale belly, wings, a crag, a breathing idle), [walking bear](../examples/walking-bear.sculpt.json) (eight headings, a four-legged walk) or [moss golem](../examples/moss-golem.sculpt.json) (cut blocks, a glowing core). `pixelbolt presets walking-bear --out bear.sculpt.json` saves one to edit. A small one from nothing:
+
+```json
+{ "format": "pixelforge-sculpt", "version": 1, "name": "chick", "width": 40, "height": 40, "pitch": 12, "outline": "k", "headings": [0, 40, 90],
+  "palette": { "k": "#1c1420", "a": "#6b3a1e", "b": "#b86a22", "c": "#eba83a", "d": "#ffd968", "e": "#fff3b8", "r": "#d8542c", "s": "#8a2f22" },
+  "materials": { "down": { "colors": ["a", "b", "c", "d", "e"] }, "horn": { "colors": ["s", "r"] } },
+  "masses": {
+    "body": { "material": "down", "group": "bird", "blend": 3, "ball": { "at": [0, 0, 10], "size": [8, 9, 8] } },
+    "head": { "material": "down", "group": "bird", "blend": 3, "on": "body", "ball": { "at": [0, 4, 21], "size": 6 } },
+    "beak": { "material": "horn", "on": "head", "points": [[0, 9, 20, 2], [0, 13, 19, 0.6]] },
+    "wing": { "material": "down", "on": "body", "mirror": true, "ball": { "at": [8, -1, 11], "size": [2, 6, 4] } },
+    "leg": { "material": "horn", "mirror": true, "points": [[3, 1, 4, 1], [3, 2, 0, 1.2]] }
+  },
+  "marks": [{ "name": "eye", "on": "head", "mirror": true, "at": [4, 8, 22.5], "rows": ["k", "k"] }],
+  "animations": { "rock": { "frames": 8, "motion": { "body": { "sway": { "turn": [-8, 0, 0] } } } } } }
+```
+
+### Axes and the camera
+
+`x` points to the right of the screen, `y` out of the figure's front and `z` up. Everything is placed for the figure standing at rest, in units that are pixels at `scale` 1; `origin` is where the ground point `[0, 0, 0]` sits on the canvas. `headings` are degrees, as for sprite stacks: 0 shows the front, 90 faces left, 180 the back, 270 right. A three-quarter view (30 to 60, or 300 to 330) shows the most of a figure. `pitch` is how far the camera looks down: 0 to 15 for a side-view game, 30 for a dimetric map. `light` stays with the camera, so every heading is lit from the same side: a figure facing the light is brighter than the same one facing away. For a pair that should match, put the light nearer the middle, as `[-0.3, 1, 1.5]`.
+
+Work from large to small. Place the torso, head and limbs first and look at the silhouette alone (`--view silhouette` on `inspect`); then set colours, then marks. To resize a finished figure, change `scale`, `width`, `height` and `origin`: marks are pixels and keep their size.
+
+### Masses and groups
+
+A mass has one shape: `points` for a limb (`[x, y, z, radius]` from the root to the tip, with `curve: true` for a smooth line), `ball` for an ellipsoid (`{"at": [x, y, z], "size": [rx, ry, rz]}`, radii from its centre) or `box` for a block (`size` its full widths), whose `cut` bevels its edges. `mirror: true` makes the other side's copy, `<name>-mirror`.
+
+- **`group` decides what melts together.** Masses of one group flow into one another over `blend` units, as a neck into a chest. Masses of different groups keep a line between them, as a near leg over a belly. Put the head, neck, trunk and tail in one group and each limb in its own.
+- **`on` makes a mass ride another**, so it follows when that one moves; `point` picks which point of a limb it rides. A `joint` is a pivot with no shape, for a jaw or a wing root, and is a named point of every frame that a scene can attach to.
+- **`facing` paints one side** in another material: a pale belly (`toward: [0, 1, -0.3]`) or moss on top (`[0, 0, 1]`).
+- **`sheets` stretch skin** between `ribs`, each a line of points `[x, y, z]` from the root to the free edge: a wing, a frill, a cape. `"sheets": {"fin": {"material": "skin", "on": "body", "mirror": true, "ribs": [[[6, 4, 10], [16, 6, 8]], [[6, -2, 10], [14, -8, 7]]]}}` is a fin on each side. A sheet has no thickness, so seen edge on it is a thin line: make a flipper or a paddle a flat `ball` instead. `scallop` draws the edge in between ribs.
+
+### Materials
+
+A material's `colors` run from the darkest shade to the highlight. Five to seven read as round; three read as flat. Shift their hue as well as their brightness (shadows toward purple or blue, lights toward yellow). `edge` is the line where a part passes in front of another. `shine` adds a glint for wet or metal surfaces, and `glow` ignores the light, for eyes and embers.
+
+`pattern` lays `scales`, `plates`, `cells` (uneven patches, as on a turtle's shell) or `fur` on a mass, or `veins` on a sheet, where it turns with the figure. It is kept to the middle tones (`from`, `to`), which leaves the lit and shaded sides calm. Under 3 pixels a cell it is left out, since it would only be noise.
+
+### Marks
+
+Faces are drawn, not sculpted. `marks` go on last, in pixels, each held to a point `at` of the model. `rows` draws a small grid, as for an eye. `polygon` (a tooth, a claw) and `line` (a nostril, a mouth) take `[x, y]` pixels counted from `at`, y down: `{"on": "head", "at": [0, 9, 20], "line": [[-2, 0], [0, 1], [2, 0]], "color": "k"}`. `path` takes no `at`: it is a line through 2 to 64 points `[x, y, z]` of the model, for a seam or a strap. A mark is hidden when something stands in front of its point. If one draws nothing, `compile` says so: move `at` out to the surface (the metadata's `masses` give each mass's box on the picture) or raise `reach`. `drawn` is the heading its pixels were drawn for, so teeth or a wide eye narrow as the figure turns. `clip` keeps a mark on one mass, `headings` limits it to some headings and `during` to some frames, as for a blink.
+
+### Moving it
+
+`animations` name joints and masses under `motion`. `sway` is a to and fro that always loops: `{"sway": {"bend": [0, 0, 14], "lag": 0.4}}` sends a wave down a tail (`lag` goes with `bend`), and `{"sway": {"swell": 0.03}}` is a breath. `keys` are poses by frame for an action; a key at the frame count closes the loop. `turn` rotates about the mass's own first point, `bend` curls a limb along its points, and `move` shifts it. A mirrored copy moves the same way in the mirror, so for a walk give `leg` and `leg-mirror` a motion each, half a cycle (`phase: 0.5`) apart.
+
+Besides your animations every recipe has `turn`, which plays the headings in order. An animation is drawn at every heading, as `<animation>-<heading>`, or `<animation>-<direction>` with `directions` such as `{"south": 0, "west": 90}`. Its own `headings` may name fewer. Headings and frames together are at most 256. Large figures take seconds: try one heading and no animation first, then add the rest.
+
 ## Crystal growth
 
 A `pixelforge-crystal` source grows crystals from seeds and compiles every frame into an ordinary recipe of palette grids: faceted crystals (quartz and amethyst points, ice spikes, pyrite cubes, octahedra) alone, in clusters or lining a geode, and six-armed snowflakes. Every effect is one-shot with clear beats: each crystal starts as one bright seed pixel, grows, and once grown a glint runs up its lit edge and twinkles at its end; then the picture holds still. `pixel_compile` (or `pixelbolt compile`) builds it. `pixel_help` with `topic: "crystal"` and `name: "all"` returns the JSON schema. Omit `name` for an outline.

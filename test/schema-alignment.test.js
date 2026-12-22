@@ -12,6 +12,7 @@ import { compileCrystals } from '../src/crystal.js';
 import { compilePowder } from '../src/powder.js';
 import { compileBodies } from '../src/bodies.js';
 import { compileStack } from '../src/stack.js';
+import { compileSculpt } from '../src/sculpt.js';
 import { SCHEMAS } from '../scripts/generate-schema.js';
 
 const read = async file => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), 'utf8'));
@@ -112,7 +113,7 @@ test('the autotile schema and compiler require even tile sizes', async () => {
 test('source compilers report an unsupported version at its field', () => {
   const formats = { poses: compilePoses, autotile: compileAutotile, normals: compileNormals,
     fx: compileEffects, fluid: compileFluid, wave: compileWaves, crystal: compileCrystals,
-    bodies: compileBodies, powder: compilePowder, stack: compileStack, scene: prepareScene };
+    bodies: compileBodies, powder: compilePowder, stack: compileStack, sculpt: compileSculpt, scene: prepareScene };
   for (const [type, compile] of Object.entries(formats)) {
     const source = { format: 'pixelforge-' + type, version: 2 };
     assert.throws(() => compile(source), { path: type + '.version' });
@@ -214,6 +215,18 @@ test('all source-format schemas match the top-level and key sub-object fields th
 
   const stack = await read('stack.schema.json');
   probe(compileStack, () => ({ format: 'pixelforge-stack', version: 1, name: 'a', palette: { k: '#000' }, slices: [Array(4).fill('kkkk')] }), d => d, stack.properties, 'stack');
+
+  const sculpt = await read('sculpt.schema.json');
+  const makeSculpt = () => ({ format: 'pixelforge-sculpt', version: 1, name: 'a', width: 8, height: 8, palette: { k: '#000' }, materials: { m: { colors: ['k'], pattern: { type: 'fur' } } }, joints: { j: { at: [0, 0, 0] } },
+    masses: { b: { ball: { at: [0, 0, 2], size: 2 }, facing: { toward: [0, 0, 1], material: 'm' } }, c: { box: { at: [0, 0, 2], size: 2 } } }, sheets: { s: { ribs: [[[0, 0, 0], [1, 0, 0]], { points: [[0, 0, 1], [1, 0, 1]] }] } },
+    marks: [{ at: [0, 2, 2], line: [[0, 0]], color: 'k' }], animations: { i: { frames: 2, motion: { j: { keys: [{ frame: 0 }], sway: { turn: [1, 0, 0] } } } } } });
+  const named = field => sculpt.properties[field].additionalProperties;
+  for (const [at, find, schema] of [['', d => d, sculpt], ['.materials.m', d => d.materials.m, named('materials')], ['.materials.m.pattern', d => d.materials.m.pattern, named('materials').properties.pattern], ['.joints.j', d => d.joints.j, named('joints')],
+    ['.masses.b', d => d.masses.b, named('masses')], ['.masses.b.ball', d => d.masses.b.ball, named('masses').properties.ball], ['.masses.b.facing', d => d.masses.b.facing, named('masses').properties.facing], ['.masses.c.box', d => d.masses.c.box, named('masses').properties.box],
+    ['.sheets.s', d => d.sheets.s, named('sheets')], ['.sheets.s.ribs[1]', d => d.sheets.s.ribs[1], named('sheets').properties.ribs.items.oneOf[1]], ['.marks[0]', d => d.marks[0], sculpt.properties.marks.items],
+    ['.animations.i', d => d.animations.i, named('animations')], ['.animations.i.motion.j', d => d.animations.i.motion.j, named('animations').properties.motion.additionalProperties],
+    ['.animations.i.motion.j.keys[0]', d => d.animations.i.motion.j.keys[0], named('animations').properties.motion.additionalProperties.properties.keys.items], ['.animations.i.motion.j.sway', d => d.animations.i.motion.j.sway, named('animations').properties.motion.additionalProperties.properties.sway]])
+    probe(compileSculpt, makeSculpt, find, schema.properties, `sculpt${at}`);
 
   const normals = await read('normals.schema.json');
   const makeNormals = () => ({ format: 'pixelforge-normals', version: 1, recipe: tiny, detail: { amount: 0.5 } });

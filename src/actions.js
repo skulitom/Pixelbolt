@@ -35,7 +35,7 @@ import { recolorRecipe } from './recolor.js';
 // so the scale named fits every animation of the export.
 export const RENDER_GIF_PIXELS = 67108864;
 
-const FORMAT_LIST = 'pixelforge-poses, pixelforge-autotile, pixelforge-fx, pixelforge-fluid, pixelforge-wave, pixelforge-crystal, pixelforge-powder, pixelforge-bodies, pixelforge-stack or pixelforge-normals';
+const FORMAT_LIST = 'pixelforge-poses, pixelforge-autotile, pixelforge-fx, pixelforge-fluid, pixelforge-wave, pixelforge-crystal, pixelforge-powder, pixelforge-bodies, pixelforge-sculpt, pixelforge-stack or pixelforge-normals';
 // Option name in an error message for CLI (`--size`) vs MCP (`size`).
 const optionName = (call, key) => (call === 'cli' ? `--${key}` : key);
 const refuse = (call, key, message) => { throw call === 'cli' ? new Error(message) : new PixelError(key, message); };

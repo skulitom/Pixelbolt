@@ -31,7 +31,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
   pixelbolt build --init [folder]          Write a first manifest from the folder's recipes and sources
   pixelbolt help [topic] [section]         One reference, as MCP pixel_help gives it: quickstart, guide, workflow,
                                            craft, schema, example, presets, preset <name>, stack, poses, scenes, autotile,
-                                           fx, fluid, wave, crystal, powder, bodies or normals. guide, workflow and craft list
+                                           fx, fluid, wave, crystal, powder, bodies, sculpt or normals. guide, workflow and craft list
                                            their sections; name one to print it (help craft "Characters"), or give a
                                            word to print the paragraphs that mention it (help guide text). A schema
                                            prints its outline; a path prints one part (help bodies effects.bodies)
@@ -78,7 +78,8 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            Build a recipe from authored poses, an autotile template, particle effects,
                                            a wave source (looping interference and portals), a fluid source (smoke, fire,
                                            explosions, magic and water), a crystal source (crystals, geodes and
-                                           snowflakes that grow and rest), a powder source (falling-sand sandboxes) or a
+                                           snowflakes that grow and rest), a powder source (falling-sand sandboxes), a
+                                           sculpt source (figures and creatures built from posed masses) or a
                                            normals source (a lighting normal pass derived from a colour recipe)
   pixelbolt compile <source.json> --expand [--out expanded.poses.json]
                                            Print editable poses with motion templates expanded

@@ -48,7 +48,7 @@ export function renderRecipe(engine, document) {
     'pixelforge-fx': engine.fx.compileEffects,
     'pixelforge-fluid': engine.fluid.compileFluid,
     'pixelforge-wave': engine.wave?.compileWaves,
-    'pixelforge-crystal': engine.crystal?.compileCrystals,
+    'pixelforge-crystal': engine.crystal?.compileCrystals, 'pixelforge-sculpt': engine.sculpt?.compileSculpt,
     'pixelforge-powder': engine.powder?.compilePowder,
     'pixelforge-bodies': engine.bodies?.compileBodies
   };
