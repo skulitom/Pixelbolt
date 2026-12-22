@@ -86,6 +86,9 @@ export function expandPoses(source) {
   };
   return expandMotions(source, compile(false), compile(true));
 }
+// The poses a source's motions make, as poses to edit: one put back into the source's `poses` under its name stands in
+// for the generated one, and all of them unchanged draw the same frames.
+export const motionPoses = source => { const own = new Set(source.poses.map(pose => pose.name)); return expandPoses(source).poses.filter(pose => !own.has(pose.name)); };
 // Nominal pixels visited while drawing distinct bone and mass shapes in one compile (see rasterizeMass). Real rigs use
 // a few percent of it; a source that would draw for seconds fails fast with a path instead of blocking the caller.
 export const RASTER_BUDGET = 8388608;

@@ -387,6 +387,15 @@ test('a painted picture is offered two of its earlier drafts to compare with, un
   await writeFile(path.join(dir, 'final-3.json'), picture(6));
   cli('inspect', 'final-3.json', '--beside', 'final-2.json', '--native', '--out', 'r2.png');
   assert.equal(cli('render', 'final-3.json', '--out', 'nine').next, undefined);
+  // One that moves has a last round of its own, for its movement.
+  await mkdir(path.join(dir, 'moving'));
+  const moving = size => { const project = JSON.parse(picture(size)); return JSON.stringify({ ...project, frames: [project.frames[0], { ...project.frames[0], name: 'g' }], animations: { sway: { frames: ['f', 'g'] } } }); };
+  for (const n of [1, 2, 3]) await writeFile(path.join(dir, `moving/v-${n}.json`), moving(4 + n));
+  for (const n of [2, 3]) cli('inspect', `moving/v-${n}.json`, '--beside', `moving/v-${n - 1}.json`, '--native', '--out', `moving/r${n}.png`);
+  assert.match(cli('render', 'moving/v-3.json', '--out', 'ten').next, /^One last round, for how it moves alone: .* inspect moving\/v-4\.json --beside moving\/v-3\.json --native .* After that, hand it over\.$/);
+  await writeFile(path.join(dir, 'moving/v-4.json'), moving(9));
+  cli('inspect', 'moving/v-4.json', '--beside', 'moving/v-3.json', '--native', '--out', 'moving/r4.png');
+  assert.equal(cli('render', 'moving/v-4.json', '--out', 'eleven').next, undefined);
 });
 
 test('over MCP a painted picture is asked for the same comparison and rounds', async t => {
@@ -418,4 +427,9 @@ test('over MCP a painted picture is asked for the same comparison and rounds', a
   assert.equal((await tool('pixel_inspect', { project: picture(11), beside: [second], native: true })).next, undefined);
   assert.equal((await tool('pixel_render', { project: picture(11) })).next, undefined);
   assert.equal((await tool('pixel_render', { project: picture(6, 'pear') })).next, undefined, 'a picture is counted by its own name');
+  // One that moves goes on to a round for its movement.
+  const moving = size => { const project = picture(size, 'fig'); return { ...project, frames: [project.frames[0], { ...project.frames[0], name: 'g' }], animations: { sway: { frames: ['f', 'g'] } } }; };
+  let before = (await tool('pixel_inspect', { project: moving(4) })).revision; const asked = [];
+  for (const size of [5, 6, 7]) { const reply = await tool('pixel_inspect', { project: moving(size), beside: [before], native: true }); before = reply.revision; asked.push(reply.next?.slice(0, 14)); }
+  assert.deepEqual(asked, ['One round more', 'One last round', undefined]);
 });

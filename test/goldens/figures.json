@@ -929,7 +929,7 @@
     ]
   },
   "knight": {
-    "compiled": "5683d154f7a8d45140b3c403223a41f349e6491066100d5d5783af9afe2ad541",
+    "compiled": "d3f03d59b688f400081c2c5278b27e7d48a42f139154713f7aed41a706ba7344",
     "frames": [
       {
         "name": "idle-rest",
@@ -961,23 +961,23 @@
       },
       {
         "name": "walk-up-a",
-        "rgba": "4711b4589dd8eddc2555ae7c619dd74af68976542b9da28a06774e5543ddbf57"
+        "rgba": "2431fce3f8a376aff5a87dc05f5b37b8e202b1c81105abe49585ede593028ab9"
       },
       {
         "name": "walk-contact-b",
-        "rgba": "05042ddbdfdad347f71436973f1968124f9de8bd28e2aea4f409afb77265ad2f"
+        "rgba": "379fb6544f8ef50c1998f1f4f91627e18dda1909ae52efc904b631b8fad84fb5"
       },
       {
         "name": "walk-down-b",
-        "rgba": "f15647722e7a194d28377d1769158aca20e98ca9c58b1ccafe3e408feb6e9a72"
+        "rgba": "16bf6ada8888ae01c20abc132d0cf69b4228b5178033884992c5ab95fc197f60"
       },
       {
         "name": "walk-passing-b",
-        "rgba": "a06243645ca6b30a6e08c6f3e0f7f3f25eed97b4475c871d404e30524c0523ed"
+        "rgba": "e16634c0ac05e719e3519cdcf069db68f4971ebcd16a6443c36b3409f3c5104b"
       },
       {
         "name": "walk-up-b",
-        "rgba": "ed1e46e94f556f955ea28286f9f6e91c148b5bc1022e5b4191595a8764dad578"
+        "rgba": "21cece6464b1fadb474efa3c56cbdaae39c681078b55618fa5b33afc2f4e2b76"
       },
       {
         "name": "attack-anticipation",

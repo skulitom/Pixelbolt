@@ -673,8 +673,17 @@ export function expandMotions(input, compileRest, probeJoints) {
       // A walking or running body rides its legs: each pose sinks only as far as its planted feet need, so a planted
       // leg is long under the body and at a contact both legs are nearly straight. The bob is then the dip just after
       // each contact, as the knees take the weight, and in a run the rise through flight.
+      // Where both feet step about one centre the hips still lie a few pixels apart, so one step may need a deeper sink
+      // than the other: both take the deeper one, or the body would drop on every second step only.
+      const sinks = motionPoses.map(sink), even = legs.length === 2 && centre[0] === centre[1];
+      const drops = motionPoses.map((pose, i) => (even ? Math.max(sinks[i], sinks[(i + half) % count]) : sinks[i]) + (i % half === downIndex ? bob : pose.contacts.length ? 0 : -bob));
+      // A walk's rise from its lowest pose is spread over the poses up to its highest, or the body would pop up in one.
+      if (even && template === 'walk') for (const from of [0, half]) {
+        const step = drops.slice(from, from + half), low = step.indexOf(Math.max(...step)), high = step.lastIndexOf(Math.min(...step)), most = high > low ? Math.ceil((step[low] - step[high]) / (high - low)) : 0;
+        for (let i = low + 1; i <= high; i++) drops[from + i] = Math.max(drops[from + i], drops[from + i - 1] - most);
+      }
       motionPoses.forEach((pose, i) => {
-        pose.origin[1] += sink(pose) + (i % half === downIndex ? bob : pose.contacts.length ? 0 : -bob);
+        pose.origin[1] += drops[i];
         aimLifted(pose);
       });
     } else {

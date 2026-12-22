@@ -9,7 +9,7 @@ import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectP
 import { PNG_PIXELS } from '../src/recipe.js';
 import { embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
-import { embedLook, looksIn, earlierDrafts, compareNext, roundsNext } from '../src/looks.js';
+import { embedLook, looksIn, earlierDrafts, compareNext, moves, roundsNext } from '../src/looks.js';
 import { encodePNG, pngFrameEncoder } from '../src/png.js';
 import { briefCheck } from '../src/check.js';
 import { projectSummary, validateAction } from '../src/validate.js';
@@ -551,19 +551,19 @@ const shown = file => { const from = path.relative(process.cwd(), file); return 
 const besideLook = (file, force) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --beside shipped --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.look.png${force ? ' --force' : ''}`; };
 // What a painted picture or character is told once it is rendered, or looked at under a name with no number: first the
 // call that puts it beside two drafts before it, then, once a comparison written to the folder says that was done, the
-// two rounds that draw its worst spots again, each until its own comparison is there (looks.js words both). The next
+// rounds that draw its worst spots again and mend its movement, each until its own comparison is there (looks.js words both). The next
 // version takes the next number, as its maker's drafts do, and once that file is there the line stops. The guide says
 // all this too, at its end, where one agent of twelve did it.
-const draftsNext = async (file, name, force) => {
+const draftsNext = async (file, project, force) => {
   if (file === '-') return undefined;
-  const at = path.resolve(file), looks = (await looksIn([path.dirname(at)])).filter(look => look.name === name);
+  const at = path.resolve(file), looks = (await looksIn([path.dirname(at)])).filter(look => look.name === project.name);
   const compare = (version, others, native) => `pixelbolt inspect ${shown(version)} --beside ${others.map(shown).join(',')}${native ? ' --native' : ''} --out ${shown(version).replace(/\.json$/i, '')}.compare.png${force ? ' --force' : ''}`;
   if (looks.length) {
     const [, stem, number, ending] = /^(.*?)(\d*)((?:\.poses)?\.json)$/i.exec(path.basename(at)) ?? [];
     if (stem === undefined) return undefined;
     const later = path.join(path.dirname(at), number ? `${stem}${Number(number) + 1}${ending}` : `${stem}-2${ending}`);
     if (await stat(later).then(() => true, () => false)) return undefined;
-    return roundsNext(new Set(looks.flatMap(look => look.round ?? [])).size, shown(later), compare(later, [at], true));
+    return roundsNext(new Set(looks.flatMap(look => look.round ?? [])).size, shown(later), compare(later, [at], true), moves(project));
   }
   const drafts = await earlierDrafts(at);
   return drafts ? compareNext(compare(at, drafts)) : undefined;
@@ -973,7 +973,7 @@ try {
       }
       const written = await writeOutputs(options.out ? { ...review, image: [options.out, look ? embedLook(encodePNG(data, sheet.width, sheet.height), look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
       // After the files: a comparison written just now is one made, so its reply goes on to the rounds.
-      const next = drawn.next ?? (project.painted && !/\d(?:\.[a-z]+)*\.json$/i.test(positional[0]) ? await draftsNext(positional[0], project.name, options.force) : undefined);
+      const next = drawn.next ?? (project.painted && !/\d(?:\.[a-z]+)*\.json$/i.test(positional[0]) ? await draftsNext(positional[0], project, options.force) : undefined);
       // Grid rows line up for reading; a short row of a table (a cell, a frame's counts, a box) stays on one line.
       // `weak` comes before what was drawn: under the list of --diagnostics, two agents of twelve never read as far as it.
       // `next`, what to do with the look, follows it for the same reason.
@@ -1210,7 +1210,7 @@ try {
         const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,
           ...trackFiles, ...(glow ? inputsOf(glow) : []), ...(options.metadata ? filesRead(options.metadata) : []), ...(lit ? inputsOf(lit) : [])] });
-        const comparing = bundle.project.painted ? await draftsNext(positional[0], bundle.project.name, options.force) : undefined;
+        const comparing = bundle.project.painted ? await draftsNext(positional[0], bundle.project, options.force) : undefined;
         print({ ok: true, ...revisionInfo, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...((next ?? comparing) && { next: next ?? comparing }), check: briefCheck(check), ...referenced(input) });
       }
     }

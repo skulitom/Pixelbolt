@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { renderProject, PixelError } from '../src/core.js';
-import { compilePoses, expandPoses } from '../src/authoring.js';
+import { compilePoses, expandPoses, motionPoses } from '../src/authoring.js';
 import { FORM_KINDS, FORM_TEXTURES, FORM_LIMIT } from '../src/forms.js';
 import { formsExamples, courier, fisher, pony, kingfisher, owl } from '../scripts/forms-examples.mjs';
 import { createSceneBundle } from '../src/scene-export.js';
@@ -317,6 +317,18 @@ test('a walk steps equally with either foot, and a painted one takes steps a leg
     const source = walker(motion, apart), one = spread(source, 'walk-contact-a'), two = spread(source, 'walk-contact-b');
     assert.ok(Math.sign(one) === -Math.sign(two) && Math.abs(one + two) <= 1, `${JSON.stringify(motion)} ${apart}: ${one} and ${two}`);
   }
+  // The body dips as deep on one step as on the other.
+  for (const apart of [0, 3]) { const { poses, animations } = expandPoses(walker({}, apart)), heights = animations.walk.frames.map(name => poses.find(pose => pose.name === name).origin[1]); assert.deepEqual(heights.slice(0, 4), heights.slice(4), `${heights}`); }
+  // Its rise is spread over the poses up to the highest: no pose pops up by more than its share.
+  for (const speed of [36, 60, 70]) {
+    const { poses, animations } = expandPoses(walker({ speed, stride: speed * .9 })), heights = animations.walk.frames.map(name => poses.find(pose => pose.name === name).origin[1]).slice(0, 4);
+    const low = heights.indexOf(Math.max(...heights)), high = heights.lastIndexOf(Math.min(...heights)), most = Math.ceil((heights[low] - heights[high]) / (high - low));
+    for (let i = low + 1; i <= high; i++) assert.ok(heights[i - 1] - heights[i] <= most, `${speed}: ${heights}`);
+  }
+  // Its poses written out draw the same frames, all of them or with one changed by hand.
+  const source = walker({}), made = motionPoses(source), whole = { ...source, poses: [...source.poses, ...made] };
+  assert.equal(made.length, 8);
+  assert.deepEqual(compilePoses(whole).recipe, compilePoses(source).recipe);
   const { metadata } = compilePoses(walker({})), rest = metadata.poses.stand.parts, [thigh, shin] = courier.rig.legs[0].map(name => rest[name]);
   const leg = shin.joints.end[1] - thigh.joints.start[1];
   assert.ok(Math.abs(spread(walker({}), 'walk-contact-a') - leg) <= 2, 'one leg long');
