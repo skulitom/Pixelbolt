@@ -255,15 +255,15 @@ test('compiling an effect written by hand gives the command that draws it above 
     first = false;
   }
   // Each of the effects named is a preset that plays that way, on that canvas, in those colours (compiled here, as the
-  // CLI and inspect --beside compile them); a preset compiled as it ships, whole or one animation of it, has nothing
-  // to be judged by.
+  // CLI and inspect --beside compile them); a preset compiled as it ships, a fluid whole or one animation of an fx set,
+  // has nothing to be judged by.
   for (const [kind, each] of Object.entries(YARDSTICKS)) for (const [name, width, height, tint] of each) {
     const [preset, animation] = name.split(':'), { source } = await loadPreset(await findPreset(preset));
     const { recipe } = compileAction(source, { preset, ...(animation && { animation: [animation] }), call: 'cli' });
     assert.equal(Object.values(recipe.animations)[0].loop !== false, kind === 'loop', name);
     assert.deepEqual([recipe.width, recipe.height, tintOf(recipe.palette)], [width, height, tint], name);
   }
-  for (const options of [['ice-shatter'], ['fire-spells', '--animation', 'buff']]) assert.equal(done('compile', '--preset', ...options, '--out', `${options[0]}.json`).hint, undefined);
+  for (const options of [['smoke-puff'], ['fire-spells', '--animation', 'buff']]) assert.equal(done('compile', '--preset', ...options, '--out', `${options[0]}.json`).hint, undefined);
   // A character is not an effect: its hint is about its own review, never this one.
   assert.doesNotMatch(done('compile', path.join(root, 'examples/hero.poses.json'), '--out', 'hero.json').hint ?? '', /beside/);
 });
