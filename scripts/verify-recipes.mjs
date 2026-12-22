@@ -90,7 +90,7 @@ for (const format of formats) {
 }
 const drawn = new Set(valid.filter(c => c.format === 'recipe').flatMap(c => c.doc.frames.flatMap(f =>
   (f.ops ?? f.layers[0].ops).map(op => op.op))));
-assert.deepEqual([...drawn].sort(), ['ellipse', 'grid', 'line', 'pixel', 'polygon', 'rect', 'stamp']);
+assert.deepEqual([...drawn].sort(), ['ellipse', 'forms', 'grid', 'line', 'pixel', 'polygon', 'rect', 'stamp']);
 for (const c of input) {
   const label = c.format + ' seed ' + c.seed + ' ' + c.label;
   const original = JSON.stringify(c.doc);

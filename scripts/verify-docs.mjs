@@ -1115,7 +1115,7 @@ async function checkOutput(dest) {
 function inlineCommand(command) {
   const bindings = {
     '<variant.json>': 'variant.json', '<other.json>': 'other.json', '<compare.png>': 'compare.png',
-    '<look.png>': 'look.png', '<drafts.png>': 'drafts.png', '<new.scene.json>': 'new.scene.json',
+    '<look.png>': 'look.png', '<drafts.png>': 'drafts.png', '<new.scene.json>': 'new.scene.json', '<new.poses.json>': 'new.poses.json',
     '<it>': 'patched.json', '<source or --preset name>': 'actor.poses.json',
     '<dir>': 'bundle', '<folder>': 'shots/prism', '<recipe|source|scene>': 'sample.json',
     '<recipe>': command.includes('--stack ') ? 'stack-parts.json' : 'sample.json', '<new recipe>': 'patched.json', '<directory>': 'assets', '<frames.png>': 'frames.png',

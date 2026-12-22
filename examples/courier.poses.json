@@ -1,0 +1,189 @@
+{
+  "format": "pixelforge-poses",
+  "version": 1,
+  "name": "courier",
+  "width": 64,
+  "height": 68,
+  "palette": {
+    "a": "#14182e",
+    "b": "#26345c",
+    "c": "#3c5c8e",
+    "d": "#6592b8",
+    "e": "#a8cfd4",
+    "f": "#2b1a24",
+    "g": "#573038",
+    "h": "#8c5038",
+    "i": "#c58448",
+    "j": "#eabf76",
+    "k": "#3a1030",
+    "l": "#7c1c3e",
+    "m": "#c4364c",
+    "n": "#ec7468",
+    "o": "#4a2432",
+    "p": "#965040",
+    "q": "#d98c62",
+    "r": "#f6c493",
+    "s": "#ffe6c0",
+    "t": "#2c2a3a",
+    "u": "#565060",
+    "v": "#8d8480",
+    "w": "#cbbd9f",
+    "x": "#f2e8c8"
+  },
+  "ramps": [
+    ["a", "b", "c", "d", "e"],
+    ["f", "g", "h", "i", "j"],
+    ["k", "l", "m", "n"],
+    ["o", "p", "q", "r", "s"],
+    ["t", "u", "v", "w", "x"]
+  ],
+  "parts": {
+    "hips": {
+      "mass": { "size": [12, 8], "ramp": 0, "base": 2, "outline": null },
+      "points": { "near": [1, 2], "far": [-1, 2], "waist": [0, -2] },
+      "shapes": [{ "points": [[-6, -4], [6, -4], [8, 5], [2, 7], [-7, 6]], "curve": true, "color": "c", "bulge": 0.7 }]
+    },
+    "chest": {
+      "bone": { "length": 12, "width": [11, 12], "ramp": 0, "base": 2, "outline": null },
+      "points": {
+        "end": "end",
+        "near": [11, -1],
+        "far": [10, 2],
+        "neck": [13, 1],
+        "brow": [16, 1],
+        "nape": [12, -4],
+        "strap": [1, -5]
+      },
+      "shapes": [
+        {
+          "name": "coat",
+          "points": [[-3, -6], [-3, 6], [5, 7], [11, 6], [14, 1], [13, -4], [7, -7]],
+          "curve": true,
+          "color": "c",
+          "bulge": 0.7
+        },
+        { "on": "coat", "limb": [[-2, 4, 0.4], [6, 4.6, 0.4], [12, 3, 0.4]], "color": "b" },
+        { "on": "coat", "ellipse": [2, 5.6, 0.8, 0.8], "color": "j" },
+        { "on": "coat", "ellipse": [7, 5.8, 0.8, 0.8], "color": "j" },
+        { "limb": [[13, -4, 1], [6, 1, 1], [-1, 6, 1]], "color": "h", "lift": 1 }
+      ]
+    },
+    "head": {
+      "points": { "nape": [-3, 1] },
+      "shapes": [
+        { "limb": [[-6, -7, 2.5], [-6.5, -3, 2], [-5, 0, 1.2]], "color": "h", "texture": "hair" },
+        {
+          "points": [[-6, -12], [2, -14], [7, -10], [8, -6], [10, -3.5], [8, -2.5], [7, 0.5], [2, 2], [-3, 0], [-6, -5]],
+          "curve": true,
+          "color": "r",
+          "name": "face"
+        },
+        { "on": "face", "ellipse": [3.4, -1.4, 1.4, 0.8], "color": "q", "tone": -1 },
+        { "on": "face", "points": [[5, -6], [6, -6], [6, -3.6], [5, -3.6]], "color": "t" },
+        { "limb": [[-2, -9, 2], [-2.5, -5, 1.6], [-1.5, -2.5, 0.6]], "color": "h", "lift": 0 },
+        { "ellipse": [-2, -3.6, 1.1, 1.4], "color": "q", "lift": 0 },
+        { "points": [[-8, -9], [-8, -15], [-2, -19], [5, -17], [7, -11]], "curve": true, "color": "c" },
+        { "points": [[-8, -11], [7, -13], [7.5, -10], [-8, -8]], "color": "b", "form": "roll", "lift": 1 },
+        { "points": [[5, -12], [12, -10.5], [13, -9], [5, -9]], "curve": true, "color": "b", "lift": 2 },
+        { "ellipse": [4, -14.5, 1.4, 1.4], "color": "j", "shine": 1, "lift": 0 }
+      ]
+    },
+    "scarf": {
+      "shapes": [{ "points": [[-6, -2], [0, 0], [6, -2], [7, 1.5], [1, 4], [-6, 2]], "curve": true, "color": "m" }]
+    },
+    "tail": {
+      "bone": { "length": 7, "width": [4, 5], "ramp": 2, "base": 2, "outline": null },
+      "points": { "end": "end" }
+    },
+    "tip": {
+      "bone": { "length": 7, "width": [5, 3], "ramp": 2, "base": 2, "outline": null },
+      "points": { "end": "end" }
+    },
+    "thigh": {
+      "bone": { "length": 8, "width": [7, 6], "ramp": 4, "base": 1, "outline": null },
+      "points": { "end": "end" }
+    },
+    "shin": {
+      "bone": { "length": 8, "width": [6, 5], "ramp": 4, "base": 1, "outline": null },
+      "points": { "end": "end" }
+    },
+    "farThigh": { "like": "thigh", "tone": -1 },
+    "farShin": { "like": "shin", "tone": -1 },
+    "boot": {
+      "shapes": [
+        { "points": [[-3, -4], [3, -4], [4, 0], [7.5, 1.5], [8, 4], [-3, 4], [-3.5, 0]], "curve": true, "color": "h" },
+        { "points": [[-3, 3], [8, 3], [8, 4], [-3, 4]], "color": "g", "form": "flat", "lift": 0 },
+        { "limb": [[-3, -4, 1], [3, -4, 1]], "color": "i", "lift": 1 }
+      ]
+    },
+    "farBoot": { "like": "boot", "tone": -1 },
+    "upper": {
+      "bone": { "length": 8, "width": [6, 6], "ramp": 0, "base": 2, "outline": null },
+      "points": { "end": "end" }
+    },
+    "fore": {
+      "bone": { "length": 6, "width": [6, 5], "ramp": 0, "base": 2, "outline": null },
+      "points": { "end": "end" }
+    },
+    "farUpper": { "like": "upper", "tone": -1 },
+    "farFore": { "like": "fore", "tone": -1 },
+    "hand": { "shapes": [{ "limb": [[0, 0, 2.6], [1, 1, 2.4]], "color": "r", "lift": 1 }] },
+    "farHand": { "like": "hand", "tone": -1 },
+    "satchel": {
+      "shapes": [
+        { "points": [[-7, 0], [6, 0], [7, 9], [-7, 10]], "color": "h", "form": "flat", "bevel": 1.5 },
+        {
+          "points": [[-7, -1], [6, -1], [6, 4], [0, 6], [-7, 4]],
+          "color": "i",
+          "form": "flat",
+          "facing": [0, -0.4],
+          "bevel": 1,
+          "lift": 1
+        },
+        { "ellipse": [0, 5, 1, 1], "color": "j", "shine": 1 }
+      ]
+    }
+  },
+  "poses": [
+    {
+      "name": "stand",
+      "duration": 200,
+      "origin": [30, 63],
+      "parts": [
+        { "name": "tail", "part": "tail", "attach": { "part": "chest", "point": "nape" }, "angle": -120 },
+        { "name": "tip", "part": "tip", "attach": { "part": "tail", "point": "end" }, "angle": -10 },
+        { "name": "farUpper", "part": "farUpper", "attach": { "part": "chest", "point": "far" }, "angle": -170 },
+        { "name": "farFore", "part": "farFore", "attach": { "part": "farUpper", "point": "end" }, "angle": -25 },
+        { "name": "farHand", "part": "farHand", "attach": { "part": "farFore", "point": "end" } },
+        { "name": "farThigh", "part": "farThigh", "attach": { "part": "hips", "point": "far" }, "angle": 90 },
+        { "name": "farShin", "part": "farShin", "attach": { "part": "farThigh", "point": "end" }, "angle": 0 },
+        { "name": "farBoot", "part": "farBoot", "attach": { "part": "farShin", "point": "end" } },
+        { "name": "nearThigh", "part": "thigh", "attach": { "part": "hips", "point": "near" }, "angle": 90 },
+        { "name": "nearShin", "part": "shin", "attach": { "part": "nearThigh", "point": "end" }, "angle": 0 },
+        { "name": "nearBoot", "part": "boot", "attach": { "part": "nearShin", "point": "end" } },
+        { "name": "hips", "part": "hips", "at": [0, -22] },
+        { "name": "chest", "part": "chest", "attach": { "part": "hips", "point": "waist" }, "angle": 274 },
+        { "name": "satchel", "part": "satchel", "attach": { "part": "chest", "point": "strap" } },
+        { "name": "head", "part": "head", "attach": { "part": "chest", "point": "brow" } },
+        { "name": "scarf", "part": "scarf", "attach": { "part": "chest", "point": "neck" } },
+        { "name": "nearUpper", "part": "upper", "attach": { "part": "chest", "point": "near" }, "angle": -174 },
+        { "name": "nearFore", "part": "fore", "attach": { "part": "nearUpper", "point": "end" }, "angle": -25 },
+        { "name": "nearHand", "part": "hand", "attach": { "part": "nearFore", "point": "end" } }
+      ]
+    }
+  ],
+  "rig": {
+    "body": "hips",
+    "head": "head",
+    "ground": 58,
+    "rest": "stand",
+    "legs": [["nearThigh", "nearShin"], ["farThigh", "farShin"]],
+    "arms": [["nearUpper", "nearFore"], ["farUpper", "farFore"]],
+    "tail": ["tail", "tip"]
+  },
+  "motions": {
+    "idle": { "template": "idle" },
+    "walk": { "template": "walk", "speed": 40, "stride": 18, "lift": 4, "bob": 1 }
+  },
+  "sheet": { "columns": 8 }
+}

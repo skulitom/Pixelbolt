@@ -4,6 +4,15 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+### Painted pictures and characters
+
+- The new `forms` operation takes shapes in plain colours (outlines, tapering limbs, ellipses) and paints them as volumes under one light: shading along each colour's ramp, cast shadows between parts, marks that take the light of what they lie on, wood, stone, brick, hair and leaves, lamps, highlights, marks that glow whatever the light, and an outline in each material's own dark. The result is ordinary palette pixels.
+- Parts of a `pixelforge-poses` source can have `shapes` too. The whole figure is then painted afresh in every frame, so light and shadow stay right as limbs turn, and it works with every motion template. `like` and `tone` make the far arm and leg from the near ones in a line each.
+- Seven examples to start from: `ranger` (a character standing), `captain` (a portrait), `windmill` (a building), `supplies` (icons) and the presets `courier` (a character that walks and idles), `pony` (an animal that walks, runs and idles) and `kingfisher` (a bird in flight).
+- `help craft` has two new sections, "Painted forms" and "Painted characters": what to decide before the first draft, how to build it, and six questions to ask of each look. The skill sends pictures and characters there.
+- An animation drawn with `forms` reports what the canvas edge cuts off, as other drawing does; a still may run off its canvas on purpose.
+- A picture or character painted from shapes is no longer sent to be compared with shipped effects.
+
 ### Sculpted figures
 
 - `pixelforge-sculpt` is a new source format for creatures and figures. Limbs, balls and blocks placed in three dimensions blend into one body, skin stretches between ribs, and one light shades it all with the source's palette, with scales, plates, cells, fur or veins where a material asks for them. Faces and details are drawn on top in pixels. One figure gives every heading and every frame of its animations, as an ordinary recipe. See `pixelbolt help workflow "Sculpted figures"`.

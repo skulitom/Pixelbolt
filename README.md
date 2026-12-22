@@ -200,6 +200,14 @@ Joints, ropes and cloth: a rope bridge sags under a crate, a wrecking ball swing
 
 The fourteen presets are in [examples/](examples/) (`*.bodies.json`); agents compile them with MCP `pixel_compile` and read the format with `pixel_help` topic `bodies`. The [rigid bodies guide](docs/art-workflow.md#rigid-bodies) covers shapes, materials, sleeping, pivots, obstacles, joints, ropes, cloth, territories, power-ups and strikes, breaking, the score display, long matches, looks and the metadata. In a fluid source, a liquid takes the same `bodies`: they splash into water and float by their density, and land on sand and ride it when it slides ([above](#fluid-effects)).
 
+## Painted pictures and characters
+
+The `forms` operation takes shapes in plain colours and paints them as an artist would: one light, shading along each colour's ramp, shadows where one part covers another, wood, stone, hair and leaves, and an outline in each material's own dark. Parts of a posed character can be shapes too, painted afresh in every frame, so light stays put while the limbs swing.
+
+![A ranger with a spear and an orange scarf](https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/forms/ranger.gif) ![A portrait of a ship's captain](https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/forms/captain.gif) ![A windmill among bushes](https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/forms/windmill.gif) ![A courier with a satchel walks, a red scarf trailing](https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/forms/courier.gif) ![A pony with a blue saddlecloth gallops](https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/forms/pony.gif) ![A kingfisher beats its wings](https://raw.githubusercontent.com/skulitom/Pixelbolt/main/showcase/forms/kingfisher.gif)
+
+These are [ranger.json](examples/ranger.json), [captain.json](examples/captain.json), [windmill.json](examples/windmill.json) and the presets [courier](examples/courier.poses.json), [pony](examples/pony.poses.json) and [kingfisher](examples/kingfisher.poses.json). The craft notes' sections [Painted forms](docs/agent-craft.md#painted-forms) and [Painted characters](docs/agent-craft.md#painted-characters) say how to build with them.
+
 ## Sculpted figures
 
 A `pixelforge-sculpt` source builds a creature or figure from posed masses: limbs, balls and blocks that blend into one body, wings stretched between ribs, scales, fur and plates. One light shades it with the source's own palette, and the face and other details are drawn on top in pixels. The same figure gives every heading and every frame of its animations. The dragon is shown at 2×, the others at 4×.

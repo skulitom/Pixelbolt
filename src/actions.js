@@ -381,10 +381,11 @@ function stripWeak([first, ...others], call, { piece: [across, down], lit }) {
 }
 // What an effect lacks alone (stripWeak with nothing beside it): of a recipe that plays one animation of four frames
 // to EFFECT_FRAMES (effectPlays: that animation). Longer, it is a simulation to watch (a hoop that turns for 240
-// frames round three balls), which is not held to what an effect fills. `look` is the call that draws it beside the
+// frames round three balls), which is not held to what an effect fills, and neither is a picture or a character painted
+// from shapes: agents drawing a ship and a goblin were sent to compare them with a fire spell and a torch. `look` is the call that draws it beside the
 // shipped effects, which the line ends by naming.
 const effectPlays = project => {
-  const whole = project.stills ? [] : wholeAnimations(project), frames = whole.length === 1 ? project.animations[whole[0]].frames.length : 0;
+  const whole = project.stills || project.painted ? [] : wholeAnimations(project), frames = whole.length === 1 ? project.animations[whole[0]].frames.length : 0;
   return frames >= 4 && frames <= EFFECT_FRAMES ? whole[0] : undefined;
 };
 export function effectWeak(project, call = 'mcp', look) {

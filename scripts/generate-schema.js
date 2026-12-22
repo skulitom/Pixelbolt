@@ -9,6 +9,7 @@ import { SHAPE_KINDS, LAYER_DEPTHS } from '../src/shapes.js';
 import { FINISHES, STATES } from '../src/finishes.js';
 import { NORMAL_DIRECTIONS } from '../src/authoring.js';
 import { SCULPT_PATTERNS } from '../src/sculpt.js';
+import { FORM_KINDS, FORM_TEXTURES, FORM_LIMIT } from '../src/forms.js';
 const NORMAL_KEYS = Object.keys(NORMAL_DIRECTIONS);
 // A map from a heading in whole degrees ("0" to "359") to a value.
 const byHeading = value => ({ type: 'object', minProperties: 1, propertyNames: { pattern: '^(0|[1-9][0-9]?|[12][0-9][0-9]|3[0-5][0-9])$' }, additionalProperties: value });
@@ -50,6 +51,25 @@ const definitions = item => ({ type: 'object', maxProperties: 64, propertyNames:
 const ruleRows = { ...array({ type: 'string', minLength: 1, maxLength: 8 }, 8), minItems: 1, description: 'Equal-width rows of palette keys; dot or space matches anything (match) or keeps the pixel (replace); the empty character stands for transparent.' };
 const ease = { enum: EASINGS, description: 'linear (default), hold (jump at the end), in, out, inOut, overshoot or bounce.' };
 const names64 = { ...array({ type: 'string', minLength: 1 }, 64), minItems: 1 };
+// The `forms` operation's fields, shared with a pose source's painted parts.
+const spot = (size, what) => ({ ...array(num(-4096, 4096), size), minItems: size, description: what });
+const formsFields = {
+  shapes: { ...array({ ...object({
+    name: id, points: { ...array(spot(2, '[x, y] in canvas pixels; fractions allowed.'), 128), minItems: 3, description: 'A closed outline. A point given twice is a corner of a curve.' },
+    limb: { ...array(spot(3, '[x, y, radius]'), 64), minItems: 2, description: 'A tapering stroke along a line: arms, tails, branches, hair, trim.' }, ellipse: spot(4, '[cx, cy, rx, ry]'),
+    curve: { type: 'boolean', description: 'Run smoothly through the points. Default: true for limb, false for points.' }, turn: num(-360, 360, 'Degrees an ellipse is turned clockwise.'), mirror: num(-4096, 4096, 'Draw a second copy reflected in this x.'),
+    color: { type: 'string', minLength: 1, maxLength: 64, description: 'Palette key of the material in plain light. In one of the ramps it is shaded along it; on none it is flat.' }, tone: int(-8, 8, 'Whole steps along the ramp for the whole shape: -1 for a far limb.'),
+    form: { enum: FORM_KINDS, description: 'round (default), flat, column (about an upright axis: a bottle, a tower) or roll (about a level one: a log, a hull).' }, bevel: num(0, 64, 'Pixels a flat form rounds at its rim.'),
+    facing: spot(2, 'Which way a flat form leans: [0, -1] up, [1, 0] right.'), bulge: num(0, 3, 'How strongly the surface curves; default 1.'), on: { ...id, description: 'Lay this on an earlier named shape: clipped to it and lit as it is.' },
+    lift: num(0, 32, 'Pixels it stands off what is behind it, the length of its shadow. Default 1 to 3 by its size.'), shine: num(0, 1, 'Highlight strength.'), glow: { type: 'boolean', description: 'Keep the plain colour whatever the light: eyes, a lit window, a screen, a gem.' },
+    texture: { oneOf: [{ enum: FORM_TEXTURES }, object({ type: { enum: FORM_TEXTURES }, size: num(1, 64, 'Pixels a strand, leaf, stone or row takes.'), depth: num(0, 1, 'How strongly it shows; default 0.5.'), along: num(-360, 360, 'Direction in degrees.'), seed: int(0, 2147483647) }, ['type'])] }
+  }, ['color']), oneOf: [{ required: ['points'] }, { required: ['limb'] }, { required: ['ellipse'] }] }, FORM_LIMIT), minItems: 1, description: 'Back to front.' },
+  light: spot(3, 'Toward the light: x right, y down, z toward the viewer. Default [-0.5, -0.62, 0.8].'),
+  lamps: array(object({ x: num(-4096, 4096), y: num(-4096, 4096), radius: num(1, 1024), steps: num(0, 4, 'Ramp steps at its centre; default 1.') }, ['x', 'y', 'radius']), 32),
+  outline: { oneOf: [{ const: false }, color], description: 'self (default): each material\'s own dark. A colour, or false for none.' }
+};
+const partShapes = { ...formsFields.shapes, description: 'The part painted from shapes, back to front, in every frame. On a bone x runs along it from its start and y across; on a mass and in a part of shapes alone they count from its centre or joint.' };
+const partTone = int(-8, 8, 'Whole steps along the ramps for every shape of the part: -1 for a far limb.');
 // Tilemap legends are shared by scene tilemaps (frames and animations) and the recipe tilemap operation (symbols and
 // autotile templates); `kinds` are the singular names, each also with a plural for variants.
 const legend = (kinds, describe) => {
@@ -223,6 +243,7 @@ const schema = {
       { ...operation('dither', { ...xy, ...wh, color, erase: { type: 'boolean', description: 'Clear the pattern pixels instead of drawing a color.' }, ...densityFields }), anyOf: [{ required: ['color'] }, { required: ['erase'] }], description: 'Ordered dither between the current pixels and color: draws (or erases) where a canvas-anchored threshold pattern is below the density (default 0.5). x/y default to 0 and w/h reach the canvas edge.' },
       { ...operation('shade', { ...xy, ...wh, steps: int(-8, 8, 'Steps along each colour\'s ramp: negative darkens (default -1), positive lightens. Clamped at the ramp\'s ends; not 0.'), shape: { enum: ['rect', 'ellipse'], description: 'rect (default) or the ellipse inside the region.' }, ...densityFields }),
         description: 'Move every pixel of the region along its colour\'s ramp (see ramps), so shadows and light keep the palette on any surface. Colours on no ramp stay. density (default 1) and pattern give a dithered edge. x/y default to 0 and w/h reach the canvas edge.' },
+      { ...operation('forms', { ...xy, ground, ...formsFields }, ['shapes']), description: 'Paint shapes given in plain colours as volumes under one light: each moves along its colour\'s ramp as it turns from the light, shades what lies behind it and is outlined in its own dark.' },
       { ...operation('tilemap', { ...xy, tile: { ...pairOf(int(1, 1024)), description: 'Cell size [width, height] in pixels.' }, ...tilemapFields,
         legend: legend(['symbol', 'template'], { symbol: 'A symbol drawn at the cell\'s top-left (in an iso map, standing on its diamond); with autotile, {mask} in its name becomes the neighbour mask.', template: 'An autotile template symbol (two tiles wide, three tall) drawn with the cell\'s neighbour mask; needs autotile.' }) }, ['tile', 'rows', 'legend']),
         description: 'Draw a character map from this recipe\'s symbols and autotile templates, with variants, weights and neighbour rules, so later operations see the composed result (dither over its floor, rewrite rules at its corners).' },
@@ -293,6 +314,7 @@ const poses = {
     ramps: schema.properties.ramps, light: int(0, 359, 'Clockwise light direction: 0 right, 225 top left (default).'),
     stableMotion,
     stableRims: { type: 'boolean', description: 'Preserve colour counts during rotation cleanup and enable stable rims on the compiled recipe.' },
+    outline: { oneOf: [{ const: false }, { type: 'string', minLength: 1, maxLength: 4 }], description: 'For a figure with shapes: self (default, each material\'s own dark), a palette key, or false.' },
     innerLines: { enum: ['shade', 'outline'], description: 'Where a bone or mass outline falls inside the figure (an arm across the chest, the near leg over the far one): shade (default) draws it one ramp step below the part\'s base colour, so the figure keeps one outline round its silhouette; outline keeps the outline colour.' },
     rig: { ...object({ ground: int(0, 255, 'Canvas pixel row touched by planted markers; must be below height.'), body: id, head: id, rest: id,
       legs: array({ ...array(id, 3), minItems: 2 }, 8), arms: array({ ...array(id, 3), minItems: 2 }, 8), tail: array(id, 16),
@@ -324,10 +346,12 @@ const poses = {
       object({ rows: ref('rows'), anchor: point, points: { type: 'object', propertyNames: id, additionalProperties: point },
         views: { type: 'object', minProperties: 1, maxProperties: 16, propertyNames: { pattern: '^(0|[1-9][0-9]?|[12][0-9]{2}|3[0-5][0-9])$' },
           additionalProperties: object({ rows: ref('rows'), anchor: point, points: { type: 'object', propertyNames: id, additionalProperties: point } }, ['rows', 'anchor']),
-          description: 'Authored grid drawings by world angle (0–359). Each supplies its anchor and every named point of the base part. Use the nearest drawing within 22.5 degrees; otherwise rotate the base grid.' }
+          description: 'Authored grid drawings by world angle (0–359). Each supplies its anchor and every named point of the base part. Use the nearest drawing within 22.5 degrees; otherwise rotate the base grid.' }, shapes: ref('shapes'), tone: partTone
       }, ['rows']),
-      object({ bone: bonePart, points: { type: 'object', propertyNames: id, additionalProperties: { oneOf: [structuralPoint, { const: 'end' }] } } }, ['bone']),
-      object({ mass: massPart, points: { type: 'object', propertyNames: id, additionalProperties: structuralPoint } }, ['mass'])
+      object({ bone: bonePart, points: { type: 'object', propertyNames: id, additionalProperties: { oneOf: [structuralPoint, { const: 'end' }] } }, shapes: ref('shapes'), tone: partTone }, ['bone']),
+      object({ mass: massPart, points: { type: 'object', propertyNames: id, additionalProperties: structuralPoint }, shapes: ref('shapes'), tone: partTone }, ['mass']),
+      object({ shapes: ref('shapes'), tone: partTone, points: { type: 'object', propertyNames: id, additionalProperties: { ...fractionalPoint, description: 'Counted from the part\'s [0, 0], as its shapes are.' } } }, ['shapes']),
+      { ...object({ like: id, tone: partTone, shapes: ref('shapes'), bone: bonePart, mass: massPart, rows: ref('rows'), anchor: point, points: { type: 'object', propertyNames: id } }, ['like']), description: 'A copy of another part, with the fields given here in place of its own.' }
     ] } },
     poses: { ...array({ ...object({ name: id, duration: int(1, 60000), origin: { ...fractionalPoint, description: 'The canvas point the pose stands on (often where the feet meet the ground), exported as the frame anchor. Parts without attach are placed from it. Default [0, 0].' },
       mirror: { ...id, description: 'Reflect an earlier pose (parts, points and markers) around its origin corner: pixel column c becomes 2 × originX − 1 − c, as drawFrame\'s flipX does. Omit parts, markers and origin.' },
@@ -345,7 +369,7 @@ const poses = {
       markers: array(object({ name: id, part: id, point: id }, ['name', 'part', 'point']), 64),
       contacts: { ...array(id, 64), uniqueItems: true, description: 'Markers planted on the ground in this pose. Mirrors inherit contacts; tweens must declare their own.' }
     }, ['name']), anyOf: [{ required: ['parts'] }, { required: ['mirror'] }, { required: ['tween'] }] }, 256), minItems: 1 }, animations: schema.properties.animations, sheet: schema.properties.sheet
-  }, ['format', 'version', 'name', 'width', 'height']), $defs: { rows: smallRows },
+  }, ['format', 'version', 'name', 'width', 'height']), $defs: { rows: smallRows, shapes: partShapes },
   allOf: [{if:continuous, else:{properties:{poses:{items:{properties:{origin:wholePoint, parts:{items:{properties:{at:wholePoint}}}}}}}}}],
   if: { required: ['stroke'] },
   then: { required: ['palette'], not: { anyOf: ['parts','poses','animations','rig','motions','walkCycles','walkReview','motionInfo','light','innerLines'].map(key => ({ required: [key] })) } },

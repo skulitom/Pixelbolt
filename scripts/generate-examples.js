@@ -11,6 +11,7 @@ import { bodiesPresets } from './bodies-presets.mjs';
 import { fluidBodyPresets } from './fluid-body-presets.mjs';
 import { crystalPresets } from './crystal-presets.mjs';
 import { sculptPresets } from './sculpt-presets.mjs';
+import { formsExamples, courier, pony, kingfisher } from './forms-examples.mjs';
 import { powderPresets } from './powder-presets.mjs';
 import { spriteWalk } from './sprite-presets.mjs';
 const rows = source => source.map(row => row.padEnd(16, '.'));
@@ -1252,6 +1253,9 @@ for (const [name, source] of Object.entries(fluidBodyPresets)) authored[`${name}
 for (const [name, source] of Object.entries(crystalPresets)) authored[`${name}.crystal`] = source;
 // Figures sculpted from posed masses: a dragon, a bear and a golem (scripts/sculpt-presets.mjs).
 for (const [name, source] of Object.entries(sculptPresets)) authored[`${name}.sculpt`] = source;
+// Pictures painted with the forms operation: a character, a portrait, a building and icons (scripts/forms-examples.mjs).
+Object.assign(authored, formsExamples);
+Object.assign(authored, { 'courier.poses': courier, 'pony.poses': pony, 'kingfisher.poses': kingfisher });
 // Falling sand: a hut that burns and falls into its pool, lava pouring into water, a quarry blast and rain on a campfire
 // (scripts/powder-presets.mjs).
 for (const [name, source] of Object.entries(powderPresets)) authored[`${name}.powder`] = source;

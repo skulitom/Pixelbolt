@@ -219,6 +219,7 @@ Coordinates are integers; origin is the top-left; positive y points down. x/y de
 | `copy` | x, y, symbol \| from, sx?, sy?, w?, h?, scale?, flipX?, flipY?, rotate?, remap? | Copy a rectangle of a symbol (palette characters) or an earlier frame (exact RGBA, optionally swapped) |
 | `autotile` | x?, y?, symbol, mask, mode?, remap? | One autotile tile: the four quarters of a template symbol that a neighbour mask selects |
 | `box` | x?, y?, w, d, h?, top?, left?, right?, edge? | An isometric box: a 2:1 top face over a left and a right face, each pixel in the face its centre lies in |
+| `forms` | shapes, x?, y?, light?, lamps?, outline?, ground? | Shapes in plain colours painted as volumes: each moves along its ramp as it turns from one light, shades what lies behind it and is outlined in its own dark ([Painted shapes](#painted-shapes)) |
 | `tilemap` | x?, y?, tile, rows, legend, outside?, empty?, classes?, seed?, layout? | A character map drawn from this recipe's symbols and autotile templates, with variants, weights and neighbour rules; `layout: "iso"` lays it on a 2:1 diamond grid |
 | `outline` | color, diagonal?, position?, width?, directions? | Outline every visible pixel in this buffer: outside rings, inside edge rings or both, in chosen directions |
 | `dither` | x?, y?, w?, h?, color \| erase, density?, direction?, pattern?, offset?, seed?, scale?, over? | Ordered, noise or value-noise dither: draw (or erase) where a canvas-anchored threshold pattern is below the density |
@@ -234,6 +235,28 @@ A fin can be drawn with `{"op":"polygon","points":[[0,0],[7,2],[3,3],[1,6]],"col
 `text` draws the built-in font: printable ASCII, western European accented letters (À–ÿ, including ß, æ, ø, ñ and ç, and Œ œ Š š Ž ž Ÿ), Cyrillic (Russian & Ukrainian, plus № and ₽), Japanese Hiragana & Katakana (including dakuten/handakuten and small kana), all 11,172 modern Korean Hangul syllables (`U+AC00..U+D7A3`), 165 ideographs of game menus (numbers, directions, elements and RPG words such as 開始, 終了, 設定, 魔法, 回復; no others, so most Chinese or Japanese sentences need characters it lacks), and symbols ¡ ¿ « » ‹ › ° © ® £ € ¥ ¢ · × ÷ ± – — … ‘ ’ ‚ “ ” „ •. Capitals are 7 pixels tall, lowercase 5, descenders 1 below the baseline, so a line is 8 rows and `y` is the top of the capitals; the accent of a capital (É, Ñ, Ü, Ё, Й) reaches 2 rows above `y`, so leave that room above the first line; on later lines the accent uses the gap between lines. A Hangul syllable or an ideograph is drawn in a 9×9 cell that starts one row above `y` and ends on the descender row, always 9 wide, so they line up in columns; at the default `lineHeight` of 10, lines of them are one row apart, and 12 reads better. Kana are 7 rows on the Latin rows, a little smaller than the ideographs beside them, as in print. Latin glyphs are as wide as their ink (1 to 5 pixels; kana up to 8), digits are always 5 so counters do not jitter, and a space is 3; with the default `spacing` of 1 a line of n Latin characters is about 6n pixels wide, so 40 characters fit a 240-pixel canvas. `\n` starts a new line (default `lineHeight` 10). `align` says what `x` is: the `left` edge (default), the `center` or the `right` edge of the text, and lines align the same way. `scale`, flips and rotation work as for grids. A character the font lacks (rare ideographs, emoji) is an error that names it; draw those yourself with `grid`. Text that overhangs the canvas is clipped and reported like any other drawing. `measureText(text, { spacing, lineHeight })` from `src/font.js` returns the width, the height and `top` (0, -2 when an accented capital on the first line needs the rows above, or -1 for a Hangul syllable or an ideograph) before you draw, and `hasGlyph(ch)` tests support. An outlined title with a drop shadow is two layers, the shadow first and a pixel down and right of the other, each a `text` followed by an `outline`. Use `outline` after it for a readable edge on busy backgrounds.
 
 `remap` recolors grid characters for one operation only, `{"1": "4", "2": "#ffffff"}`: one authored shape, several color variants. `copy` takes `sx, sy, w, h` from its source (defaults: the whole source) and draws it like a stamp; it is what lets one template symbol hold every autotile quarter. Frame copies keep exact RGBA; their `remap` swaps exact colours instead of characters, with keys that name a colour by project palette key (any length) or hex: `{"op": "copy", "from": "walk-1", "remap": {"k": "r", "#ffffff80": "glow"}}` recolors a copied pose for a hit flash. Keys resolve against the project palette, so they match a pose drawn with it; values resolve like any other colour in the frame. A key cannot be transparent (frame copies skip transparent pixels), and two keys cannot name the same colour. `outline` works on the buffer it is in: frame `ops` outline everything drawn so far (including an opaque background, which leaves nothing to outline), layer `ops` outline only that layer. The default is 4-connected; `diagonal: true` also fills corners. Stamp clusters in a layer and finish with `outline` to get one silhouette around their union.
+
+### Painted shapes
+
+`forms` paints up to 256 `shapes`, back to front, each one of `points` (3–128 `[x, y]`, a closed outline), `limb` (2–64 `[x, y, radius]`) or `ellipse` (`[cx, cy, rx, ry]`), in canvas pixels with fractions allowed. The result is palette keys only, the same on every engine. How to compose with it is in `help craft "Painted forms"`, and characters whose parts are painted this way in `help craft "Painted characters"`.
+
+| Field of a shape | Default | What it does |
+|---|---|---|
+| `color` | required | The palette key in plain light. The ramp that holds it supplies the other tones; a colour on no ramp is flat |
+| `tone` | 0 | Whole steps along the ramp for the whole shape (−8 to 8) |
+| `curve` | limb `true`, points `false` | A smooth line through the points; a point given twice stays a corner |
+| `turn` | 0 | An ellipse's degrees, clockwise |
+| `mirror` | none | A second copy reflected in this x |
+| `form` | `round` | `round`, `flat`, `column` (about an upright axis) or `roll` (about a level one) |
+| `bevel`, `facing` | 0, `[0, 0]` | Flat forms: the rim rounded by that many pixels, and the way the face leans, `[0, -1]` up |
+| `bulge` | 1 | How strongly a surface curves, 0 to 3 |
+| `name`, `on` | none | A mark `on` an earlier named shape is clipped to it and takes its light |
+| `lift` | 1–3 by size | How far its shadow falls on what is behind it, in pixels; 0 also leaves out the dark line between it and a shape of the same tone |
+| `shine` | 0 | Highlight, 0 to 1 |
+| `glow` | false | Keeps the plain colour whatever the light: an eye, a lit window, a screen |
+| `texture` | none | `grain`, `hair`, `leaves`, `stone`, `planks`, `bricks`, or `{type, size, depth, along, seed}` |
+
+`light` points toward the light, `[x right, y down, z toward the viewer]`, by default `[-0.5, -0.62, 0.8]`. Each of up to 32 `lamps` (`{x, y, radius, steps?}`) lifts what is near it by `steps` along its ramp (1 at its centre by default). `outline` is `"self"` (each ramp's first key, or the darkest first key where a ramp starts light), a palette key, or `false`. A shape that draws nothing is named in a warning.
 
 ### Edges and shading: autotile, outline, dither, shade
 

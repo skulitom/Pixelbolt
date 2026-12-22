@@ -1,0 +1,223 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { renderProject, PixelError } from '../src/core.js';
+import { compilePoses, expandPoses } from '../src/authoring.js';
+import { FORM_KINDS, FORM_TEXTURES, FORM_LIMIT } from '../src/forms.js';
+import { formsExamples, courier, pony, kingfisher } from '../scripts/forms-examples.mjs';
+import { createSceneBundle } from '../src/scene-export.js';
+import { buildFormsGIFs } from '../showcase/forms/build.mjs';
+import { goldens } from '../scripts/goldens.mjs';
+
+const sha = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// The pixels of the painted examples, in test/goldens/forms.json: they change with anything `forms` draws.
+const golden = goldens(new URL('./goldens/forms.json', import.meta.url));
+const palette = { a: '#101018', b: '#402030', c: '#905040', d: '#d09050', e: '#f8e0a0', p: '#102030', q: '#406080', r: '#90b0c0', x: '#ff00ff' };
+const ramps = [[...'abcde'], [...'pqr']];
+const recipe = (op, size = 24) => ({ version: 1, name: 'probe', width: size, height: size, palette, ramps, animations: {}, frames: [{ name: 'f', ops: [{ op: 'forms', ...op }] }] });
+const byHex = new Map(Object.entries(palette).map(([key, hex]) => [hex, key]));
+// The palette key at each cell, '.' where nothing is drawn.
+const rows = (op, size = 24) => {
+  const { data } = renderProject(recipe(op, size)).frames[0];
+  return Array.from({ length: size }, (_, y) => Array.from({ length: size }, (_, x) => {
+    const i = (y * size + x) * 4;
+    return data[i + 3] ? byHex.get(`#${[0, 1, 2].map(k => data[i + k].toString(16).padStart(2, '0')).join('')}`) ?? '?' : '.';
+  }).join(''));
+};
+const refused = (op, where, pattern) => assert.throws(() => renderProject(recipe(op)), error => error instanceof PixelError && error.path === `project.frames[0].ops[0]${where}` && pattern.test(error.message), `${where} ${pattern}`);
+const ball = { ellipse: [11, 11, 8, 8], color: 'c' }, wall = { points: [[2, 2], [21, 2], [21, 21], [2, 21]], color: 'c', form: 'flat' };
+
+golden.test('the painted examples draw their golden pixels without a warning', () => {
+  for (const [name, source] of Object.entries(formsExamples)) {
+    const project = renderProject(source);
+    assert.deepEqual(project.warnings, [], name);
+    golden.equal(name, sha(project.frames.map(frame => createHash('sha256').update(frame.data).digest('hex'))), { frames: project.frames.map(frame => ({ name: frame.name, width: project.width, height: project.height, data: frame.data })) });
+  }
+  for (const [name, source] of Object.entries({ courier, pony, kingfisher })) {
+    const { recipe, warnings } = compilePoses(source);
+    assert.equal(warnings, undefined, name);
+    golden.equal(name, sha(recipe), { recipe });
+  }
+});
+
+test('the shipped files are what the generator writes', async () => {
+  for (const [name, source] of Object.entries({ courier, pony, kingfisher })) assert.deepEqual(JSON.parse(await readFile(new URL(`../examples/${name}.poses.json`, import.meta.url), 'utf8')), JSON.parse(JSON.stringify(source)), name);
+  for (const [name, source] of Object.entries(formsExamples)) assert.deepEqual(JSON.parse(await readFile(new URL(`../examples/${name}.json`, import.meta.url), 'utf8')), source, name);
+});
+
+test('an exported scene draws a painted figure offline as the renderer does', async t => {
+  const recipe = formsExamples.ranger, { files } = await createSceneBundle({ format: 'pixelforge-scene', version: 1, name: 'meeting', width: 128, height: 128, assets: { ranger: recipe }, instances: [{ name: 'ranger', asset: 'ranger', at: [16, 16] }] });
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-painted-')); t.after(() => rm(folder, { recursive: true, force: true }));
+  await writeFile(path.join(folder, 'package.json'), '{"type":"module"}');
+  for (const [file, bytes] of files) if (/^player\/[^/]+\.js$/.test(file)) await writeFile(path.join(folder, path.basename(file)), bytes);
+  const player = await import(pathToFileURL(path.join(folder, 'core.js')));
+  assert.deepEqual(player.renderProject(recipe).frames[0].data, renderProject(recipe).frames[0].data);
+});
+
+test('the README pictures are current', async () => {
+  for (const [file, bytes] of await buildFormsGIFs()) assert.ok(bytes.equals(await readFile(new URL(`../${file}`, import.meta.url))), `${file} is stale; run node showcase/forms/build.mjs --force`);
+});
+
+test('a ball is lit from up and left, dark down and right, and never leaves its ramp', () => {
+  const drawn = rows({ shapes: [ball] });
+  assert.equal(drawn[7][7], 'd');
+  assert.ok('ab'.includes(drawn[16][16]));
+  assert.ok(drawn.every(row => /^[.abcde]+$/.test(row)));
+  const turned = rows({ shapes: [ball], light: [0.5, -0.62, 0.8] });
+  assert.equal(turned[7][15], 'd');
+  assert.ok('ab'.includes(turned[16][6]));
+});
+
+test('a mark that glows keeps its colour in the shade, and only a drawing of several frames warns of what the canvas cuts', () => {
+  const ball = { name: 'ball', ellipse: [12, 12, 9, 9], color: 'c' }, eye = extra => ({ on: 'ball', ellipse: [17, 17, 1, 1], color: 'd', ...extra });
+  const seen = extra => { const p = renderProject(recipe({ shapes: [ball, eye(extra)] })), i = (17 * p.width + 17) * 4; return [...p.frames[0].data.slice(i, i + 3)].join(); };
+  const plain = renderProject(recipe({ shapes: [{ ellipse: [12, 12, 9, 9], color: 'd', glow: true }] }));
+  assert.equal(seen({ glow: true }), [...plain.frames[0].data.slice((12 * plain.width + 12) * 4, (12 * plain.width + 12) * 4 + 3)].join());
+  assert.notEqual(seen({}), seen({ glow: true }));
+  assert.throws(() => renderProject(recipe({ shapes: [{ ...ball, glow: 1 }] })), /shapes\[0\]\.glow: expected a boolean/);
+  const off = recipe({ shapes: [{ ...ball, ellipse: [2, 12, 9, 9] }] });
+  assert.equal(renderProject(off).clipping, undefined);
+  assert.match(renderProject({ ...off, frames: [off.frames[0], { ...off.frames[0], name: 'second' }] }).warnings.join(' '), /falls outside the canvas and is clipped: project\.frames\[0\]\.ops\[0\]/);
+});
+
+test('a colour on no ramp is flat, and tone moves a whole shape', () => {
+  assert.deepEqual([...new Set(rows({ shapes: [{ ...ball, color: 'x' }], outline: false }).join(''))].sort(), ['.', 'x']);
+  assert.equal(rows({ shapes: [wall] })[11][11], 'c');
+  assert.equal(rows({ shapes: [{ ...wall, tone: -1 }] })[11][11], 'b');
+});
+
+test('faces of one colour part by the way they lean', () => {
+  const lean = facing => rows({ shapes: [{ ...wall, ...(facing && { facing }) }] })[11][11];
+  assert.equal(lean([0, -1]), 'd');
+  assert.equal(lean([1, 0]), 'b');
+  assert.equal(lean([0, 1]), 'b');
+});
+
+test('what stands off shades what lies behind it, as far as its lift', () => {
+  const patch = lift => rows({ shapes: [wall, { points: [[6, 6], [11, 6], [11, 11], [6, 11]], color: 'r', form: 'flat', lift }] });
+  const down = drawn => { let n = 0; while (drawn[12 + n][13 + n] !== 'c') n++; return n; };
+  assert.ok(down(patch(4)) > down(patch(2)));
+  assert.equal(patch(0)[12][13], 'c');
+});
+
+test('a mark laid on a shape is clipped to it and takes its light', () => {
+  const drawn = rows({ shapes: [{ ...ball, name: 'ball' }, { on: 'ball', points: [[0, 9], [23, 9], [23, 14], [0, 14]], color: 'q' }] });
+  const plain = rows({ shapes: [ball] });
+  drawn.forEach((row, y) => [...row].forEach((key, x) => assert.equal(key === '.', plain[y][x] === '.', `${x},${y}`)));
+  assert.ok(new Set(drawn[11].replace(/[^pqr]/g, '')).size > 1, drawn[11]);
+});
+
+test('mirror draws the other half, lit from the same side', () => {
+  const drawn = rows({ shapes: [{ ellipse: [6, 12, 4, 4], color: 'c', mirror: 11.5 }] });
+  assert.equal(drawn[10][4], 'd');
+  assert.equal(drawn[10][15], 'd');
+});
+
+test('the outline is each material\'s own dark, one key, or none', () => {
+  const edge = (outline, color = 'c') => rows({ shapes: [{ ...ball, color }], ...(outline !== undefined && { outline }) })[11].trim().replace(/^\.+|\.+$/g, '').at(-1);
+  assert.equal(edge(), 'a');
+  assert.equal(edge(undefined, 'q'), 'p');
+  assert.equal(edge('x'), 'x');
+  assert.equal(rows({ shapes: [ball], outline: false })[11].replaceAll('.', '').length + 2, rows({ shapes: [ball] })[11].replaceAll('.', '').length);
+});
+
+test('a lamp lifts what is near it, and x and y move the whole drawing', () => {
+  assert.equal(rows({ shapes: [wall], lamps: [{ x: 11, y: 11, radius: 6, steps: 2 }] })[11][11], 'e');
+  const at = rows({ shapes: [{ ...ball, texture: 'stone' }], outline: false }), moved = rows({ shapes: [{ ...ball, texture: 'stone' }], outline: false, x: 2, y: 1 });
+  assert.equal(moved.slice(4, 21).map(row => row.slice(4, 22)).join('\n'), at.slice(3, 20).map(row => row.slice(2, 20)).join('\n'));
+});
+
+test('every form and texture draws, a large one as a small one does', () => {
+  for (const form of FORM_KINDS) for (const texture of FORM_TEXTURES) assert.ok(new Set(rows({ shapes: [{ ...ball, form, texture }] }).join('')).size > 2, `${form} ${texture}`);
+  const large = rows({ shapes: [{ points: [[10, 120], [60, 20], [170, 20], [220, 120], [170, 220], [60, 220]], curve: true, color: 'c' }] }, 240);
+  assert.equal(large[70][70], 'd');
+  assert.ok('ab'.includes(large[195][180]));
+});
+
+test('a shape that draws nothing is named in a warning', () => {
+  assert.match(renderProject(recipe({ shapes: [ball, { ellipse: [90, 90, 3, 3], color: 'c' }] })).warnings.join(' '), /A shape drew nothing: project\.frames\[0\]\.ops\[0\]\.shapes\[1\]/);
+});
+
+test('mistakes are refused at their path', () => {
+  refused({ shapes: [] }, '.shapes', new RegExp(`1 to ${FORM_LIMIT}`));
+  refused({ shapes: [{ color: 'c' }] }, '.shapes[0]', /one of points/);
+  refused({ shapes: [{ ...ball, limb: [[0, 0, 1], [1, 1, 1]] }] }, '.shapes[0]', /not limb and ellipse/);
+  refused({ shapes: [{ ...ball, color: 'z' }] }, '.shapes[0].color', /./);
+  refused({ shapes: [{ ...ball, on: 'hat' }] }, '.shapes[0].on', /none has a name/);
+  refused({ shapes: [{ ...ball, bevel: 2 }] }, '.shapes[0].bevel', /flat/);
+  refused({ shapes: [{ ...ball, name: 'b' }, { ...ball, name: 'b' }] }, '.shapes[1].name', /taken/);
+  refused({ shapes: [{ ...ball, texture: 'wood' }] }, '.shapes[0].texture', /planks/);
+  refused({ shapes: [{ ...ball, texture: { type: 'stone', seed: 0.5 } }] }, '.shapes[0].texture.seed', /whole/);
+  refused({ shapes: [{ ...ball, shade: 1 }] }, '.shapes[0].shade', /./);
+  refused({ shapes: [ball], light: [0, 0, 0] }, '.light', /direction/);
+  refused({ shapes: [ball], lamps: {} }, '.lamps', /up to 32/);
+});
+
+// A figure of a mass, a chest, one leg and a head, for the painted parts of a pose source.
+const figure = (parts = {}, extra = {}) => ({ format: 'pixelforge-poses', version: 1, name: 'probe', width: 40, height: 48, palette, ramps,
+  parts: { body: { mass: { size: [12, 10], ramp: 0, base: 2, outline: null }, points: { hip: [0, 3], neck: [0, -5] } },
+    thigh: { bone: { length: 8, width: [5, 5], ramp: 1, base: 1, outline: null }, points: { end: 'end' } }, shin: { like: 'thigh' },
+    head: { shapes: [{ name: 'skull', ellipse: [0, -5, 5, 5], color: 'c' }, { on: 'skull', ellipse: [3, -5, 1, 1], color: 'x' }] }, ...parts },
+  poses: [{ name: 'rest', origin: [20, 44], parts: [{ name: 'body', part: 'body', at: [0, -20] }, { name: 'head', part: 'head', attach: { part: 'body', point: 'neck' }, angle: 0 },
+    { name: 'thigh', part: 'thigh', attach: { part: 'body', point: 'hip' }, angle: 90 }, { name: 'shin', part: 'shin', attach: { part: 'thigh', point: 'end' }, angle: 0 }] }, ...(extra.poses ?? [])] });
+const cellsOf = (recipe, name) => {
+  const project = renderProject(recipe), frame = project.frames.find(item => item.name === name);
+  return Array.from({ length: project.height }, (_, y) => Array.from({ length: project.width }, (_, x) => { const i = (y * project.width + x) * 4; return frame.data[i + 3] ? byHex.get(`#${[0, 1, 2].map(k => frame.data[i + k].toString(16).padStart(2, '0')).join('')}`) : '.'; }).join(''));
+};
+
+test('a posed figure is one painted drawing a frame, lit from the same side at every angle', () => {
+  const lean = degrees => ({ name: `lean${degrees}`, origin: [20, 44], parts: figure().poses[0].parts.map(part => part.name === 'head' ? { ...part, angle: degrees } : part) });
+  const { recipe } = compilePoses(figure({}, { poses: [lean(60), lean(-60)] }));
+  assert.deepEqual(recipe.frames.map(frame => frame.layers.map(layer => layer.name)), [['figure'], ['figure'], ['figure']]);
+  assert.ok(Object.keys(recipe.symbols).every(name => name.startsWith('figure-')));
+  const rest = cellsOf(recipe, 'rest'), right = cellsOf(recipe, 'lean60');
+  // The skull's centre is five up from the neck, at [20, 19]; turned 60 degrees it is up and to the right.
+  assert.equal(rest[11][18], 'd');
+  assert.ok(right.slice(12, 18).some(row => row.slice(20, 26).includes('d')));
+  // Thigh and shin are one limb: no dark line crosses the knee.
+  assert.ok(!rest.slice(30, 38).some(row => row.slice(19, 22).includes('p')), rest.slice(28, 40).join('\n'));
+});
+
+test('a mirrored pose is the picture flipped, and a relit one is lit from the same side', () => {
+  const { recipe } = compilePoses(figure({}, { poses: [{ name: 'flip', mirror: 'rest' }, { name: 'relit', mirror: 'rest', relight: true }] }));
+  const rest = cellsOf(recipe, 'rest'), flip = cellsOf(recipe, 'flip'), relit = cellsOf(recipe, 'relit');
+  assert.deepEqual(flip, rest.map(row => [...row].reverse().join('')));
+  assert.notDeepEqual(relit, flip);
+});
+
+test('like copies a part, tone darkens it, and a grid part is stamped over the painting', () => {
+  const plain = cellsOf(compilePoses(figure()).recipe, 'rest'), dark = cellsOf(compilePoses(figure({ shin: { like: 'thigh', tone: -1 } })).recipe, 'rest');
+  assert.equal(plain[36][20], 'q');
+  assert.equal(dark[36][20], 'p');
+  const source = figure({ badge: { rows: ['xx', 'xx'] } });
+  source.poses[0].parts.unshift({ name: 'badge', part: 'badge', at: [-1, -21] });
+  const { recipe } = compilePoses(source);
+  assert.deepEqual(recipe.frames[0].layers.map(layer => layer.name), ['figure', 'badge']);
+  assert.equal(cellsOf(recipe, 'rest')[23][19], 'x');
+});
+
+test('mistakes in painted parts are refused at the part, and a source without shapes is untouched', () => {
+  const bad = (parts, where, pattern) => assert.throws(() => compilePoses(figure(parts)), error => error.path === where && pattern.test(error.message), where);
+  bad({ head: { shapes: [{ ellipse: [0, 0, 3, 3], color: 'z' }] } }, 'poses.parts.head.shapes[0].color', /palette key/);
+  bad({ head: { shapes: [{ ellipse: [0, 0, 3], color: 'c' }] } }, 'poses.parts.head.shapes[0].ellipse', /./);
+  bad({ head: { shapes: [{ ellipse: [300, 0, 3, 3], color: 'c' }] } }, 'poses.parts.head.shapes', /120/);
+  bad({ head: { anchor: [1, 1], shapes: [{ ellipse: [0, 0, 3, 3], color: 'c' }] } }, 'poses.parts.head.anchor', /\[0, 0\]/);
+  bad({ shin: { like: 'calf' } }, 'poses.parts.shin.like', /another part/);
+  bad({ shin: { like: 'thigh', tone: 0.5 } }, 'poses.parts.shin.tone', /whole/);
+  const source = figure({ head: { rows: ['c'] } });
+  source.outline = 'a';
+  assert.throws(() => compilePoses(source), error => error.path === 'poses.outline');
+});
+
+test('the courier walks and idles without a warning, its feet rolling, and expands to a source that compiles the same', () => {
+  const { recipe, warnings } = compilePoses(courier);
+  assert.equal(warnings, undefined);
+  assert.deepEqual(Object.keys(recipe.animations), ['idle', 'walk']);
+  assert.ok(new Set(recipe.frames.map(frame => frame.layers[0].ops[0].symbol)).size >= 10);
+  const again = compilePoses(JSON.parse(JSON.stringify(expandPoses(courier)))).recipe;
+  assert.deepEqual(again.symbols, recipe.symbols);
+});

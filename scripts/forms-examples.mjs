@@ -1,0 +1,207 @@
+// Pictures painted with the `forms` operation, the ones an agent reads before drawing its own: a character standing, a
+// portrait, a building and a set of icons. generate-examples.js writes them to examples/. Judge a change by eye, large
+// and at its own size: these set the level a first draft starts from. The courier, the pony and the kingfisher move, and their
+// parts are painted from the same shapes (docs/agent-craft.md, Painted characters).
+const ramps = rows => rows.map(row => [...row]);
+const still = (name, width, height, palette, rows, frames) => ({ version: 1, name, width, height, palette, ramps: ramps(rows), animations: {},
+  frames: Object.entries(frames).map(([frame, shapes]) => ({ name: frame, ops: [{ op: 'forms', shapes }] })) });
+const field = { a:'#2b1a2e',b:'#6a3140',c:'#a8574d',d:'#dc9670',e:'#f6cb9c',f:'#ffe9c9',
+  g:'#13262e',h:'#1f4a47',i:'#357a5c',j:'#6aaa66',k:'#b7d479',
+  l:'#2a1c20',m:'#50333a',n:'#80553f',o:'#b58351',p:'#dfb778',
+  q:'#241d33',r:'#4c2a3d',s:'#8c3b3a',t:'#c9613c',u:'#eda25a',
+  v:'#232a3d',w:'#465570',x:'#8195a8',y:'#c4d3d6',z:'#f4faf2',
+  A:'#4a2a1c',B:'#94521e',C:'#d99a2b',D:'#f7d35a',E:'#fff6b8', '0':'#18121f' };
+const fieldRamps = ['abcdef', 'ghijk', 'lmnop', 'qrstu', 'vwxyz', 'ABCDE'];
+
+const ranger = still('ranger', 56, 72, field, fieldRamps, { stand: [
+  { limb:[[43,6,1.2],[38,68,1.2]], curve:false, color:'n' },
+  { points:[[43.5,-1],[46,5],[43,10],[40.5,5]], color:'y', shine:1 },
+  { name:'cloak', points:[[24,22],[31,21],[33,28],[30,44],[27,56],[20,59],[9,57],[13,48],[13,37],[18,27]], curve:true, color:'s', texture:{ type:'hair', size:3, along:100, depth:.6 } },
+  { limb:[[33,28,3.4],[37,33,3],[40,31,2.4]], color:'i', tone:-1 },
+  { limb:[[31,45,4.6],[34,53,3.8],[35,61,3]], color:'o', tone:-1 },
+  { points:[[31,58],[38,58],[38,63],[43,65],[43,68],[31,68]], color:'n', tone:-1 },
+  { limb:[[25,46,5],[24,54,4],[21,62,3.2]], color:'o' },
+  { points:[[17,57],[25,57],[25,63],[30,65],[30,69],[16,69]], color:'n', lift:1 },
+  { limb:[[17.5,57,1.4],[24.5,57,1.4]], color:'p', lift:1 },
+  { name:'tunic', points:[[22,23],[32,23],[36,28],[34,37],[36,49],[28,52],[18,49],[20,38],[19,29]], curve:true, color:'i' },
+  { limb:[[19.5,39,1.6],[27,41,1.6],[34.5,39,1.6]], color:'n', lift:1 },
+  { points:[[26,39],[29,39],[29,43],[26,43]], form:'flat', bevel:1, color:'C', lift:0 },
+  { points:[[17,41],[22,42],[22,48],[16,47]], color:'n' },
+  { points:[[22,8],[25,6],[35,6],[37,9],[37,12],[39.5,15],[37,16],[37,18],[34,21],[29,21],[25,18]], name:'head', color:'d' },
+  { points:[[21,21],[28,19],[35,21],[34,26],[27,28],[21,26]], curve:true, color:'t', texture:{ type:'hair', size:2, along:10, depth:.5 } },
+  { limb:[[22,25,2.4],[15,29,1.8],[8,27,.6]], color:'t', lift:1 },
+  { name:'hair', points:[[38,8],[38,8],[36,3],[28,1],[21,4],[19,11],[21,17],[21,17],[24,16],[25,11],[29,11],[31,8]], curve:true, color:'t', tone:-1, texture:{ type:'hair', size:1.4, along:20, depth:.8 }, lift:1 },
+  { ellipse:[26.5,14,1.4,1.9], color:'d', lift:1 },
+  { on:'head', points:[[34,11.6],[35,11.6],[35,14],[34,14]], form:'flat', color:'0' }, { on:'head', limb:[[32,10,.2],[36,9.6,.2]], color:'b' }, { on:'head', limb:[[34,18,.2],[36,17.6,.2]], color:'b' }, { on:'head', ellipse:[31.5,16,1.6,.8], color:'d', tone:-1 },
+  { limb:[[23,28,3.8],[24,36,3.4]], color:'i' }, { limb:[[24,36,2.8],[32,35.5,2.4],[39,31,2]], color:'j' },
+  { limb:[[33,35,2.8],[37,32.5,2.6]], curve:false, color:'n', lift:1 }, { ellipse:[41,30.5,2.6,2.4], color:'d', lift:1 } ] });
+
+const supplies = still('supplies', 32, 32, field, fieldRamps, {
+  shield: [ { name:'rim', ellipse:[15.5,15.5,13,13], color:'x', shine:.6 }, { name:'wood', ellipse:[15.5,15.5,10.5,10.5], color:'t', lift:0 },
+    { on:'wood', points:[[14,2],[17,2],[17,29],[14,29]], color:'y' }, { on:'wood', points:[[2,14],[29,14],[29,17],[2,17]], color:'y' },
+    { ellipse:[15.5,15.5,4,4], color:'C', shine:1 }, ...[[6,8],[25,8],[6,23],[25,23]].map(([x,y]) => ({ ellipse:[x,y,.8,.8], color:'z', lift:0 })) ],
+  boot: [ { points:[[8,4],[18,3],[18,14],[21,19],[28,21],[29,26],[8,26],[10,17]], curve:true, color:'n' }, { points:[[7,25],[29,25],[29,28],[14,28],[14,27],[12,27],[12,28],[7,28]], form:'roll', color:'m' },
+    { limb:[[7.5,6,2],[13,6.6,2],[18.5,5,2]], color:'o' }, { limb:[[11,17,1.2],[16,17,1.2],[20,15,1.2]], color:'o', lift:1 }, { ellipse:[17,17,1.4,1.4], color:'D', shine:1 } ],
+  lantern: [ { limb:[[10,8,.6],[12,2.5,.6],[19,2.5,.6],[21,8,.6]], color:'x' }, { points:[[15.5,4],[23,9],[23,11],[8,11],[8,9]], color:'w', shine:.6 },
+    { name:'glass', points:[[9,11],[22,11],[23,18],[21,25],[10,25],[8,18]], curve:true, color:'C', lift:0 }, { on:'glass', points:[[15.5,12],[19,18],[18,23],[13,23],[12,18]], curve:true, form:'flat', color:'E' },
+    { limb:[[11,11,.5],[10,18,.5],[11,25,.5]], color:'w', lift:0, mirror:15.5 }, { points:[[8,24],[23,24],[24,28],[7,28]], form:'roll', color:'w', shine:.5 } ],
+  pear: [ { limb:[[16,8,.8],[17,4,.8],[19,2,1]], color:'n' }, { points:[[17,6],[17,6],[22,3],[27,5],[27,5],[23,8]], curve:true, color:'i' },
+    { name:'fruit', points:[[15,6],[19,8],[20,13],[25,19],[23,27],[15.5,29],[8,27],[6,19],[11,13],[12,8]], curve:true, color:'j', shine:1 }, { on:'fruit', ellipse:[20,22,4,5], color:'t' } ] });
+
+const windmill = still('windmill', 96, 112, field, fieldRamps, { still: [
+  { points:[[4,106],[10,101],[22,103],[34,100],[62,100],[74,103],[86,100],[92,106],[70,110],[26,110]], curve:true, color:'i', texture:{ type:'leaves', size:4 } },
+  { name:'tower', points:[[36,44],[60,44],[67,103],[29,103]], form:'column', color:'e', texture:{ type:'stone', size:7, depth:.25 } },
+  { points:[[29,88],[67,88],[69,104],[27,104]], form:'column', color:'x', texture:{ type:'stone', size:6 } },
+  { points:[[33,40],[63,40],[65,47],[31,47]], form:'roll', color:'n' },
+  { points:[[48,14],[48,14],[60,24],[66,42],[66,42],[48,45],[30,42],[30,42],[36,24]], curve:true, color:'t', texture:{ type:'bricks', size:4, depth:.6 }, lift:3 },
+  { points:[[42,104],[42,90],[45,85],[48,84],[51,85],[54,90],[54,104]], form:'flat', bevel:1, color:'n' }, { points:[[44,104],[44,91],[48,86],[52,91],[52,104]], form:'flat', color:'o', texture:{ type:'planks', size:3, along:90 }, lift:0 }, { ellipse:[50.5,97,.8,.8], color:'D' },
+  { ellipse:[42,66,5,6], color:'n' }, { ellipse:[42,66,3.2,4.2], form:'flat', color:'D', lift:0 }, { limb:[[42,61,0],[42,71,0]], color:'n', lift:0 }, { limb:[[38,66,0],[46,66,0]], color:'n', lift:0 },
+  ...[[1,-.35],[.35,1],[-1,.35],[-.35,-1]].flatMap(([u,v]) => { const c=[48,39], at=(l,s)=>[c[0]+u*l-v*s, c[1]+v*l+u*s]; return [
+    { points:[at(9,1),at(34,1),at(34,9),at(9,8)], form:'flat', color:'e', texture:{ type:'bricks', size:4, depth:.3, along: Math.round(Math.atan2(v,u)*180/Math.PI) }, lift:3 }, { limb:[[...at(0,0),1.2],[...at(36,0),1]], curve:false, color:'n', lift:2 }]; }),
+  { ellipse:[48,39,3.5,3.5], color:'x', shine:1 },
+  { points:[[12,106],[13,97],[17,93],[24,95],[26,106]], curve:true, color:'j', texture:{ type:'leaves', size:5, depth:.8 } }, { points:[[74,107],[75,100],[80,97],[86,101],[87,107]], curve:true, color:'i', texture:{ type:'leaves', size:4, depth:.8 } } ] });
+
+// A ship's captain, head turned three-quarters to the right: the face's middle line sits right of centre.
+const face = [
+  { name:'back-hair', points:[[14,24],[20,16],[44,16],[48,28],[46,44],[40,50],[18,50],[11,42]], curve:true, color:'n', texture:{ type:'hair', size:1.8, along:80 } },
+  { name:'coat', points:[[2,64],[4,54],[14,48],[24,46],[42,46],[52,49],[60,56],[62,64]], curve:true, color:'i' },
+  { points:[[25,42],[41,42],[43,50],[34,58],[24,50]], color:'d', lift:0 },
+  { points:[[18,45],[24,46],[33,60],[31,64],[20,64],[13,52]], color:'h', lift:2 }, { points:[[46,45],[42,46],[35,60],[37,64],[48,64],[53,52]], color:'h', lift:2 },
+  { limb:[[18,46,.7],[24,48,.7],[32,62,.7]], color:'C', lift:0 }, { limb:[[46,46,.7],[42,48,.7],[36,62,.7]], color:'C', lift:0 }, { ellipse:[9,53,5,3], turn:-20, color:'C', texture:{ type:'hair', size:1.5, along:90, depth:.8 } },
+  { name:'face', points:[[18,20],[46,20],[47,31],[46,38],[42,45],[36,49],[30,48],[22,42],[18,34]], curve:true, color:'e', lift:3 },
+  { on:'face', points:[[18,22],[26,22],[27,34],[31,47],[24,46],[17,36]], curve:true, color:'e', tone:-1 },
+  { on:'face', ellipse:[28,37,3.4,2.4], color:'d' }, { on:'face', ellipse:[43.5,36.5,2.2,2], color:'d' },
+  { ellipse:[18.5,32,2.6,4], color:'d', lift:1 },
+  // Eyes: white, iris, lid, catchlight. The far one is narrower.
+  { on:'face', points:[[26,30],[28,28],[33,28],[34,31],[32,32],[27,32]], form:'flat', color:'z' }, { on:'face', points:[[30,28],[32,28],[32,32],[30,32]], form:'flat', color:'h' }, { on:'face', points:[[31,29],[31,29.2],[31.2,29]], color:'z', form:'flat' },
+  { on:'face', limb:[[25,30,.3],[28,27.4,.4],[34,28,.4]], color:'a' },
+  { on:'face', points:[[40,30],[41,28],[45,28],[45,31],[44,32],[41,32]], form:'flat', color:'z' }, { on:'face', points:[[42,28],[44,28],[44,32],[42,32]], form:'flat', color:'h' }, { on:'face', points:[[43,29],[43,29.2],[43.2,29]], color:'z', form:'flat' },
+  { on:'face', limb:[[40,28,.4],[43,27.2,.4],[46,28.6,.3]], color:'a' },
+  { limb:[[24,26,.7],[28,23.6,1.1],[34,25.6,.7]], color:'n', lift:0 }, { limb:[[39,25.6,.7],[43,23.4,1],[46.5,25.4,.5]], color:'n', lift:0 },
+  { name:'nose', points:[[36,28],[39,28],[42,36],[40,38.5],[36,38.5],[34.5,36.5]], curve:true, color:'e', lift:1 },
+  { on:'face', limb:[[31,42,.2],[36,43,.5],[42,41,.2]], color:'b' }, { on:'face', limb:[[34,45,.3],[38,45,.3]], color:'d' },
+  { name:'fringe', points:[[17,33],[15,22],[24,15],[30,17],[25,21],[22,27],[20,34]], curve:true, color:'o', texture:{ type:'hair', size:1.6, along:110 }, lift:1 }, { points:[[46,17],[49,24],[49,34],[47,30],[45,22]], curve:true, color:'n', lift:1 },
+  { name:'hat', points:[[4,19],[4,19],[14,8],[30,2],[48,5],[60,17],[60,17],[46,18],[32,20],[16,21]], curve:true, color:'h', lift:3 },
+  { limb:[[5,19,.8],[16,20.5,.9],[32,19.5,.9],[46,17.6,.9],[59,17,.8]], color:'C', lift:0 },
+  { on:'hat', ellipse:[33,11,4,4], color:'C' }, { on:'hat', limb:[[33,8.5,.4],[33,13.5,.4]], color:'E' }, { on:'hat', limb:[[31,12,.3],[33,14,.3],[35,12,.3]], color:'E' },
+  { points:[[12,12],[6,4],[1,10],[2,20],[8,28],[7,20],[12,15]], curve:true, color:'y', texture:{ type:'hair', size:1.6, along:60, depth:.8 }, lift:1 } ];
+const captain = still('captain', 64, 64, { a:'#2a1526',b:'#5e2a3a',c:'#9c4b48',d:'#d1835f',e:'#efb585',f:'#ffe0b5', g:'#161a33',h:'#27355c',i:'#3f5f93',j:'#6f98bf',k:'#b4d4dc',
+  l:'#2b161c',m:'#5a2622',n:'#96432a',o:'#cc7434',p:'#f0b35c', v:'#232a3d',w:'#465570',x:'#8195a8',y:'#c4d3d6',z:'#f4faf2', A:'#4a2a1c',B:'#94521e',C:'#d99a2b',D:'#f7d35a',E:'#fff6b8','0':'#18121f' }, ['abcdef', 'ghijk', 'lmnop', 'vwxyz', 'ABCDE'], { calm: face });
+
+export const formsExamples = { ranger, captain, windmill, supplies };
+
+const bone = (length, width, ramp, base, caps) => ({ length, width, ramp, base, outline: null, ...(caps && { caps }) });
+export const courier = { format: 'pixelforge-poses', version: 1, name: 'courier', width: 64, height: 68,
+  palette: { a: '#14182e', b: '#26345c', c: '#3c5c8e', d: '#6592b8', e: '#a8cfd4', f: '#2b1a24', g: '#573038', h: '#8c5038', i: '#c58448', j: '#eabf76', k: '#3a1030', l: '#7c1c3e', m: '#c4364c', n: '#ec7468', o: '#4a2432', p: '#965040', q: '#d98c62', r: '#f6c493', s: '#ffe6c0', t: '#2c2a3a', u: '#565060', v: '#8d8480', w: '#cbbd9f', x: '#f2e8c8' },
+  ramps: [[...'abcde'], [...'fghij'], [...'klmn'], [...'opqrs'], [...'tuvwx']],
+  parts: {
+    hips: { mass: { size: [12, 8], ramp: 0, base: 2, outline: null }, points: { near: [1, 2], far: [-1, 2], waist: [0, -2] },
+      shapes: [{ points: [[-6, -4], [6, -4], [8, 5], [2, 7], [-7, 6]], curve: true, color: 'c', bulge: 0.7 }] },
+    chest: { bone: bone(12, [11, 12], 0, 2), points: { end: 'end', near: [11, -1], far: [10, 2], neck: [13, 1], brow: [16, 1], nape: [12, -4], strap: [1, -5] },
+      shapes: [
+        { name: 'coat', points: [[-3, -6], [-3, 6], [5, 7], [11, 6], [14, 1], [13, -4], [7, -7]], curve: true, color: 'c', bulge: 0.7 },
+        { on: 'coat', limb: [[-2, 4, 0.4], [6, 4.6, 0.4], [12, 3, 0.4]], color: 'b' }, { on: 'coat', ellipse: [2, 5.6, 0.8, 0.8], color: 'j' }, { on: 'coat', ellipse: [7, 5.8, 0.8, 0.8], color: 'j' },
+        { limb: [[13, -4, 1], [6, 1, 1], [-1, 6, 1]], color: 'h', lift: 1 }] },
+    head: { points: { nape: [-3, 1] }, shapes: [
+      { limb: [[-6, -7, 2.5], [-6.5, -3, 2], [-5, 0, 1.2]], color: 'h', texture: 'hair' },
+      { points: [[-6, -12], [2, -14], [7, -10], [8, -6], [10, -3.5], [8, -2.5], [7, 0.5], [2, 2], [-3, 0], [-6, -5]], curve: true, color: 'r', name: 'face' },
+      { on: 'face', ellipse: [3.4, -1.4, 1.4, 0.8], color: 'q', tone: -1 },
+      { on: 'face', points: [[5, -6], [6, -6], [6, -3.6], [5, -3.6]], color: 't' }, 
+      { limb: [[-2, -9, 2], [-2.5, -5, 1.6], [-1.5, -2.5, 0.6]], color: 'h', lift: 0 },
+      { ellipse: [-2, -3.6, 1.1, 1.4], color: 'q', lift: 0 },
+      { points: [[-8, -9], [-8, -15], [-2, -19], [5, -17], [7, -11]], curve: true, color: 'c' },
+      { points: [[-8, -11], [7, -13], [7.5, -10], [-8, -8]], color: 'b', form: 'roll', lift: 1 },
+      { points: [[5, -12], [12, -10.5], [13, -9], [5, -9]], curve: true, color: 'b', lift: 2 }, { ellipse: [4, -14.5, 1.4, 1.4], color: 'j', shine: 1, lift: 0 }] },
+    scarf: { shapes: [{ points: [[-6, -2], [0, 0], [6, -2], [7, 1.5], [1, 4], [-6, 2]], curve: true, color: 'm' }] },
+    tail: { bone: bone(7, [4, 5], 2, 2), points: { end: 'end' } }, tip: { bone: bone(7, [5, 3], 2, 2), points: { end: 'end' } },
+    thigh: { bone: bone(8, [7, 6], 4, 1), points: { end: 'end' } }, shin: { bone: bone(8, [6, 5], 4, 1), points: { end: 'end' } },
+    farThigh: { like: 'thigh', tone: -1 }, farShin: { like: 'shin', tone: -1 },
+    boot: { shapes: [{ points: [[-3, -4], [3, -4], [4, 0], [7.5, 1.5], [8, 4], [-3, 4], [-3.5, 0]], curve: true, color: 'h' }, { points: [[-3, 3], [8, 3], [8, 4], [-3, 4]], color: 'g', form: 'flat', lift: 0 }, { limb: [[-3, -4, 1], [3, -4, 1]], color: 'i', lift: 1 }] },
+    farBoot: { like: 'boot', tone: -1 },
+    upper: { bone: bone(8, [6, 6], 0, 2), points: { end: 'end' } }, fore: { bone: bone(6, [6, 5], 0, 2), points: { end: 'end' } },
+    farUpper: { like: 'upper', tone: -1 }, farFore: { like: 'fore', tone: -1 },
+    hand: { shapes: [{ limb: [[0, 0, 2.6], [1, 1, 2.4]], color: 'r', lift: 1 }] }, farHand: { like: 'hand', tone: -1 },
+    satchel: { shapes: [{ points: [[-7, 0], [6, 0], [7, 9], [-7, 10]], color: 'h', form: 'flat', bevel: 1.5 }, { points: [[-7, -1], [6, -1], [6, 4], [0, 6], [-7, 4]], color: 'i', form: 'flat', facing: [0, -0.4], bevel: 1, lift: 1 }, { ellipse: [0, 5, 1, 1], color: 'j', shine: 1 }] } },
+  poses: [{ name: 'stand', duration: 200, origin: [30, 63], parts: [
+    { name: 'tail', part: 'tail', attach: { part: 'chest', point: 'nape' }, angle: -120 }, { name: 'tip', part: 'tip', attach: { part: 'tail', point: 'end' }, angle: -10 },
+    { name: 'farUpper', part: 'farUpper', attach: { part: 'chest', point: 'far' }, angle: -170 }, { name: 'farFore', part: 'farFore', attach: { part: 'farUpper', point: 'end' }, angle: -25 }, { name: 'farHand', part: 'farHand', attach: { part: 'farFore', point: 'end' } },
+    { name: 'farThigh', part: 'farThigh', attach: { part: 'hips', point: 'far' }, angle: 90 }, { name: 'farShin', part: 'farShin', attach: { part: 'farThigh', point: 'end' }, angle: 0 }, { name: 'farBoot', part: 'farBoot', attach: { part: 'farShin', point: 'end' } },
+    { name: 'nearThigh', part: 'thigh', attach: { part: 'hips', point: 'near' }, angle: 90 }, { name: 'nearShin', part: 'shin', attach: { part: 'nearThigh', point: 'end' }, angle: 0 }, { name: 'nearBoot', part: 'boot', attach: { part: 'nearShin', point: 'end' } },
+    { name: 'hips', part: 'hips', at: [0, -22] }, { name: 'chest', part: 'chest', attach: { part: 'hips', point: 'waist' }, angle: 274 },
+    { name: 'satchel', part: 'satchel', attach: { part: 'chest', point: 'strap' } },
+    { name: 'head', part: 'head', attach: { part: 'chest', point: 'brow' } }, { name: 'scarf', part: 'scarf', attach: { part: 'chest', point: 'neck' } },
+    { name: 'nearUpper', part: 'upper', attach: { part: 'chest', point: 'near' }, angle: -174 }, { name: 'nearFore', part: 'fore', attach: { part: 'nearUpper', point: 'end' }, angle: -25 }, { name: 'nearHand', part: 'hand', attach: { part: 'nearFore', point: 'end' } }] }],
+  rig: { body: 'hips', head: 'head', ground: 58, rest: 'stand', legs: [['nearThigh', 'nearShin'], ['farThigh', 'farShin']], arms: [['nearUpper', 'nearFore'], ['farUpper', 'farFore']], tail: ['tail', 'tip'] },
+  motions: { idle: { template: 'idle' }, walk: { template: 'walk', speed: 40, stride: 18, lift: 4, bob: 1 } }, sheet: { columns: 8 } };
+
+const socket = ['socket', 'round'];
+export const pony = { format: 'pixelforge-poses', version: 1, name: 'pony', width: 80, height: 64,
+  palette: { a: '#20121f', b: '#4c2836', c: '#87483e', d: '#bd7647', e: '#e6ad66', f: '#1d1a33', g: '#3e3a5c', h: '#776f8c', i: '#bdb3b8', j: '#f3ead6', k: '#151c33', l: '#2a4a72', m: '#3f83a6', n: '#8fd0c8' },
+  ramps: [[...'abcde'], [...'fghij'], [...'klmn']],
+  parts: {
+    hips: { mass: { size: [18, 17], ramp: 0, base: 3, outline: null }, points: { hip: [-2, 4], waist: [2, -1], tail: [-8, -5] }, shapes: [{ ellipse: [0, 0, 9.5, 8.5], color: 'd' }] },
+    chest: { bone: bone(20, [15, 15], 0, 3, socket), points: { end: 'end', shoulder: [16, 5], neck: [17, -5] },
+      shapes: [{ points: [[-6, -8], [6, -6.5], [16, -8], [23, -4], [23, 4], [16, 8], [5, 8.5], [-6, 7]], curve: true, color: 'd', lift: 0, name: 'barrel' },
+        { on: 'barrel', points: [[-6, 5], [6, 6], [16, 4], [24, 0], [24, 10], [-6, 10]], curve: true, color: 'e' },
+        { points: [[-1, -9], [12, -9], [13, 1], [10, 3], [0, 3], [-2, 0]], curve: true, color: 'm', lift: 1, name: 'cloth' }, { on: 'cloth', limb: [[-2, 1.4, 0.6], [5, 2.4, 0.6], [13, 1.4, 0.6]], color: 'n' }] },
+    neck: { bone: bone(11, [12, 8], 0, 3, socket), points: { end: 'end', crest: [8, -4] },
+      shapes: [{ limb: [[-1, 0, 6.5], [6, 0, 5], [11, 1, 4]], color: 'd', lift: 0 }, { limb: [[-4, -6, 2.4], [3, -5.5, 3], [10, -4.5, 3]], color: 'i', texture: 'hair', lift: 1 }] },
+    head: { shapes: [
+      { limb: [[-1, -8, 1.8], [0, -12, 0.6]], color: 'd', tone: -1 },
+      { points: [[-5, -5], [0, -8], [5, -6], [11, 0], [14, 4], [12, 8], [8, 8], [3, 4], [-3, 4], [-6, 0]], curve: true, color: 'd', name: 'skull', lift: 1 },
+      { on: 'skull', points: [[10, 0], [16, 3], [13, 10], [7, 9]], curve: true, color: 'i' }, { on: 'skull', ellipse: [12, 4, 0.7, 0.7], color: 'g' }, { on: 'skull', limb: [[8, 6.6, 0.3], [11, 6.8, 0.3]], color: 'g' },
+      { on: 'skull', points: [[3, -3], [4, -3], [4, -0.6], [3, -0.6]], color: 'f' },
+      { limb: [[-3, -6, 2], [-3, -10, 1.4], [-2, -13, 0.4]], color: 'd', lift: 1 }, { limb: [[-5, -7, 2.4], [0, -8, 2.6], [4, -5, 1.4], [5, -2, 0.4]], color: 'i', texture: 'hair', lift: 1 }] },
+    upper: { bone: bone(10, [8, 5], 0, 3, socket), points: { end: 'end' }, shapes: [{ limb: [[-1, 0, 4], [5, 0, 3], [10, 0, 2]], color: 'd', lift: 0 }] },
+    thigh: { bone: bone(10, [10, 5], 0, 3, socket), points: { end: 'end' }, shapes: [{ limb: [[-1, 0, 6], [5, 0, 4], [10, 0, 2]], color: 'd', lift: 0 }] },
+    lower: { bone: bone(9, [4, 4], 1, 3, socket), points: { end: 'end' } },
+    farUpper: { like: 'upper', tone: -2 }, farThigh: { like: 'thigh', tone: -2 }, farLower: { like: 'lower', tone: -1 },
+    hoof: { shapes: [{ points: [[-2.4, -3], [2, -3], [3.6, 3], [-3, 3]], color: 'h', form: 'flat', bevel: 1 }] }, farHoof: { like: 'hoof', tone: -1 },
+    tail: { bone: bone(7, [5, 7], 1, 3, socket), points: { end: 'end' }, shapes: [{ limb: [[0, 0, 2], [7, 0, 3.4]], color: 'i', texture: 'hair' }] },
+    brush: { bone: bone(8, [7, 6], 1, 3, socket), points: { end: 'end' }, shapes: [{ limb: [[0, 0, 3.4], [8, 0, 3]], color: 'i', texture: 'hair' }] },
+    tip: { bone: bone(6, [6, 1], 1, 3, socket), points: { end: 'end' }, shapes: [{ limb: [[0, 0, 3], [6, 0, 0.5]], color: 'i', texture: 'hair' }] } },
+  poses: [{ name: 'stand', duration: 200, origin: [38, 61], parts: [
+    { name: 'tail', part: 'tail', attach: { part: 'hips', point: 'tail' }, angle: 140 }, { name: 'brush', part: 'brush', attach: { part: 'tail', point: 'end' }, angle: -35 }, { name: 'tip', part: 'tip', attach: { part: 'brush', point: 'end' }, angle: -10 },
+    ...[['farHind', 'farThigh', 'hips', 'hip', 106, -32], ['farFore', 'farUpper', 'chest', 'shoulder', 90, 0]].flatMap(leg),
+    { name: 'neck', part: 'neck', attach: { part: 'chest', point: 'neck' }, angle: -56 },
+    { name: 'hips', part: 'hips', at: [-9, -28] }, { name: 'chest', part: 'chest', attach: { part: 'hips', point: 'waist' }, angle: 0 },
+    { name: 'head', part: 'head', attach: { part: 'neck', point: 'end' }, angle: 56 },
+    ...[['nearHind', 'thigh', 'hips', 'hip', 106, -32], ['nearFore', 'upper', 'chest', 'shoulder', 90, 0]].flatMap(leg)] }],
+  rig: { body: 'hips', chest: 'chest', neck: 'neck', head: 'head', ground: 57, rest: 'stand', hind: [['nearHindUpper', 'nearHindLower'], ['farHindUpper', 'farHindLower']], fore: [['nearForeUpper', 'nearForeLower'], ['farForeUpper', 'farForeLower']], tail: ['tail', 'brush', 'tip'] },
+  motions: { idle: { template: 'idle' }, walk: { template: 'walk', frames: 8, speed: 28, stride: 16, lift: 3, duration: 90 }, run: { template: 'run', frames: 8, speed: 74, stride: 16, lift: 4, duration: 65 } }, sheet: { columns: 8 } };
+function leg([name, part, host, point, angle, bend]) {
+  const far = name.startsWith('far');
+  return [{ name: `${name}Upper`, part, attach: { part: host, point }, angle }, { name: `${name}Lower`, part: far ? 'farLower' : 'lower', attach: { part: `${name}Upper`, point: 'end' }, angle: bend }, { name: `${name}Hoof`, part: far ? 'farHoof' : 'hoof', attach: { part: `${name}Lower`, point: 'end' } }];
+}
+
+// A flyer has no motion template: each frame says where its wings point and which drawing of a wing it shows.
+export const kingfisher = (() => {
+  const feathers = s => [{ name: 'wing', points: [[-2, -1.5 * s], [6, -3.5 * s], [15, -2.5 * s], [25, 1 * s], [21, 3 * s], [22, 5 * s], [16, 5.5 * s], [16, 8 * s], [10, 7.5 * s], [9, 9.5 * s], [2, 7 * s], [-3, 3 * s]], color: 'c', lift: 2 },
+    { on: 'wing', points: [[-4, -5 * s], [9, -6 * s], [15, -4 * s], [11, 1.5 * s], [-4, 2.5 * s]], curve: true, color: 'd' },
+    { on: 'wing', limb: [[8, 2.6 * s, 0.4], [18, 4.4 * s, 0.4]], color: 'b' }, { on: 'wing', limb: [[5, 4 * s, 0.4], [12, 7 * s, 0.4]], color: 'b' }];
+  // angle of the near wing, which drawing of it, the body's height, the far wing's angle, the tail's
+  const beat = [['up', -112, 1, -92, 8], ['up', -128, 1, -108, 4], ['up', -160, 0, -140, 0], ['down', 158, -2, 150, -5], ['down', 118, -3, 104, -8], ['down', 112, -3, 100, -6], ['fold', 158, -1, 150, 0], ['fold', -158, 0, -146, 5]];
+  return { format: 'pixelforge-poses', version: 1, name: 'kingfisher', width: 64, height: 64,
+    palette: { a: '#10182e', b: '#1b3a63', c: '#22699a', d: '#2ea3bd', e: '#8fe3d8', f: '#3a1620', g: '#8a3425', h: '#d0662b', i: '#f2a048', j: '#fbd98a', k: '#2b2a3f', l: '#6f7690', m: '#c4cbd3', n: '#f7f4ea', o: '#191722', p: '#4a4456', q: '#857b88' },
+    ramps: [[...'abcde'], [...'fghij'], [...'klmn'], [...'opq']],
+    parts: {
+      body: { points: { near: [2, -3], far: [5, -4], neck: [9, -4], tail: [-9, 2], foot: [-4, 6] }, shapes: [
+        { name: 'trunk', points: [[-11, 2], [-6, -4], [2, -7], [10, -6], [13, 0], [9, 6], [1, 8], [-6, 6]], curve: true, color: 'd' },
+        { on: 'trunk', points: [[-12, 4], [-3, 3], [6, 2], [16, -4], [16, 10], [-8, 12]], curve: true, color: 'h' }] },
+      head: { shapes: [
+        { points: [[6, -3], [21, 1.5], [21, 2.5], [6, 3.5]], color: 'p', lift: 0, name: 'bill' }, { on: 'bill', limb: [[6, 0.6, 0.3], [20, 2, 0.3]], color: 'o' },
+        { points: [[-7, 4], [-9, -3], [-6, -8], [0, -8], [6, -5], [8, 0], [6, 5], [0, 7]], curve: true, color: 'd', name: 'skull', lift: 1 },
+        { points: [[-3, -7], [-10, -10], [-7, -6], [-12, -5], [-6, -2], [1, -7]], color: 'c' },
+        { on: 'skull', points: [[1, 1], [9, 1], [8, 8], [0, 8]], curve: true, color: 'n' }, { on: 'skull', points: [[-4, 1], [1, 0], [0, 5], [-4, 6]], curve: true, color: 'h' },
+        { on: 'skull', ellipse: [3, -1.5, 2, 2], color: 'o' }, { on: 'skull', ellipse: [2.5, -2, 0.6, 0.6], color: 'n', glow: true }] },
+      tail: { shapes: [{ points: [[3, -3], [-9, -2], [-13, 0], [-9, 1], [-11, 3], [3, 3]], color: 'c' }] },
+      foot: { shapes: [{ limb: [[2, -1, 1.2], [-3, 1, 1], [-5, 0.6, 0.6]], color: 'h' }] },
+      up: { shapes: feathers(-1) }, down: { shapes: feathers(1) }, farUp: { like: 'up', tone: -1 }, farDown: { like: 'down', tone: -1 },
+      fold: { shapes: [{ name: 'wing', points: [[-2, -3], [7, -4], [17, -1], [13, 1], [14, 3], [8, 3.5], [6, 5], [-1, 4]], color: 'c', lift: 2 }, { on: 'wing', points: [[-4, -6], [10, -6], [9, 0], [-4, 1.5]], curve: true, color: 'd' }] }, farFold: { like: 'fold', tone: -1 } },
+    poses: beat.map(([wing, near, dy, far, tail], i) => ({ name: `flap-${i}`, duration: [90, 60, 50, 50, 60, 90, 70, 60][i], origin: [30, 34], parts: [
+      { name: 'farWing', part: `far${wing[0].toUpperCase()}${wing.slice(1)}`, attach: { part: 'body', point: 'far' }, angle: far },
+      { name: 'tail', part: 'tail', attach: { part: 'body', point: 'tail' }, angle: tail - 6 }, { name: 'foot', part: 'foot', attach: { part: 'body', point: 'foot' } },
+      { name: 'body', part: 'body', at: [0, dy], angle: -8 }, { name: 'head', part: 'head', attach: { part: 'body', point: 'neck' }, angle: 8 },
+      { name: 'nearWing', part: wing, attach: { part: 'body', point: 'near' }, angle: near }] })),
+    animations: { fly: { frames: beat.map((_, i) => `flap-${i}`), loop: true } }, sheet: { columns: 8 } };
+})();

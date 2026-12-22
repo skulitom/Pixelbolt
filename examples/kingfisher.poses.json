@@ -1,0 +1,242 @@
+{
+  "format": "pixelforge-poses",
+  "version": 1,
+  "name": "kingfisher",
+  "width": 64,
+  "height": 64,
+  "palette": {
+    "a": "#10182e",
+    "b": "#1b3a63",
+    "c": "#22699a",
+    "d": "#2ea3bd",
+    "e": "#8fe3d8",
+    "f": "#3a1620",
+    "g": "#8a3425",
+    "h": "#d0662b",
+    "i": "#f2a048",
+    "j": "#fbd98a",
+    "k": "#2b2a3f",
+    "l": "#6f7690",
+    "m": "#c4cbd3",
+    "n": "#f7f4ea",
+    "o": "#191722",
+    "p": "#4a4456",
+    "q": "#857b88"
+  },
+  "ramps": [["a", "b", "c", "d", "e"], ["f", "g", "h", "i", "j"], ["k", "l", "m", "n"], ["o", "p", "q"]],
+  "parts": {
+    "body": {
+      "points": { "near": [2, -3], "far": [5, -4], "neck": [9, -4], "tail": [-9, 2], "foot": [-4, 6] },
+      "shapes": [
+        {
+          "name": "trunk",
+          "points": [[-11, 2], [-6, -4], [2, -7], [10, -6], [13, 0], [9, 6], [1, 8], [-6, 6]],
+          "curve": true,
+          "color": "d"
+        },
+        {
+          "on": "trunk",
+          "points": [[-12, 4], [-3, 3], [6, 2], [16, -4], [16, 10], [-8, 12]],
+          "curve": true,
+          "color": "h"
+        }
+      ]
+    },
+    "head": {
+      "shapes": [
+        { "points": [[6, -3], [21, 1.5], [21, 2.5], [6, 3.5]], "color": "p", "lift": 0, "name": "bill" },
+        { "on": "bill", "limb": [[6, 0.6, 0.3], [20, 2, 0.3]], "color": "o" },
+        {
+          "points": [[-7, 4], [-9, -3], [-6, -8], [0, -8], [6, -5], [8, 0], [6, 5], [0, 7]],
+          "curve": true,
+          "color": "d",
+          "name": "skull",
+          "lift": 1
+        },
+        { "points": [[-3, -7], [-10, -10], [-7, -6], [-12, -5], [-6, -2], [1, -7]], "color": "c" },
+        { "on": "skull", "points": [[1, 1], [9, 1], [8, 8], [0, 8]], "curve": true, "color": "n" },
+        { "on": "skull", "points": [[-4, 1], [1, 0], [0, 5], [-4, 6]], "curve": true, "color": "h" },
+        { "on": "skull", "ellipse": [3, -1.5, 2, 2], "color": "o" },
+        { "on": "skull", "ellipse": [2.5, -2, 0.6, 0.6], "color": "n", "glow": true }
+      ]
+    },
+    "tail": { "shapes": [{ "points": [[3, -3], [-9, -2], [-13, 0], [-9, 1], [-11, 3], [3, 3]], "color": "c" }] },
+    "foot": { "shapes": [{ "limb": [[2, -1, 1.2], [-3, 1, 1], [-5, 0.6, 0.6]], "color": "h" }] },
+    "up": {
+      "shapes": [
+        {
+          "name": "wing",
+          "points": [
+            [-2, 1.5],
+            [6, 3.5],
+            [15, 2.5],
+            [25, -1],
+            [21, -3],
+            [22, -5],
+            [16, -5.5],
+            [16, -8],
+            [10, -7.5],
+            [9, -9.5],
+            [2, -7],
+            [-3, -3]
+          ],
+          "color": "c",
+          "lift": 2
+        },
+        { "on": "wing", "points": [[-4, 5], [9, 6], [15, 4], [11, -1.5], [-4, -2.5]], "curve": true, "color": "d" },
+        { "on": "wing", "limb": [[8, -2.6, 0.4], [18, -4.4, 0.4]], "color": "b" },
+        { "on": "wing", "limb": [[5, -4, 0.4], [12, -7, 0.4]], "color": "b" }
+      ]
+    },
+    "down": {
+      "shapes": [
+        {
+          "name": "wing",
+          "points": [
+            [-2, -1.5],
+            [6, -3.5],
+            [15, -2.5],
+            [25, 1],
+            [21, 3],
+            [22, 5],
+            [16, 5.5],
+            [16, 8],
+            [10, 7.5],
+            [9, 9.5],
+            [2, 7],
+            [-3, 3]
+          ],
+          "color": "c",
+          "lift": 2
+        },
+        { "on": "wing", "points": [[-4, -5], [9, -6], [15, -4], [11, 1.5], [-4, 2.5]], "curve": true, "color": "d" },
+        { "on": "wing", "limb": [[8, 2.6, 0.4], [18, 4.4, 0.4]], "color": "b" },
+        { "on": "wing", "limb": [[5, 4, 0.4], [12, 7, 0.4]], "color": "b" }
+      ]
+    },
+    "farUp": { "like": "up", "tone": -1 },
+    "farDown": { "like": "down", "tone": -1 },
+    "fold": {
+      "shapes": [
+        {
+          "name": "wing",
+          "points": [[-2, -3], [7, -4], [17, -1], [13, 1], [14, 3], [8, 3.5], [6, 5], [-1, 4]],
+          "color": "c",
+          "lift": 2
+        },
+        { "on": "wing", "points": [[-4, -6], [10, -6], [9, 0], [-4, 1.5]], "curve": true, "color": "d" }
+      ]
+    },
+    "farFold": { "like": "fold", "tone": -1 }
+  },
+  "poses": [
+    {
+      "name": "flap-0",
+      "duration": 90,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farUp", "attach": { "part": "body", "point": "far" }, "angle": -92 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": 2 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, 1], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "up", "attach": { "part": "body", "point": "near" }, "angle": -112 }
+      ]
+    },
+    {
+      "name": "flap-1",
+      "duration": 60,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farUp", "attach": { "part": "body", "point": "far" }, "angle": -108 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": -2 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, 1], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "up", "attach": { "part": "body", "point": "near" }, "angle": -128 }
+      ]
+    },
+    {
+      "name": "flap-2",
+      "duration": 50,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farUp", "attach": { "part": "body", "point": "far" }, "angle": -140 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": -6 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, 0], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "up", "attach": { "part": "body", "point": "near" }, "angle": -160 }
+      ]
+    },
+    {
+      "name": "flap-3",
+      "duration": 50,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farDown", "attach": { "part": "body", "point": "far" }, "angle": 150 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": -11 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, -2], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "down", "attach": { "part": "body", "point": "near" }, "angle": 158 }
+      ]
+    },
+    {
+      "name": "flap-4",
+      "duration": 60,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farDown", "attach": { "part": "body", "point": "far" }, "angle": 104 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": -14 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, -3], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "down", "attach": { "part": "body", "point": "near" }, "angle": 118 }
+      ]
+    },
+    {
+      "name": "flap-5",
+      "duration": 90,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farDown", "attach": { "part": "body", "point": "far" }, "angle": 100 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": -12 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, -3], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "down", "attach": { "part": "body", "point": "near" }, "angle": 112 }
+      ]
+    },
+    {
+      "name": "flap-6",
+      "duration": 70,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farFold", "attach": { "part": "body", "point": "far" }, "angle": 150 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": -6 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, -1], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "fold", "attach": { "part": "body", "point": "near" }, "angle": 158 }
+      ]
+    },
+    {
+      "name": "flap-7",
+      "duration": 60,
+      "origin": [30, 34],
+      "parts": [
+        { "name": "farWing", "part": "farFold", "attach": { "part": "body", "point": "far" }, "angle": -146 },
+        { "name": "tail", "part": "tail", "attach": { "part": "body", "point": "tail" }, "angle": -1 },
+        { "name": "foot", "part": "foot", "attach": { "part": "body", "point": "foot" } },
+        { "name": "body", "part": "body", "at": [0, 0], "angle": -8 },
+        { "name": "head", "part": "head", "attach": { "part": "body", "point": "neck" }, "angle": 8 },
+        { "name": "nearWing", "part": "fold", "attach": { "part": "body", "point": "near" }, "angle": -158 }
+      ]
+    }
+  ],
+  "animations": {
+    "fly": { "frames": ["flap-0", "flap-1", "flap-2", "flap-3", "flap-4", "flap-5", "flap-6", "flap-7"], "loop": true }
+  },
+  "sheet": { "columns": 8 }
+}

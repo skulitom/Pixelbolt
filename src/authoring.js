@@ -1,6 +1,7 @@
 // Optional authoring compilers. All output is ordinary, editable version-1 recipe data.
 import { PixelError, POSE_SIDE, parseColor, paletteOverride, renderProject, describeStampRecipe, readRows, pictureSheet, fail, isObject, sameWidth, sourceVersion } from './core.js';
-import { validateCompiledGrids } from './recipe.js';
+import { validateCompiledGrids, object } from './recipe.js';
+import { shapedParts, paintFigure } from './pose-forms.js';
 import { expandStroke } from './stroke.js';
 import { AUTOTILE_MODES, MODE_MASKS, MODE_BITS, tilePieces, templatePiece } from './autotile.js';
 import { terrainTemplate, mergeTerrain, normalTerrain, readCollisionTerrain, templateSeams, seamWarnings, testMapRecipe, layeredTestMapRecipe } from './terrain.js';
@@ -74,6 +75,7 @@ const PROBE = Symbol('pose probe'), WITHIN = Symbol('motion expansion');
 // authored pose at its own index, and a generated pose by the motion that made it.
 export function expandPoses(source) {
   if (source?.stroke !== undefined) return expandStroke(source).source;
+  source = shapedParts(source);
   let authored;
   const compile = probe => (one, motion) => {
     // A generated probe or drawing holds one pose. Rest poses and authored replacements retain their source indices.
@@ -134,6 +136,7 @@ function posePalette(value, path, palette) {
   return Object.keys(hex).length ? { authored: value, hex: Object.fromEntries(Object.entries(hex).sort(([a], [b]) => a < b ? -1 : 1)) } : undefined;
 }
 export function compilePoses(source, within) {
+  source = shapedParts(source);
   if (source?.stroke !== undefined) {
     const expanded = expandStroke(source), result = compilePoses(expanded.source);
     result.metadata.stroke = expanded.work;
@@ -148,7 +151,7 @@ export function compilePoses(source, within) {
   let written = within?.[WITHIN]?.written ?? null;
   const motions = source?.motions;
   if (motions !== undefined || source?.walkCycles !== undefined) { const input = source; source = expandPoses(source); written = writtenPoses(input, source); }
-  fields(source, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'light', 'innerLines', 'stableRims', 'stableMotion', 'rig', 'motionInfo', 'walkReview', 'parts', 'poses', 'animations', 'sheet'], 'poses');
+  fields(source, ['format', 'version', 'name', 'width', 'height', 'palette', 'ramps', 'light', 'innerLines', 'outline', 'stableRims', 'stableMotion', 'rig', 'motionInfo', 'walkReview', 'parts', 'poses', 'animations', 'sheet'], 'poses');
   sourceVersion(source, 'poses');
   if (source.stableMotion !== undefined) boolean(source.stableMotion, 'poses.stableMotion');
   const offset = source.stableMotion ? (v, p) => pair(v, p, -4096, 4096) : point;
@@ -163,8 +166,8 @@ export function compilePoses(source, within) {
   const symbols = Object.create(null), turns = new Map();
   for (const [name, part] of Object.entries(source.parts)) {
     identifier(name, `poses.parts.${name}`);
-    fields(part, ['rows', 'bone', 'mass', 'anchor', 'points', 'views'], `poses.parts.${name}`);
-    if (['rows', 'bone', 'mass'].filter(key => part[key] !== undefined).length !== 1) fail(`poses.parts.${name}`, 'choose exactly one of rows, bone or mass');
+    fields(part, ['rows', 'bone', 'mass', 'anchor', 'points', 'views', 'shapes', 'tone'], `poses.parts.${name}`);
+    if (['rows', 'bone', 'mass'].filter(key => part[key] !== undefined).length !== 1) fail(`poses.parts.${name}`, 'choose exactly one of rows, bone, mass or shapes (shapes may also dress a bone or a mass)');
     const structural = part.bone !== undefined || part.mass !== undefined;
     if (structural) structuralPart(part, source, `poses.parts.${name}`);
     point(part.anchor ?? [0, 0], `poses.parts.${name}.anchor`);
@@ -200,8 +203,10 @@ export function compilePoses(source, within) {
   // without black lines through the body. These are the frame's final pixels; innerLines: "outline" keeps them black.
   // Frames return their individual pixel records. Only the ownership and shade buffers are reused.
   let owner, shade;
+  const painted = Object.values(source.parts).some(part => part.shapes);
+  if (source.outline !== undefined && !painted) fail('poses.outline', 'outline is for a figure painted from shapes; a bone or mass has an outline of its own');
   const innerLinePixels = layers => {
-    if (source.innerLines === 'outline' || !lineShades.size) return [];
+    if (painted || source.innerLines === 'outline' || !lineShades.size) return [];
     const width = source.width, height = source.height, cells = width * height;
     if (owner?.length === cells) owner.fill(0);
     else owner = new Uint8Array(cells);
@@ -539,6 +544,8 @@ export function compilePoses(source, within) {
     return { name: pose.name, ...(duration !== undefined && { duration }), ...(palette && { palette: palette.authored }), anchor: origin, ...(markers.length && { points: Object.fromEntries(markers.map(m => [m.name, m.at])) }), layers, ...(lines.length && { pixels: lines }) };
   });
   if (mode === PROBE) return { metadata: { poses: metadata.poses } };
+  // A figure with shapes is painted whole, one drawing a frame under one light (not while templates measure its parts).
+  if (painted && !within?.[WITHIN]) paintFigure(source, posed, compiled, symbols);
   for (const frame of posed) for (const layer of frame.layers) {
     const op = layer.ops[0], turn = turns.get(op.symbol);
     if (turn) op.turn = turn;
@@ -568,7 +575,7 @@ export function compilePoses(source, within) {
     for (const frame of posed) for (const layer of frame.layers) {
       const stamp = layer.ops[0], before = stamp.symbol; stamp.symbol = aliases.get(before);
       const part = metadata.poses[frame.name].parts[layer.name];
-      if (part.symbol || before !== stamp.symbol) part.symbol = stamp.symbol;
+      if (part && (part.symbol || before !== stamp.symbol)) part.symbol = stamp.symbol;
     }
     const drawn = new Set(frames.flatMap(frame => frame.layers.map(layer => layer.ops[0].symbol)));
     recipe.symbols = frames === posed ? unique : Object.fromEntries(Object.entries(unique).filter(([name]) => drawn.has(name)));
@@ -752,6 +759,7 @@ export const DRAFT_LIMITS = Object.freeze({ drafts: 32, side: 64 });
 export function draftViews(source, request, { sheet: drawSheet = true } = {}) {
   if (source?.format !== 'pixelforge-poses') fail('poses', 'draft views come from a pixelforge-poses source');
   if (!source.parts || typeof source.parts !== 'object' || Array.isArray(source.parts)) fail('poses.parts', 'expected part definitions');
+  source = shapedParts(source);
   if (!request || typeof request !== 'object' || Array.isArray(request) || !Object.keys(request).length) fail('draftViews', 'name grid parts and the angles to draft, such as {"boot": [30, 330]}');
   const total = Object.values(request).reduce((sum, angles) => sum + (Array.isArray(angles) ? angles.length : 0), 0);
   if (total > DRAFT_LIMITS.drafts) fail('draftViews', `at most ${DRAFT_LIMITS.drafts} drafts in one call; this asks for ${total}`);

@@ -19,7 +19,8 @@ function sources(seed) {
     () => ({ op: 'line', x2: integer(0, width - 1), y2: integer(0, height - 1), color: 'b' }),
     () => ({ op: 'polygon', points: [[0, 0], [integer(1, 3), 0], [0, integer(1, 3)]], color: 'a' }),
     () => ({ op: 'grid', rows: ['ab', 'ba'], rotate: 90 * integer(0, 3) }),
-    () => ({ op: 'stamp', symbol: 'dot', flipX: Boolean(integer(0, 1)) })
+    () => ({ op: 'stamp', symbol: 'dot', flipX: Boolean(integer(0, 1)) }),
+    () => ({ op: 'forms', shapes: [{ name: 'ball', ellipse: [3, 3, integer(1, 3), 2], color: 'a', turn: integer(0, 90) }, { on: 'ball', limb: [[2, 2, 0.5], [4, 3, 0.5]], color: 'b' }], ...(integer(0, 1) && { outline: 'b' }) })
   ];
   const frames = Array.from({ length: count }, (_, i) => {
     const ops = [pixel(), { x: integer(0, 3), y: integer(0, 3), ...shapes[integer(0, shapes.length - 1)]() }];
@@ -36,7 +37,8 @@ function sources(seed) {
   // These expectations come from the format contracts, independent of either validator.
   return {
     recipe: [recipe, 'frames[0].ops[0]', 'frames[0].ops[0].x', 'width', ['width', 0]],
-    poses: [source('poses', { parts: { hand: part }, poses: [{ name: 'stand', origin: point(), parts: [{ name: 'hand', part: 'hand', at: [1, 2] }] }] }),
+    poses: [source('poses', { ramps: [['a', 'b']], parts: { hand: part, ...(seed % 2 && { head: { shapes: [{ ellipse: [0, 0, integer(1, 3), 2], color: 'b' }] }, far: { like: 'head', tone: -1 } }) },
+      poses: [{ name: 'stand', origin: point(), parts: [{ name: 'hand', part: 'hand', at: [1, 2] }, ...(seed % 2 ? [{ name: 'far', part: 'far', at: [2, 1] }, { name: 'head', part: 'head', at: [1, 1] }] : [])] }] }),
       'poses[0]', 'poses[0].origin[0]', 'poses', ['width', 0]],
     autotile: [{ format: 'pixelforge-autotile', version: 1, name, tile, palette, mode: 'cardinal', template: rows, frame: 'tile-{mask}', ops: [pixel()] },
       'ops[0]', 'ops[0].x', 'tile', ['tile', tile + 1]],
@@ -94,7 +96,7 @@ const otherFaults = {
 // the runtime resolves it. Change the declaration too for a positive control with the very same reference.
 const references = {
   recipe: ['animations.play.frames[0]', (doc, name) => { doc.frames[0].name = name; }],
-  poses: ['poses[0].parts[0].part', (doc, name) => { doc.parts = { [name]: doc.parts.hand }; }],
+  poses: ['poses[0].parts[0].part', (doc, name) => { doc.parts = { ...doc.parts, [name]: doc.parts.hand }; }],
   scene: ['instances[0].asset', (doc, name) => { doc.assets = { [name]: doc.assets.actor }; }]
 };
 

@@ -233,19 +233,29 @@ export function expandMotions(input, compileRest, probeJoints) {
   // templates turn it to the view that lifts its toe as it lands on its heel, and to the view that points its toe down
   // as it leaves the ground. A planted ankle stays on rig.ground, so a foot never rolls onto its toe while it is
   // planted: lifting the heel there would bare the end of the shin. A view is the pixel artist's own drawing, so feet
-  // without views stay flat rather than turn a small grid into a smear.
+  // without views stay flat rather than turn a small grid into a smear. A foot painted from shapes is drawn afresh at
+  // any angle, so it rolls by ROLL.
+  const ROLL = 24;
   const feet = legs.map(leg => rest.parts.filter(p => p.attach?.part === leg.last && p.attach.point === leg.point && p.angle === undefined
-    && !p.rotate && source.parts[p.part]?.rows && source.parts[p.part].views).map(p => p.name));
+    && !p.rotate && source.parts[p.part]?.rows && (source.parts[p.part].views || source.parts[p.part].shapes)).map(p => p.name));
   // The view that lifts a foot's heel or toe as the figure moves toward forward (1 right, -1 left). A heel rises as a
   // right-pointing foot turns clockwise (views 1–89) and a toe as it turns back (271–359); a flipped foot points the
   // other way. The view nearest the flat foot is used.
   const rollView = (name, forward, side) => {
     const instance = instances.get(name), flip = instance.flipX === true;
     const clockwise = (forward * (flip ? -1 : 1) > 0) === (side === 'heel');
+    if (source.parts[instance.part].shapes) return clockwise ? ROLL : 360 - ROLL;
     const keys = Object.keys(source.parts[instance.part].views).map(Number).filter(k => clockwise ? k > 0 && k < 90 : k > 270);
     return keys.length ? clockwise ? Math.min(...keys) : Math.max(...keys) : null;
   };
   const lowest = (rows, anchor) => rows.findLastIndex(row => /[^. ]/.test(row)) - anchor[1];
+  // The same of rows turned about their anchor.
+  const turnedLowest = (rows, [ax, ay], angle) => {
+    const c = cosDeg(angle), s = sinDeg(angle);
+    let low = -Infinity;
+    rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.' && row[x] !== ' ') low = Math.max(low, Math.round((x - ax) * s + (y - ay) * c)); });
+    return low;
+  };
   // Rolls leg j's feet and returns how much further below the ankle the rolled drawings reach than the flat ones, so a
   // lifted foot can be held up clear of the ground.
   const roll = (parts, j, forward, side) => {
@@ -253,9 +263,9 @@ export function expandMotions(input, compileRest, probeJoints) {
     for (const name of side ? feet[j] : []) {
       const key = rollView(name, forward, side);
       if (key === null) continue;
-      const instance = instances.get(name), definition = source.parts[instance.part], view = definition.views[key];
+      const instance = instances.get(name), definition = source.parts[instance.part], view = definition.views?.[key], anchor = definition.anchor ?? [0, 0];
       parts.get(name).rotate = instance.flipX === true ? -key : key;
-      deeper = Math.max(deeper, lowest(view.rows, view.anchor) - lowest(definition.rows, definition.anchor ?? [0, 0]));
+      deeper = Math.max(deeper, (view ? lowest(view.rows, view.anchor) : turnedLowest(definition.rows, anchor, key)) - lowest(definition.rows, anchor));
     }
     return deeper;
   };

@@ -16,8 +16,101 @@ Short checklists by subject, for the pixel art skill: read the one section the j
 - GIF keeps exact colours but drops partial transparency and rounds timing to 10 ms. Report the `notes` it returns.
 - If asked to match a named game's quality, make original art and report what the visible evidence supports.
 
+## Painted forms
+
+For anything drawn that is bigger than about 20 pixels: a character, a portrait, an icon, a prop, a building, a tree, a vehicle. Say where the shapes are and what colour each is in plain light; the `forms` operation rounds them, lights them from one side, throws the shadow of each on what lies behind it and outlines each material in its own dark. Hand-typed rows and scripts that shade by formula come out as flat bands beside it. Start from the nearest example and read it: `examples/ranger.json` (a standing character), `examples/captain.json` (a portrait), `examples/windmill.json` (a building with planting), `examples/supplies.json` (icons).
+
+```json
+{ "version": 1, "name": "acorn", "width": 24, "height": 24, "animations": {},
+  "palette": { "a": "#2a1c20", "b": "#5a3338", "c": "#94603c", "d": "#cf9a55", "e": "#f4d78c", "g": "#1f3d3a", "h": "#3f7350", "i": "#8fb35c" },
+  "ramps": [["a", "b", "c", "d", "e"], ["g", "h", "i"]],
+  "frames": [{ "name": "acorn", "ops": [{ "op": "forms", "shapes": [
+    { "name": "nut", "points": [[5, 9], [19, 9], [18, 16], [12, 22], [12, 22], [6, 16]], "curve": true, "color": "d", "shine": 0.8 },
+    { "points": [[3, 9], [7, 4], [17, 4], [21, 9], [12, 11]], "curve": true, "color": "c", "texture": { "type": "stone", "size": 3 }, "lift": 2 },
+    { "limb": [[12, 4, 1], [14, 1, 0.6]], "color": "b" },
+    { "on": "nut", "limb": [[8, 13, 0.3], [9, 17, 0.3]], "color": "e" }] }] }] }
+```
+
+### Shapes
+
+- `shapes` go back to front, a later one covering an earlier. Each is one of `points` (a closed outline; `curve: true` runs smoothly through them, and a point given twice stays a corner), `limb` (`[x, y, radius]` along a smooth line: arms, tails, branches, hair locks, handles, trim) or `ellipse` (`[cx, cy, rx, ry]`, with `turn` in degrees). Numbers may be fractions; a whole number is a pixel's centre.
+- `color` is the palette key of the material **in plain light**, and has to be in one of the recipe's `ramps` (lists, dark to light) to be shaded. Give it from the middle or upper middle of a ramp of five: two steps darker are its shadows, one lighter its lit side, the next its `shine`.
+- `form` is how the surface turns: `round` (the default), `column` (a bottle, trunk, tower), `roll` (a log, a hull, a rolled edge) or `flat` (a wall, a door, a lid). A flat face leans with `facing` (`[0, -1]` a top, `[1, 0]` a right side, `[0, 1]` an underside), so a box is three flat shapes of one colour, and `bevel` rounds its rim by that many pixels.
+- `on` lays a mark on a named earlier shape, clipped to it and lit as it is: a spot, an emblem, a stripe, blush, an eye, a mouth. A mark that ignores the shadow it lies in reads as a sticker, so use `on` for everything painted on a surface.
+- `lift` is how far a shape stands off what is behind it, which is how long a shadow it throws (1 to 3 by its size). Raise it for a hat brim, a roof, a held object; `0` for what lies flush.
+- `tone` shifts a whole shape along its ramp: `-1` for the far arm and leg, so near and far limbs part.
+- `texture` is `hair`, `grain`, `leaves`, `stone`, `planks` or `bricks`, or `{type, size, depth, along}`: `along` is its direction in degrees, `depth` 0 to 1 how strong. It shows where light turns to shade and stays quiet elsewhere: keep `depth` at 0.5 or less except at the focal point.
+- `mirror` draws a second copy reflected in that x. `shine` 0 to 1 is a highlight: metal, glass, wet, polished. `glow: true` keeps a shape's plain colour whatever the light: an eye, a lit window, a screen, a jewel.
+- On the operation: `light` `[x, y, z]` toward the light (y down, so `[-0.5, -0.6, 0.8]` is the default, up and left in front), `lamps` `[{x, y, radius, steps}]` for a window, a flame or a glowing core that lights what is near, `outline` `"self"` (each material's own dark), a palette key, or `false`. `x` and `y` move the whole drawing.
+- The parts of a character in motion are drawn from the same shapes: [Painted characters](#painted-characters).
+
+### Before the first draft
+
+Write these down in a line each; they decide more of the result than the shading does.
+
+1. **Pose or view.** Three-quarter beats dead front or dead side for a portrait, a chest, a house, a vehicle: show a second plane (the top of the lid, the side of the box, the far cheek narrower than the near one). A figure puts its weight on one leg, bends its elbows, leans or turns its head, and holds its prop with a hand round it. Nothing stands like a post, and the two halves are not mirror images.
+2. **Silhouette.** Three things that name the subject from its outline alone, one of them large (a hat, a sail, a tail). Exaggerate them: a head a third of a small figure's height, big hands and boots.
+3. **Colours.** Three or four materials that differ in lightness and hue, side by side: not hair, belt, boots and handle all in one brown. One small spot of the strongest contrast where the eye should land. Each ramp has five steps, its darks turned toward blue or violet and its lights toward yellow, not one hue made lighter and darker. The first key is nearly black, even of glass, steel or cloth that is pale: it draws only outline, seams and cracks (shade stops a step above it), so nothing sinks into black.
+4. **Light.** One side for everything. A lit window, fire or gem gets a `lamp`.
+
+### Building it
+
+- Large shapes first (6 to 12 of them), looked at before any detail. Overlap them: sleeves over the torso, hair over the face, a brim over the hair. Overlap and its shadow give the depth.
+- A figure from back to front: held thing behind, cloak, far arm and far leg (`tone: -1`), near leg, torso, belt, neck, head, hair, near arm, hand, and the held thing where the fingers cross it. An arm is two limbs, sleeve and forearm, meeting at an elbow, then an ellipse for the fist.
+- A face: a curved outline with a jaw, not an ellipse; a nose with `lift: 1`; `on` marks for the shaded cheek side (`tone: -1`), the eye white, a dark iris with a one-pixel light in it, a lid line, brows that carry the mood. Both eyes sit on one row, look the same way and take the same colours: give white, iris and light `glow: true`, or the one on the shaded side turns another colour. The shaded half of a face stays skin, a step or two down, not black. Hair is a cap and two or three pointed locks over it. In a figure under 80 pixels the eye is a dark mark one or two pixels wide and two tall.
+- Ground: a tuft or slab with an uneven top drawn in front of the feet of a building, never a flat outlined bar.
+- Glass is seen through: its `color` is a middle grey-blue of a ramp with a dark first key, with one thin pale `on` mark down the lit side, or it reads as milk. The liquid is a shape `on` it with a lighter ellipse for its surface; a mark takes the light of what it is on, so a liquid in a boxy bottle wants its own darker side as a second mark.
+- A backdrop (a landscape, a skyline) is not one lit object: draw it in planes with `polygon`, `rect` and `dither`, the sky in bands of uneven height, then from far (pale, close in value) to near (dark, strong), each mountain split into a face toward the sun and one away from it along a jagged ridge line. A sun behind the hills leaves the faces turned to us in shade, with a thin bright rim on the ridges beside it. Lamplight at night falls on everything near it and fades by distance: it crosses from wall to tower, arch, ground and path in broken steps of whole stones or tufts, never stopping at a part's edge. Keep detail for one plane and leave the others plain. Trees in uneven clumps. Use `forms` for the things that stand in front (a tree, a hut, rocks). `help craft "Tiles and scenes"` has parallax.
+- Under about 32 pixels in height (a small ship, a pickup) use few, large shapes, no `texture` under 6 pixels wide, `flat` forms with `facing` for crisp planes, and `"outline"` in the darkest key.
+- An icon fills its square corner to corner, but keeps the thing's true proportions: a long thin thing (a sword, a key, a wand) lies on the diagonal and stays thin, its blade 4 or 5 pixels across at 32, its guard and pommel small. In a set, each item has its own outline **and** its own mark or colour block (a heart, a drop, a skull, centred and whole), so it is told apart with the colour taken away; flames and sparks touch the thing they belong to.
+- Finish with small operations after `forms` where a pixel matters: a `pixel` for a glint, a `grid` for an emblem, a `line` (`x`, `y`, `x2`, `y2`) for rope, rigging, a bowstring: a limb that thin is all outline. Text is `text`.
+- Motion that is no character's: one `forms` operation a frame with the same shapes at new points, written by a short script (`.cjs` inside the Pixelbolt checkout). Move every part, not one: the body's rise, the head a frame later, hair, cloth and tail later still and further.
+
+### Looking at it
+
+Make four drafts or more, each a new file, and look at each one enlarged and at its own size. After each look answer these six in a line each, and let the next draft fix the worst:
+
+1. Covered to a black shape, is it still this subject, in a pose that says something?
+2. Does every large shape have a lit side and a shaded side, or is one a flat patch? (`facing`, `form`, split it in two)
+3. Do any two neighbours merge at its own size? (`tone`, another ramp, `lift`)
+4. Where does the eye land first, and is that the face or the point of the picture?
+5. What looks stuck on, floating or cut off? (`on`, `lift`, overlap, the canvas's edge)
+6. Which area is busy without saying anything? (less `texture`, fewer marks)
+
+Then name what a stranger would say it is, in three words.
+
+## Painted characters
+
+A character in motion on a canvas 40 pixels tall or more: bones and motion templates carry the pose, and each part is drawn from `shapes` (the fields of [Painted forms](#painted-forms)), painted afresh in every frame under one light, with shadows between the parts and one outline. Start from `examples/courier.poses.json` (`presets courier --out <new.poses.json>`), or for an animal on four legs `examples/pony.poses.json`, or for one in flight `examples/kingfisher.poses.json`: keep its skeleton where the creature is built like it, redraw its shapes, colours and proportions. Under 40 pixels, grid parts are sharper: `help craft "Characters"`.
+
+```json
+"parts": {
+  "thigh": { "bone": { "length": 8, "width": [7, 6], "ramp": 4, "base": 1, "outline": null }, "points": { "end": "end" } },
+  "farThigh": { "like": "thigh", "tone": -1 },
+  "chest": { "bone": { "length": 12, "width": [11, 12], "ramp": 0, "base": 2, "outline": null },
+    "points": { "end": "end", "near": [11, -1], "neck": [13, 1] },
+    "shapes": [{ "name": "coat", "points": [[-3, -6], [-3, 6], [11, 6], [14, 1], [13, -4]], "curve": true, "color": "c" },
+      { "on": "coat", "ellipse": [7, 5.8, 0.8, 0.8], "color": "j" }] },
+  "head": { "points": { "nape": [-3, 1] }, "shapes": [{ "ellipse": [0, -6, 7, 7], "color": "r" }] }
+}
+```
+
+- **Where a part's coordinates count from.** On a `bone`: x along it from its start, y across it. A chest that stands at 270 has x up and y toward the front (right); an arm or leg that hangs at 90 has x down and y toward the back. On a `mass`: its centre. A part of `shapes` alone (head, hand, boot, bag, sword): x right and y down from `[0, 0]`, the spot it is attached or turned by; its `points` count from there too.
+- A bone or mass without `shapes` is drawn as a plain limb or ellipse of its `width` (whole pixels) in ramp `ramp`, colour `base`. That is right for sleeves, legs, a scarf and a tail. Bones joined end to end run on without a seam.
+- `like` copies another part and `tone: -1` darkens it: the whole far arm and far leg in a line each. `light` is whole degrees (225 is up and left), `outline` as in `forms`. A part with `rows` in such a figure is stamped over the painting.
+- **Build.** Large head (a third of the height), big hands and boots, short legs: small figures are read by those. Choose three blocks that differ in lightness and hue (cap and coat, bag and boots, scarf), and put one large thing in the silhouette that is not the body: a hat, a pack, a weapon, a tail, ears.
+- **Pose the rest pose first**, since every template starts from it: lean the chest 4 to 12 degrees into the way it goes (`angle` 274 to 282), bend the elbows (a forearm at −25 or more), let a hunched or heavy creature carry its head forward and low.
+- **Order**, back to front: what trails, far arm, far leg, near leg, hips, chest, bag, head, scarf or collar, near arm, held thing, hand.
+- **What moves besides the legs**: `rig.tail` for anything loose (scarf, ponytail, tail, cape, straps), which springs carry after the body. Boots of `shapes` roll from heel to toe by themselves. A weapon attached to the near hand swings with it; give the arm that holds something still a bent elbow and leave it out of `rig.arms`. An idle is more than a bob: the chest rises 1 or 2 pixels, head and held thing follow a frame later, cloth and tail later still and by more, and one small act (a blink, a glance, a flex of the hand) breaks the loop.
+- On four legs the body is a mass at the hips and a chest bone in front of it (angle 0: x forward, y down), whose shapes overlap with `lift: 0`, so the trunk is one form; the upper legs' shapes start inside it with `lift: 0` too. Long legs make a horse, short ones a dog or a pig; a big head makes either young.
+- **A creature is built as itself**, not as a person with its head on: write down its real proportions first (a frog: a head as wide as the body, eyes on top of it, a squat trunk, folded thighs, thin arms), then move the joints, shorten the bones and widen the trunk until a black shape of it names it. A walk's `rig.body` is a part with a `mass`. A part attached to another turns with it, so its `angle` counts from its host's. One that only stands and breathes needs no skeleton: four to seven parts of `shapes` in hand-set `poses`, each pose moving all of them a little.
+- **In flight** the body lies level, feet folded back, and has no `motions`: one pose a beat, eight of them, the wing up, up and back, level, down and back, down (held longest), folded, half up. The wing pointing up and the wing pointing down are two drawings, since its feathers trail behind it in both; the far one is `like` it, `tone: -1`, a few degrees ahead. The body rises while the wings press down and sinks as they lift. A folded wing is its own drawing, tapered and close to the body, not the open one squeezed: a bat's keeps its arm and two or three finger lines and one clear edge in every frame. Test each frame as a black shape.
+- `rig.ground` is the ankle's row, not the sole's: the pose's `origin` row less the boot's depth below its joint.
+- Look with `inspect <recipe> --scale 6`, at the rest pose alone until it is good, then at the whole walk, then at the GIF. Answer the six questions of [Painted forms](#painted-forms); then: does the figure lean and spring, do the arms swing against the legs, does something trail?
+
 ## Drawing by hand
 
+- Anything over about 20 pixels is drawn with the `forms` operation ([Painted forms](#painted-forms)), which does the shading; what follows is for smaller art and for the pixels put on top.
 - Before drawing, note the size, display scale, three silhouette landmarks, palette roles, light direction, outline treatment, the projection (side, 3/4 top-down, isometric 2:1 or top-down, one for the whole set) and the action. Keep the brief beside the recipe, not inside it.
 - Work in this order: silhouette, then large connected colour shapes, then material accents, then key poses, then timing, then the scene. Don't make variants until the resting silhouette and one action read well.
 - Noise and extra glow can't fix weak structure. Redraw the part.
@@ -49,7 +142,8 @@ Run `inspect --diagnostics` or set `diagnostics: true` for [MCP inspection](#mcp
 
 ## Characters
 
-- For figures in motion, use a `pixelforge-poses` source: bones for limbs, masses for bodies, grid parts for heads, hands and props. Start from the example nearest in build: `examples/hero.poses.json` (slim, in cloth, a scarf that trails) or `examples/knight.poses.json` (stocky, in plate, a shield held still and a sword). A part without `attach` stands at the pose `origin` plus its `at`, an offset rather than a canvas position.
+- On a canvas 40 pixels tall or more, paint it: [Painted characters](#painted-characters). What follows is for smaller figures, and for rigs, angles and motion in general.
+- For small figures in motion, use a `pixelforge-poses` source: bones for limbs, masses for bodies, grid parts for heads, hands and props. Start from the example nearest in build: `examples/hero.poses.json` (slim, in cloth, a scarf that trails) or `examples/knight.poses.json` (stocky, in plate, a shield held still and a sword). A part without `attach` stands at the pose `origin` plus its `at`, an offset rather than a canvas position.
 - A prop or creature made of drawn parts that move, appear or swap (a chest whose lid lifts, a door, a turret) is a poses source too, and needs no bones or rig: each pose lists the parts it shows, back to front, each a `part` at an `at` offset from the pose `origin`. Leave a part out of a pose to hide it, and name another `part` to swap its drawing. A part with `flipX` mirrors its anchor as well, so its `at` names the mirrored corner: add the part's width less one to keep a top-left anchor's place. `examples/hermit-chest.poses.json` is one: a chest that lifts its lid, looks about, grows legs and walks.
 - **A large or round creature** (a dragon, a bear, a boss, a statue) comes out flat when its shading is drawn by hand. Build it from masses as a `pixelforge-sculpt` source, which shades it at any heading, and draw only its face and details: `help workflow "Sculpted figures"`.
 - **A new character is a redesign, not a recolour.** A recoloured hero with a new head reads as a thin column. First choose three blocks that read apart in colour and value (the knight: steel helmet, gold-rimmed shield, steel legs, with red between them), then set the build: at 32 pixels a head 9 or 10 wide, a chest 6 to 8, legs about 8 long. Change bone `length` and `width`, redraw the head and props as grids, move `origin` and `rig.ground` so the soles stand a row or two above the canvas bottom, and look at the sheet after each change.

@@ -1,0 +1,470 @@
+// The `forms` operation: a drawing given as shapes and local colours, painted as volumes under one light.
+//
+// A caller says where things are and what colour they are in plain light; this module does what a pixel artist does
+// next. Each shape gets a surface (rounded, flat, or turned about an axis), its tone moves along its colour's ramp as
+// that surface turns from the light, shapes shade what they lie over, marks laid `on` a shape take its light, texture
+// shows where light turns to shade and leaves the rest quiet, and the outline takes each material's own dark.
+//
+// What must stay true: the result is palette keys only (never a new colour); the same input gives the same cells on
+// every engine (+ - * / and sqrt, craft's trigonometry and hashing, fixed iterations); a colour on no ramp is drawn
+// flat; a later shape covers an earlier one. Coordinates are canvas pixels, a whole number being a pixel's centre.
+import { cosDeg, sinDeg, atan2Deg, random } from './craft.js';
+
+export const FORM_KINDS = ['round', 'flat', 'column', 'roll'];
+export const FORM_TEXTURES = ['grain', 'hair', 'leaves', 'stone', 'planks', 'bricks'];
+export const FORM_LIMIT = 256;
+const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow'];
+const LIGHT = [-0.5, -0.62, 0.8];
+// Where the tone steps, by how squarely a surface faces the light. A surface facing the viewer sits in the middle of
+// `color` itself.
+const LIT = 0.88, HALF = 0.42, DARK = 0.02;
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+
+// ---- Reading ----------------------------------------------------------------------------------------------------
+
+function num(value, path, min, max, fail) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) fail(path, `expected a number from ${min} to ${max}`);
+  return value;
+}
+function tuple(value, path, size, min, max, fail, what) {
+  if (!Array.isArray(value) || value.length !== size) fail(path, `expected ${what}`);
+  return value.map((n, i) => num(n, `${path}[${i}]`, min, max, fail));
+}
+
+function readShape(shape, path, names, { fail, object, ramps }) {
+  object(shape, path, SHAPE_FIELDS);
+  const given = ['points', 'limb', 'ellipse'].filter(key => shape[key] !== undefined);
+  if (given.length !== 1) fail(path, `expected one of points (a closed outline), limb ([x, y, radius] along a line) or ellipse ([cx, cy, rx, ry])${given.length ? `, not ${given.join(' and ')}` : ''}`);
+  const out = { path, kind: given[0] };
+  if (shape.points !== undefined) {
+    if (!Array.isArray(shape.points) || shape.points.length < 3 || shape.points.length > 128) fail(`${path}.points`, 'expected 3 to 128 [x, y] points');
+    out.points = shape.points.map((p, i) => tuple(p, `${path}.points[${i}]`, 2, -4096, 4096, fail, '[x, y]'));
+  } else if (shape.limb !== undefined) {
+    if (!Array.isArray(shape.limb) || shape.limb.length < 2 || shape.limb.length > 64) fail(`${path}.limb`, 'expected 2 to 64 [x, y, radius] points');
+    out.points = shape.limb.map((p, i) => tuple(p, `${path}.limb[${i}]`, 3, -4096, 4096, fail, '[x, y, radius]'));
+    out.points.forEach((p, i) => num(p[2], `${path}.limb[${i}][2]`, 0, 256, fail));
+  } else {
+    out.points = [tuple(shape.ellipse, `${path}.ellipse`, 4, -4096, 4096, fail, '[cx, cy, rx, ry]')];
+    out.points[0].slice(2).forEach((r, i) => num(r, `${path}.ellipse[${i + 2}]`, 0, 1024, fail));
+  }
+  if (shape.glow !== undefined && typeof shape.glow !== 'boolean') fail(`${path}.glow`, 'expected a boolean');
+  out.glow = shape.glow === true;
+  if (shape.curve !== undefined && typeof shape.curve !== 'boolean') fail(`${path}.curve`, 'expected a boolean');
+  if (shape.curve !== undefined && out.kind === 'ellipse') fail(`${path}.curve`, 'curve goes with points or limb');
+  if (shape.turn !== undefined && out.kind !== 'ellipse') fail(`${path}.turn`, 'turn goes with ellipse; give points where they are');
+  out.curve = shape.curve ?? out.kind === 'limb';
+  out.turn = num(shape.turn ?? 0, `${path}.turn`, -360, 360, fail);
+  if (shape.mirror !== undefined) out.mirror = num(shape.mirror, `${path}.mirror`, -4096, 4096, fail);
+  if (typeof shape.color !== 'string') fail(`${path}.color`, 'expected a palette key: the colour in plain light');
+  out.color = shape.color;
+  const ramp = ramps.find(keys => keys.includes(shape.color));
+  out.ramp = ramp ?? [shape.color];
+  out.base = out.ramp.indexOf(shape.color);
+  out.tone = num(shape.tone ?? 0, `${path}.tone`, -8, 8, fail);
+  if (!Number.isInteger(out.tone)) fail(`${path}.tone`, 'expected whole steps along the ramp');
+  out.form = shape.form ?? 'round';
+  if (!FORM_KINDS.includes(out.form)) fail(`${path}.form`, `expected ${FORM_KINDS.join(', ')}`);
+  if (shape.bevel !== undefined && out.form !== 'flat') fail(`${path}.bevel`, 'bevel rounds the edges of a flat form; set "form": "flat"');
+  if (shape.facing !== undefined && out.form !== 'flat') fail(`${path}.facing`, 'facing turns a flat form; set "form": "flat"');
+  out.bevel = num(shape.bevel ?? 0, `${path}.bevel`, 0, 64, fail);
+  out.facing = shape.facing === undefined ? [0, 0] : tuple(shape.facing, `${path}.facing`, 2, -2, 2, fail, '[x, y], which way the face leans: [0, -1] up, [1, 0] right');
+  out.bulge = num(shape.bulge ?? 1, `${path}.bulge`, 0, 3, fail);
+  if (shape.on !== undefined) {
+    if (!names.has(shape.on)) fail(`${path}.on`, names.size ? `expected the name of an earlier shape: ${[...names.keys()].join(', ')}` : 'expected the name of an earlier shape; none has a name yet');
+    out.on = names.get(shape.on);
+  }
+  if (shape.lift !== undefined) out.lift = num(shape.lift, `${path}.lift`, 0, 32, fail);
+  if (out.lift !== undefined && out.on) fail(`${path}.lift`, 'a mark laid on a shape has no height of its own; leave out lift, or leave out on');
+  out.shine = num(shape.shine ?? 0, `${path}.shine`, 0, 1, fail);
+  if (shape.texture !== undefined) {
+    const p = `${path}.texture`, texture = typeof shape.texture === 'string' ? { type: shape.texture } : shape.texture;
+    object(texture, p, ['type', 'size', 'depth', 'along', 'seed']);
+    if (!FORM_TEXTURES.includes(texture.type)) fail(typeof shape.texture === 'string' ? p : `${p}.type`, `expected ${FORM_TEXTURES.join(', ')}`);
+    out.texture = { type: texture.type, size: num(texture.size ?? (texture.type === 'grain' ? 2 : texture.type === 'hair' ? 1.5 : 6), `${p}.size`, 1, 64, fail),
+      depth: num(texture.depth ?? 0.5, `${p}.depth`, 0, 1, fail), along: texture.along === undefined ? undefined : num(texture.along, `${p}.along`, -360, 360, fail),
+      seed: num(texture.seed ?? 0, `${p}.seed`, 0, 2147483647, fail) };
+    if (!Number.isInteger(out.texture.seed)) fail(`${p}.seed`, 'expected a whole number');
+  }
+  return out;
+}
+
+// ---- Outlines and surfaces --------------------------------------------------------------------------------------
+
+// A smooth line through every point (Catmull-Rom). A point given twice is a corner.
+function smooth(points, closed) {
+  const n = points.length, out = [], at = i => closed ? points[(i + n) % n] : points[clamp(i, 0, n - 1)];
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+    if (b[0] === c[0] && b[1] === c[1]) { out.push(b); continue; }
+    const span = Math.sqrt((c[0] - b[0]) ** 2 + (c[1] - b[1]) ** 2), steps = clamp(Math.ceil(span / 1.5), 2, 24);
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps, t2 = t * t, t3 = t2 * t;
+      out.push(b.map((_, j) => Math.max(j === 2 ? 0 : -Infinity, 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))));
+    }
+  }
+  if (!closed) out.push(points[n - 1]);
+  return out;
+}
+
+const reflect = (shape, axis) => ({ ...shape, turn: -shape.turn, axis, facing: [-shape.facing[0], shape.facing[1]],
+  points: shape.points.map(p => [2 * axis - p[0], ...p.slice(1)]) });
+
+// A shape given about a joint, set on the canvas (src/pose-forms.js): stretched, flipped, turned, then moved to `at`.
+function settle(shape, { at: [ax, ay], angle = 0, flipX = false, stretch: [sx, sy] = [1, 1], group, socket }) {
+  const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1;
+  const face = ([x, y]) => [side * x * c - y * s, side * x * s + y * c], place = ([x, y]) => { const [u, v] = face([x * sx, y * sy]); return [ax + u, ay + v]; };
+  return { ...shape, group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle,
+    points: shape.points.map(p => shape.kind === 'ellipse' ? [...place(p), p[2] * sx, p[3] * sy] : [...place(p), ...p.slice(2)]),
+    // Texture is read in the part's own frame, so it turns with the part and does not crawl over it.
+    local: { cell: (x, y) => { const u = x - ax, v = y - ay; return [side * (u * c + v * s) / sx, (v * c - u * s) / sy]; }, run: a => flipX ? 180 - (a - angle) : a - angle, out: face } };
+}
+
+// The cells a shape covers and the surface normal at each. `along` is the direction its texture runs, in degrees,
+// where the shape has one of its own (a limb).
+function surface(shape, width, height) {
+  let line = shape.points;
+  if (shape.curve) line = smooth(line, shape.kind === 'points');
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of line) {
+    const rx = shape.kind === 'limb' ? p[2] : shape.kind === 'ellipse' ? Math.max(p[2], p[3]) : 0;
+    x0 = Math.min(x0, p[0] - rx); y0 = Math.min(y0, p[1] - rx); x1 = Math.max(x1, p[0] + rx); y1 = Math.max(y1, p[1] + rx);
+  }
+  // The whole shape, even where it leaves the canvas, so its surface does not change as it does. Far outside is dropped.
+  x0 = Math.max(Math.floor(x0) - 1, -width); y0 = Math.max(Math.floor(y0) - 1, -height); x1 = Math.min(Math.ceil(x1) + 1, 2 * width); y1 = Math.min(Math.ceil(y1) + 1, 2 * height);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  if (w <= 0 || h <= 0) return { x0, y0, w: 0, h: 0, area: 0 };
+  const mask = new Uint8Array(w * h), nx = new Float64Array(w * h), ny = new Float64Array(w * h), run = shape.kind === 'limb' ? new Float64Array(w * h) : null;
+  let area = 0;
+  if (shape.kind === 'ellipse') {
+    const [cx, cy, rx, ry] = line[0], c = cosDeg(shape.turn), s = sinDeg(shape.turn), a = rx + 0.25, b = ry + 0.25;
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const dx = x + x0 - cx, dy = y + y0 - cy, u = (dx * c + dy * s) / a, v = (dy * c - dx * s) / b;
+      if (u * u + v * v > 1) continue;
+      mask[i] = 1; area++; nx[i] = u * c - v * s; ny[i] = u * s + v * c;
+    }
+  } else if (shape.kind === 'limb') {
+    const best = new Float64Array(w * h).fill(Infinity);
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [ax, ay, ar] = line[k], [bx, by, br] = line[k + 1], dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy, r = Math.max(ar, br) + 1;
+      const angle = atan2Deg(dy, dx);
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by) - r) - y0); y <= Math.min(h - 1, Math.ceil(Math.max(ay, by) + r) - y0); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - r) - x0); x <= Math.min(w - 1, Math.ceil(Math.max(ax, bx) + r) - x0); x++) {
+        const px = x + x0 - ax, py = y + y0 - ay, t = len ? clamp((px * dx + py * dy) / len, 0, 1) : 0, ox = px - dx * t, oy = py - dy * t, radius = ar + (br - ar) * t + 0.25;
+        const off = Math.sqrt(ox * ox + oy * oy) - radius, i = y * w + x;
+        if (off >= best[i]) continue;
+        best[i] = off; run[i] = angle; nx[i] = ox / radius; ny[i] = oy / radius;
+        // Where a limb continues another its end is no cap: the tone runs on across the joint.
+        if (shape.socket && k === 0 && t === 0 && len) { const back = (nx[i] * dx + ny[i] * dy) / len; nx[i] -= back * dx; ny[i] -= back * dy; }
+      }
+    }
+    for (let i = 0; i < best.length; i++) if (best[i] <= 0) { mask[i] = 1; area++; }
+  } else {
+    // Even-odd on pixel centres, and any centre within a third of a pixel of the line, so a given corner is drawn.
+    const near = 0.33 * 0.33;
+    for (let k = 0; k < line.length; k++) {
+      const [ax, ay] = line[k], [bx, by] = line[(k + 1) % line.length], dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+      for (let y = Math.max(0, Math.ceil(Math.min(ay, by)) - y0); y < h && y + y0 < Math.max(ay, by); y++) {
+        const cross = ax + (y + y0 - ay) * dx / dy;
+        for (let x = Math.max(0, Math.floor(cross) - x0 + 1); x < w; x++) mask[y * w + x] ^= 1;
+      }
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by)) - y0); y <= Math.min(h - 1, Math.ceil(Math.max(ay, by)) - y0); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx)) - x0); x <= Math.min(w - 1, Math.ceil(Math.max(ax, bx)) - x0); x++) {
+        const px = x + x0 - ax, py = y + y0 - ay, t = len ? clamp((px * dx + py * dy) / len, 0, 1) : 0;
+        if ((px - dx * t) ** 2 + (py - dy * t) ** 2 <= near) mask[y * w + x] |= 2;
+      }
+    }
+    for (let i = 0; i < mask.length; i++) if (mask[i]) { mask[i] = 1; area++; }
+    if (shape.form === 'round') inflate(mask, w, h, nx, ny);
+  }
+  if (shape.form === 'column' || shape.form === 'roll') turned(mask, w, h, shape.form === 'column', nx, ny);
+  if (shape.form === 'flat') flat(mask, w, h, shape, nx, ny);
+  if (shape.form !== 'flat' && shape.bulge !== 1) for (let i = 0; i < mask.length; i++) { nx[i] *= shape.bulge; ny[i] *= shape.bulge; }
+  return { x0, y0, w, h, mask, nx, ny, run, area };
+}
+
+// Any outline as a smooth swelling: the height that solves a constant curvature inside it, whose square root is a
+// hemisphere over a circle. It has no ridge down the middle, which a distance to the edge would leave. A shape larger
+// than COARSE is solved on every k-th cell and read back smoothly, so a mountain costs what a barrel does.
+const COARSE = 96;
+function swell(mask, w, h) {
+  const z = new Float64Array(w * h), n = Math.max(w, h), over = 2 / (1 + sinDeg(180 / Math.max(4, n))), sweeps = Math.max(24, n * 2);
+  for (let k = 0; k < sweeps; k++) for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+    if (mask[i]) z[i] += over * ((z[i - 1] + z[i + 1] + z[i - w] + z[i + w] + 1) / 4 - z[i]);
+  }
+  return z;
+}
+function inflate(mask, w, h, nx, ny) {
+  const k = Math.ceil(Math.max(w, h) / COARSE);
+  let z;
+  if (k === 1) z = swell(mask, w, h);
+  else {
+    const W = Math.ceil(w / k) + 2, H = Math.ceil(h / k) + 2, small = new Uint8Array(W * H), mid = (k - 1) / 2;
+    for (let Y = 1; Y < H - 1; Y++) for (let X = 1; X < W - 1; X++) {
+      const x = Math.min(w - 1, (X - 1) * k + (k >> 1)), y = Math.min(h - 1, (Y - 1) * k + (k >> 1));
+      small[Y * W + X] = mask[y * w + x];
+    }
+    const Z = swell(small, W, H);
+    z = new Float64Array(w * h);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (mask[i]) {
+      const u = (x - mid) / k + 1, v = (y - mid) / k + 1, X = Math.floor(u), Y = Math.floor(v), a = u - X, b = v - Y, j = Y * W + X;
+      // Never quite nothing inside, where the coarse grid missed a thin tip.
+      z[i] = Math.max(0.1, k * k * ((Z[j] * (1 - a) + Z[j + 1] * a) * (1 - b) + (Z[j + W] * (1 - a) + Z[j + W + 1] * a) * b));
+    }
+  }
+  for (let i = 0; i < z.length; i++) z[i] = 2 * Math.sqrt(Math.max(0, z[i]));
+  const slope = (a, b, c, inA, inC) => inA && inC ? (a - c) / 2 : inA ? a - b : inC ? b - c : 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) if (mask[i]) {
+    const gx = slope(z[i - 1], z[i], z[i + 1], mask[i - 1], mask[i + 1]), gy = slope(z[i - w], z[i], z[i + w], mask[i - w], mask[i + w]), l = Math.sqrt(gx * gx + gy * gy + 1);
+    nx[i] = gx / l; ny[i] = gy / l;
+  }
+  soften(mask, w, h, nx, ny);
+}
+// One pass over neighbours of the shape, against the stair steps of its edge.
+function soften(mask, w, h, nx, ny) {
+  for (const field of [nx, ny]) {
+    const was = field.slice();
+    for (let y = 1; y < h - 1; y++) for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) if (mask[i]) {
+      let sum = was[i] * 2, weight = 2;
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (mask[j]) { sum += was[j]; weight++; }
+      field[i] = sum / weight;
+    }
+  }
+}
+// Turned about an axis: a bottle, a trunk and a tower (column), a hull, a log and a barrel on its side (roll).
+function turned(mask, w, h, upright, nx, ny) {
+  const lines = upright ? h : w, cells = upright ? w : h, at = (line, cell) => upright ? line * w + cell : cell * w + line;
+  for (let line = 0; line < lines; line++) {
+    let from = -1, to = -1;
+    for (let cell = 0; cell < cells; cell++) if (mask[at(line, cell)]) { if (from < 0) from = cell; to = cell; }
+    if (from < 0) continue;
+    const mid = (from + to) / 2, half = (to - from) / 2 + 0.75;
+    for (let cell = from; cell <= to; cell++) { const i = at(line, cell); if (mask[i]) { nx[i] = upright ? (cell - mid) / half : 0; ny[i] = upright ? 0 : (cell - mid) / half; } }
+  }
+}
+function flat(mask, w, h, { facing, bevel }, nx, ny) {
+  const l = Math.sqrt(facing[0] ** 2 + facing[1] ** 2 + 1.44), fx = facing[0] / l, fy = facing[1] / l, reach = Math.ceil(bevel);
+  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && mask[y * w + x];
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (mask[i]) {
+    let ex = 0, ey = 0;
+    for (let d = 1; d <= reach; d++) {
+      const push = 0.8 * (1 - (d - 1) / bevel);
+      if (push <= 0) break;
+      if (!ex) ex = (inside(x + d, y) ? 0 : push) - (inside(x - d, y) ? 0 : push);
+      if (!ey) ey = (inside(x, y + d) ? 0 : push) - (inside(x, y - d) ? 0 : push);
+    }
+    nx[i] = clamp(fx + ex, -0.95, 0.95); ny[i] = clamp(fy + ey, -0.95, 0.95);
+  }
+}
+
+// ---- Texture ----------------------------------------------------------------------------------------------------
+
+// Smooth seeded noise, about one feature a cell.
+function noise(x, y, seed) {
+  const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b);
+  const top = random(seed, X, Y) * (1 - u) + random(seed, X + 1, Y) * u, low = random(seed, X, Y + 1) * (1 - u) + random(seed, X + 1, Y + 1) * u;
+  return top * (1 - v) + low * v;
+}
+// Seams are drawn whole at full depth and break off in patches below it, which leaves the eye somewhere to rest.
+const kept = (x, y, size, depth, seed) => depth >= 0.8 || noise(x / (size * 1.6), y / (size * 1.6), seed + 9) < 0.25 + depth * 0.7;
+// How a texture tips a surface at one cell: a change to how squarely it faces the light, or a seam (`cut`).
+function textured({ type, size, depth, along, seed }, x, y, run) {
+  const angle = along ?? run ?? (type === 'grain' ? 0 : 90), c = cosDeg(angle), s = sinDeg(angle);
+  if (type === 'grain' || type === 'hair') {
+    const u = x * c + y * s, v = y * c - x * s, long = type === 'hair' ? 7 : 5;
+    // Strands: a fine row to row change carried a long way, over a broad one that gathers them into locks.
+    const fine = noise(u / (size * long), v / size, seed) - 0.5, broad = noise(u / (size * long * 1.5), v / (size * 3), seed + 1) - 0.5;
+    return { tip: (fine * 1.3 + broad * (type === 'hair' ? 0.8 : 0.3)) * depth };
+  }
+  if (type === 'planks' || type === 'bricks') {
+    const turn = along ?? 0, tc = cosDeg(turn), ts = sinDeg(turn), u = x * tc + y * ts, v = y * tc - x * ts;
+    const row = Math.floor(v / size), long = type === 'bricks' ? size * 2 : size * 6, shift = type === 'bricks' ? (row & 1) * size : random(seed, row, 5) * long, cell = Math.floor((u + shift) / long);
+    const inRow = v - row * size, inCell = u + shift - cell * long;
+    if ((inRow < 1 || inCell < 1) && kept(x, y, size, depth, seed)) return { cut: true };
+    return { tip: (random(seed, row, cell) - 0.5) * 0.7 * depth + (inRow < 2 ? 0.3 * depth : 0) + (type === 'planks' ? (noise(u / 9, v / 1.6, seed + 1) - 0.5) * 0.9 * depth : 0) };
+  }
+  // Leaves and stones: each cell the nearest of points scattered one to a square, domed toward the viewer.
+  let best = Infinity, next = Infinity, dx = 0, dy = 0, id = 0;
+  const X = Math.floor(x / size), Y = Math.floor(y / size);
+  for (let j = Y - 1; j <= Y + 1; j++) for (let i = X - 1; i <= X + 1; i++) {
+    const px = (i + 0.15 + 0.7 * random(seed, i, j, 1)) * size - x, py = (j + 0.15 + 0.7 * random(seed, i, j, 2)) * size - y, d = px * px + py * py;
+    if (d < best) { next = best; best = d; dx = -px; dy = -py; id = random(seed, i, j, 3); } else if (d < next) next = d;
+  }
+  if (type === 'stone' && Math.sqrt(next) - Math.sqrt(best) < 1 && kept(x, y, size, depth, seed)) return { cut: true };
+  const k = (type === 'leaves' ? 1.5 : 0.8) * depth / size;
+  return { nx: dx * k, ny: dy * k, tip: (id - 0.5) * 0.3 * depth };
+}
+
+// ---- Painting ---------------------------------------------------------------------------------------------------
+
+// Paints `op` on a width x height canvas. Returns the palette key of each cell it covers (null elsewhere), and the
+// shapes that left no cell. `brightness(key)` is a colour's lightness from 0 to 1.
+// `placed` (a compiler's own) sets each shape on the canvas from the frame of the part it belongs to.
+export function paintForms(op, { path, width, height, ramps, brightness, fail, object, spend = () => {}, placed }) {
+  if (!Array.isArray(op.shapes) || !op.shapes.length || op.shapes.length > FORM_LIMIT) fail(`${path}.shapes`, `expected 1 to ${FORM_LIMIT} shapes, back to front`);
+  const names = new Map(), read = [];
+  const ox = op.x ?? 0, oy = op.y ?? 0;
+  op.shapes.forEach((source, i) => {
+    const frame = placed?.[i], at = frame?.path ?? `${path}.shapes[${i}]`, scope = frame?.scope ?? '';
+    if (!names.has(scope)) names.set(scope, new Map());
+    const known = names.get(scope), shape = readShape(source, at, known, { fail, object, ramps });
+    // What a warning calls it: counting to shapes[22] in a list of forty is slow.
+    shape.says = `${at} (${source.name ? `"${source.name}", ` : ''}${shape.kind} at ${shape.points[0].slice(0, 2).join(', ')} in ${JSON.stringify(source.color)}${source.on ? `, on "${source.on}"` : ''})`;
+    if (frame?.tone) shape.tone += frame.tone;
+    shape.points = shape.points.map(([x, y, ...rest]) => [x + ox, y + oy, ...rest]);
+    if (shape.mirror !== undefined) shape.mirror += ox;
+    const index = read.length, both = shape.mirror === undefined ? [shape] : [shape, reflect(shape, shape.mirror)];
+    for (const one of both) read.push({ ...(frame ? settle(one, frame) : one), index: read.length });
+    if (source.name !== undefined) {
+      if (typeof source.name !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(source.name)) fail(`${at}.name`, 'use 1-64 letters, digits, underscores or hyphens, starting with a letter');
+      if (known.has(source.name)) fail(`${at}.name`, `"${source.name}" is taken; name each shape once`);
+      known.set(source.name, new Set(both.map((_, k) => index + k)));
+    }
+  });
+  const light = op.light === undefined ? LIGHT : tuple(op.light, `${path}.light`, 3, -100, 100, fail, '[x, y, z]: x right, y down, z toward the viewer');
+  const long = Math.sqrt(light[0] ** 2 + light[1] ** 2 + light[2] ** 2);
+  if (!long) fail(`${path}.light`, 'expected a direction, not [0, 0, 0]');
+  const [lx, ly, lz] = light.map(n => n / long), across = Math.sqrt(lx * lx + ly * ly);
+  if (op.lamps !== undefined && (!Array.isArray(op.lamps) || op.lamps.length > 32)) fail(`${path}.lamps`, 'expected up to 32 {x, y, radius, steps}');
+  const lamps = (op.lamps ?? []).map((lamp, i) => {
+    const p = `${path}.lamps[${i}]`;
+    object(lamp, p, ['x', 'y', 'radius', 'steps']);
+    return { x: num(lamp.x, `${p}.x`, -4096, 4096, fail) + ox, y: num(lamp.y, `${p}.y`, -4096, 4096, fail) + oy, radius: num(lamp.radius, `${p}.radius`, 1, 1024, fail), steps: num(lamp.steps ?? 1, `${p}.steps`, 0, 4, fail) };
+  });
+
+  let lost = 0;
+  const size = width * height, owner = new Int32Array(size).fill(-1), body = new Int32Array(size).fill(-1), tone = new Int8Array(size), facing = new Float64Array(size), hot = new Uint8Array(size), cut = new Uint8Array(size), empty = [];
+  // Tones relative to a shape's own colour: 1 lit, 0 plain, -1 half shade, -2 dark. `body` is the shape whose surface a
+  // cell shows, which a mark laid on it does not change.
+  for (const shape of read) {
+    const form = surface(shape, width, height);
+    spend(form.w * form.h * (shape.kind === 'points' && shape.form === 'round' ? 8 : 1));
+    // Along its axis a turned form cannot face the light, so only the rest of the light is weighed.
+    const part = shape.form === 'column' ? Math.sqrt(lx * lx + lz * lz) : shape.form === 'roll' ? Math.sqrt(ly * ly + lz * lz) : 1, full = part || 1;
+    let drawn = 0;
+    shape.lift ??= shape.on ? 0 : clamp(Math.round(Math.sqrt(form.area) / 12), 1, 3);
+    for (let y = 0, i = 0; y < form.h; y++) for (let x = 0; x < form.w; x++, i++) {
+      if (!form.mask[i]) continue;
+      const cx = x + form.x0, cy = y + form.y0;
+      if (cx < 0 || cy < 0 || cx >= width || cy >= height) { if (!shape.on) lost++; continue; }
+      const at = cy * width + cx;
+      if (shape.on) { if (!shape.on.has(body[at])) continue; owner[at] = shape.index; drawn++; continue; }
+      let a = form.nx[i], b = form.ny[i], tip = 0;
+      if (shape.texture) {
+        // Counted from the shape's own corner, so a texture travels with a shape that moves.
+        const flip = shape.axis === undefined ? 1 : -1;
+        let [u, v] = shape.local ? shape.local.cell(cx, cy) : [x + (flip < 0 ? form.x0 : 0), y], run = form.run?.[i];
+        if (flip < 0) u = 2 * shape.axis - u;
+        if (run !== undefined && shape.local) run = shape.local.run(run);
+        const bump = textured(shape.texture, u, v, run), [bx, by] = shape.local ? shape.local.out([(bump.nx ?? 0) * flip, bump.ny ?? 0]) : [(bump.nx ?? 0) * flip, bump.ny ?? 0];
+        a += bx; b += by; tip = bump.tip ?? 0; cut[at] = bump.cut ? 1 : 0;
+      } else cut[at] = 0;
+      const l = Math.sqrt(a * a + b * b);
+      if (l > 0.995) { a *= 0.995 / l; b *= 0.995 / l; }
+      const n = Math.sqrt(1 - a * a - b * b), d = (a * lx + b * ly + n * lz) / full;
+      owner[at] = body[at] = shape.index; facing[at] = d; drawn++;
+      const lit = d + tip;
+      tone[at] = lit > LIT ? 1 : lit > HALF ? 0 : lit > DARK ? -1 : -2;
+      // Light thrown back from below lifts the last of the shaded edge out of the darkest tone.
+      if (tone[at] === -2 && l > 0.86 && -(a * lx + b * ly) > 0.8 * across) tone[at] = -1;
+      hot[at] = shape.shine && 2 * d * n - lz > 1 - 0.16 * shape.shine ? 1 : 0;
+    }
+    if (!drawn && !empty.includes(shape.says)) empty.push(shape.says);
+  }
+  tidy(tone, body, width, height);
+
+  // Parts of one limb neither shade nor outline each other.
+  const same = (a, b) => read[a].group !== undefined && read[a].group === read[b].group;
+  // What lies over a cell on the side the light comes from throws a shadow on it as long as it stands proud.
+  const shaded = new Uint8Array(size), ux = across ? lx / across : 0, uy = across ? ly / across : 0;
+  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
+    if (body[i] < 0) continue;
+    for (let d = 1; d <= 32; d++) {
+      const px = Math.round(x + ux * d), py = Math.round(y + uy * d);
+      if (px < 0 || py < 0 || px >= width || py >= height) break;
+      const over = body[py * width + px];
+      if (over > body[i] && read[over].lift >= d && !same(over, body[i])) { shaded[i] = 1; break; }
+    }
+  }
+  // The first key of a ramp of four or more that begins in the dark is kept for lines and cuts: shade that reached it ran
+  // into the outline, and limbs, undersides and overlaps sank into one black mass. A colour chosen that dark stays so.
+  const at = (shape, n) => clamp(shape.base + shape.tone + n, 0, shape.ramp.length - 1), keyAt = (shape, n) => shape.ramp[at(shape, n)];
+  const kept = shape => shape.ramp.length > 3 && brightness(shape.ramp[0]) <= INK ? Math.min(1, at(shape, 0)) : 0;
+  const step = new Int8Array(size), cellAt = i => { const shape = read[owner[i]]; return shape.glow ? at(shape, 0) : Math.max(at(shape, step[i]), cut[i] ? 0 : kept(shape)); };
+  for (let i = 0; i < size; i++) if (body[i] >= 0) {
+    let n = tone[i];
+    if (shaded[i]) n = n > -1 ? -1 : -2;
+    else if (hot[i]) n = 2;
+    if (cut[i]) n = Math.min(n, 0) - 1;
+    for (const lamp of lamps) {
+      const dx = lamp.x - i % width, dy = lamp.y - Math.floor(i / width), d = Math.sqrt(dx * dx + dy * dy);
+      if (d < lamp.radius) n += Math.round(lamp.steps * (1 - d / lamp.radius));
+    }
+    step[i] = clamp(n, -3, 3);
+  }
+  const cells = new Array(size).fill(null);
+  for (let i = 0; i < size; i++) if (owner[i] >= 0) cells[i] = read[owner[i]].ramp[cellAt(i)];
+
+  // Where a form meets one behind it in the same tone, the one behind goes dark along the join, or both would read as one.
+  const joined = cells.slice(), single = [];
+  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
+    if (body[i] < 0 || read[owner[i]].glow) continue;
+    for (const j of [x ? i - 1 : -1, x < width - 1 ? i + 1 : -1, y ? i - width : -1, y < height - 1 ? i + width : -1]) {
+      if (j < 0 || body[j] <= body[i] || !read[body[j]].lift || same(body[j], body[i])) continue;
+      if (Math.abs(brightness(cells[i]) - brightness(cells[j])) < 0.14) { joined[i] = read[owner[i]].ramp[Math.max(0, Math.min(cellAt(i) - 1, at(read[owner[i]], -2)))]; break; }
+    }
+  }
+  // A join one cell long is a speck, not a line.
+  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) if (joined[i] !== cells[i]) {
+    let linked = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const px = x + dx, py = y + dy, j = py * width + px;
+      if ((dx || dy) && px >= 0 && py >= 0 && px < width && py < height && joined[j] !== cells[j]) linked = true;
+    }
+    if (!linked) single.push(i);
+  }
+  for (const i of single) joined[i] = cells[i];
+  outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
+  return { cells: joined, empty, lost };
+}
+
+// Lone cells of a tone take the tone round them, twice, so shade falls in clean clusters.
+function tidy(tone, body, width, height) {
+  for (let pass = 0; pass < 2; pass++) {
+    const was = tone.slice();
+    for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
+      if (body[i] < 0) continue;
+      let same = 0, all = 0, sum = 0;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const px = x + dx, py = y + dy, j = py * width + px;
+        if (px < 0 || py < 0 || px >= width || py >= height || body[j] !== body[i]) continue;
+        all++; sum += was[j]; if (was[j] === was[i]) same++;
+      }
+      if (all > 1 && !same) tone[i] = Math.round(sum / all);
+    }
+  }
+}
+
+// A line round the whole drawing in each material's own dark, a step lighter where it faces the light and that is still
+// dark. A ramp that starts light (glass, steel, cloud) borrows the darkest first key of the drawing, or its edge would
+// melt into what is behind it. A given colour is kept for the side away from the light.
+const INK = 0.2;
+function outline(setting, { cells, body, read, width, height, ux, uy, brightness }) {
+  if (setting === false) return;
+  const line = [], firsts = read.map(shape => shape.ramp).filter(ramp => ramp.length > 1).map(ramp => ramp[0]);
+  const darkest = firsts.reduce((a, b) => a === undefined || brightness(b) < brightness(a) ? b : a, undefined);
+  const dark = ramp => brightness(ramp[0]) > INK && darkest !== undefined && brightness(darkest) < brightness(ramp[0]) ? darkest : ramp[0];
+  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
+    if (body[i] >= 0) continue;
+    let from = -1, side = 0, by = i;
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const px = x + dx, py = y + dy;
+      if (px < 0 || py < 0 || px >= width || py >= height || body[py * width + px] < 0) continue;
+      if (body[py * width + px] > from) { by = py * width + px; from = body[by]; }
+      side -= dx * ux + dy * uy;
+    }
+    if (from < 0) continue;
+    const { ramp } = read[from], lit = side > 0.3;
+    // Never lighter than what it outlines.
+    const soft = lit && ramp.length > 3 && brightness(ramp[1]) < Math.min(INK, brightness(cells[by]));
+    line.push([i, setting === 'self' ? (soft ? ramp[1] : dark(ramp)) : lit && ramp.length > 2 ? ramp[0] : setting]);
+  }
+  for (const [i, key] of line) cells[i] = key;
+}

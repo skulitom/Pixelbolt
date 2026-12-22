@@ -31,7 +31,7 @@ test('pose structural fields in the schema match the compiler', async () => {
     [schema.properties, s => s, 'poses'],
     [schema.properties.poses.items.properties, s => s.poses[0], 'poses.poses[0]'],
     [schema.properties.poses.items.properties.parts.items.properties, s => s.poses[0].parts[0], 'poses.poses[0].parts[0]'],
-    ...schema.properties.parts.additionalProperties.oneOf.filter(p => p.properties.bone || p.properties.mass).map(p => {
+    ...schema.properties.parts.additionalProperties.oneOf.filter(p => !p.properties.like && (p.properties.bone || p.properties.mass)).map(p => {
       const kind = p.properties.bone ? 'bone' : 'mass', name = kind === 'bone' ? 'leg' : 'body';
       return [p.properties[kind].properties, s => s.parts[name][kind], `poses.parts.${name}.${kind}`];
     })

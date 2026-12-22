@@ -281,10 +281,10 @@ export async function createSceneBundle(source, options = {}) {
   for (const file of ['core.js', 'recipe.js', 'inspect.js', 'craft.js', 'font.js', 'authoring.js', 'pose-geometry.js', 'motions.js', 'autotile.js', 'terrain.js', 'slopes.js', 'stack-facets.js', 'stack-paths.js', 'stack.js', 'scene.js']) files.set(`player/${file}`, player.get(`src/${file}`).read());
   // Upgrade the offline rasterizer only for recipes that use newer drawing settings.
   const needsRenderer = spec => spec?.stableRims !== undefined || spec?.stableMotion !== undefined || spec?.depth !== undefined || spec?.materials !== undefined || spec?.materialStyle !== undefined ||
-    spec?.frames?.some(f => f.ops?.[0]?.turn || f.layers?.some(l => l.ops?.[0]?.turn));
+    spec?.frames?.some(f => f.ops?.[0]?.turn || f.layers?.some(l => l.ops?.[0]?.turn) || [f, ...(f.layers ?? [])].some(l => l.ops?.some(op => op.op === 'forms')));
   const materials = source.lighting?.normals !== undefined || Object.values(source.assets).some(a => (a.recipe ?? a).materials !== undefined);
   if (materials || Object.values(source.assets).some(a => needsRenderer(a.recipe ?? a) || needsRenderer(a.normal) || needsRenderer(a.emissive))) {
-    for (const file of ['core.js', 'recipe.js', 'craft.js', 'ink.js', 'depth.js', 'temporal.js', 'detail.js', 'materials.js', 'finishes.js', 'material-motion.js', 'material-physics.js', 'material-support.js', 'inspect.js', 'font.js', 'autotile.js'])
+    for (const file of ['core.js', 'recipe.js', 'craft.js', 'ink.js', 'forms.js', 'depth.js', 'temporal.js', 'detail.js', 'materials.js', 'finishes.js', 'material-motion.js', 'material-physics.js', 'material-support.js', 'inspect.js', 'font.js', 'autotile.js'])
       files.set(`player/${file}`, await readFile(new URL(file, import.meta.url)));
   }
   // The archived viewer predates phase offsets and nested attachments.

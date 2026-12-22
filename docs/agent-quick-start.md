@@ -31,15 +31,15 @@ Pixelbolt turns a small JSON recipe into exact pixels: sprites, sprite sheets, t
 - Required: `version: 1`, `name`, `width` and `height` (1–1024 and 262,144 pixels a frame; a one-frame still up to 4096 a side), and `frames` (1–256; 4,194,304 pixels in all, so 72 of 320×180). Names start with a letter, then letters, digits, `-` or `_`; frame and animation names are unique ignoring case.
 - `palette` maps keys to `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA` or `transparent`. Single-character keys draw in grid rows, where `.` and space leave pixels alone, as `transparent` does in shapes and grids; `clear` erases, as do `fill` and `replace` to `transparent`. A shared palette file is `{"$ref": "palette.json"}` (MCP: inside its root).
 - `stamp` draws reusable grids. Polygon `parts` have local pivots. A layer can place a `part` at x/y, mirror it (`flipX`, `flipY`) and follow a named `scaleTracks` curve with `scale`. Frame `duration` defaults to 100 ms. `from` copies an earlier frame including corrections. Frame/layer `palette` recolours its drawing. Layer `group` adds its frame `groups` offset to x/y. `sort: "ground"` orders ops by standing row. Final `pixels` take `{x,y,color}`.
-- `animations` map names to `{frames, direction?: forward | reverse | pingpong, loop?}`. Without them, one animation plays every frame; `{}` makes the frames stills (icons, UI states).
-- `ramps` (optional) list palette keys dark to light, one ramp per material (one ramp per key; omit shared outlines), for `shade` and scene lighting.
-- Unknown fields are errors; every error names its path, such as `project.frames[1].ops[0]`. Broken operations are reported together, up to ten, in `errors`: fix them all before validating again.
+- `animations` map names to `{frames, direction?: forward | reverse | pingpong, loop?}`. Without them, one plays every frame; `{}` makes stills.
+- `ramps` list palette keys dark to light, one list per material (`[["k", "g", "l"]]`; a key in one ramp only), for `forms`, `shade` and scene lighting.
+- Unknown fields are errors; every error names its path, such as `project.frames[1].ops[0]`. Broken operations come together, up to ten, in `errors`: fix all, then validate.
 
 ## Operations
 
 Coordinates are whole pixels from the top-left, and y points down. Shapes are never anti-aliased.
 
-`pixel` (x, y, color) · `rect` and `ellipse` (x, y, w, h, color, filled?) · `polygon` (points, color, x?, y?, filled?) · `line` (x, y, x2, y2, color) · `clear` (x, y, w, h) · `fill` (flood fill at x, y) · `replace` (every `from` colour becomes `to`) · `grid` (x, y, rows, scale?, flipX?, flipY?, rotate?, remap?) · `stamp` (a symbol, same options) · `copy` (a rectangle of a symbol or an earlier frame) · `text` (built-in pixel font: x, y, text, color, align?) · `outline` (around everything drawn so far: color, position inside/outside/middle, width, directions for rim lights and drop shadows) · `dither` (`bayer2/4/8`, `noise` or `value` patterns with a density ramp; `over` limits it to listed colours) · `shade` (move pixels along their ramp: shadows and light that keep the palette) · `rewrite` (seeded match-and-replace rules: moss, cracks) · `autotile` and `tilemap` (terrain from templates and character maps; `layout: "iso"` for a 2:1 diamond grid) · `box` (an isometric box: x, y, w, d, h, top/left/right colours).
+**`forms`** paints shapes given in plain colours as lit volumes with shadows and outlines: use it for any picture over 20 pixels (`craft` "Painted forms"). `pixel` (x, y, color) · `rect` and `ellipse` (x, y, w, h, color, filled?) · `polygon` (points, color, x?, y?, filled?) · `line` (x, y, x2, y2, color) · `clear` (x, y, w, h) · `fill` (flood fill at x, y) · `replace` (every `from` colour becomes `to`) · `grid` (x, y, rows, scale?, flipX?, flipY?, rotate?, remap?) · `stamp` (a symbol, same options) · `copy` (a rectangle of a symbol or an earlier frame) · `text` (built-in pixel font: x, y, text, color, align?) · `outline` (around everything drawn so far: color, position inside/outside/middle, width, directions for rim lights and drop shadows) · `dither` (`bayer2/4/8`, `noise` or `value` patterns with a density ramp; `over` limits it to listed colours) · `shade` (move pixels along their ramp: shadows and light that keep the palette) · `rewrite` (seeded match-and-replace rules: moss, cracks) · `autotile` and `tilemap` (terrain from templates and character maps; `layout: "iso"` for a 2:1 diamond grid) · `box` (an isometric box: x, y, w, d, h, top/left/right colours).
 
 ## The tools
 
@@ -77,8 +77,8 @@ A source is a document whose `format` names what compiles it: `pixelforge-fluid`
 
 ## Working well
 
-- Start small: 16×16 to 32×32 and 4–8 colours, with a dark outline or a deliberate lack of one. Use one-character palette keys so grids stay readable.
-- Work silhouette first, then large connected colour shapes, then accents and highlights from one light direction, then poses, then timing. Primitive shapes are a blockout, not the finished art.
+- Start small: 16×16 to 32×32 and 4–8 colours. Use one-character palette keys so grids stay readable.
+- Work silhouette first, then large connected colour shapes, then accents from one light direction, then poses, then timing.
 - Build one good resting frame, then make the others with `from` and small changes. Give holds and impacts their own durations; 80–200 ms per frame is a good start.
 - Inspect every frame, including at native size (`native: true`), and read a `grid` of a region before changing exact pixels. Check that each patch changed only what you meant.
 - A valid recipe can still look bad. Judge the image and the playback, not the absence of errors.

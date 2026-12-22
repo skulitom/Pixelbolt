@@ -126,8 +126,9 @@ export function checkCompiledPresets(fluidExamples) {
     // 72 presets were 21 KB in full; a line each, they are under half that. A cap on the whole reply and on each line
     // keeps a new preset from undoing it: 17 KB since the four moving isometric starters made 121, 17.5 KB since the
     // bare torch and campfire say what they lack and name the finished preset (PIXELBOLT-BUGS P-224), 19 KB since
-    // the nine effects agents were asked for most and had to build made 133.
-    assert.ok(Buffer.byteLength(JSON.stringify(brief)) < 19456, `${Buffer.byteLength(JSON.stringify(brief))} bytes of preset listing`);
+    // the nine effects agents were asked for most and had to build made 133, 20 KB since the
+    // painted courier, pony and kingfisher made 140.
+    assert.ok(Buffer.byteLength(JSON.stringify(brief)) < 20480, `${Buffer.byteLength(JSON.stringify(brief))} bytes of preset listing`);
     assert.equal(brief.guide, `${guide} ${BRIEF_NOTE}`);
     assert.deepEqual(Object.keys(brief.presets), presets.map(entry => entry.name));
     for (const entry of presets) {
