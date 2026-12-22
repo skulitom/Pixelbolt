@@ -79,6 +79,11 @@ export function shapedParts(source) {
   return { ...source, parts };
 }
 
+// Parts whose rows are neither drawn (their shapes are) nor of the outline their shapes give: an edit that changes
+// nothing. Only the outline is compared, since a source expanded by an older engine holds rows of another shading.
+const outline = rows => rows.join('\n').replace(/[^.\n]/g, '#');
+export const unusedRows = source => Object.entries(source.parts).filter(([name, part]) => part.shapes && Array.isArray(part.rows) && outline(part.rows) !== outline(drawAlone(part.shapes, `poses.parts.${name}`, source).rows)).map(([name]) => name);
+
 // What a bone or mass without shapes of its own looks like.
 function plainShapes(part, ramps) {
   const shape = part.bone ?? part.mass, color = ramps[shape.ramp][shape.base];
@@ -96,7 +101,7 @@ export function paintFigure(source, frames, poses, symbols) {
   const { width, height } = source, palette = source.palette ?? {}, ramps = rampsOf(source), brightness = brightnessOf(palette), W = width + 2 * ROOM, H = height + 2 * ROOM;
   if (source.outline !== undefined && source.outline !== false && source.outline !== 'self' && (typeof source.outline !== 'string' || source.outline.length !== 1 || !Object.hasOwn(palette, source.outline))) fail('poses.outline', 'expected "self" (each material\'s own dark), a one-character palette key, or false');
   const light = source.light === undefined ? undefined : [0.8 * cosDeg(source.light), 0.8 * sinDeg(source.light), 0.8];
-  const plain = new Map(), pictures = new Map(), stamps = new Map();
+  const plain = new Map(), pictures = new Map(), stamps = new Map(), settled = new Map();
   frames.forEach((frame, index) => {
     const pose = source.poses[index], overlays = frame.layers.filter(layer => source.parts[poses[frame.name].placed[layer.name].definition].shapes === undefined && source.parts[poses[frame.name].placed[layer.name].definition].rows);
     const from = pose.mirror !== undefined && !pose.relight ? stamps.get(pose.mirror) : undefined;
@@ -129,7 +134,7 @@ export function paintFigure(source, frames, poses, symbols) {
       for (const group of groups.values()) sizes.set(`limb ${group}`, (sizes.get(`limb ${group}`) ?? 0) + 1);
       for (const one of placed) if (sizes.get(one.group) < 2) delete one.group;
       if (shapes.length) {
-        const { cells } = paintForms({ shapes, ...(light && { light }), ...(source.outline !== undefined && { outline: source.outline }) }, { path: `poses.poses (${frame.name})`, width: W, height: H, ramps, brightness, fail, object, placed });
+        const { cells } = paintForms({ shapes, ...(light && { light }), ...(source.outline !== undefined && { outline: source.outline }) }, { path: `poses.poses (${frame.name})`, width: W, height: H, ramps, brightness, fail, object, placed, settled });
         const { x, y, rows } = crop(cells, W, H), key = rows.join('\n');
         if (!pictures.has(key)) {
           const symbol = `figure-${pictures.size}`;

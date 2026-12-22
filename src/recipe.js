@@ -830,6 +830,12 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
   const sourceRecipe=spec;
   const original = spec.frames, references = new Map(), turns = new WeakMap();
+  // Frames that paint the same list of shapes are one drawing in motion, and share what was settled between its shapes.
+  const drawings = new Map(), settledFor = op => {
+    const key = Array.isArray(op.shapes) ? op.shapes.map(shape => shape?.color).join(' ') : '';
+    if (!drawings.has(key)) drawings.set(key, new Map());
+    return drawings.get(key);
+  };
   const display = !learning && !checkGrids && !visit && !probe;
   let groups = learning?.groups;
   if (!learning && (spec.stableMotion || spec.stableRims || options.jitter)) {
@@ -1363,7 +1369,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const brightness = key => { if (!dim.has(key)) { const c = look(key); dim.set(key, (c[0] * 3 + c[1] * 6 + c[2]) / 2550); } return dim.get(key); };
         (Array.isArray(op.shapes) ? op.shapes : []).forEach((shape, i) => { if (isObject(shape) && shape.color !== undefined) color(shape.color, `${p}.shapes[${i}].color`); });
         const line = op.outline === undefined || op.outline === 'self' || op.outline === false ? null : color(op.outline, `${p}.outline`);
-        const { cells, empty, lost } = paintForms(op, { path: p, width, height, ramps, brightness, fail, object, spend });
+        const { cells, empty, lost } = paintForms(op, { path: p, width, height, ramps, brightness, fail, object, spend, settled: settledFor(op) });
         if (checkGrids) return;
         unseen.push(...empty);
         // A still may run off its canvas on purpose (a portrait's shoulders, a backdrop); a wing cut in one frame of eight is a slip.

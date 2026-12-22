@@ -6,12 +6,13 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Painted pictures and characters
 
-- The new `forms` operation takes shapes in plain colours (outlines, tapering limbs, ellipses) and paints them as volumes under one light: shading along each colour's ramp, cast shadows between parts, marks that take the light of what they lie on, wood, stone, brick, hair and leaves, lamps, highlights, marks that glow whatever the light, and an outline in each material's own dark. The result is ordinary palette pixels.
+- The new `forms` operation takes shapes in plain colours (outlines, tapering limbs, ellipses) and paints them as volumes under one light: shading along each colour's ramp, cast shadows between parts, a darker edge behind and a lit one in front where two parts of like lightness overlap, marks that take the light of what they lie on, wood, stone, brick, hair and leaves, lamps, highlights, marks that glow whatever the light, and an outline in each material's own dark. The result is ordinary palette pixels.
 - Parts of a `pixelforge-poses` source can have `shapes` too. The whole figure is then painted afresh in every frame, so light and shadow stay right as limbs turn, and it works with every motion template. `like` and `tone` make the far arm and leg from the near ones in a line each.
 - Ten examples to start from: `ranger` (a character standing), `captain` (a portrait), `windmill` (a building), `supplies` (icons), `hand-props` (a sword, a bow, a lantern and ten more things for a hand, drawn round the grip) and the presets `courier` (a character that walks and idles), `fisher` (a whole character in 48 x 48 pixels), `pony` (an animal that walks, runs and idles), `kingfisher` (a bird in flight) and `owl` (a creature that perches, in hand-set poses).
-- `help craft` has two new sections, "Painted forms" and "Painted characters": what to decide before the first draft, how to build it, and six questions to ask of each look. The skill sends pictures and characters there.
+- `help craft` has two new sections, "Painted forms" and "Painted characters": what to decide before the first draft, how to build it, and six questions to ask of each look and a last pass that types the hands and the face in pixels. The skill sends pictures and characters there.
 - An animation drawn with `forms` reports what the canvas edge cuts off, as other drawing does; a still may run off its canvas on purpose.
 - An idle can live: `dip` sinks the body onto its knees with the head a beat behind, `sway` swings the arms late, and `blink` draws another part for one frame.
+- A part with both `rows` and `shapes` is painted from its shapes; the compile now says that the rows are not drawn.
 - A picture or character painted from shapes is no longer sent to be compared with shipped effects.
 
 ### Sculpted figures

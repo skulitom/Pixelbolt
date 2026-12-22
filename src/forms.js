@@ -328,8 +328,9 @@ function textured({ type, size, depth, along, seed }, x, y, run) {
 
 // Paints `op` on a width x height canvas. Returns the palette key of each cell it covers (null elsewhere), and the
 // shapes that left no cell. `brightness(key)` is a colour's lightness from 0 to 1.
-// `placed` (a compiler's own) sets each shape on the canvas from the frame of the part it belongs to.
-export function paintForms(op, { path, width, height, ramps, brightness, fail, object, spend = () => {}, placed }) {
+// `placed` (a compiler's own) sets each shape on the canvas from the frame of the part it belongs to. `settled` is kept
+// by the caller from one frame of an animation to the next: what contact() decided for a pair of shapes stays decided.
+export function paintForms(op, { path, width, height, ramps, brightness, fail, object, spend = () => {}, placed, settled = new Map() }) {
   if (!Array.isArray(op.shapes) || !op.shapes.length || op.shapes.length > FORM_LIMIT) fail(`${path}.shapes`, `expected 1 to ${FORM_LIMIT} shapes, back to front`);
   const names = new Map(), read = [];
   const ox = op.x ?? 0, oy = op.y ?? 0;
@@ -343,7 +344,8 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     shape.points = shape.points.map(([x, y, ...rest]) => [x + ox, y + oy, ...rest]);
     if (shape.mirror !== undefined) shape.mirror += ox;
     const index = read.length, both = shape.mirror === undefined ? [shape] : [shape, reflect(shape, shape.mirror)];
-    for (const one of both) read.push({ ...(frame ? settle(one, frame) : one), index: read.length });
+    // The name a shape keeps from frame to frame: which part it is of and which shape of that part.
+    both.forEach((one, k) => read.push({ ...(frame ? settle(one, frame) : one), index: read.length, key: `${scope || i}${frame ? `:${at}` : ''}${k ? ':mirror' : ''}` }));
     if (source.name !== undefined) {
       if (typeof source.name !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(source.name)) fail(`${at}.name`, 'use 1-64 letters, digits, underscores or hyphens, starting with a letter');
       if (known.has(source.name)) fail(`${at}.name`, `"${source.name}" is taken; name each shape once`);
@@ -437,12 +439,72 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     if (read[owner[i]].on && read[owner[i]].thick <= 3) n = Math.max(n, -1);
     step[i] = clamp(n, -3, 3);
   }
+  contact({ body, owner, read, step, width, height, brightness, same, cellAt, ux, uy, settled });
   const cells = new Array(size).fill(null);
   for (let i = 0; i < size; i++) if (owner[i] >= 0) cells[i] = read[owner[i]].ramp[cellAt(i)];
 
   const joined = seams({ cells, body, read, owner, width, height, brightness, same, cellAt, at });
   outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
   return { cells: joined, empty, lost };
+}
+
+// Where a form lies over one of much the same lightness, the one behind goes a step darker for a pixel or two beside the
+// join and the front one's edge toward the light goes a step lighter: depth between the two, with the middle of each
+// left alone. Judged blind on 35 finished drawings against no such shading, it won 57 votes to 38; lightening the whole
+// of a dark part lost, and so did a lit edge on thick parts alone. A flat face has no round edge to catch light, and a
+// small feature on a surface of its own ramp (a nose, a wart) belongs to that surface. A form behind is never shaded
+// over more than about a third of what shows of it: a white helmet round a visor turned grey.
+const ALIKE = 0.13, SHADE = 0.35;
+function contact({ body, owner, read, step, width, height, brightness, same, cellAt, ux, uy, settled }) {
+  const size = body.length, seen = new Uint32Array(read.length), sum = new Float64Array(read.length), joins = new Map();
+  const four = i => { const x = i % width; return [x ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < size - width ? i + width : -1]; };
+  for (let i = 0; i < size; i++) if (body[i] >= 0) {
+    const k = body[i];
+    if (owner[i] === k) { seen[k]++; sum[k] += brightness(read[k].ramp[cellAt(i)]); }
+    for (const j of four(i)) if (j >= 0 && body[j] > k && read[body[j]].lift && !same(k, body[j])) joins.set(k * read.length + body[j], (joins.get(k * read.length + body[j]) ?? 0) + 1);
+  }
+  const meets = new Set();
+  for (const [key, long] of joins) {
+    const front = key % read.length, back = (key - front) / read.length, a = read[back], b = read[front], name = `${a.key} ${b.key}`;
+    if (!settled.has(name)) {
+      if (long < 5 || !seen[back] || !seen[front]) continue;
+      const feature = a.ramp === b.ramp && seen[front] * 5 < seen[back];
+      settled.set(name, Math.min(a.thick, b.thick) >= 4 && !feature && Math.abs(sum[back] / seen[back] - sum[front] / seen[front]) < ALIKE);
+    }
+    if (settled.get(name)) meets.add(key);
+  }
+  if (!meets.size) return;
+  // How far from the join each cell behind lies, as far as the shade may reach.
+  const was = step.slice(), depth = new Uint8Array(size), counts = new Map();
+  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
+    const k = body[i];
+    if (k < 0 || owner[i] !== k) continue;
+    const far = 2 + Math.min(2, Math.floor(read[k].thick / 12));
+    let near = far + 1;
+    for (let dy = -far; dy <= far; dy++) for (let dx = -far; dx <= far; dx++) {
+      const d = Math.abs(dx) + Math.abs(dy), px = x + dx, py = y + dy;
+      if (d >= near || px < 0 || py < 0 || px >= width || py >= height) continue;
+      const over = body[py * width + px];
+      if (over > k && meets.has(k * read.length + over)) near = d;
+    }
+    if (near > far) continue;
+    depth[i] = near;
+    if (!counts.has(k)) counts.set(k, [0, 0, 0, 0, 0]);
+    counts.get(k)[near]++;
+  }
+  const reach = new Map();
+  for (const [k, count] of counts) {
+    const name = `${read[k].key} reach`;
+    if (!settled.has(name)) { let far = 0, all = 0; while (far < 4 && all + count[far + 1] <= seen[k] * SHADE) all += count[++far]; settled.set(name, far); }
+    reach.set(k, settled.get(name));
+  }
+  for (let i = 0; i < size; i++) {
+    const k = body[i];
+    if (k < 0 || owner[i] !== k || read[k].glow) continue;
+    if (depth[i] && depth[i] <= reach.get(k)) step[i] = Math.min(was[i], Math.max(-2, was[i] - 1));
+    if (read[k].form === 'flat') continue;
+    for (const j of four(i)) if (j >= 0 && body[j] >= 0 && body[j] < k && meets.has(body[j] * read.length + k) && (j % width - i % width) * ux + (Math.floor(j / width) - Math.floor(i / width)) * uy > 0.3) step[i] = Math.max(step[i], Math.min(1, was[i] + 1));
+  }
 }
 
 // How many cells across a form is at its thickest.

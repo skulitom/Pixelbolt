@@ -56,7 +56,7 @@ Write these down in a line each; they decide more of the result than the shading
 ### Building it
 
 - Large shapes first (6 to 12 of them), looked at before any detail. Overlap them: sleeves over the torso, hair over the face, a brim over the hair. Overlap and its shadow give the depth.
-- A figure from back to front: held thing behind, cloak, far arm and far leg (`tone: -1`), near leg, torso, belt, neck, head, hair, near arm, hand, and the held thing where the fingers cross it. An arm is two limbs, sleeve and forearm, meeting at an elbow, then an ellipse for the fist.
+- A figure from back to front: held thing behind, cloak, far arm and far leg (`tone: -1`), near leg, torso, belt, neck, head, hair, near arm, hand, and the held thing where the fingers cross it. An arm is two limbs, sleeve and forearm, meeting at an elbow, then an ellipse for the fist until the last pass.
 - **What a hand holds** is copied, not invented: `examples/hand-props.json` has a sword, katana, bow, axe, lantern, staff, shield, hook, mug, torch, fishing rod, book and pistol for a figure about 48 pixels tall, each drawn round its grip at `[0, 0]`. Recolour and scale it, and give it `x`, `y` (or make it a part attached at the hand). A prop reads when its parts join (a lantern's cap and base wider than its glass, its ring in the fist), its gap is wider than its line (a hook is not a ring) and it stands clear of the body.
 - A face: a curved outline with a jaw, not an ellipse; a nose with `lift: 1`; `on` marks for the shaded cheek side (`tone: -1`), the eye white, a dark iris with a one-pixel light in it, a lid line, brows that carry the mood. Both eyes sit on one row, look the same way and take the same colours: give white, iris and light `glow: true`, or the one on the shaded side turns another colour. The shaded half of a face stays skin, a step or two down, not black. Hair is a cap and two or three pointed locks over it. A brim, a hood and a raised arm throw shadow on the face and can bury it: give them `lift: 0` or `1` there, and look at the face first. In a figure under 80 pixels the eye is a dark mark one or two pixels wide and two tall. In a portrait 64 pixels wide each eye is about 7 by 4 and a brow is two pixels thick; the nose is its shaded side and one dark nostril, the mouth one line and a shade under the lip.
 - Ground: a tuft or slab with an uneven top drawn in front of the feet of a building, never a flat outlined bar.
@@ -80,6 +80,19 @@ Make four drafts or more, each a new file, and look at each one enlarged and at 
 
 Then name what a stranger would say it is, in three words.
 
+### Hands and face, last
+
+When the rest is done, draw each hand again as typed pixels: a `grid` after `forms` (in a poses source, a hand part of `rows` and no `shapes`). Such a pass won 38 blind votes of 48 against the same pictures without it. `inspect <recipe> --grid --region x,y,w,h` prints what is there now as palette keys, ready to change and place at the same `x`, `y`.
+
+```json
+{ "op": "grid", "x": 38, "y": 31, "rows": ["..aaa...", ".aeeda..", ".adedaaa", "adeeceea", "addcbbba", "adecdeea", "acdbbbba", "acccddca", ".abccba.", "..aaaa.."] }
+```
+
+- One squared block with an outline of its own (`a`), the thumb up the shaft, two or three lit fingers (`e`, `d`) across it with one dark row (`b`) between them. Four or more fingers, or fingers one pixel apart, turn to noise; a plain fist is better than that.
+- No more than a pixel or two wider than the fist it replaces: 6 to 8 across on a figure 48 to 64 tall, about 15 in a portrait. It touches the wrist or a cuff with no gap, and lies over what it holds, which shows above and below it.
+- An empty hand hangs as a block with a thumb and three short finger ends.
+- The same pass gives a face a mood (15 votes of 24): a slanted brow, an eye narrowed under it, a mouth that grins or snarls, each two or three pixels of strong contrast. Keep the head's outline and the way it faces. If they clot at its own size, a face under 10 pixels wide say, go back to one dark eye.
+
 ## Painted characters
 
 A character in motion on a canvas 40 pixels tall or more: bones and motion templates carry the pose, and each part is drawn from `shapes` (the fields of [Painted forms](#painted-forms)), painted afresh in every frame under one light, with shadows between the parts and one outline. Start from `examples/courier.poses.json` (`presets courier --out <new.poses.json>`, 64 pixels), at 48 pixels from `examples/fisher.poses.json` (`presets fisher`), for an animal on four legs `examples/pony.poses.json`, one in flight `examples/kingfisher.poses.json`, or one that sits or perches `examples/owl.poses.json`: keep its skeleton where the creature is built like it, redraw its shapes, colours and proportions. Under 40 pixels, grid parts are sharper: `help craft "Characters"`.
@@ -98,7 +111,7 @@ A character in motion on a canvas 40 pixels tall or more: bones and motion templ
 
 - **Where a part's coordinates count from.** On a `bone`: x along it from its start, y across it. A chest that stands at 270 has x up and y toward the front (right); an arm or leg that hangs at 90 has x down and y toward the back. On a `mass`: its centre. A part of `shapes` alone (head, hand, boot, bag, sword): x right and y down from `[0, 0]`, the spot it is attached or turned by; its `points` count from there too.
 - A bone or mass without `shapes` is drawn as a plain limb or ellipse of its `width` (whole pixels) in ramp `ramp`, colour `base`. That is right for sleeves, legs, a scarf and a tail. Bones joined end to end run on without a seam.
-- `like` copies another part and `tone: -1` darkens it: the whole far arm and far leg in a line each. `light` is whole degrees (225 is up and left), `outline` as in `forms`. A part with `rows` in such a figure is stamped over the painting.
+- `like` copies another part and `tone: -1` darkens it: the whole far arm and far leg in a line each. `light` is whole degrees (225 is up and left), `outline` as in `forms`. A part of `rows` and no `shapes` is stamped over the painting, for a typed hand or face: its `anchor` (default its top left, `[0, 0]`) lands on the spot it is attached by, and `.` leaves the painting as it is.
 - **Build.** Large head (a third of the height), big hands and boots, short legs: small figures are read by those. Choose three blocks that differ in lightness and hue (cap and coat, bag and boots, scarf), and put one large thing in the silhouette that is not the body: a hat, a pack, a weapon, a tail, ears.
 - **Pose the rest pose first**, since every template starts from it: lean the chest 4 to 12 degrees into the way it goes (`angle` 274 to 282), bend the elbows (a forearm at −25 or more), let a hunched or heavy creature carry its head forward and low.
 - **Order**, back to front: what trails, far arm, far leg, near leg, hips, chest, bag, head, scarf or collar, near arm, held thing, hand.

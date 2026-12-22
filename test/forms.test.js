@@ -104,6 +104,34 @@ test('what stands off shades what lies behind it, as far as its lift', () => {
   assert.equal(patch(0)[12][13], 'c');
 });
 
+test('where a part lies over one of like lightness, the one behind darkens beside it and the front one catches light', () => {
+  // The same two parts, the front one once in a colour as light as the one behind and once in a far lighter one.
+  const parts = color => rows({ shapes: [{ ...wall, form: 'round' }, { ellipse: [14, 14, 6, 6], color, lift: 1 }] }), order = 'abcde';
+  const like = parts('c'), unlike = parts('e'), darker = [], edge = [];
+  like.forEach((row, y) => [...row].forEach((key, x) => {
+    const inside = (x - 14) ** 2 + (y - 14) ** 2 < 36;
+    if (inside || !order.includes(key) || !order.includes(unlike[y][x])) return;
+    const steps = order.indexOf(unlike[y][x]) - order.indexOf(key);
+    assert.ok(steps === 0 || steps === 1, `${x},${y}`);
+    if (steps) darker.push(Math.sqrt((x - 14) ** 2 + (y - 14) ** 2)); else edge.push(1);
+  }));
+  assert.ok(darker.length > 5 && edge.length > darker.length, `${darker.length} of ${edge.length + darker.length}`);
+  assert.ok(Math.max(...darker) < 6 + 5, `only beside the join, not ${Math.max(...darker)}`);
+});
+
+test('a join keeps what was decided for it through all the frames of a drawing', () => {
+  // The front part slides off the lit side of the one behind; alone, the last frame would be decided on what shows of it there.
+  const at = x => ({ op: 'forms', shapes: [{ ...ball }, { ellipse: [x, 12, 5, 5], color: 'q', lift: 1 }] });
+  const drawn = list => { const source = recipe({}); source.frames = list.map((x, i) => ({ name: `f${i}`, ops: [at(x)] })); return renderProject(source).frames.map(frame => sha([...frame.data])); };
+  const all = [6, 8, 10, 12, 14, 16, 18, 20], alone = all.map(x => drawn([x])[0]), moving = drawn(all);
+  assert.equal(moving[0], alone[0]);
+  // Frames of another drawing (other colours) decide for themselves.
+  const mixed = recipe({}); mixed.frames = [{ name: 'other', ops: [{ op: 'forms', shapes: [ball] }] }, { name: 'f', ops: [at(18)] }];
+  assert.equal(sha([...renderProject(mixed).frames[1].data]), alone[6]);
+  const changed = moving.filter((hash, i) => hash !== alone[i]).length;
+  assert.ok(changed > 0, 'the example must hold a join that would have changed its mind');
+});
+
 test('a mark laid on a shape is clipped to it and takes its light', () => {
   const drawn = rows({ shapes: [{ ...ball, name: 'ball' }, { on: 'ball', points: [[0, 9], [23, 9], [23, 14], [0, 14]], color: 'q' }] });
   const plain = rows({ shapes: [ball] });
@@ -198,6 +226,11 @@ test('like copies a part, tone darkens it, and a grid part is stamped over the p
   const { recipe } = compilePoses(source);
   assert.deepEqual(recipe.frames[0].layers.map(layer => layer.name), ['figure', 'badge']);
   assert.equal(cellsOf(recipe, 'rest')[23][19], 'x');
+  // Rows typed into a part that has shapes change nothing, so the compile says so; an expanded source holds the shapes' own.
+  assert.equal(compilePoses(expandPoses(figure())).warnings, undefined);
+  const typed = compilePoses(figure({ head: { ...figure().parts.head, rows: ['xx', 'xx'] } })).warnings;
+  assert.equal(typed.length, 1);
+  assert.match(typed[0], /poses\.parts\.head\.rows.*not drawn, because head is painted from its shapes/);
 });
 
 test('mistakes in painted parts are refused at the part, and a source without shapes is untouched', () => {

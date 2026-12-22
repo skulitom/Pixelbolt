@@ -1,7 +1,7 @@
 // Optional authoring compilers. All output is ordinary, editable version-1 recipe data.
 import { PixelError, POSE_SIDE, parseColor, paletteOverride, renderProject, describeStampRecipe, readRows, pictureSheet, fail, isObject, sameWidth, sourceVersion } from './core.js';
 import { validateCompiledGrids, object } from './recipe.js';
-import { shapedParts, paintFigure } from './pose-forms.js';
+import { shapedParts, paintFigure, unusedRows } from './pose-forms.js';
 import { expandStroke } from './stroke.js';
 import { AUTOTILE_MODES, MODE_MASKS, MODE_BITS, tilePieces, templatePiece } from './autotile.js';
 import { terrainTemplate, mergeTerrain, normalTerrain, readCollisionTerrain, templateSeams, seamWarnings, testMapRecipe, layeredTestMapRecipe } from './terrain.js';
@@ -204,6 +204,7 @@ export function compilePoses(source, within) {
   // Frames return their individual pixel records. Only the ownership and shade buffers are reused.
   let owner, shade;
   const painted = Object.values(source.parts).some(part => part.shapes);
+  for (const name of painted ? unusedRows(source) : []) warnings.push({ path: `poses.parts.${name}.rows`, message: `These rows are not drawn, because ${name} is painted from its shapes: to type it in pixels, leave shapes out, or lay a part of its own with rows over it.` });
   if (source.outline !== undefined && !painted) fail('poses.outline', 'outline is for a figure painted from shapes; a bone or mass has an outline of its own');
   const innerLinePixels = layers => {
     if (painted || source.innerLines === 'outline' || !lineShades.size) return [];
