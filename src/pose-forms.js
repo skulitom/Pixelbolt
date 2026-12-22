@@ -97,7 +97,7 @@ function plainShapes(part, ramps) {
 }
 
 // Replaces each frame's parts with one layer, `figure`, holding the painted whole.
-export function paintFigure(source, frames, poses, symbols) {
+export function paintFigure(source, frames, poses, symbols, turns) {
   const { width, height } = source, palette = source.palette ?? {}, ramps = rampsOf(source), brightness = brightnessOf(palette), W = width + 2 * ROOM, H = height + 2 * ROOM;
   if (source.outline !== undefined && source.outline !== false && source.outline !== 'self' && (typeof source.outline !== 'string' || source.outline.length !== 1 || !Object.hasOwn(palette, source.outline))) fail('poses.outline', 'expected "self" (each material\'s own dark), a one-character palette key, or false');
   const light = source.light === undefined ? undefined : [0.8 * cosDeg(source.light), 0.8 * sinDeg(source.light), 0.8];
@@ -147,7 +147,10 @@ export function paintFigure(source, frames, poses, symbols) {
     if (stamp) stamps.set(frame.name, stamp);
     frame.layers = [...(stamp ? [{ name: 'figure', ops: [stamp] }] : []), ...overlays];
   });
-  for (const name of Object.keys(symbols)) if (!pictures.size || !frames.some(frame => frame.layers.some(layer => layer.ops[0].symbol === name))) delete symbols[name];
+  // A turned symbol is written as a turn of the part it came from, so that part stays while a turned one is drawn.
+  const drawn = new Set(frames.flatMap(frame => frame.layers.map(layer => layer.ops[0].symbol)));
+  for (const name of [...drawn]) if (turns.has(name)) drawn.add(turns.get(name).source);
+  for (const name of Object.keys(symbols)) if (!pictures.size || !drawn.has(name)) delete symbols[name];
 }
 // The first bone of the limb a bone belongs to.
 function root(attached, name, source, placed) {

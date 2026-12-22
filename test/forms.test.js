@@ -226,6 +226,11 @@ test('like copies a part, tone darkens it, and a grid part is stamped over the p
   const { recipe } = compilePoses(source);
   assert.deepEqual(recipe.frames[0].layers.map(layer => layer.name), ['figure', 'badge']);
   assert.equal(cellsOf(recipe, 'rest')[23][19], 'x');
+  // At any angle: a turned grid part keeps the drawing it is a turn of.
+  for (const angle of [6, 90, 200]) {
+    const turned = structuredClone(source); turned.parts.badge.rows = ['xxxx', 'xxxx']; turned.poses[0].parts[0].angle = angle;
+    assert.ok(cellsOf(compilePoses(turned).recipe, 'rest').join('').split('x').length > 5, `${angle}`);
+  }
   // Rows typed into a part that has shapes change nothing, so the compile says so; an expanded source holds the shapes' own.
   assert.equal(compilePoses(expandPoses(figure())).warnings, undefined);
   const typed = compilePoses(figure({ head: { ...figure().parts.head, rows: ['xx', 'xx'] } })).warnings;

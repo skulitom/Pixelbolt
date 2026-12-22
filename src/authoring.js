@@ -546,7 +546,7 @@ export function compilePoses(source, within) {
   });
   if (mode === PROBE) return { metadata: { poses: metadata.poses } };
   // A figure with shapes is painted whole, one drawing a frame under one light (not while templates measure its parts).
-  if (painted && !within?.[WITHIN]) paintFigure(source, posed, compiled, symbols);
+  if (painted && !within?.[WITHIN]) paintFigure(source, posed, compiled, symbols, turns);
   for (const frame of posed) for (const layer of frame.layers) {
     const op = layer.ops[0], turn = turns.get(op.symbol);
     if (turn) op.turn = turn;

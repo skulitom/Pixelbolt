@@ -332,7 +332,8 @@ const optionMiss = (key, command) => { const guess = meant(key, Object.hasOwn(OP
 function parseArgs(args, command) {
   const positional = [], options = {};
   for (let i = 0; i < args.length; i++) {
-    const key = args[i].startsWith('--') ? args[i].slice(2) : null;
+    // One frame is a list of one: inspect takes still's --frame for its own --frames.
+    const given = args[i].startsWith('--') ? args[i].slice(2) : null, key = given === 'frame' && command === 'inspect' ? 'frames' : given;
     if (key === null && /^-[^-]/.test(args[i])) {
       const flag = args[i] === '-f' && Object.hasOwn(OPTIONS, command) && OPTIONS[command].includes('force') ? ' Use --force to replace existing output.' : '';
       throw new Error(`Unknown option: ${args[i]}.${flag} To name a file, give its path such as ./${args[i]}. ${usageFor(command)}`);
