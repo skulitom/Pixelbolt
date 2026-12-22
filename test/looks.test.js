@@ -171,7 +171,8 @@ test('inspect --beside counts the drafts of a new animation by the look images, 
   // covers: here cut by a smaller canvas, which leaves the frames that fit it. Its line says what each kind takes,
   // and so does its render, whose check has nothing to add.
   await mkdir(path.join(dir, 'cut'));
-  const cut = (file, size, ...options) => { done('compile', '--preset', 'smoke-puff', '--size', `${size}x${size}`, ...options, '--name', 'frost_puff', '--out', `cut/${file}.json`); return done('inspect', `cut/${file}.json`, '--beside', 'shipped', '--out', `cut/${file}.look.png`); };
+  // (The first is looked at beside the shipped effects nearest it, the rest beside the puff compiled above.)
+  const cut = (file, size, ...options) => { done('compile', '--preset', 'smoke-puff', '--size', `${size}x${size}`, ...options, '--name', 'frost_puff', '--out', `cut/${file}.json`); return done('inspect', `cut/${file}.json`, '--beside', file === 'c1' ? 'shipped' : 'puff.json', '--out', `cut/${file}.look.png`); };
   const partial = cut('c1', 24);
   assert.match(partial.weak, new RegExp(`^c1\\.json is draft 1 ${unsure}: its numbers clear only the floor \\(size, weight, light\\)\\. That holds whatever it shows and however it is drawn \\(the look images in its folder keep the count\\): ${marks}\\. Now look at its middle frames enlarged \\(pixelbolt inspect cut/c1\\.json --frames \\d+-\\d+ --scale 8 --out cut/c1\\.zoom\\.png\\): ${asks.middle} ${sentence}, and fix that part in draft 2\\.$`));
   assert.match(partial.next, /\. The one delivered, from the eighth on \(the second of a shipped preset changed for a request it covers\), is not the weakest row here, /);
@@ -191,7 +192,7 @@ test('inspect --beside counts the drafts of a new animation by the look images, 
   // Cut until under a quarter of its frames are left, it is a new animation's from the first.
   await mkdir(path.join(dir, 'less'));
   done('compile', '--preset', 'smoke-puff', '--size', '20x20', '--name', 'stub', '--out', 'less/stub.json');
-  assert.match(done('inspect', 'less/stub.json', '--beside', 'shipped', '--out', 'less/stub.look.png').weak, /^stub\.json(, before any marks are given: .+ It)? is draft 1 of the eight or more a new animation takes(, and not yet one to deliver: | before it is delivered; until the eighth, )/);
+  assert.match(done('inspect', 'less/stub.json', '--beside', 'puff.json', '--out', 'less/stub.look.png').weak, /^stub\.json(, before any marks are given: .+ It)? is draft 1 of the eight or more a new animation takes(, and not yet one to deliver: | before it is delivered; until the eighth, )/);
   // A look written over the last one keeps what that one said: three drafts, one image. Of a loop, the third is sent
   // to the turn of it, and those frames are taken as the line gives them.
   await mkdir(path.join(dir, 'one'));
@@ -248,7 +249,7 @@ test('inspect --beside counts the drafts of a new animation by the look images, 
   await mkdir(path.join(dir, 'tuned'));
   for (const [file, ...options] of [['frost', '--recolor', 'frost'], ['short', '--frames', '8'], ['wide', '--size', '48x48']]) {
     done('compile', '--preset', 'smoke-puff', ...options, '--name', 'frost_puff', '--out', `tuned/${file}.json`);
-    const looked = done('inspect', `tuned/${file}.json`, '--beside', 'shipped', '--out', `tuned/${file}.look.png`);
+    const looked = done('inspect', `tuned/${file}.json`, '--beside', file === 'frost' ? 'shipped' : 'puff.json', '--out', `tuned/${file}.look.png`);
     assert.deepEqual([file, looked.weak, looked.next], [file, undefined, shippedNext]);
     assert.equal(lookOf(await readFile(path.join(dir, `tuned/${file}.look.png`))), null);
     const out = done('render', `tuned/${file}.json`, '--out', `tuned/out-${file}`, '--expect', JSON.stringify(file === 'wide' ? { width: 48, height: 48 } : { width: 32, height: 32 }));
