@@ -131,7 +131,7 @@
         { "name": "tail", "part": "tail", "attach": { "part": "hips", "point": "tail" }, "angle": 140 },
         { "name": "brush", "part": "brush", "attach": { "part": "tail", "point": "end" }, "angle": -35 },
         { "name": "tip", "part": "tip", "attach": { "part": "brush", "point": "end" }, "angle": -10 },
-        { "name": "farHindUpper", "part": "farThigh", "attach": { "part": "hips", "point": "hip" }, "angle": 106 },
+        { "name": "farHindUpper", "part": "farThigh", "attach": { "part": "hips", "point": "hip" }, "angle": 92 },
         {
           "name": "farHindLower",
           "part": "farLower",
@@ -139,7 +139,7 @@
           "angle": -32
         },
         { "name": "farHindHoof", "part": "farHoof", "attach": { "part": "farHindLower", "point": "end" } },
-        { "name": "farForeUpper", "part": "farUpper", "attach": { "part": "chest", "point": "shoulder" }, "angle": 90 },
+        { "name": "farForeUpper", "part": "farUpper", "attach": { "part": "chest", "point": "shoulder" }, "angle": 88 },
         { "name": "farForeLower", "part": "farLower", "attach": { "part": "farForeUpper", "point": "end" }, "angle": 0 },
         { "name": "farForeHoof", "part": "farHoof", "attach": { "part": "farForeLower", "point": "end" } },
         { "name": "neck", "part": "neck", "attach": { "part": "chest", "point": "neck" }, "angle": -56 },
@@ -154,7 +154,7 @@
           "angle": -32
         },
         { "name": "nearHindHoof", "part": "hoof", "attach": { "part": "nearHindLower", "point": "end" } },
-        { "name": "nearForeUpper", "part": "upper", "attach": { "part": "chest", "point": "shoulder" }, "angle": 90 },
+        { "name": "nearForeUpper", "part": "upper", "attach": { "part": "chest", "point": "shoulder" }, "angle": 98 },
         { "name": "nearForeLower", "part": "lower", "attach": { "part": "nearForeUpper", "point": "end" }, "angle": 0 },
         { "name": "nearForeHoof", "part": "hoof", "attach": { "part": "nearForeLower", "point": "end" } }
       ]

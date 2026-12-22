@@ -1,4 +1,4 @@
-// Builds the painted pictures shown in the README from the examples: the stills as one-frame GIFs and the courier, the pony and the kingfisher in motion,
+// Builds the painted pictures shown in the README from the examples: the stills as one-frame GIFs and the courier, the fisher, the pony, the kingfisher and the owl in motion,
 // enlarged on a dark backdrop with exact colours. --check verifies the committed files; --force replaces them.
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 import path from 'node:path';
@@ -6,14 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { compilePoses, renderProject, encodeGIF } from '../../src/index.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-export const FORMS_SHOWCASE = { ranger: 4, captain: 4, windmill: 3, courier: 4, pony: 4, kingfisher: 4 }, SOURCES = new Set(['courier', 'pony', 'kingfisher']);
+export const FORMS_SHOWCASE = { ranger: 4, captain: 4, windmill: 3, courier: 4, fisher: 5, pony: 4, kingfisher: 4, owl: 5 }, SOURCES = new Set(['courier', 'fisher', 'pony', 'kingfisher', 'owl']);
 const BACKDROP = [30, 33, 48, 255];
 
 export async function buildFormsGIFs() {
   const files = new Map();
   for (const [name, scale] of Object.entries(FORMS_SHOWCASE)) {
     const source = JSON.parse(await readFile(path.join(root, 'examples', SOURCES.has(name) ? `${name}.poses.json` : `${name}.json`), 'utf8'));
-    const project = renderProject(source.format ? compilePoses(source).recipe : source), order = (project.animations.run ?? project.animations.walk ?? project.animations.fly)?.frames ?? [0];
+    const project = renderProject(source.format ? compilePoses(source).recipe : source), order = ((name === 'fisher' && project.animations.idle) || (project.animations.run ?? project.animations.walk ?? project.animations.fly ?? project.animations.idle))?.frames ?? [0];
     const frames = order.map(index => ({ data: project.frames[index].data, duration: project.frames[index].duration }));
     files.set(`showcase/forms/${name}.gif`, Buffer.from(encodeGIF(frames, project.width, project.height, { scale, background: BACKDROP }).data));
   }

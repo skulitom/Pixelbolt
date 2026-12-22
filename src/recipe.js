@@ -1948,7 +1948,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   // outline among the ops of a frame drawn in layers has nothing to surround. In a frame that draws nothing at all
   // (an effect's empty frame) it is no mistake.
   const idle = hollow.filter(path => frames[Number(/frames\[(\d+)\]/.exec(path)?.[1])]?.data.some((value, i) => i % 4 === 3 && value));
-  if (unseen.length) warnings.push(`A shape drew nothing: ${unseen[0]}${unseen.length > 1 ? ` and ${unseen.length - 1} more` : ''} lies outside the canvas, or outside the shape it is on.`);
+  if (unseen.length) warnings.push(`A shape drew nothing: ${unseen[0]}${unseen.length > 1 ? ` and ${unseen.length - 1} more` : ''} lies outside the canvas or outside the shape it is on, or a later shape covers that place: a mark goes on the shape seen there.`);
   if (idle.length) warnings.push(`An outline drew nothing: ${idle[0]}${idle.length > 1 ? ` and ${idle.length - 1} more` : ''} surrounds what its own buffer holds, and a frame's ops and each of its layers are buffers apart. Put the outline at the end of the layer it should surround.`);
   // A frame continued with `from` keeps that frame's pixels as exact colours, and a frame palette recolours only what
   // the frame itself draws: with nothing drawn, the frame is the same picture again. (A lit fuse and a relic's glint

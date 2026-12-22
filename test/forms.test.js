@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { renderProject, PixelError } from '../src/core.js';
 import { compilePoses, expandPoses } from '../src/authoring.js';
 import { FORM_KINDS, FORM_TEXTURES, FORM_LIMIT } from '../src/forms.js';
-import { formsExamples, courier, pony, kingfisher } from '../scripts/forms-examples.mjs';
+import { formsExamples, courier, fisher, pony, kingfisher, owl } from '../scripts/forms-examples.mjs';
 import { createSceneBundle } from '../src/scene-export.js';
 import { buildFormsGIFs } from '../showcase/forms/build.mjs';
 import { goldens } from '../scripts/goldens.mjs';
@@ -37,7 +37,7 @@ golden.test('the painted examples draw their golden pixels without a warning', (
     assert.deepEqual(project.warnings, [], name);
     golden.equal(name, sha(project.frames.map(frame => createHash('sha256').update(frame.data).digest('hex'))), { frames: project.frames.map(frame => ({ name: frame.name, width: project.width, height: project.height, data: frame.data })) });
   }
-  for (const [name, source] of Object.entries({ courier, pony, kingfisher })) {
+  for (const [name, source] of Object.entries({ courier, fisher, pony, kingfisher, owl })) {
     const { recipe, warnings } = compilePoses(source);
     assert.equal(warnings, undefined, name);
     golden.equal(name, sha(recipe), { recipe });
@@ -45,7 +45,7 @@ golden.test('the painted examples draw their golden pixels without a warning', (
 });
 
 test('the shipped files are what the generator writes', async () => {
-  for (const [name, source] of Object.entries({ courier, pony, kingfisher })) assert.deepEqual(JSON.parse(await readFile(new URL(`../examples/${name}.poses.json`, import.meta.url), 'utf8')), JSON.parse(JSON.stringify(source)), name);
+  for (const [name, source] of Object.entries({ courier, fisher, pony, kingfisher, owl })) assert.deepEqual(JSON.parse(await readFile(new URL(`../examples/${name}.poses.json`, import.meta.url), 'utf8')), JSON.parse(JSON.stringify(source)), name);
   for (const [name, source] of Object.entries(formsExamples)) assert.deepEqual(JSON.parse(await readFile(new URL(`../examples/${name}.json`, import.meta.url), 'utf8')), source, name);
 });
 
@@ -220,4 +220,41 @@ test('the courier walks and idles without a warning, its feet rolling, and expan
   assert.ok(new Set(recipe.frames.map(frame => frame.layers[0].ops[0].symbol)).size >= 10);
   const again = compilePoses(JSON.parse(JSON.stringify(expandPoses(courier)))).recipe;
   assert.deepEqual(again.symbols, recipe.symbols);
+});
+
+test('small round shapes stay round, a line of no width is unbroken, and a small mark in shade is not a black blot', () => {
+  const palette = { a: '#101020', b: '#404060', c: '#7070a0', d: '#a0a0d0', e: '#e0e0ff' }, draw = shapes => {
+    const { data } = renderProject({ version: 1, name: 't', width: 16, height: 16, palette, ramps: [['a', 'b', 'c', 'd', 'e']], frames: [{ name: 'f', ops: [{ op: 'forms', outline: false, shapes }] }] }).frames[0];
+    return Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => data[(y * 16 + x) * 4 + 3] ? '#' : '.').join(''));
+  };
+  assert.deepEqual(draw([{ ellipse: [7.5, 7.5, 2, 2], color: 'c' }]).slice(6, 10).map(row => row.slice(6, 10)), ['.##.', '####', '####', '.##.']);
+  // Between two rows, along a gentle slope and round a bend: every step touches the next, and nothing is doubled.
+  for (const limb of [[[2, 6.5, 0], [12, 6.5, 0]], [[1, 2, 0], [13, 8, 0]], [[2, 2, 0], [8, 3, 0], [13, 12, 0]]]) {
+    const cells = draw([{ limb, color: 'c' }]).flatMap((row, y) => [...row].flatMap((cell, x) => cell === '#' ? [[x, y]] : []));
+    assert.ok(cells.length >= 11, JSON.stringify(cells));
+    const near = ([x, y]) => cells.filter(([u, v]) => (u !== x || v !== y) && Math.abs(u - x) <= 1 && Math.abs(v - y) <= 1).length;
+    assert.equal(cells.filter(cell => near(cell) === 1).length, 2, 'two ends'); assert.ok(cells.every(cell => near(cell) <= 2), 'one line');
+  }
+  // The shaded side of a ball reaches the darkest tones; the two-pixel mark on it keeps within one step of its colour.
+  const { data } = renderProject({ version: 1, name: 't', width: 32, height: 32, palette, ramps: [['a', 'b', 'c', 'd', 'e']], frames: [{ name: 'f', ops: [{ op: 'forms', outline: false, shapes: [{ name: 'ball', ellipse: [15, 15, 13, 13], color: 'd' }, { on: 'ball', ellipse: [23, 21, 0.8, 0.8], color: 'd' }] }] }] }).frames[0];
+  assert.deepEqual([...data.slice((21 * 32 + 23) * 4, (21 * 32 + 23) * 4 + 3)], [0x70, 0x70, 0xa0]);
+  // What falls between the pixels still takes one: a glint of a tiny triangle, a dot of no size.
+  for (const speck of [{ points: [[5.3, 5.4], [5.6, 5.4], [5.5, 5.6]] }, { ellipse: [5.5, 5.5, 0.2, 0.2] }]) assert.equal(draw([{ ...speck, color: 'c' }]).join('').replaceAll('.', '').length, 1);
+  // A mark may lie on another mark: it is drawn, and only there.
+  const ball = { name: 'ball', ellipse: [7, 7, 7, 7], color: 'd', form: 'flat' }, field = { name: 'field', on: 'ball', points: [[4, 4], [8, 4], [8, 10], [4, 10]], color: 'b', form: 'flat' }, bar = { on: 'field', points: [[0, 7], [15, 7], [15, 8], [0, 8]], color: 'e', form: 'flat' };
+  const cross = renderProject({ version: 1, name: 't', width: 16, height: 16, palette, ramps: [['a', 'b', 'c', 'd', 'e']], frames: [{ name: 'f', ops: [{ op: 'forms', outline: false, shapes: [ball, field, bar] }] }] }), row = Array.from({ length: 16 }, (_, x) => cross.frames[0].data[(7 * 16 + x) * 4]);
+  assert.equal(cross.warnings.length, 0); assert.notEqual(row[6], row[2]); assert.equal(row[2], row[11]);
+});
+
+test('an idle dips onto planted feet, follows with the arms and blinks once', () => {
+  const idle = motion => compilePoses({ ...structuredClone(fisher), motions: { idle: { template: 'idle', frames: 8, ...motion } } });
+  const still = idle({}), lively = idle({ dip: 2, sway: 8 });
+  assert.equal(lively.warnings, undefined);
+  const shot = result => renderProject(result.recipe).frames.filter(frame => frame.name.startsWith('idle')).map(({ data }) => Buffer.from(data));
+  const boots = frames => frames.map(data => data.subarray(43 * 48 * 4).toString('hex'));
+  assert.equal(new Set(boots(shot(lively))).size, 1, 'the soles stay where they are');
+  assert.ok(shot(lively).some((data, i) => !data.equals(shot(still)[i])));
+  const plain = shot(idle({ dip: 1 })), blinking = shot(idle({ dip: 1, blink: { head: 'shut' } }));
+  assert.deepEqual(plain.flatMap((data, i) => data.equals(blinking[i]) ? [] : [i]), [6]);
+  for (const [motion, message] of [[{ blink: { head: 'nothing' } }, /blink\.head: expected the part/], [{ blink: { nobody: 'shut' } }, /blink/], [{ dip: 9 }, /dip/], [{ sway: -1 }, /sway/]]) assert.throws(() => idle(motion), message);
 });

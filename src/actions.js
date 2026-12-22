@@ -186,6 +186,8 @@ function wholes(project, inspection) {
 const STRIP_WIDTH = 1568, STRIP_HEIGHT = 512, STRIP_PIXELS = 1400000, STRIP_BAND = 16, STRIP_VIEWS = ['color', 'silhouette', 'grayscale'], STRIP_GROUND = [35, 37, 46];
 const hex = color => `#${color.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
 function besideStrip(projects, asked) {
+  // A character painted from shapes is no effect: beside others it is drawn like any recipe, and not measured as one.
+  if (projects[0].painted) return null;
   if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
   // What each plays: the animation asked for, or the only one it has.
   const plays = projects.map((project, index) => {

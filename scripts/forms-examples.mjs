@@ -1,6 +1,6 @@
 // Pictures painted with the `forms` operation, the ones an agent reads before drawing its own: a character standing, a
 // portrait, a building and a set of icons. generate-examples.js writes them to examples/. Judge a change by eye, large
-// and at its own size: these set the level a first draft starts from. The courier, the pony and the kingfisher move, and their
+// and at its own size: these set the level a first draft starts from. The courier, the fisher, the pony and the kingfisher move, and their
 // parts are painted from the same shapes (docs/agent-craft.md, Painted characters).
 const ramps = rows => rows.map(row => [...row]);
 const still = (name, width, height, palette, rows, frames) => ({ version: 1, name, width, height, palette, ramps: ramps(rows), animations: {},
@@ -48,6 +48,34 @@ const supplies = still('supplies', 32, 32, field, fieldRamps, {
   pear: [ { limb:[[16,8,.8],[17,4,.8],[19,2,1]], color:'n' }, { points:[[17,6],[17,6],[22,3],[27,5],[27,5],[23,8]], curve:true, color:'i' },
     { name:'fruit', points:[[15,6],[19,8],[20,13],[25,19],[23,27],[15.5,29],[8,27],[6,19],[11,13],[12,8]], curve:true, color:'j', shine:1 }, { on:'fruit', ellipse:[20,22,4,5], color:'t' } ] });
 
+// Things a hand holds, sized for a figure about 48 pixels tall. Each is drawn round its grip at [0, 0], and x, y put it in
+// the cell, so the same shapes serve as a part of a pixelforge-poses source attached at the hand.
+const held = still('hand-props', 32, 32, field, fieldRamps, {
+  // A straight blade: two planes, the lit edge and the shaded one, meet down its middle. Guard wider than the blade.
+  sword: { at:[15,24], shapes: [ { points:[[-2,-3],[-2,-19],[0,-22],[2,-19],[2,-3]], form:'flat', color:'y', name:'blade' }, { on:'blade', points:[[1,-3],[1,-20],[2,-19],[2,-3]], form:'flat', color:'x' }, { limb:[[0,-2,1],[0,4,1]], color:'n' }, { limb:[[-4,-3,1],[4,-3,1]], color:'C', lift:1 }, { ellipse:[0,5,1.5,1.5], color:'C', shine:1 } ] },
+  // One curve, back dark and edge pale, a small round guard, a long wrapped grip.
+  katana: { at:[7,25], shapes: [ { limb:[[0,-3,1.2],[2,-10,1.2],[6,-17,1],[12,-23,.3]], color:'y' }, { limb:[[-1,-3,0],[1,-10,0],[5,-18,0],[11,-23,0]], color:'w', lift:0 }, { limb:[[0,-2,1],[-2,5,1]], color:'v' }, { limb:[[-2.6,-3,.9],[2.6,-2,.9]], color:'C', lift:1 } ] },
+  // The limbs bend away from the string; the string is one straight line from tip to tip.
+  bow: { at:[18,15], shapes: [ { limb:[[-6,-14,0],[-6,14,0]], curve:false, color:'y' }, { limb:[[-6,-14,.7],[-1,-9,1.2],[1,0,1.5],[-1,9,1.2],[-6,14,.7]], color:'o' }, { limb:[[.6,-2.5,1.8],[.6,2.5,1.8]], color:'m', lift:0 } ] },
+  axe: { at:[13,23], shapes: [ { limb:[[0,6,1.1],[0,-18,1.1]], curve:false, color:'o' }, { points:[[-2,-17],[2,-17],[5,-19],[8,-20],[8,-20],[10,-14],[8,-8],[8,-8],[5,-10],[2,-11],[-2,-11]], curve:true, form:'flat', bevel:2, color:'x', name:'head' }, { on:'head', points:[[8,-20],[10,-14],[8,-8],[7,-9],[8.4,-14],[7,-19]], form:'flat', color:'z' } ] },
+  // A ring to hang by, a cap, a lit pane between two posts, a base: the cap and the base are wider than the glass.
+  lantern: { at:[15,5], shapes: [ { limb:[[-3,5,.5],[-3,2,.5],[0,0,.5],[3,2,.5],[3,5,.5]], color:'x' }, { points:[[-5,14],[-5,8],[5,8],[5,14],[5,18],[-5,18]], form:'flat', color:'C', name:'glass' }, { on:'glass', ellipse:[0,14,2.4,3.4], color:'E', glow:true }, { limb:[[-5,8,.4],[-5,18,.4]], curve:false, color:'w', lift:0 }, { limb:[[5,8,.4],[5,18,.4]], curve:false, color:'w', tone:-1, lift:0 }, { points:[[-2,4],[2,4],[6,8],[-6,8]], color:'x', form:'flat', facing:[-.3,-.6], lift:1 }, { points:[[-6,18],[6,18],[5,21],[-5,21]], form:'flat', bevel:1, color:'w', lift:0 } ] },
+  // The crystal sits in a fork, held by it, not on the tip.
+  staff: { at:[15,19], shapes: [ { limb:[[0,10,1.1],[0,-8,1.2]], curve:false, color:'n' }, { points:[[0,-19],[3,-14],[0,-8],[-3,-14]], form:'flat', bevel:2, color:'j', shine:1 }, { limb:[[0,-7,1.2],[-3,-9,1],[-4,-13,.6]], color:'o', lift:1 }, { limb:[[0,-7,1.2],[3,-9,1],[4,-13,.6]], color:'o', tone:-1, lift:1 } ] },
+  // Seen three-quarters: narrower than tall, a pale rim, one bold device.
+  shield: { at:[15,15], shapes: [ { name:'rim', points:[[-9,-11],[0,-13],[9,-11],[9,1],[5,9],[0,13],[-5,9],[-9,1]], curve:true, color:'y' }, { points:[[-7,-9],[0,-11],[7,-9],[7,1],[4,7],[0,10.5],[-4,7],[-7,1]], curve:true, color:'t', name:'face', lift:0 }, { on:'face', points:[[0,-7],[4,-1],[0,6],[-4,-1]], form:'flat', color:'D' } ] },
+  // A cuff, then a hook open by more than its own thickness, so it is never a ring.
+  hook: { at:[11,18], shapes: [ { points:[[-6,-4],[0,-3],[0,3],[-6,4]], form:'roll', color:'n' }, { limb:[[0,0,1.6],[4,0,1.2],[10,3,1.2],[14,-1,1.2],[13,-7,1],[9,-9,.4]], color:'y', shine:.6, lift:1 }, { ellipse:[0,0,1.6,3], color:'C', lift:1 } ] },
+  // The handle stands off the mug by more than its own thickness, so a hand fits through and the gap reads.
+  mug: { at:[21,17], shapes: [ { limb:[[-6,-4,1.1],[0,-4,1.1],[1,0,1.1],[0,4,1.1],[-6,4,1.1]], color:'x' }, { points:[[-17,-7],[-6,-7],[-6,8],[-17,8]], form:'column', color:'o', name:'staves', lift:1 }, { on:'staves', limb:[[-14,-7,0],[-14,8,0]], color:'n' }, { on:'staves', limb:[[-10,-7,0],[-10,8,0]], color:'n' }, { points:[[-17.4,5],[-5.6,5],[-5.6,7],[-17.4,7]], form:'column', color:'x', lift:0 }, { points:[[-18,-6],[-18,-10],[-14,-12],[-10,-11],[-6,-12],[-4,-9],[-5,-6],[-8,-6],[-9,-3],[-11,-3],[-12,-6]], curve:true, color:'f', lift:1 } ] },
+  torch: { at:[15,23], shapes: [ { limb:[[0,6,1],[0,-6,1.6]], curve:false, color:'n' }, { points:[[-4,-7],[-5,-12],[-2,-17],[0,-22],[0,-22],[3,-16],[5,-11],[4,-7],[0,-5]], curve:true, color:'t', glow:true, name:'fire' }, { on:'fire', points:[[-3,-7],[-3,-11],[0,-17],[3,-11],[3,-7],[0,-6]], curve:true, color:'u', glow:true }, { on:'fire', ellipse:[0,-8.5,1.6,3], color:'E', glow:true }, { limb:[[-3,-6,1],[3,-6,1]], color:'m', lift:1 } ] },
+  // The rod bends to its tip and the line hangs straight from it.
+  rod: { at:[5,25], shapes: [ { limb:[[-3,4,1.3],[2,-3,1.1],[9,-13,.6],[17,-21,.3],[23,-22,.2]], color:'o' }, { limb:[[23,-22,0],[23,-9,0]], curve:false, color:'y' }, { ellipse:[23,-7.5,1.4,1.6], color:'t', shine:1 }, { ellipse:[2.5,.5,2,2], color:'w', shine:1, lift:1 } ] },
+  // Open toward the viewer: two leaves, each its own plane, and lines that stop short of the edge.
+  book: { at:[15,17], shapes: [ { points:[[-12,-6],[0,-4],[12,-6],[12,6],[0,8],[-12,6]], form:'flat', color:'s' }, { points:[[-11,-8],[-5,-8.5],[0,-6],[0,6],[-5,3.5],[-11,4]], curve:false, form:'flat', facing:[.4,-.3], color:'f', name:'left', lift:1 }, { points:[[11,-8],[5,-8.5],[0,-6],[0,6],[5,3.5],[11,4]], form:'flat', facing:[-.5,-.2], color:'f', name:'right', lift:1 }, ...[-5,-2,1].flatMap(y => [{ on:'left', limb:[[-9,y,0],[-3,y+1,0]], color:'d' }, { on:'right', limb:[[3,y+1,0],[9,y,0]], color:'d' }]), { limb:[[0,-6,0],[0,6,0]], color:'c', lift:0 } ] },
+  pistol: { at:[7,18], shapes: [ { limb:[[-1,6,2.4],[1,0,2.2],[5,-3,2]], color:'n' }, { points:[[2,-7],[19,-7],[19,-3],[2,-3]], form:'roll', color:'x', shine:.6 }, { points:[[18,-8],[22,-8],[22,-2],[18,-2]], form:'roll', color:'C', lift:1 }, { limb:[[3,-1,.4],[6,2,.4],[9,-1,.4]], color:'C', lift:0 }, { limb:[[3,-7,1.2],[0,-10,.8]], color:'w', lift:1 } ] } });
+const handProps = { ...held, frames: held.frames.map(({ name, ops: [{ shapes: { at: [x, y], shapes } }] }) => ({ name, ops: [{ op: 'forms', x, y, shapes }] })) };
+
 const windmill = still('windmill', 96, 112, field, fieldRamps, { still: [
   { points:[[4,106],[10,101],[22,103],[34,100],[62,100],[74,103],[86,100],[92,106],[70,110],[26,110]], curve:true, color:'i', texture:{ type:'leaves', size:4 } },
   { name:'tower', points:[[36,44],[60,44],[67,103],[29,103]], form:'column', color:'e', texture:{ type:'stone', size:7, depth:.25 } },
@@ -88,7 +116,7 @@ const face = [
 const captain = still('captain', 64, 64, { a:'#2a1526',b:'#5e2a3a',c:'#9c4b48',d:'#d1835f',e:'#efb585',f:'#ffe0b5', g:'#161a33',h:'#27355c',i:'#3f5f93',j:'#6f98bf',k:'#b4d4dc',
   l:'#2b161c',m:'#5a2622',n:'#96432a',o:'#cc7434',p:'#f0b35c', v:'#232a3d',w:'#465570',x:'#8195a8',y:'#c4d3d6',z:'#f4faf2', A:'#4a2a1c',B:'#94521e',C:'#d99a2b',D:'#f7d35a',E:'#fff6b8','0':'#18121f' }, ['abcdef', 'ghijk', 'lmnop', 'vwxyz', 'ABCDE'], { calm: face });
 
-export const formsExamples = { ranger, captain, windmill, supplies };
+export const formsExamples = { ranger, captain, windmill, supplies, 'hand-props': handProps };
 
 const bone = (length, width, ramp, base, caps) => ({ length, width, ramp, base, outline: null, ...(caps && { caps }) });
 export const courier = { format: 'pixelforge-poses', version: 1, name: 'courier', width: 64, height: 68,
@@ -132,7 +160,38 @@ export const courier = { format: 'pixelforge-poses', version: 1, name: 'courier'
     { name: 'head', part: 'head', attach: { part: 'chest', point: 'brow' } }, { name: 'scarf', part: 'scarf', attach: { part: 'chest', point: 'neck' } },
     { name: 'nearUpper', part: 'upper', attach: { part: 'chest', point: 'near' }, angle: -174 }, { name: 'nearFore', part: 'fore', attach: { part: 'nearUpper', point: 'end' }, angle: -25 }, { name: 'nearHand', part: 'hand', attach: { part: 'nearFore', point: 'end' } }] }],
   rig: { body: 'hips', head: 'head', ground: 58, rest: 'stand', legs: [['nearThigh', 'nearShin'], ['farThigh', 'farShin']], arms: [['nearUpper', 'nearFore'], ['farUpper', 'farFore']], tail: ['tail', 'tip'] },
-  motions: { idle: { template: 'idle' }, walk: { template: 'walk', speed: 40, stride: 18, lift: 4, bob: 1 } }, sheet: { columns: 8 } };
+  motions: { idle: { template: 'idle', frames: 8, duration: 130, dip: 1, sway: 5 }, walk: { template: 'walk', speed: 40, stride: 18, lift: 4, bob: 1 } }, sheet: { columns: 8 } };
+
+// A whole character in 48 x 48 pixels: few parts, each large (hat, beard, coat, boots, rod), and an idle that breathes,
+// bends its knees, lets the arms and the rod follow and blinks.
+export const fisher = { format: 'pixelforge-poses', version: 1, name: 'fisher', width: 48, height: 48,
+  palette: { a: '#132033', b: '#1d4058', c: '#2c6f83', d: '#4fa3a4', e: '#a5dbc4', f: '#2f1a26', g: '#6b3322', h: '#b9681f', i: '#eba92f', j: '#fbe07a', k: '#2e1c2c', l: '#5b3435', m: '#8f5a40', n: '#c58f5b', o: '#4a2438', p: '#9a5146', q: '#dc8f68', r: '#f7c79b', s: '#2f3047', t: '#6c7590', u: '#a9b4c0', v: '#dfe4de', w: '#fbfaf0' },
+  ramps: [[...'abcde'], [...'fghij'], [...'klmn'], [...'opqr'], [...'stuvw']],
+  parts: {
+    hips: { mass: { size: [10, 6], ramp: 0, base: 2, outline: null }, points: { near: [-1, 1], far: [3, 1], waist: [0, -1] }, shapes: [{ points: [[-5, -3], [5, -3], [6, 4], [-6.5, 4]], curve: true, color: 'c', lift: 1 }] },
+    chest: { bone: bone(9, [10, 9], 0, 2), points: { end: 'end', near: [7, -1], far: [7, 2], brow: [10, 0] }, shapes: [{ points: [[-3, -5.5], [-3, 5.5], [5, 5], [10, 3], [10, -3], [5, -5]], curve: true, color: 'c' }] },
+    head: { shapes: [
+      { points: [[-4, -8], [4, -8], [6, -5], [8, -3.5], [6, -2], [5, 1], [-3, 1], [-5, -3]], curve: true, color: 'r', name: 'face' },
+      { on: 'face', points: [[3, -6], [4, -6], [4, -4], [3, -4]], form: 'flat', color: 's' },
+      { points: [[-4, -4], [-1, -3.5], [2, -1.6], [6, -1.8], [6.5, 2], [3, 6.5], [-2, 4], [-5, 0]], curve: true, color: 'v', lift: 2, texture: { type: 'hair', size: 1.6, along: 70, depth: 0.5 } },
+      { points: [[-4, -8], [-3, -13], [1, -15], [5, -12], [6, -8]], curve: true, color: 'i' },
+      { points: [[-12, -4], [-8, -8], [0, -9.5], [7, -8.5], [11, -6], [5, -6.5], [-3, -6.5]], curve: true, color: 'i', lift: 2 }, { limb: [[-4, -9.5, 0.6], [1, -10.6, 0.6], [6, -9.6, 0.6]], color: 'g', lift: 0 }] },
+    thigh: { bone: bone(6, [6, 5], 2, 1), points: { end: 'end' } }, shin: { bone: bone(5, [5, 5], 2, 1), points: { end: 'end' } }, farThigh: { like: 'thigh', tone: -1 }, farShin: { like: 'shin', tone: -1 },
+    boot: { shapes: [{ points: [[-3, -4], [2.5, -4], [3, -1], [6, 0.5], [6, 3], [-3, 3]], color: 'm' }, { limb: [[-3, -4, 0.8], [2.6, -4, 0.8]], color: 'n', lift: 1 }] }, farBoot: { like: 'boot', tone: -1 },
+    upper: { bone: bone(6, [5, 5], 0, 3), points: { end: 'end' } }, fore: { bone: bone(5, [5, 4], 0, 3), points: { end: 'end' } }, farUpper: { like: 'upper', tone: -2 }, farFore: { like: 'fore', tone: -2 },
+    hand: { shapes: [{ ellipse: [1, 0, 2, 2], color: 'r', lift: 1 }] }, farHand: { like: 'hand', tone: -1 },
+    rod: { shapes: [{ limb: [[-1, 4, 1.1], [1, -2, 1], [6, -13, 0.5], [9, -22, 0.2]], color: 'n' }, { ellipse: [2, -3, 1.6, 1.6], color: 't', lift: 1 }] } },
+  poses: [{ name: 'stand', duration: 200, origin: [20, 45], parts: [
+    { name: 'farUpper', part: 'farUpper', attach: { part: 'chest', point: 'far' }, angle: -165 }, { name: 'farFore', part: 'farFore', attach: { part: 'farUpper', point: 'end' }, angle: -30 }, { name: 'farHand', part: 'farHand', attach: { part: 'farFore', point: 'end' } },
+    { name: 'farThigh', part: 'farThigh', attach: { part: 'hips', point: 'far' }, angle: 90 }, { name: 'farShin', part: 'farShin', attach: { part: 'farThigh', point: 'end' }, angle: 0 }, { name: 'farBoot', part: 'farBoot', attach: { part: 'farShin', point: 'end' } },
+    { name: 'nearThigh', part: 'thigh', attach: { part: 'hips', point: 'near' }, angle: 90 }, { name: 'nearShin', part: 'shin', attach: { part: 'nearThigh', point: 'end' }, angle: 0 }, { name: 'nearBoot', part: 'boot', attach: { part: 'nearShin', point: 'end' } },
+    { name: 'hips', part: 'hips', at: [0, -16] }, { name: 'chest', part: 'chest', attach: { part: 'hips', point: 'waist' }, angle: 276 }, { name: 'head', part: 'head', attach: { part: 'chest', point: 'brow' } },
+    { name: 'nearUpper', part: 'upper', attach: { part: 'chest', point: 'near' }, angle: -186 }, { name: 'nearFore', part: 'fore', attach: { part: 'nearUpper', point: 'end' }, angle: -70 },
+    { name: 'rod', part: 'rod', attach: { part: 'nearFore', point: 'end' }, angle: 0 }, { name: 'nearHand', part: 'hand', attach: { part: 'nearFore', point: 'end' } }] }],
+  rig: { body: 'hips', head: 'head', ground: 42, rest: 'stand', legs: [['nearThigh', 'nearShin'], ['farThigh', 'farShin']], arms: [['farUpper', 'farFore']], tail: ['rod'] },
+  motions: { idle: { template: 'idle', frames: 8, duration: 130, dip: 2, sway: 8, blink: { head: 'shut' } }, walk: { template: 'walk', speed: 30, stride: 14, lift: 3, bob: 1 } }, sheet: { columns: 8 } };
+// The shut eye: the same head with a lid's line where the eye was.
+fisher.parts.shut = { shapes: fisher.parts.head.shapes.map(shape => shape.on === 'face' ? { on: 'face', limb: [[2.6, -4.4, 0], [4.4, -4.4, 0]], color: 'p' } : shape) };
 
 const socket = ['socket', 'round'];
 export const pony = { format: 'pixelforge-poses', version: 1, name: 'pony', width: 80, height: 64,
@@ -162,11 +221,11 @@ export const pony = { format: 'pixelforge-poses', version: 1, name: 'pony', widt
     tip: { bone: bone(6, [6, 1], 1, 3, socket), points: { end: 'end' }, shapes: [{ limb: [[0, 0, 3], [6, 0, 0.5]], color: 'i', texture: 'hair' }] } },
   poses: [{ name: 'stand', duration: 200, origin: [38, 61], parts: [
     { name: 'tail', part: 'tail', attach: { part: 'hips', point: 'tail' }, angle: 140 }, { name: 'brush', part: 'brush', attach: { part: 'tail', point: 'end' }, angle: -35 }, { name: 'tip', part: 'tip', attach: { part: 'brush', point: 'end' }, angle: -10 },
-    ...[['farHind', 'farThigh', 'hips', 'hip', 106, -32], ['farFore', 'farUpper', 'chest', 'shoulder', 90, 0]].flatMap(leg),
+    ...[['farHind', 'farThigh', 'hips', 'hip', 92, -32], ['farFore', 'farUpper', 'chest', 'shoulder', 88, 0]].flatMap(leg),
     { name: 'neck', part: 'neck', attach: { part: 'chest', point: 'neck' }, angle: -56 },
     { name: 'hips', part: 'hips', at: [-9, -28] }, { name: 'chest', part: 'chest', attach: { part: 'hips', point: 'waist' }, angle: 0 },
     { name: 'head', part: 'head', attach: { part: 'neck', point: 'end' }, angle: 56 },
-    ...[['nearHind', 'thigh', 'hips', 'hip', 106, -32], ['nearFore', 'upper', 'chest', 'shoulder', 90, 0]].flatMap(leg)] }],
+    ...[['nearHind', 'thigh', 'hips', 'hip', 106, -32], ['nearFore', 'upper', 'chest', 'shoulder', 98, 0]].flatMap(leg)] }],
   rig: { body: 'hips', chest: 'chest', neck: 'neck', head: 'head', ground: 57, rest: 'stand', hind: [['nearHindUpper', 'nearHindLower'], ['farHindUpper', 'farHindLower']], fore: [['nearForeUpper', 'nearForeLower'], ['farForeUpper', 'farForeLower']], tail: ['tail', 'brush', 'tip'] },
   motions: { idle: { template: 'idle' }, walk: { template: 'walk', frames: 8, speed: 28, stride: 16, lift: 3, duration: 90 }, run: { template: 'run', frames: 8, speed: 74, stride: 16, lift: 4, duration: 65 } }, sheet: { columns: 8 } };
 function leg([name, part, host, point, angle, bend]) {
@@ -204,4 +263,38 @@ export const kingfisher = (() => {
       { name: 'body', part: 'body', at: [0, dy], angle: -8 }, { name: 'head', part: 'head', attach: { part: 'body', point: 'neck' }, angle: 8 },
       { name: 'nearWing', part: wing, attach: { part: 'body', point: 'near' }, angle: near }] })),
     animations: { fly: { frames: beat.map((_, i) => `flap-${i}`), loop: true } }, sheet: { columns: 8 } };
+})();
+
+// A creature that perches: no skeleton, eight parts of shapes in hand-set poses. The breath starts in the body, the head
+// follows a pose later and the wing after it; long holds lie between, broken by a blink and one look round.
+export const owl = (() => {
+  const eyes = (dx, shut) => [-5, 5].flatMap(x => { const cx = x + dx, w = x * dx > 0 ? 2.6 : 3.2; return shut
+    ? [{ on: 'skull', limb: [[cx - 2.4, -0.5, 0.3], [cx, 0.8, 0.3], [cx + 2.4, -0.5, 0.3]], color: 'a', glow: true }]
+    : [{ on: 'skull', ellipse: [cx, 0, w, 3.2], color: 'q', glow: true }, { on: 'skull', ellipse: [cx + dx * 0.25, 0, w - 1.4, 1.8], color: 'a', glow: true }, { on: 'skull', ellipse: [cx + dx * 0.25 - 0.8, -1, 0.4, 0.4], color: 'j', glow: true }]; });
+  const head = (dx, shut) => ({ shapes: [
+    { points: [[-9, -5], [-12.5, -13], [-4, -9]], color: 'b', lift: 0 }, { points: [[9, -5], [12.5, -13], [4, -9]], color: 'b', lift: 0 },
+    { name: 'skull', points: [[-12, 0], [-10, -8], [0, -10], [10, -8], [12, 0], [9, 7], [0, 9], [-9, 7]], curve: true, color: 'c', lift: 2 },
+    { on: 'skull', ellipse: [-5 + dx, 0.5, 5.2, 6], color: 'i' }, { on: 'skull', ellipse: [5 + dx, 0.5, 5.2, 6], color: 'i' },
+    { on: 'skull', points: [[-12, -7], [-3 + dx, -4], [dx, -1], [3 + dx, -4], [12, -7], [6, -12], [-6, -12]], color: 'b' },
+    ...eyes(dx, shut), { points: [[-1.8 + dx * 1.2, 1], [1.8 + dx * 1.2, 1], [dx * 1.4, 6]], color: 'p', lift: 1 }] });
+  // name, how long, the body's height, the head's, which head, the wing's angle, the tail's
+  const beat = [['rest', 700, 0, 0, 'head', 0, 0], ['in', 120, -1, 0, 'head', 0, 0], ['full', 260, -1, -1, 'head', 3, 2], ['out', 140, 0, -1, 'head', 3, 3], ['down', 420, 0, 0, 'head', 0, 1], ['blink', 110, 0, 0, 'shut', 0, 0], ['turn', 90, 0, 1, 'shutAway', 2, -3], ['look', 900, -1, 0, 'away', 4, -4], ['back', 100, 0, 1, 'shut', 2, 2]];
+  return { format: 'pixelforge-poses', version: 1, name: 'owl', width: 48, height: 48,
+    palette: { a: '#1a1420', b: '#4a2c33', c: '#87503c', d: '#bd8050', e: '#e6b777', f: '#2a2030', g: '#6b5560', h: '#b39a8c', i: '#e4d2b4', j: '#fff6df', k: '#17211f', l: '#2f5138', m: '#5c8a45', n: '#a6c65e', o: '#7a3a1c', p: '#e08a2e', q: '#ffcf4a', r: '#231820', s: '#4c3440', t: '#7b5648', u: '#ab7f5c' },
+    ramps: [[...'abcde'], [...'fghij'], [...'klmn'], [...'opq'], [...'rstu']],
+    parts: {
+      branch: { shapes: [{ name: 'bough', points: [[-21, 1], [-8, -1], [6, 0], [20, -4], [21, -1], [8, 4], [-8, 4], [-21, 6]], color: 't', form: 'roll', texture: { type: 'grain', depth: 0.4 } }, { ellipse: [-20.5, 3.5, 1.6, 2.6], color: 'u' },
+        { points: [[14, -2], [16, -8], [21, -9], [19, -3]], curve: true, color: 'm' }, { points: [[-15, 2], [-18, 6], [-14, 8], [-10, 4]], curve: true, color: 'm' }] },
+      tail: { shapes: [{ name: 'fan', points: [[-5, -4], [4, -4], [4, 7], [1, 9], [-3, 9], [-6, 7]], color: 'c' }, { on: 'fan', limb: [[-7, 6, 0.6], [6, 6, 0.6]], color: 'e' }] },
+      body: { shapes: [{ name: 'trunk', points: [[-10, -6], [0, -10], [10, -6], [12, 4], [8, 12], [0, 14], [-8, 12], [-12, 4]], curve: true, color: 'c' }, { on: 'trunk', points: [[-5, -9], [8, -9], [10, 4], [6, 13], [-3, 13], [-6, 4]], curve: true, color: 'i' },
+        ...[[-2, 1], [3, 1], [8, 1], [0, 5], [5, 5], [-2, 9], [3, 9]].map(([x, y]) => ({ on: 'trunk', points: [[x - 1.4, y - 1], [x + 1.4, y - 1], [x, y + 1.4]], color: 'd' }))] },
+      wing: { shapes: [{ name: 'cover', points: [[-3, -7], [3, -6], [6, 3], [4, 11], [0, 16], [-4, 9], [-5, 0]], curve: true, color: 'c', lift: 2 }, { on: 'cover', limb: [[-5, 3, 0.7], [0, 5, 0.7], [6, 3, 0.7]], color: 'e' }, { on: 'cover', limb: [[-5, 8, 0.7], [0, 10, 0.7], [6, 8, 0.7]], color: 'd' }] },
+      farWing: { shapes: [{ points: [[-2, -5], [2, -4], [3, 4], [1, 12], [-2, 8]], curve: true, color: 'b', lift: 1 }] },
+      feet: { shapes: [-4, 4].flatMap(x => [-1.6, 1.6].map(dx => ({ limb: [[x + dx, -0.5, 1.1], [x + dx, 1.8, 0.9]], color: 'p' }))) },
+      head: head(1), shut: head(1, true), away: head(-3), shutAway: head(-2, true) },
+    poses: beat.map(([name, duration, body, up, face, wing, tail]) => ({ name, duration, origin: [23, 37], parts: [
+      { name: 'tail', part: 'tail', at: [0, 0], angle: tail }, { name: 'branch', part: 'branch', at: [0, 1] },
+      { name: 'farWing', part: 'farWing', at: [11, -12 + body], angle: -wing }, { name: 'body', part: 'body', at: [0, -12 + body] }, { name: 'feet', part: 'feet', at: [0, 0] },
+      { name: 'wing', part: 'wing', at: [-9, -12 + body], angle: wing }, { name: 'head', part: face, at: [0, -22 + up] }] })),
+    animations: { idle: { frames: beat.map(([name]) => name), loop: true } }, sheet: { columns: 9 } };
 })();

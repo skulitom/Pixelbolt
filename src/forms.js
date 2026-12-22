@@ -142,6 +142,9 @@ function surface(shape, width, height) {
       if (u * u + v * v > 1) continue;
       mask[i] = 1; area++; nx[i] = u * c - v * s; ny[i] = u * s + v * c;
     }
+    area -= rounded(mask, w, h);
+  } else if (shape.kind === 'limb' && line.every(p => p[2] < 0.25)) {
+    for (const [x, y, angle] of thread(line)) { const i = (y - y0) * w + x - x0; if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && !mask[i]) { mask[i] = 1; run[i] = angle; area++; } }
   } else if (shape.kind === 'limb') {
     const best = new Float64Array(w * h).fill(Infinity);
     for (let k = 0; k + 1 < line.length; k++) {
@@ -174,10 +177,39 @@ function surface(shape, width, height) {
     for (let i = 0; i < mask.length; i++) if (mask[i]) { mask[i] = 1; area++; }
     if (shape.form === 'round') inflate(mask, w, h, nx, ny);
   }
+  // A glint or a fang smaller than a pixel may fall between the centres of all of them: it takes the pixel it is nearest.
+  if (!area) {
+    const middle = axis => shape.kind === 'ellipse' ? line[0][axis] : line.reduce((sum, p) => sum + p[axis], 0) / line.length, x = Math.floor(middle(0) + 0.5) - x0, y = Math.floor(middle(1) + 0.5) - y0;
+    if (x >= 0 && y >= 0 && x < w && y < h) { mask[y * w + x] = 1; area = 1; }
+  }
   if (shape.form === 'column' || shape.form === 'roll') turned(mask, w, h, shape.form === 'column', nx, ny);
   if (shape.form === 'flat') flat(mask, w, h, shape, nx, ny);
   if (shape.form !== 'flat' && shape.bulge !== 1) for (let i = 0; i < mask.length; i++) { nx[i] *= shape.bulge; ny[i] *= shape.bulge; }
   return { x0, y0, w, h, mask, nx, ny, run, area };
+}
+
+// A four pixel ellipse whose corner centres all lie just inside it would come out a square: its corners are taken off.
+function rounded(mask, w, h) {
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (mask[i]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 - x0 < 3 || y1 - y0 < 3) return 0;
+  let off = 0;
+  for (const i of [y0 * w + x0, y0 * w + x1, y1 * w + x0, y1 * w + x1]) { off += mask[i]; mask[i] = 0; }
+  return off;
+}
+// A limb of no width: one unbroken line a pixel wide, wherever between the pixels it runs, with no doubled corners.
+function thread(line) {
+  const cells = [];
+  for (let k = 0; k + 1 < line.length; k++) {
+    const [ax, ay] = line[k], [bx, by] = line[k + 1], steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 4)), angle = atan2Deg(by - ay, bx - ax);
+    for (let s = 0; s <= steps; s++) {
+      const x = Math.floor(ax + (bx - ax) * s / steps + 0.5), y = Math.floor(ay + (by - ay) * s / steps + 0.5), last = cells.at(-1), before = cells.at(-2);
+      if (last && last[0] === x && last[1] === y) continue;
+      if (before && Math.abs(before[0] - x) === 1 && Math.abs(before[1] - y) === 1) cells.pop();
+      cells.push([x, y, angle]);
+    }
+  }
+  return cells;
 }
 
 // Any outline as a smooth swelling: the height that solves a constant curvature inside it, whose square root is a
@@ -339,13 +371,14 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     // Along its axis a turned form cannot face the light, so only the rest of the light is weighed.
     const part = shape.form === 'column' ? Math.sqrt(lx * lx + lz * lz) : shape.form === 'roll' ? Math.sqrt(ly * ly + lz * lz) : 1, full = part || 1;
     let drawn = 0;
+    shape.thick = thickness(form);
     shape.lift ??= shape.on ? 0 : clamp(Math.round(Math.sqrt(form.area) / 12), 1, 3);
     for (let y = 0, i = 0; y < form.h; y++) for (let x = 0; x < form.w; x++, i++) {
       if (!form.mask[i]) continue;
       const cx = x + form.x0, cy = y + form.y0;
       if (cx < 0 || cy < 0 || cx >= width || cy >= height) { if (!shape.on) lost++; continue; }
       const at = cy * width + cx;
-      if (shape.on) { if (!shape.on.has(body[at])) continue; owner[at] = shape.index; drawn++; continue; }
+      if (shape.on) { if (!shape.on.has(body[at]) && !shape.on.has(owner[at])) continue; owner[at] = shape.index; drawn++; continue; }
       let a = form.nx[i], b = form.ny[i], tip = 0;
       if (shape.texture) {
         // Counted from the shape's own corner, so a texture travels with a shape that moves.
@@ -369,6 +402,9 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     if (!drawn && !empty.includes(shape.says)) empty.push(shape.says);
   }
   tidy(tone, body, width, height);
+  // A small form goes one step dark and no further, or its shade is a black speck; it keeps its lights, which are what
+  // make a buckle gold and a boot round at its own size.
+  for (let i = 0; i < size; i++) if (body[i] >= 0 && read[body[i]].thick <= 6) tone[i] = Math.max(tone[i], -1);
 
   // Parts of one limb neither shade nor outline each other.
   const same = (a, b) => read[a].group !== undefined && read[a].group === read[b].group;
@@ -397,32 +433,65 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
       const dx = lamp.x - i % width, dy = lamp.y - Math.floor(i / width), d = Math.sqrt(dx * dx + dy * dy);
       if (d < lamp.radius) n += Math.round(lamp.steps * (1 - d / lamp.radius));
     }
+    // An eye, a nose or a mouth is already the colour it should be: in shade it goes one step down, not to a black blot.
+    if (read[owner[i]].on && read[owner[i]].thick <= 3) n = Math.max(n, -1);
     step[i] = clamp(n, -3, 3);
   }
   const cells = new Array(size).fill(null);
   for (let i = 0; i < size; i++) if (owner[i] >= 0) cells[i] = read[owner[i]].ramp[cellAt(i)];
 
-  // Where a form meets one behind it in the same tone, the one behind goes dark along the join, or both would read as one.
-  const joined = cells.slice(), single = [];
+  const joined = seams({ cells, body, read, owner, width, height, brightness, same, cellAt, at });
+  outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
+  return { cells: joined, empty, lost };
+}
+
+// How many cells across a form is at its thickest.
+function thickness({ mask, w, h }) {
+  const across = new Uint16Array(w * h);
+  let most = 0;
+  for (let y = 0; y < h; y++) for (let x = 0, from = 0; x <= w; x++) if (x === w || !mask[y * w + x]) { for (let k = from; k < x; k++) across[y * w + k] = x - from; from = x + 1; }
+  for (let x = 0; x < w; x++) for (let y = 0, from = 0; y <= h; y++) if (y === h || !mask[y * w + x]) { for (let k = from; k < y; k++) most = Math.max(most, Math.min(across[k * w + x], y - from)); from = y + 1; }
+  return most;
+}
+
+// Where a form meets one behind it in the same tone both would read as one, so the one behind goes dark along the join.
+// A join is judged by the stretch, not the cell, or it breaks wherever the shade changes: a line that comes and goes is
+// noise. Where what lies behind is as dark as it gets, the form in front is lit along the join instead.
+const MERGE = 0.14;
+function seams({ cells, body, read, owner, width, height, brightness, same, cellAt, at }) {
+  const out = cells.slice(), light = cells.map(key => key === null ? 0 : brightness(key)), front = new Int32Array(body.length).fill(-1), low = new Uint8Array(body.length), line = new Uint8Array(body.length);
   for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
     if (body[i] < 0 || read[owner[i]].glow) continue;
     for (const j of [x ? i - 1 : -1, x < width - 1 ? i + 1 : -1, y ? i - width : -1, y < height - 1 ? i + width : -1]) {
       if (j < 0 || body[j] <= body[i] || !read[body[j]].lift || same(body[j], body[i])) continue;
-      if (Math.abs(brightness(cells[i]) - brightness(cells[j])) < 0.14) { joined[i] = read[owner[i]].ramp[Math.max(0, Math.min(cellAt(i) - 1, at(read[owner[i]], -2)))]; break; }
+      if (front[i] < 0 || body[j] > body[front[i]]) front[i] = j;
+      if (Math.abs(light[i] - light[j]) < MERGE) low[i] = 1;
     }
   }
-  // A join one cell long is a speck, not a line.
-  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) if (joined[i] !== cells[i]) {
+  const near = (i, reach, test) => {
+    const x = i % width, y = (i - x) / width;
+    for (let py = Math.max(0, y - reach); py <= Math.min(height - 1, y + reach); py++) for (let px = Math.max(0, x - reach); px <= Math.min(width - 1, x + reach); px++) {
+      const j = py * width + px;
+      if (front[j] >= 0 && body[j] === body[i] && body[front[j]] === body[front[i]]) test(j);
+    }
+  };
+  for (let i = 0; i < body.length; i++) if (front[i] >= 0) {
+    let all = 0, merged = 0;
+    near(i, 3, j => { all++; merged += low[j]; });
+    line[i] = merged * 2 >= all ? 1 : 0;
+  }
+  for (let i = 0; i < body.length; i++) if (line[i]) {
+    // A join one cell long is a speck, not a line.
     let linked = false;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const px = x + dx, py = y + dy, j = py * width + px;
-      if ((dx || dy) && px >= 0 && py >= 0 && px < width && py < height && joined[j] !== cells[j]) linked = true;
-    }
-    if (!linked) single.push(i);
+    near(i, 1, j => { if (j !== i && line[j]) linked = true; });
+    if (!linked) continue;
+    const shape = read[owner[i]], j = front[i], over = read[owner[j]];
+    let n = Math.max(0, Math.min(cellAt(i), at(shape, -2)));
+    while (n > 0 && brightness(shape.ramp[n]) > light[j] - 0.1) n--;
+    out[i] = shape.ramp[n];
+    if (brightness(out[i]) > light[j] - 0.06 && !over.glow) out[j] = over.ramp[Math.min(over.ramp.length - 1, cellAt(j) + 1)];
   }
-  for (const i of single) joined[i] = cells[i];
-  outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
-  return { cells: joined, empty, lost };
+  return out;
 }
 
 // Lone cells of a tone take the tone round them, twice, so shade falls in clean clusters.

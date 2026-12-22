@@ -955,6 +955,33 @@
                 "minimum": 0,
                 "maximum": 0.5
               },
+              "dip": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8,
+                "description": "Pixels the body sinks onto its bending knees and rises again, the head a beat behind; default 0. Not with squash."
+              },
+              "sway": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30,
+                "description": "Degrees the arms swing as the body breathes, the forearms later than the upper arms, the trunk leaning a little; default 0."
+              },
+              "blink": {
+                "type": "object",
+                "maxProperties": 8,
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                  "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                  "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                },
+                "description": "Instance names to the parts drawn instead of them for one frame, about seven tenths through: {\"eye\": \"eyeShut\"}."
+              },
               "squash": {
                 "type": "number",
                 "minimum": 0.05,

@@ -336,7 +336,7 @@ export function expandMotions(input, compileRest, probeJoints) {
     const template = motion?.template;
     if (!MOTION_TEMPLATES.includes(template)) fail(`${path}.template`, `expected ${MOTION_TEMPLATES.join(', ')}`);
     const gait = ['speed', 'stride', 'lift', 'bob', 'lean', 'swapDepth'];
-    const fields = { walk: gait, trot: gait, run: [...gait, ...(quad ? ['flex'] : [])], idle: ['breath', 'squash'], jump: ['crouch', 'stretch', 'apex'], attack: ['arm', 'windup', 'strike', 'hold'], hurt: ['recoil', 'squash'] };
+    const fields = { walk: gait, trot: gait, run: [...gait, ...(quad ? ['flex'] : [])], idle: ['breath', 'squash', 'dip', 'sway', 'blink'], jump: ['crouch', 'stretch', 'apex'], attack: ['arm', 'windup', 'strike', 'hold'], hurt: ['recoil', 'squash'] };
     if (template === 'run' && !quad && motion.flex !== undefined) fail(`${path}.flex`, 'flex bends a four-legged spine in its gallop; this rig has no rig.fore and rig.hind');
     object(motion, ['template', 'frames', 'duration', 'follow', 'palette', ...fields[template]], path);
     // A palette recolours every pose the motion makes (a hurt's flash); without one they keep the rest pose's, and an
@@ -370,6 +370,16 @@ export function expandMotions(input, compileRest, probeJoints) {
     // The head bob and the tail's swing move their instances after grounding, so the body can't also play either role.
     if (grounded && rig.head === rig.body) fail('poses.rig.head', `the grounded idle "${name}" keeps the body on rig.ground, so the body can't also be the head, whose bob would lift it; name another instance or leave head out`);
     if (grounded) (rig.tail ?? []).forEach((tail, i) => { if (tail === rig.body) fail(`poses.rig.tail[${i}]`, `the grounded idle "${name}" keeps the body on rig.ground, so the body can't also be part of the tail, whose swing would turn it off the ground`); });
+    // A living idle: the body sinks onto its knees and rises, the head and arms follow late, and the eyes shut once.
+    const dip = template === 'idle' ? p('dip', 0, 0, 8, true) : 0, sway = template === 'idle' ? p('sway', 0, 0, 30) : 0;
+    if (grounded && motion.dip) fail(`${path}.dip`, 'choose dip or squash, not both: squash keeps the body on rig.ground, dip lowers it onto its legs');
+    if (motion.blink !== undefined) {
+      object(motion.blink, Object.keys(motion.blink ?? {}), `${path}.blink`);
+      for (const [name, part] of Object.entries(motion.blink)) {
+        requireInstance(name, `${path}.blink`);
+        if (typeof part !== 'string' || !Object.hasOwn(source.parts, part)) fail(`${path}.blink.${name}`, `expected the part drawn instead of ${name} while it is shut, one of poses.parts`);
+      }
+    }
     const crouch = template === 'jump' ? p('crouch', .8, .5, 1) : 1, stretch = template === 'jump' ? p('stretch', 1.15, 1, 2) : 1, apex = template === 'jump' ? p('apex', 4, 1, 32, true) : 0;
     const arm = template === 'attack' ? p('arm', 0, 0, rig.arms.length - 1, true) : 0;
     const windup = template === 'attack' ? p('windup', -130, -360, 360, true) : 0, strike = template === 'attack' ? p('strike', 50, -360, 360, true) : 0;
@@ -501,6 +511,17 @@ export function expandMotions(input, compileRest, probeJoints) {
       // A four-legged body flinches back with its back curled and its head pulled up, rather than tipping over.
       if (template === 'hurt' && quad) { pitchBody(parts, i ? 0 : recoil * .4, i ? 0 : -recoil * .4); bodySquash = i ? 1 : hurtSquash; }
       else if (template === 'hurt') { setAngle(torso, restAngle(rig.body) + (i ? 0 : recoil)); bodySquash = i ? 1 : hurtSquash; }
+      // One slow cycle, each thing a little behind what carries it: hips, then trunk and head, upper arms, forearms.
+      const late = lag => Math.round(dip * (1 - cosDeg(angle - lag)) / 2);
+      if (template === 'idle' && dip) dy = late(0);
+      if (template === 'idle' && sway) {
+        if (!grounded && legs.length && !quad) setAngle(torso, restAngle(rig.body) + sway / 4 * (1 - cosDeg(angle - 30)));
+        for (const [j, chain] of (rig.arms ?? []).entries()) {
+          setAngle(parts.get(chain[0]), restAngle(chain[0]) + sway * (j % 2 ? .7 : 1) * sinDeg(angle - 60));
+          setAngle(parts.get(chain[1]), restAngle(chain[1]) + sway * sinDeg(angle - 100));
+        }
+      }
+      if (motion.blink && i === Math.round(count * .7) % count) for (const [name, part] of Object.entries(motion.blink)) parts.get(name).part = part;
       pose.origin[1] += dy; torso.squash = squash((body.squash ?? 1) * bodySquash);
       if (grounded) {
         // Move the body (and what hangs from it) so its lowest drawn pixel, outline included, sits on rig.ground. The
@@ -510,7 +531,7 @@ export function expandMotions(input, compileRest, probeJoints) {
         torso.at = [...(torso.at ?? [0, 0])];
         torso.at[1] += rig.ground - (pose.origin[1] + torso.at[1] + raster.rows.findLastIndex(row => /[^.]/.test(row)) - raster.pivot[1]);
       }
-      if (rig.head && template === 'idle') { const head = parts.get(rig.head); head.at = [...(head.at ?? [0, 0])]; head.at[1] -= Math.round(sinDeg(angle)); }
+      if (rig.head && template === 'idle') { const head = parts.get(rig.head); head.at = [...(head.at ?? [0, 0])]; head.at[1] += dip ? late(50) - late(0) : -Math.round(sinDeg(angle)); }
       // Arms swing against the legs: the arm on the leading leg's side is furthest back when the legs are furthest
       // apart, and the arms pass the body when the legs do. An elbow bends as its arm comes forward; a runner's stays
       // bent.

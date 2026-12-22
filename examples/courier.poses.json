@@ -182,7 +182,7 @@
     "tail": ["tail", "tip"]
   },
   "motions": {
-    "idle": { "template": "idle" },
+    "idle": { "template": "idle", "frames": 8, "duration": 130, "dip": 1, "sway": 5 },
     "walk": { "template": "walk", "speed": 40, "stride": 18, "lift": 4, "bob": 1 }
   },
   "sheet": { "columns": 8 }
