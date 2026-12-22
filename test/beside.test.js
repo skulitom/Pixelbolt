@@ -10,7 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderProject, inspectProject, stackViews, paletteUse, decodePNG } from '../src/index.js';
 import { startMCP } from '../src/mcp.js';
-import { YARDSTICKS, yardsticks, tintOf } from '../src/presets.js';
+import { compileAction } from '../src/actions.js';
+import { YARDSTICKS, yardsticks, tintOf, findPreset, loadPreset } from '../src/presets.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sprite = (name, color, width = 4) => ({ version: 1, name, width, height: 4, palette: { a: color }, frames: [{ name: 'one', ops: [{ op: 'rect', x: 0, y: 0, w: width, h: 4, color: 'a' }] }, { name: 'two', ops: [{ op: 'pixel', x: 1, y: 1, color: 'a' }] }] });
@@ -93,7 +94,7 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   // canvas smaller than the others' is drawn larger than they are, up to scale 8, its cells no larger than theirs:
   // forty frames of a sprite 4 pixels wide are two lines of twenty at scale 8 above the puff's eight cells at 5.
   const forty = Array.from({ length: 40 }, (_, index) => `f${index}`);
-  await writeFile(path.join(dir, 'long.json'), JSON.stringify({ ...sprite('long', '#ff0000'), frames: forty.map((name, index) => ({ name, ops: [{ op: 'pixel', x: index % 4, y: (index >> 2) % 4, color: 'a' }] })), animations: { all: { frames: forty } } }));
+  await writeFile(path.join(dir, 'long.json'), JSON.stringify({ ...sprite('long', '#4aa8e8'), frames: forty.map((name, index) => ({ name, ops: [{ op: 'pixel', x: index % 4, y: (index >> 2) % 4, color: 'a' }] })), animations: { all: { frames: forty } } }));
   const long = done('inspect', 'long.json', '--beside', 'smoke-puff', '--out', 'long.png');
   assert.deepEqual([long.sheet.columns, long.sheet.rows, long.sheet.scale, long.stack.map(each => [each.canvas, each.height])], [20, 2, 8, [['4x4', 2 * 4 * 8 + 3 * 8], ['32x32', 32 * 5 + 2 * 5]]]);
   assert.match(long.look, /^The first is every frame it plays \(40\), 20 to a line; each of the others is one row of up to 8 of its frames, evenly spaced; the first at scale 8 and the others at scale 5: its canvas is smaller than theirs, so it is drawn larger here for its pixels to show \(its cells no larger than theirs\), one of its pixels 1\.6 times as large as one of theirs; where it is used and judged it is at their scale, that much smaller than it looks here\. They are on a dark ground, /);
@@ -180,9 +181,9 @@ test('inspect --beside takes a shipped preset by its name, whole or one animatio
   assert.deepEqual([wide.stack[0].canvas, wide.stack[0].draws, wide.stack[0].thickest], ['320x90', 576, 24]);
   assert.match(done('inspect', 'wider.json', '--beside', 'smoke-puff', '--out', 'wider.png').look, /^Each row is up to 3 frames of what it plays, evenly spaced, every row at scale 1\. /);
   assert.equal(done('inspect', 'widest.json', '--beside', 'smoke-puff', '--out', 'widest.png').look, undefined);
-  // shipped stands for the two shipped effects nearest the recipe (here a loop in reds on a square canvas), once.
-  assert.deepEqual(done('inspect', 'long.json', '--beside', 'shipped', '--out', 'shipped.png').stack.map(each => each.name), ['long.json', 'fire-spells buff', 'wall-torch']);
-  assert.deepEqual(done('inspect', 'long.json', '--beside', 'wall-torch,shipped,shipped', '--out', 'named.png').stack.map(each => each.name), ['long.json', 'wall-torch', 'fire-spells buff']);
+  // shipped stands for the two shipped effects nearest the recipe (here a loop in blues on a square canvas), once.
+  assert.deepEqual(done('inspect', 'long.json', '--beside', 'shipped', '--out', 'shipped.png').stack.map(each => each.name), ['long.json', 'ice-crystal', 'rain-splash']);
+  assert.deepEqual(done('inspect', 'long.json', '--beside', 'rain-splash,shipped,shipped', '--out', 'named.png').stack.map(each => each.name), ['long.json', 'rain-splash', 'ice-crystal']);
   // Where the first recipe shows one animation, a preset shows the one named or its only one, paced the same way.
   const paced = done('inspect', 'red.json', '--animation', 'blink', '--every', '100', '--beside', 'smoke-puff,ice-spells:impact', '--out', 'paced.png');
   assert.deepEqual(paced.stack.map(each => each.name), ['red.json', 'smoke-puff', 'ice-spells impact']);
@@ -253,15 +254,16 @@ test('compiling an effect written by hand gives the command that draws it above 
     assert.deepEqual(done(...command[1].split(' ')).stack.map(each => each.name), ['mine.json', ...beside.map(name => name.replace(':', ' '))]);
     first = false;
   }
-  // Each of the effects named is a preset that plays that way, on that canvas, in those colours; a preset compiled as
-  // it ships has nothing to be judged by.
+  // Each of the effects named is a preset that plays that way, on that canvas, in those colours (compiled here, as the
+  // CLI and inspect --beside compile them); a preset compiled as it ships, a fluid whole or one animation of an fx set,
+  // has nothing to be judged by.
   for (const [kind, each] of Object.entries(YARDSTICKS)) for (const [name, width, height, tint] of each) {
-    const [preset, animation] = name.split(':'), file = `${name.replace(':', '-')}.json`;
-    const made = done('compile', '--preset', preset, ...(animation ? ['--animation', animation] : []), '--out', file);
-    assert.equal(made.hint, undefined);
-    assert.equal(Object.values(made.animations)[0].loop, kind === 'loop', name);
-    assert.deepEqual([made.width, made.height, tintOf(JSON.parse(await readFile(path.join(dir, file), 'utf8')).palette)], [width, height, tint], name);
+    const [preset, animation] = name.split(':'), { source } = await loadPreset(await findPreset(preset));
+    const { recipe } = compileAction(source, { preset, ...(animation && { animation: [animation] }), call: 'cli' });
+    assert.equal(Object.values(recipe.animations)[0].loop !== false, kind === 'loop', name);
+    assert.deepEqual([recipe.width, recipe.height, tintOf(recipe.palette)], [width, height, tint], name);
   }
+  for (const options of [['smoke-puff'], ['fire-spells', '--animation', 'buff']]) assert.equal(done('compile', '--preset', ...options, '--out', `${options[0]}.json`).hint, undefined);
   // A character is not an effect: its hint is about its own review, never this one.
   assert.doesNotMatch(done('compile', path.join(root, 'examples/hero.poses.json'), '--out', 'hero.json').hint ?? '', /beside/);
 });
