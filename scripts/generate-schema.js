@@ -68,6 +68,7 @@ const formsFields = {
   lamps: array(object({ x: num(-4096, 4096), y: num(-4096, 4096), radius: num(1, 1024), steps: num(0, 4, 'Ramp steps at its centre; default 1.') }, ['x', 'y', 'radius']), 32),
   outline: { oneOf: [{ const: false }, color], description: 'self (default): each material\'s own dark. A colour, or false for none.' }
 };
+const partLamps = { ...formsFields.lamps, description: 'Lights the part carries, counted as its shapes are: each lifts what is near it along its ramp, in every frame.' };
 const partShapes = { ...formsFields.shapes, description: 'The part painted from shapes, back to front, in every frame. On a bone x runs along it from its start and y across; on a mass and in a part of shapes alone they count from its centre or joint.' };
 const partTone = int(-8, 8, 'Whole steps along the ramps for every shape of the part: -1 for a far limb.');
 // Tilemap legends are shared by scene tilemaps (frames and animations) and the recipe tilemap operation (symbols and
@@ -330,7 +331,7 @@ const poses = {
       stride: int(1, 32), lift: int(0, 16), bob: int(0, 8), duration: int(1, 60000), mirrorAs: id
     }, ['rest', 'direction', 'feet']), description: 'Eight-frame cutout walks from drawn rest poses. Each pair names distinct root instances. A side walk can also emit its horizontal mirror.' },
     motions: { type: 'object', maxProperties: 16, propertyNames: id, additionalProperties: { oneOf: [
-      ...['walk', 'trot', 'run'].map(template => object({ template: { const: template, ...(template === 'trot' && { description: 'A four-legged trot: diagonal pairs of feet.' }) }, frames: { ...int(template === 'run' ? 6 : 4, 64), multipleOf: 2 }, duration: int(1, 60000), follow, palette: motionPalette, speed: num(-1024, 1024), stride: num(1, 64), lift: num(0, 32), bob: num(0, 8), lean: int(-45, 45), swapDepth: { type: 'boolean', description: 'Exchange the draw order of paired limbs in the second half-cycle, for front or back views where the stepping limb comes nearer the camera. Default false: side views keep near limbs in front.' },
+      ...['walk', 'trot', 'run'].map(template => object({ template: { const: template, ...(template === 'trot' && { description: 'A four-legged trot: diagonal pairs of feet.' }) }, frames: { ...int(template === 'run' ? 6 : 4, 64), multipleOf: 2 }, duration: int(1, 60000), follow, palette: motionPalette, speed: num(-1024, 1024), stride: num(1, 64), lift: num(0, 32), bob: num(0, 8), lean: int(-45, 45), sway: num(0, 30, 'Degrees what rig.tail names (a cape, coat tails, a scarf) swings, once a step, on top of its springs; 5 suits a cape. Default 0.'), swapDepth: { type: 'boolean', description: 'Exchange the draw order of paired limbs in the second half-cycle, for front or back views where the stepping limb comes nearer the camera. Default false: side views keep near limbs in front.' },
         ...(template === 'run' && { flex: int(0, 30, 'Four-legged gallop: degrees the spine curls and stretches each way (the body rocks half as far); default 10.') }) }, ['template'])),
       object({ template: { const: 'idle' }, frames: int(2, 16), duration: int(1, 60000), follow, palette: motionPalette, breath: num(0, .5),
         dip: int(0, 8, 'Pixels the body sinks onto its bending knees and rises again, the head a beat behind; default 0. Not with squash.'),
@@ -353,12 +354,12 @@ const poses = {
       object({ rows: ref('rows'), anchor: point, points: { type: 'object', propertyNames: id, additionalProperties: point },
         views: { type: 'object', minProperties: 1, maxProperties: 16, propertyNames: { pattern: '^(0|[1-9][0-9]?|[12][0-9]{2}|3[0-5][0-9])$' },
           additionalProperties: object({ rows: ref('rows'), anchor: point, points: { type: 'object', propertyNames: id, additionalProperties: point } }, ['rows', 'anchor']),
-          description: 'Authored grid drawings by world angle (0–359). Each supplies its anchor and every named point of the base part. Use the nearest drawing within 22.5 degrees; otherwise rotate the base grid.' }, shapes: ref('shapes'), tone: partTone
+          description: 'Authored grid drawings by world angle (0–359). Each supplies its anchor and every named point of the base part. Use the nearest drawing within 22.5 degrees; otherwise rotate the base grid.' }, shapes: ref('shapes'), tone: partTone, lamps: ref('lamps')
       }, ['rows']),
-      object({ bone: bonePart, points: { type: 'object', propertyNames: id, additionalProperties: { oneOf: [structuralPoint, { const: 'end' }] } }, shapes: ref('shapes'), tone: partTone }, ['bone']),
-      object({ mass: massPart, points: { type: 'object', propertyNames: id, additionalProperties: structuralPoint }, shapes: ref('shapes'), tone: partTone }, ['mass']),
-      object({ shapes: ref('shapes'), tone: partTone, points: { type: 'object', propertyNames: id, additionalProperties: { ...fractionalPoint, description: 'Counted from the part\'s [0, 0], as its shapes are.' } } }, ['shapes']),
-      { ...object({ like: id, tone: partTone, shapes: ref('shapes'), bone: bonePart, mass: massPart, rows: ref('rows'), anchor: point, points: { type: 'object', propertyNames: id } }, ['like']), description: 'A copy of another part, with the fields given here in place of its own.' }
+      object({ bone: bonePart, points: { type: 'object', propertyNames: id, additionalProperties: { oneOf: [structuralPoint, { const: 'end' }] } }, shapes: ref('shapes'), tone: partTone, lamps: ref('lamps') }, ['bone']),
+      object({ mass: massPart, points: { type: 'object', propertyNames: id, additionalProperties: structuralPoint }, shapes: ref('shapes'), tone: partTone, lamps: ref('lamps') }, ['mass']),
+      object({ shapes: ref('shapes'), tone: partTone, lamps: ref('lamps'), points: { type: 'object', propertyNames: id, additionalProperties: { ...fractionalPoint, description: 'Counted from the part\'s [0, 0], as its shapes are.' } } }, ['shapes']),
+      { ...object({ like: id, tone: partTone, lamps: ref('lamps'), shapes: ref('shapes'), bone: bonePart, mass: massPart, rows: ref('rows'), anchor: point, points: { type: 'object', propertyNames: id } }, ['like']), description: 'A copy of another part, with the fields given here in place of its own.' }
     ] } },
     poses: { ...array({ ...object({ name: id, duration: int(1, 60000), origin: { ...fractionalPoint, description: 'The canvas point the pose stands on (often where the feet meet the ground), exported as the frame anchor. Parts without attach are placed from it. Default [0, 0].' },
       mirror: { ...id, description: 'Reflect an earlier pose (parts, points and markers) around its origin corner: pixel column c becomes 2 × originX − 1 − c, as drawFrame\'s flipX does. Omit parts, markers and origin.' },
@@ -372,11 +373,12 @@ const poses = {
         bend: { enum: ['forward', 'back'], description: 'Reach only: preferred clockwise (forward, default) or anticlockwise bend. Equal-error solutions prefer this bend, then rest-angle proximity and lower angles.' },
         // No multipleOf: 0.05 has no exact binary form, so validators would reject 0.95 or 1.15 that the compiler accepts.
         squash: num(.5, 2, 'Mass parts only, in steps of 0.05. Height scales by squash and width by its inverse; contour adjustments keep opaque pixel area stable.'),
+        curl: int(-180, 180, 'Parts painted from shapes: clockwise degrees the far end turns beyond the joint, less nearer to it, so a cape, a tail or a tentacle bends. What hangs from it stays where it was.'),
         cleanup: { type: 'boolean', description: 'Remove doubled corners the rotation leaves (default true; false names the symbol with -raw).' } }, ['name', 'part']), 64),
       markers: array(object({ name: id, part: id, point: id }, ['name', 'part', 'point']), 64),
       contacts: { ...array(id, 64), uniqueItems: true, description: 'Markers planted on the ground in this pose. Mirrors inherit contacts; tweens must declare their own.' }
     }, ['name']), anyOf: [{ required: ['parts'] }, { required: ['mirror'] }, { required: ['tween'] }] }, 256), minItems: 1 }, animations: schema.properties.animations, sheet: schema.properties.sheet
-  }, ['format', 'version', 'name', 'width', 'height']), $defs: { rows: smallRows, shapes: partShapes },
+  }, ['format', 'version', 'name', 'width', 'height']), $defs: { rows: smallRows, shapes: partShapes, lamps: partLamps },
   allOf: [{if:continuous, else:{properties:{poses:{items:{properties:{origin:wholePoint, parts:{items:{properties:{at:wholePoint}}}}}}}}}],
   if: { required: ['stroke'] },
   then: { required: ['palette'], not: { anyOf: ['parts','poses','animations','rig','motions','walkCycles','walkReview','motionInfo','light','innerLines'].map(key => ({ required: [key] })) } },

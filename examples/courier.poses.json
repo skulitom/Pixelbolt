@@ -196,7 +196,7 @@
         { "dip": 1, "turn": { "chest": 2 }, "move": { "head": [1, 0] }, "duration": 100 }
       ]
     },
-    "walk": { "template": "walk", "speed": 40, "stride": 18, "lift": 4, "bob": 1 }
+    "walk": { "template": "walk", "speed": 40, "stride": 18, "lift": 4, "bob": 1, "sway": 5 }
   },
   "sheet": { "columns": 8 }
 }

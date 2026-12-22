@@ -31,6 +31,15 @@ function tuple(value, path, size, min, max, fail, what) {
   return value.map((n, i) => num(n, `${path}[${i}]`, min, max, fail));
 }
 
+// The lamps of a drawing, or of one part of a figure: what each lifts along its ramp, most at its centre.
+export function readLamps(lamps, path, { fail, object }) {
+  if (lamps !== undefined && (!Array.isArray(lamps) || lamps.length > 32)) fail(path, 'expected up to 32 {x, y, radius, steps}');
+  return (lamps ?? []).map((lamp, i) => {
+    const p = `${path}[${i}]`;
+    object(lamp, p, ['x', 'y', 'radius', 'steps']);
+    return { x: num(lamp.x, `${p}.x`, -4096, 4096, fail), y: num(lamp.y, `${p}.y`, -4096, 4096, fail), radius: num(lamp.radius, `${p}.radius`, 1, 1024, fail), steps: num(lamp.steps ?? 1, `${p}.steps`, 0, 4, fail) };
+  });
+}
 function readShape(shape, path, names, { fail, object, ramps }) {
   object(shape, path, SHAPE_FIELDS);
   const given = ['points', 'limb', 'ellipse'].filter(key => shape[key] !== undefined);
@@ -109,11 +118,23 @@ function smooth(points, closed) {
 const reflect = (shape, axis) => ({ ...shape, turn: -shape.turn, axis, facing: [-shape.facing[0], shape.facing[1]],
   points: shape.points.map(p => [2 * axis - p[0], ...p.slice(1)]) });
 
+// Where a spot of a part lies on the canvas, given how the part stands there; `faced` is its direction alone.
+const faced = ({ angle = 0, flipX = false }, x, y) => { const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1; return [side * x * c - y * s, side * x * s + y * c]; };
+// A part that curls turns further the farther out it is, by `curl` degrees at `far` pixels from its joint.
+const curled = ({ curl, far }, x, y) => curl ? curl * Math.min(1, Math.sqrt(x * x + y * y) / far) : 0;
+export const settled = (frame, x, y) => {
+  const [sx, sy] = frame.stretch ?? [1, 1], [u, v] = faced(frame, x * sx, y * sy), more = curled(frame, x, y);
+  if (!more) return [frame.at[0] + u, frame.at[1] + v];
+  const c = cosDeg(more), s = sinDeg(more);
+  return [frame.at[0] + u * c - v * s, frame.at[1] + u * s + v * c];
+};
+
 // A shape given about a joint, set on the canvas (src/pose-forms.js): stretched, flipped, turned, then moved to `at`.
-function settle(shape, { at: [ax, ay], angle = 0, flipX = false, stretch: [sx, sy] = [1, 1], group, socket }) {
+function settle(shape, frame) {
+  const { at: [ax, ay], angle = 0, flipX = false, stretch: [sx, sy] = [1, 1], group, socket } = frame;
   const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1;
-  const face = ([x, y]) => [side * x * c - y * s, side * x * s + y * c], place = ([x, y]) => { const [u, v] = face([x * sx, y * sy]); return [ax + u, ay + v]; };
-  return { ...shape, group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle,
+  const face = ([x, y]) => faced(frame, x, y), place = ([x, y]) => settled(frame, x, y);
+  return { ...shape, group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
     points: shape.points.map(p => shape.kind === 'ellipse' ? [...place(p), p[2] * sx, p[3] * sy] : [...place(p), ...p.slice(2)]),
     // Texture is read in the part's own frame, so it turns with the part and does not crawl over it.
     local: { cell: (x, y) => { const u = x - ax, v = y - ay; return [side * (u * c + v * s) / sx, (v * c - u * s) / sy]; }, run: a => flipX ? 180 - (a - angle) : a - angle, out: face } };
@@ -357,12 +378,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
   const long = Math.sqrt(light[0] ** 2 + light[1] ** 2 + light[2] ** 2);
   if (!long) fail(`${path}.light`, 'expected a direction, not [0, 0, 0]');
   const [lx, ly, lz] = light.map(n => n / long), across = Math.sqrt(lx * lx + ly * ly);
-  if (op.lamps !== undefined && (!Array.isArray(op.lamps) || op.lamps.length > 32)) fail(`${path}.lamps`, 'expected up to 32 {x, y, radius, steps}');
-  const lamps = (op.lamps ?? []).map((lamp, i) => {
-    const p = `${path}.lamps[${i}]`;
-    object(lamp, p, ['x', 'y', 'radius', 'steps']);
-    return { x: num(lamp.x, `${p}.x`, -4096, 4096, fail) + ox, y: num(lamp.y, `${p}.y`, -4096, 4096, fail) + oy, radius: num(lamp.radius, `${p}.radius`, 1, 1024, fail), steps: num(lamp.steps ?? 1, `${p}.steps`, 0, 4, fail) };
-  });
+  const lamps = readLamps(op.lamps, `${path}.lamps`, { fail, object }).map(lamp => ({ ...lamp, x: lamp.x + ox, y: lamp.y + oy }));
 
   let lost = 0;
   const size = width * height, owner = new Int32Array(size).fill(-1), body = new Int32Array(size).fill(-1), tone = new Int8Array(size), facing = new Float64Array(size), hot = new Uint8Array(size), cut = new Uint8Array(size), empty = [];

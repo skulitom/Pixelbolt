@@ -361,7 +361,7 @@ export function expandMotions(input, compileRest, probeJoints) {
     const path = `poses.motions.${name}`; id(name, path);
     const template = motion?.template;
     if (!MOTION_TEMPLATES.includes(template)) fail(`${path}.template`, `expected ${MOTION_TEMPLATES.join(', ')}`);
-    const gait = ['speed', 'stride', 'lift', 'bob', 'lean', 'swapDepth'];
+    const gait = ['speed', 'stride', 'lift', 'bob', 'lean', 'swapDepth', 'sway'];
     const fields = { walk: gait, trot: gait, run: [...gait, ...(quad ? ['flex'] : [])], idle: ['breath', 'squash', 'dip', 'sway', 'blink', 'act'], jump: ['crouch', 'stretch', 'apex'], attack: ['arm', 'windup', 'strike', 'hold'], hurt: ['recoil', 'squash'] };
     if (template === 'run' && !quad && motion.flex !== undefined) fail(`${path}.flex`, 'flex bends a four-legged spine in its gallop; this rig has no rig.fore and rig.hind');
     object(motion, ['template', 'frames', 'duration', 'follow', 'palette', ...fields[template]], path);
@@ -398,6 +398,9 @@ export function expandMotions(input, compileRest, probeJoints) {
     if (grounded) (rig.tail ?? []).forEach((tail, i) => { if (tail === rig.body) fail(`poses.rig.tail[${i}]`, `the grounded idle "${name}" keeps the body on rig.ground, so the body can't also be part of the tail, whose swing would turn it off the ground`); });
     // A living idle: the body sinks onto its knees and rises, the head and arms follow late, and the eyes shut once.
     const dip = template === 'idle' ? p('dip', 0, 0, 8, true) : 0, sway = template === 'idle' ? p('sway', 0, 0, 30) : 0;
+    // A gait's sway swings what is loose, once a step, on top of its springs, which a steady walk hardly moves.
+    const swing = fields[template].includes('speed') ? p('sway', 0, 0, 30) : 0;
+    if (swing && !tails) fail(`${path}.sway`, 'sway swings what is loose (a cape, coat tails, a scarf); name its instances in rig.tail');
     if (grounded && motion.dip) fail(`${path}.dip`, 'choose dip or squash, not both: squash keeps the body on rig.ground, dip lowers it onto its legs');
     if (motion.blink !== undefined) {
       object(motion.blink, Object.keys(motion.blink ?? {}), `${path}.blink`);
@@ -673,7 +676,7 @@ export function expandMotions(input, compileRest, probeJoints) {
     const playback = template === 'attack' ? [names[0], ...Array(hold).fill(names[1]), ...names.slice(2)] : names, loop = locomotion || template === 'idle';
     // The springs run on one time step, so a pose an act holds longer is shown to them as many times over.
     const timed = names.flatMap((shown, i) => Array(act.length ? Math.max(1, Math.min(64, Math.round(motionPoses[i].duration / duration))) : 1).fill(shown));
-    if (tails) followTails(tails, motionPoses, { playback: act.length ? timed : playback, loop, duration, speed, template, follow, lowered, probeParts });
+    if (tails) followTails(tails, motionPoses, { playback: act.length ? timed : playback, loop, duration, speed, template, follow, swing: { by: swing, beats: quad && template === 'run' ? 1 : 2 }, lowered, probeParts });
     if (locomotion || template === 'jump') for (const pose of motionPoses) attachHands(pose, direction);
     if (Object.hasOwn(animations, name)) fail(`${path}`, 'the generated animation name is already authored; choose another motion name');
     animations[name] = { frames: playback, loop };
@@ -712,7 +715,8 @@ export function expandMotions(input, compileRest, probeJoints) {
 // link lags the one before it; its bend is stiffer and more damped than the hinge on the figure, so a tail curves as
 // one piece rather than cracking like a whip. A walk or run carries the figure through still air at its speed, so the
 // tail trails, further the faster it goes, and flutters with the bob; a body falling through the air lifts it and a
-// landing drops it; a strike flings it back and it whips through past rest; an idle sways it from the root. When the
+// landing drops it; a strike flings it back and it whips through past rest; an idle sways it from the root, and a gait
+// with `sway` once a step. When the
 // body leans or turns, gravity keeps the tail hanging a little nearer to where it hung.
 //
 // Units are the figure's own: gravity is in body sizes a second² (a size is the longer side of the rest drawing, the
@@ -748,7 +752,7 @@ const wrapDegrees = v => ((v + 180) % 360 + 360) % 360 - 180;
 function tailRig(rig, { instances, restData, restAngle, source, owners, rest, tailCover }) {
   const names = [...new Set(rig.tail ?? [])];
   if (!names.length) return null;
-  const set = new Set(names), order = [];
+  const set = new Set(names), order = [], painted = Object.values(source.parts).some(part => part.shapes);
   while (order.length < names.length) for (const name of names) {
     const parent = instances.get(name).attach?.part;
     if (!order.includes(name) && (!set.has(parent) || order.includes(parent))) order.push(name);
@@ -773,6 +777,7 @@ function tailRig(rig, { instances, restData, restAngle, source, owners, rest, ta
   const links = order.map(name => {
     const instance = instances.get(name), placed = restData.parts[name], host = instance.attach?.part ?? null, parent = set.has(host) ? host : null;
     return { name, host, parent: parent ? order.indexOf(parent) : -1, rel: restAngle(name), world: placed.rotate ?? 0, length: Math.max(1, reach(source.parts[instance.part])),
+      curls: painted && (source.parts[instance.part].shapes !== undefined || source.parts[instance.part].rows === undefined) && !rest.parts.some(p => p.attach?.part === name),
       offset: parent && [placed.anchor[0] - restData.parts[parent].anchor[0], placed.anchor[1] - restData.parts[parent].anchor[1]],
       restAnchor: placed.anchor, restHost: host === null ? 0 : restData.parts[host]?.rotate ?? 0 };
   });
@@ -804,7 +809,7 @@ function tangents(steps, loop) {
 // Turns each tail link of a motion's poses, once they have sunk onto their legs, to where its spring has carried it.
 // `playback` is the motion's displayed frames (a held strike repeats), each `duration` ms; `follow` scales every link's
 // swing from its rest angle (0 holds the tail as drawn); `lowered` is how far a one-shot's poses sank.
-function followTails({ links, gravity, cover, restCover }, poses, { playback, loop, duration, speed, template, follow, lowered, probeParts }) {
+function followTails({ links, gravity, cover, restCover }, poses, { playback, loop, duration, speed, template, follow, swing: gaitSwing, lowered, probeParts }) {
   const roots = links.filter(l => l.parent < 0), byPose = new Map(poses.map(pose => [pose.name, pose]));
   const setAngles = (pose, angles) => links.forEach((link, i) => setAngleOf(pose.parts.find(p => p.name === link.name), angles[i]));
   if (!follow) { for (const pose of poses) setAngles(pose, links.map(l => wrapDegrees(Math.round(l.rel)))); return; }
@@ -906,6 +911,23 @@ function followTails({ links, gravity, cover, restCover }, poses, { playback, lo
       const angles = simulate(phase), score = judge(angles);
       if (best.room < 0 ? score.room > best.room : score.room >= 0 && score.stillest > best.stillest) [best, drawn] = [score, angles];
     }
+  }
+  // A gait's sway: every step throws the loose part back from the body, furthest as the foot lands, and lets it fall in,
+  // three times as far out as in. Its far end swings as far, a quarter of a step behind: the link beyond the first and
+  // all that hangs from it, or the `curl` of a painted part with none, so cloth bends rather than turning like a board.
+  // At these two phases, and no others, the four frames of a step move it by even amounts, so none of them jumps.
+  if (gaitSwing.by) for (const [name, angles] of drawn) {
+    const step = 360 * gaitSwing.beats * playback.indexOf(name) / playback.length, pose = byPose.get(name);
+    drawn.set(name, angles.map((angle, i) => {
+      let depth = 0, k = i;
+      while (links[k].parent >= 0) { k = links[k].parent; depth++; }
+      const out = -links[k].inward, by = follow * gaitSwing.by * (out || 1), late = cosDeg(step - 90) - cosDeg(step);
+      if (!depth && links[i].curls) {
+        const part = pose.parts.find(p => p.name === links[i].name), curl = Math.max(-180, Math.min(180, Math.round((part.curl ?? 0) + by * late)));
+        if (curl) part.curl = curl; else delete part.curl;
+      }
+      return wrapDegrees(Math.round(angle + by * (depth > 1 ? 0 : depth ? late : cosDeg(step) + (out ? .5 : 0))));
+    }));
   }
   for (const [name, angles] of drawn) setAngles(byPose.get(name), angles);
   // A tail never swings into the figure: where a link hung from the figure turns toward it and more of the tail then

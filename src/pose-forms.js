@@ -7,11 +7,12 @@
 // shades the chest it crosses, and one outline goes round it.
 //
 // What must stay true: a source without shapes is untouched; a bone or mass with none of its own is drawn as a plain
-// limb or ellipse; a grid part of a painted figure is stamped over the painting, and the painted parts listed after it
+// limb or ellipse; a part's `lamps` stand where the part does and light whatever is near them, and an instance's `curl`
+// bends its part; a grid part of a painted figure is stamped over the painting, and the painted parts listed after it
 // are laid over it again where they cross it, so the list is back to front for every part; a mirrored pose is its
 // source's picture flipped. Browser-compatible, and deterministic as forms.js is.
 import { parseColor, fail, isObject, object } from './recipe.js';
-import { paintForms } from './forms.js';
+import { paintForms, readLamps, settled as settledAt } from './forms.js';
 import { atan2Deg, cosDeg, sinDeg } from './craft.js';
 
 // Room round the canvas, so a figure that leaves it is counted as clipped rather than cut off unsaid.
@@ -66,6 +67,7 @@ export function shapedParts(source) {
       part = { ...base, ...own };
     }
     if (part?.tone !== undefined && (!Number.isInteger(part.tone) || Math.abs(part.tone) > 8)) fail(`${path}.tone`, 'expected whole steps along the ramps from -8 to 8: -1 for a far limb');
+    if (part?.lamps !== undefined) readLamps(part.lamps, `${path}.lamps`, { fail, object });
     if (part?.shapes !== undefined) {
       const { rows, at } = drawAlone(part.shapes, path, source);
       if (part.views !== undefined) fail(`${path}.views`, 'views belong to grid parts; shapes are painted afresh at every angle');
@@ -84,6 +86,9 @@ export function shapedParts(source) {
 // nothing. Only the outline is compared, since a source expanded by an older engine holds rows of another shading.
 const outline = rows => rows.join('\n').replace(/[^.\n]/g, '#');
 export const unusedRows = source => Object.entries(source.parts).filter(([name, part]) => part.shapes && Array.isArray(part.rows) && outline(part.rows) !== outline(drawAlone(part.shapes, `poses.parts.${name}`, source).rows)).map(([name]) => name);
+
+// How far a part's shapes reach from its joint, by their points: where its `curl` is whole.
+const farOf = shapes => Math.max(1, ...shapes.flatMap(shape => (shape.ellipse ? [[shape.ellipse[0], shape.ellipse[1]]] : shape.points ?? shape.limb).map(([x, y]) => Math.sqrt(x * x + y * y))));
 
 // What a bone or mass without shapes of its own looks like.
 function plainShapes(part, ramps) {
@@ -122,19 +127,21 @@ export function paintFigure(source, frames, poses, symbols, turns) {
       stamp = flipped(from.stamp, origin);
       covers = new Map([...from.covers].map(([name, cover]) => [name, flipped(cover, origin)]));
     } else {
-      const shapes = [], placed = [], depths = [], groups = new Map(), attached = new Map((poses[frame.name].inputs?.parts ?? []).map(part => [part.name, part.attach]));
+      const shapes = [], placed = [], lamps = [], depths = [], groups = new Map(), attached = new Map((poses[frame.name].inputs?.parts ?? []).map(part => [part.name, part.attach]));
+      const shine = (part, where) => { for (const lamp of part.lamps ?? []) { const [x, y] = settledAt(where, lamp.x, lamp.y); lamps.push({ ...lamp, x: x + ROOM, y: y + ROOM }); } };
       for (const [depth, layer] of frame.layers.entries()) {
         const at = poses[frame.name].placed[layer.name], part = source.parts[at.definition];
-        if (!part.shapes && part.rows) continue;
+        if (!part.shapes && part.rows) { shine(part, { at: at.anchor, angle: at.rotate ?? 0, flipX: at.flipX === true }); continue; }
         const parent = attached.get(layer.name), host = parent && source.parts[poses[frame.name].placed[parent.part].definition], continues = Boolean(part.bone && host?.bone && host.points?.[parent.point] === 'end');
         const group = continues ? root(attached, parent.part, source, poses[frame.name].placed) : layer.name;
         groups.set(layer.name, group);
-        let where = { at: at.anchor, angle: at.rotate ?? 0, flipX: at.flipX === true, stretch: [1, 1] };
+        let where = { at: at.anchor, angle: at.rotate ?? 0, flipX: at.flipX === true, stretch: [1, 1], ...(at.curl && { curl: at.curl, far: farOf(part.shapes ?? plainShapes(part, ramps)) }) };
         if (part.bone) {
           // From joint to joint as they were placed, so neighbours always meet.
           const [dx, dy] = at.joints.end.map((v, axis) => v - at.joints.start[axis]), long = Math.sqrt(dx * dx + dy * dy);
           if (long) where = { ...where, at: at.joints.start, angle: atan2Deg(dy, dx) + (where.flipX ? 180 : 0), stretch: [long / part.bone.length, 1] };
         } else if (part.mass) where.stretch = [1 / (at.squash ?? 1), at.squash ?? 1];
+        shine(part, where);
         if (!part.shapes && !plain.has(at.definition)) plain.set(at.definition, plainShapes(part, ramps));
         (part.shapes ?? plain.get(at.definition)).forEach((shape, i) => {
           shapes.push(shape); depths.push(depth);
@@ -146,7 +153,7 @@ export function paintFigure(source, frames, poses, symbols, turns) {
       for (const group of groups.values()) sizes.set(`limb ${group}`, (sizes.get(`limb ${group}`) ?? 0) + 1);
       for (const one of placed) if (sizes.get(one.group) < 2) delete one.group;
       if (shapes.length) {
-        const { cells, from: shapeAt } = paintForms({ shapes, ...(light && { light }), ...(source.outline !== undefined && { outline: source.outline }) }, { path: `poses.poses (${frame.name})`, width: W, height: H, ramps, brightness, fail, object, placed, settled });
+        const { cells, from: shapeAt } = paintForms({ shapes, ...(lamps.length && { lamps }), ...(light && { light }), ...(source.outline !== undefined && { outline: source.outline }) }, { path: `poses.poses (${frame.name})`, width: W, height: H, ramps, brightness, fail, object, placed, settled });
         const { x, y, rows } = crop(cells, W, H);
         stamp = { op: 'stamp', symbol: picture(rows), x: x - ROOM, y: y - ROOM };
         // Where a painted part listed after a grid part crosses it, the painting shows again. A line of the outline

@@ -290,6 +290,56 @@ test('small round shapes stay round, a line of no width is unbroken, and a small
   assert.equal(cross.warnings.length, 0); assert.notEqual(row[6], row[2]); assert.equal(row[2], row[11]);
 });
 
+test('a walk sways what is loose once a step, further out than in, and 0 leaves it to its springs', () => {
+  const walk = (sway, more = {}) => { const source = structuredClone(courier); source.motions = { walk: { ...source.motions.walk, ...more } }; delete source.motions.walk.sway; if (sway !== undefined) source.motions.walk.sway = sway; const { poses } = expandPoses(source); return poses.filter(pose => pose.name.startsWith('walk')).map(pose => pose.parts.find(part => part.name === 'tail').angle); };
+  const still = walk(), swung = walk(10), by = swung.map((angle, i) => angle - still[i]);
+  assert.deepEqual(walk(0), still);
+  assert.deepEqual(by.slice(0, 4), by.slice(4), 'both steps alike');
+  const far = Math.max(...by.map(Math.abs)), side = Math.sign(by.find(angle => Math.abs(angle) === far));
+  assert.ok(far >= 10 && far <= 16 && Math.max(...by.map(angle => -side * angle)) <= 6, `${by}`);
+  const curls = pose => pose.parts.filter(part => part.curl).map(part => part.name), swaying = structuredClone(courier); swaying.motions = { walk: { ...swaying.motions.walk, sway: 10 } };
+  const bent = () => expandPoses(swaying).poses.filter(pose => pose.name.startsWith('walk')).flatMap(curls);
+  assert.deepEqual(bent(), [], 'the next link trails, so neither part bends');
+  swaying.rig.tail = ['tail']; for (const pose of swaying.poses) pose.parts = pose.parts.filter(part => part.name !== 'tip');
+  assert.ok(bent().length >= 4 && bent().every(name => name === 'tail'), 'a part alone bends');
+  const loose = structuredClone(courier); delete loose.rig.tail; loose.motions = { walk: { template: 'walk', sway: 5 } };
+  assert.throws(() => compilePoses(loose), error => error.path === 'poses.motions.walk.sway' && /rig\.tail/.test(error.message));
+});
+
+test('curl bends a painted part from its joint out, mirrors with the pose, and is refused where nothing bends', () => {
+  const source = (curl, more = {}) => ({ format: 'pixelforge-poses', version: 1, name: 'curl', width: 64, height: 64, palette, ramps, parts: {
+    strap: { shapes: [{ limb: [[0, 0, 2], [0, 10, 2], [0, 20, 2]], color: 'c' }] } }, poses: [{ name: 'p', origin: [32, 32], parts: [{ name: 'strap', part: 'strap', ...(curl !== undefined && { curl }) }] }], ...more });
+  const drawn = (value, frame = 0) => { const { data } = renderProject(compilePoses(value).recipe).frames[frame]; return Array.from({ length: 64 }, (_, y) => { const xs = []; for (let x = 0; x < 64; x++) if (data[(y * 64 + x) * 4 + 3]) xs.push(x); return xs.length ? (xs[0] + xs.at(-1)) / 2 - 32 : null; }); };
+  assert.deepEqual(drawn(source(0)), drawn(source()));
+  const right = drawn(source(-40)), left = drawn(source(40)), spine = row => right[32 + row];
+  assert.ok(Math.abs(spine(1)) <= 1.5 && spine(6) > 0 && spine(13) > spine(6) + 2, `${right}`);
+  assert.ok(left[45] < -2);
+  const both = source(-40); both.poses.push({ name: 'm', mirror: 'p' }, { name: 'relit', mirror: 'p', relight: true });
+  for (const frame of [1, 2]) assert.ok(drawn(both, frame)[45] < -2, `frame ${frame}`);
+  for (const bad of [1.5, 181]) assert.throws(() => compilePoses(source(bad)), error => error.path === 'poses.poses[0].parts[0].curl');
+  const grid = source(10); grid.parts.strap = { rows: ['c', 'c'] };
+  assert.throws(() => compilePoses(grid), error => error.path === 'poses.poses[0].parts[0].curl');
+});
+
+test('a lamp on a part lights what is near it, turns with it, and is refused on a figure without shapes', () => {
+  const source = (angle, lamps, flipX = false) => ({ format: 'pixelforge-poses', version: 1, name: 'lamp', width: 48, height: 48, palette, ramps, parts: {
+    body: { shapes: [{ ellipse: [0, 0, 18, 18], color: 'c' }] }, gem: { shapes: [{ ellipse: [10, 0, 1, 1], color: 'r', glow: true }], ...(lamps && { lamps }) } },
+  poses: [{ name: 'p', origin: [24, 24], parts: [{ name: 'body', part: 'body' }, { name: 'gem', part: 'gem', angle, ...(flipX && { flipX }) }] }] });
+  const cells = (...args) => renderProject(compilePoses(source(...args)).recipe).frames[0].data;
+  // The mean place of the pixels the lamp changed.
+  const lit = (angle, flipX) => {
+    const off = cells(angle, undefined, flipX), on = cells(angle, [{ x: 10, y: 0, radius: 8, steps: 2 }], flipX); let x = 0, y = 0, n = 0, darker = 0;
+    for (let i = 0; i < off.length; i += 4) if (off[i] !== on[i]) { x += i / 4 % 48; y += Math.floor(i / 4 / 48); n++; if (on[i] < off[i]) darker++; }
+    // (The few darker ones are the line that keeps the gem apart from what it lights.)
+    assert.ok(n > 40 && darker < n / 10, `${n} changed, ${darker} darker`); return [Math.round(x / n - 24), Math.round(y / n - 24)];
+  };
+  const near = (spot, x, y) => assert.ok(Math.abs(spot[0] - x) <= 3 && Math.abs(spot[1] - y) <= 3, `${spot}`);
+  near(lit(0), 10, 0); near(lit(90), 0, 10); near(lit(0, true), -10, 0);
+  assert.throws(() => cells(0, [{ x: 0, y: 0 }]), error => error.path === 'poses.parts.gem.lamps[0].radius');
+  const plain = source(0, [{ x: 0, y: 0, radius: 4 }]); plain.parts.body = { rows: ['c'] }; plain.parts.gem = { rows: ['r'], lamps: plain.parts.gem.lamps };
+  assert.throws(() => compilePoses(plain), error => error.path === 'poses.parts.gem.lamps');
+});
+
 test('an idle dips onto planted feet, follows with the arms and blinks once', () => {
   const idle = motion => compilePoses({ ...structuredClone(fisher), motions: { idle: { template: 'idle', frames: 8, ...motion } } });
   const still = idle({}), lively = idle({ dip: 2, sway: 8 });

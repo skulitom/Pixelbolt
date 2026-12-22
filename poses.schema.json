@@ -768,6 +768,12 @@
                 "minimum": -45,
                 "maximum": 45
               },
+              "sway": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30,
+                "description": "Degrees what rig.tail names (a cape, coat tails, a scarf) swings, once a step, on top of its springs; 5 suits a cape. Default 0."
+              },
               "swapDepth": {
                 "type": "boolean",
                 "description": "Exchange the draw order of paired limbs in the second half-cycle, for front or back views where the stepping limb comes nearer the camera. Default false: side views keep near limbs in front."
@@ -836,6 +842,12 @@
                 "minimum": -45,
                 "maximum": 45
               },
+              "sway": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30,
+                "description": "Degrees what rig.tail names (a cape, coat tails, a scarf) swings, once a step, on top of its springs; 5 suits a cape. Default 0."
+              },
               "swapDepth": {
                 "type": "boolean",
                 "description": "Exchange the draw order of paired limbs in the second half-cycle, for front or back views where the stepping limb comes nearer the camera. Default false: side views keep near limbs in front."
@@ -902,6 +914,12 @@
                 "type": "integer",
                 "minimum": -45,
                 "maximum": 45
+              },
+              "sway": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30,
+                "description": "Degrees what rig.tail names (a cape, coat tails, a scarf) swings, once a step, on top of its springs; 5 suits a cape. Default 0."
               },
               "swapDepth": {
                 "type": "boolean",
@@ -1427,6 +1445,9 @@
                 "minimum": -8,
                 "maximum": 8,
                 "description": "Whole steps along the ramps for every shape of the part: -1 for a far limb."
+              },
+              "lamps": {
+                "$ref": "#/$defs/lamps"
               }
             },
             "required": [
@@ -1545,6 +1566,9 @@
                 "minimum": -8,
                 "maximum": 8,
                 "description": "Whole steps along the ramps for every shape of the part: -1 for a far limb."
+              },
+              "lamps": {
+                "$ref": "#/$defs/lamps"
               }
             },
             "required": [
@@ -1636,6 +1660,9 @@
                 "minimum": -8,
                 "maximum": 8,
                 "description": "Whole steps along the ramps for every shape of the part: -1 for a far limb."
+              },
+              "lamps": {
+                "$ref": "#/$defs/lamps"
               }
             },
             "required": [
@@ -1654,6 +1681,9 @@
                 "minimum": -8,
                 "maximum": 8,
                 "description": "Whole steps along the ramps for every shape of the part: -1 for a far limb."
+              },
+              "lamps": {
+                "$ref": "#/$defs/lamps"
               },
               "points": {
                 "type": "object",
@@ -1693,6 +1723,9 @@
                 "minimum": -8,
                 "maximum": 8,
                 "description": "Whole steps along the ramps for every shape of the part: -1 for a far limb."
+              },
+              "lamps": {
+                "$ref": "#/$defs/lamps"
               },
               "shapes": {
                 "$ref": "#/$defs/shapes"
@@ -2026,6 +2059,12 @@
                   "minimum": 0.5,
                   "maximum": 2,
                   "description": "Mass parts only, in steps of 0.05. Height scales by squash and width by its inverse; contour adjustments keep opaque pixel area stable."
+                },
+                "curl": {
+                  "type": "integer",
+                  "minimum": -180,
+                  "maximum": 180,
+                  "description": "Parts painted from shapes: clockwise degrees the far end turns beyond the joint, less nearer to it, so a cape, a tail or a tentacle bends. What hangs from it stays where it was."
                 },
                 "cleanup": {
                   "type": "boolean",
@@ -2417,6 +2456,43 @@
       "maxItems": 256,
       "minItems": 1,
       "description": "The part painted from shapes, back to front, in every frame. On a bone x runs along it from its start and y across; on a mass and in a part of shapes alone they count from its centre or joint."
+    },
+    "lamps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "y": {
+            "type": "number",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "steps": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "Ramp steps at its centre; default 1."
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "radius"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 32,
+      "description": "Lights the part carries, counted as its shapes are: each lifts what is near it along its ramp, in every frame."
     }
   },
   "allOf": [
