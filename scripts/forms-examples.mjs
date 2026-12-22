@@ -164,7 +164,7 @@ export const courier = { format: 'pixelforge-poses', version: 1, name: 'courier'
     // Hitches up the satchel, lets it settle, then leans to look ahead.
     { dip: 2, turn: { nearUpper: -10, nearFore: -14 }, duration: 110 }, { dip: -1, turn: { nearUpper: -16, nearFore: -40 }, move: { satchel: [0, -3] }, duration: 90 },
     { dip: 2, turn: { nearUpper: -6, nearFore: -12 }, move: { satchel: [0, 1] }, duration: 100 }, { dip: 1, turn: { chest: 5, nearUpper: -4 }, move: { head: [2, 1] }, duration: 520 },
-    { dip: 1, turn: { chest: 2 }, move: { head: [1, 0] }, duration: 100 }] }, walk: { template: 'walk', speed: 40, stride: 18, lift: 4, bob: 1, sway: 5 } }, sheet: { columns: 8 } };
+    { dip: 1, turn: { chest: 2 }, move: { head: [1, 0] }, duration: 100 }] }, walk: { template: 'walk', sway: 5 } }, sheet: { columns: 8 } };
 
 // A whole character in 48 x 48 pixels: few parts, each large (hat, beard, coat, boots, rod), and an idle that breathes,
 // bends its knees, lets the arms and the rod follow and blinks.
@@ -193,7 +193,7 @@ export const fisher = { format: 'pixelforge-poses', version: 1, name: 'fisher', 
     { name: 'nearUpper', part: 'upper', attach: { part: 'chest', point: 'near' }, angle: -186 }, { name: 'nearFore', part: 'fore', attach: { part: 'nearUpper', point: 'end' }, angle: -70 },
     { name: 'rod', part: 'rod', attach: { part: 'nearFore', point: 'end' }, angle: 0 }, { name: 'nearHand', part: 'hand', attach: { part: 'nearFore', point: 'end' } }] }],
   rig: { body: 'hips', head: 'head', ground: 42, rest: 'stand', legs: [['nearThigh', 'nearShin'], ['farThigh', 'farShin']], arms: [['farUpper', 'farFore']], tail: ['rod'] },
-  motions: { idle: { template: 'idle', frames: 8, duration: 130, dip: 2, sway: 8, blink: { head: 'shut' } }, walk: { template: 'walk', speed: 30, stride: 14, lift: 3, bob: 1 } }, sheet: { columns: 8 } };
+  motions: { idle: { template: 'idle', frames: 8, duration: 130, dip: 2, sway: 8, blink: { head: 'shut' } }, walk: { template: 'walk' } }, sheet: { columns: 8 } };
 // The shut eye: the same head with a lid's line where the eye was.
 fisher.parts.shut = { shapes: fisher.parts.head.shapes.map(shape => shape.on === 'face' ? { on: 'face', limb: [[2.6, -4.4, 0], [4.4, -4.4, 0]], color: 'p' } : shape) };
 

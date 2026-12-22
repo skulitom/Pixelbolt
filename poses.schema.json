@@ -746,7 +746,8 @@
               "speed": {
                 "type": "number",
                 "minimum": -1024,
-                "maximum": 1024
+                "maximum": 1024,
+                "description": "Pixels a second. A figure painted from shapes needs no speed, stride or lift: its step is then one leg long."
               },
               "stride": {
                 "type": "number",
@@ -820,7 +821,8 @@
               "speed": {
                 "type": "number",
                 "minimum": -1024,
-                "maximum": 1024
+                "maximum": 1024,
+                "description": "Pixels a second. A figure painted from shapes needs no speed, stride or lift: its step is then one leg long."
               },
               "stride": {
                 "type": "number",
@@ -893,7 +895,8 @@
               "speed": {
                 "type": "number",
                 "minimum": -1024,
-                "maximum": 1024
+                "maximum": 1024,
+                "description": "Pixels a second. A figure painted from shapes needs no speed, stride or lift: its step is then one leg long."
               },
               "stride": {
                 "type": "number",

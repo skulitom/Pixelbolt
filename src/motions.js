@@ -379,8 +379,14 @@ export function expandMotions(input, compileRest, probeJoints) {
     const fixed = { jump: 7, attack: 4, hurt: 2 }, count = p('frames', fixed[template] ?? (template === 'idle' ? 4 : template === 'run' ? 10 : 8), template === 'idle' ? 2 : fixed[template] ?? (template === 'run' ? 6 : 4), fixed[template] ?? (template === 'idle' ? 16 : 64), true);
     if (locomotion && count % 2) fail(`${path}.frames`, `${template} needs an even frame count`);
     if (locomotion && legs.length < 2) fail('poses.rig.legs', 'walk and run need at least two leg chains');
-    const speed = locomotion ? p('speed', { walk: 24, trot: 36, run: 48 }[template], -1024, 1024) : 0;
-    const stride = locomotion ? p('stride', 10, 1, 64) : 0, lift = locomotion ? p('lift', { walk: 2, trot: 3, run: 4 }[template], 0, 32) : 0;
+    // A figure painted from shapes that gives neither walks with steps one leg long, whatever its size, and runs with
+    // longer ones: the ground a foot covers while it is down, from which speed and stride follow (given one, the
+    // other suits it). Shorter steps leave the boots on top of each other. Other figures keep the fixed defaults.
+    const own = locomotion && !quad && Object.values(source.parts).some(part => part.shapes), leg = own ? Math.max(4, (legs[0].y - legs[0].hip[1] + legs[1].y - legs[1].hip[1]) / 2) : 0;
+    const down = (template === 'walk' ? Math.ceil(count * .625) - 1 : Math.max(1, Math.floor(count / 3) - 1)) * duration / 1000, [pace, longer] = template === 'walk' ? [1, 1.6] : [.7, 2];
+    const speed = locomotion ? p('speed', own ? Math.min(1024, Math.round((motion.stride === undefined ? leg * pace : number(motion.stride, 0, 1, 64, `${path}.stride`) / longer) / down)) : { walk: 24, trot: 36, run: 48 }[template], -1024, 1024) : 0;
+    const stride = locomotion ? p('stride', own ? Math.max(1, Math.min(64, Math.ceil(Math.abs(speed) * down * longer))) : 10, 1, 64) : 0;
+    const lift = locomotion ? p('lift', own ? Math.min(32, Math.round(leg / (template === 'walk' ? 4 : 3))) : { walk: 2, trot: 3, run: 4 }[template], 0, 32) : 0;
     // A biped leans into its run; a four-legged body stays level and bends its spine instead.
     const bob = locomotion ? p('bob', 1, 0, 8) : 0, lean = locomotion ? p('lean', template === 'run' && !quad ? 8 : 0, -45, 45, true) : 0;
     const flex = template === 'run' && quad ? p('flex', 10, 0, 30, true) : 0;
@@ -461,9 +467,17 @@ export function expandMotions(input, compileRest, probeJoints) {
     // Past four frames there are more phases than breathing words, so idle poses are numbered from 0.
     const fixedLabels = { idle: count === 2 ? ['inhale', 'exhale'] : count === 3 ? ['rest', 'inhale', 'exhale'] : count === 4 ? ['rest', 'inhale', 'settle', 'exhale'] : Array.from({ length: count }, (_, i) => `${i}`),
       jump: ['crouch', 'take-off', 'rise', 'apex', 'fall', 'land', 'recover'], attack: ['anticipation', 'strike', 'follow-through', 'recover'], hurt: ['recoil', 'recover'] };
+    // Seen from the side, a figure's far leg is drawn a few pixels off the near one, and its rest pose may stand with the
+    // feet apart. Each foot stepping about its own rest spot would then take one long step and one short, a limp, so
+    // both step about the middle of the two. Seen from the front the legs are side by side (hips apart by more than
+    // half the stride, or `swapDepth`), and each keeps its own line, as more than two legs do.
+    const centre = legs.map((leg, j) => {
+      const other = legs[j ^ 1];
+      return !locomotion || quad || swapDepth || legs.length !== 2 || Math.abs(leg.hip[0] - other.hip[0]) * 2 > stride ? leg.x : Math.round((leg.x + other.x) / 2);
+    });
     // Where a walking or running foot is aimed in frame i: planted, travelling back under the hip, or lifted.
     const step = (leg, j, i) => {
-      const k = phase(j, i), front = leg.x + direction * travel / 2;
+      const k = phase(j, i), front = centre[j] + direction * travel / 2;
       if (k < stance) return { x: front - speed * k * duration / 1000, y: rig.ground, planted: true };
       // The lifted foot lags behind the hip, then reaches forward to land: it leaves the ground behind the body
       // (kicking further back, toward the stride's rear, when the contact covers less than the stride), passes under
@@ -471,7 +485,7 @@ export function expandMotions(input, compileRest, probeJoints) {
       // behind and the leg is long again as it reaches.
       const t = (k - stance + 1) / (count - stance + 1), share = Math.min(1, travel / stride);
       const reach = -share + 2 * share * t * t * (1.8 - .8 * t) + (1 - share) * 10 * t * (1 - t) * (2 * t - 1);
-      return { x: leg.x + direction * stride / 2 * reach, y: rig.ground - (lift === 0 ? 0 : Math.max(1, Math.round(lift * 6.75 * t * (1 - t) * (1 - t)))), planted: false };
+      return { x: centre[j] + direction * stride / 2 * reach, y: rig.ground - (lift === 0 ? 0 : Math.max(1, Math.round(lift * 6.75 * t * (1 - t) * (1 - t)))), planted: false };
     };
     // The legs' swing as one cycle: the once-a-cycle part of how far the first foot is ahead of the second, as a cosine
     // and sine weight. The arms swing opposite it, so they are furthest out when the legs are furthest apart, even

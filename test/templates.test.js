@@ -130,7 +130,11 @@ test('templates expose authored overrides, depth swaps, strike holds, metadata s
   source.motions.run.lift = 0;
   source.poses = [source.poses[0]];
   for (const pose of expandPoses(source).poses.filter(p => p.name.startsWith('run-'))) {
-    for (const chain of source.rig.legs) assert.equal(pose.parts.find(p => p.name === chain.at(-1)).reach[1], source.rig.ground);
+    // Without lift both feet are aimed at the ground; one in the air just past the leg's reach is aimed where the leg ends.
+    for (const chain of source.rig.legs) {
+      const down = pose.contacts.some(name => pose.markers.find(marker => marker.name === name)?.part === chain.at(-1)), above = source.rig.ground - pose.parts.find(p => p.name === chain.at(-1)).reach[1];
+      assert.ok(above === 0 || !down && above === 1, `${pose.name} ${chain.at(-1)} is ${above} above the ground`);
+    }
   }
 });
 

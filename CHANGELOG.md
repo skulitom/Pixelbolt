@@ -13,6 +13,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - An animation drawn with `forms` reports what the canvas edge cuts off, as other drawing does; a still may run off its canvas on purpose.
 - An idle can live: `dip` sinks the body onto its knees with the head a beat behind, `sway` swings the arms late, and `blink` draws another part for one frame. `act` adds a gesture after the breathing: up to sixteen poses, each with its own time, that turn, move or swap parts of the rest pose. The `courier` hitches up its satchel.
 - `sway` on a walk, trot or run swings what is in `rig.tail` once a step, its far end trailing. Springs alone moved a cape by about three degrees in a steady walk.
+- Walks and runs of every two-legged rig seen from the side now take equal steps. A far leg drawn a few pixels beside the near one, or a rest pose with the feet apart, used to give one long step and one short, a limp. Recompiled walks of such figures change; front views, `swapDepth` and rigs with more than two legs do not.
+- A walk or run of a painted figure needs no numbers: `{"template": "walk"}` takes steps one leg long, whatever its size. In blind pairs this beat the shorter steps artists had set by hand on every figure.
 - `curl` on a painted part in a pose bends it, most at its far end: a cape, a tail, a tentacle.
 - A part of a painted figure can carry `lamps`: a lantern, a gem or a rune lights what is near it in every frame.
 - A part of `rows` on a painted figure can turn to any angle. Angles off the quarter turns used to fail with an unrelated message.

@@ -306,6 +306,25 @@ test('a walk sways what is loose once a step, further out than in, and 0 leaves 
   assert.throws(() => compilePoses(loose), error => error.path === 'poses.motions.walk.sway' && /rig\.tail/.test(error.message));
 });
 
+test('a walk steps equally with either foot, and a painted one takes steps a leg long by itself', () => {
+  const spread = (source, frame) => { const parts = compilePoses(source).metadata.poses[frame].parts, [near, far] = source.rig.legs.map(leg => parts[leg.at(-1)].joints.end[0]); return near - far; };
+  const walker = (motion, apart = 0) => {
+    const source = structuredClone(courier); source.motions = { walk: { template: 'walk', ...motion } };
+    for (const part of source.poses[0].parts) if (part.name === 'farThigh') part.at = [(part.at?.[0] ?? 0) - apart, part.at?.[1] ?? 0];
+    return source;
+  };
+  for (const apart of [0, 3]) for (const motion of [{}, { speed: 24, stride: 12 }, { speed: -40 }]) {
+    const source = walker(motion, apart), one = spread(source, 'walk-contact-a'), two = spread(source, 'walk-contact-b');
+    assert.ok(Math.sign(one) === -Math.sign(two) && Math.abs(one + two) <= 1, `${JSON.stringify(motion)} ${apart}: ${one} and ${two}`);
+  }
+  const { metadata } = compilePoses(walker({})), rest = metadata.poses.stand.parts, [thigh, shin] = courier.rig.legs[0].map(name => rest[name]);
+  const leg = shin.joints.end[1] - thigh.joints.start[1];
+  assert.ok(Math.abs(spread(walker({}), 'walk-contact-a') - leg) <= 2, 'one leg long');
+  assert.ok(metadata.animations.walk.speed > 24 && !compilePoses(walker({})).warnings?.length);
+  // A front view, its legs side by side, keeps each foot on its own line.
+  assert.notEqual(Math.abs(spread(walker({ swapDepth: true }, 3), 'walk-contact-a')), Math.abs(spread(walker({ swapDepth: true }, 3), 'walk-contact-b')));
+});
+
 test('curl bends a painted part from its joint out, mirrors with the pose, and is refused where nothing bends', () => {
   const source = (curl, more = {}) => ({ format: 'pixelforge-poses', version: 1, name: 'curl', width: 64, height: 64, palette, ramps, parts: {
     strap: { shapes: [{ limb: [[0, 0, 2], [0, 10, 2], [0, 20, 2]], color: 'c' }] } }, poses: [{ name: 'p', origin: [32, 32], parts: [{ name: 'strap', part: 'strap', ...(curl !== undefined && { curl }) }] }], ...more });

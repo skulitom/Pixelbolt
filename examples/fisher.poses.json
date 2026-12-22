@@ -171,7 +171,7 @@
   },
   "motions": {
     "idle": { "template": "idle", "frames": 8, "duration": 130, "dip": 2, "sway": 8, "blink": { "head": "shut" } },
-    "walk": { "template": "walk", "speed": 30, "stride": 14, "lift": 3, "bob": 1 }
+    "walk": { "template": "walk" }
   },
   "sheet": { "columns": 8 }
 }
