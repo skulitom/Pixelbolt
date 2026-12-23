@@ -3218,12 +3218,154 @@
                     }
                   ],
                   "description": "A wedge of a disc between two angles, flat with crisp sides and rim, so a look's outline, lit and shade bands shape it: a pie or a cooldown wipe (arc keyed, box for a square slot), a gauge or a spinner (inner), a cone of light (fade and soft), fan blades or rays (repeat, spin), a radar sweep (spin and tail), a hand, a needle or spokes (width)."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "blast"
+                    },
+                    "look": {
+                      "$ref": "#/$defs/layer-look"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/layer-at"
+                    },
+                    "frames": {
+                      "$ref": "#/$defs/layer-frames"
+                    },
+                    "ease": {
+                      "$ref": "#/$defs/layer-ease"
+                    },
+                    "power": {
+                      "$ref": "#/$defs/layer-power"
+                    },
+                    "flicker": {
+                      "$ref": "#/$defs/layer-flicker"
+                    },
+                    "blend": {
+                      "$ref": "#/$defs/layer-blend"
+                    },
+                    "curve": {
+                      "$ref": "#/$defs/layer-curve"
+                    },
+                    "path": {
+                      "$ref": "#/$defs/layer-path"
+                    },
+                    "drift": {
+                      "$ref": "#/$defs/layer-drift"
+                    },
+                    "floor": {
+                      "$ref": "#/$defs/layer-floor"
+                    },
+                    "seed": {
+                      "$ref": "#/$defs/layer-seed"
+                    },
+                    "cue": {
+                      "$ref": "#/$defs/layer-cue"
+                    },
+                    "depth": {
+                      "$ref": "#/$defs/layer-depth"
+                    },
+                    "tilt": {
+                      "$ref": "#/$defs/layer-tilt"
+                    },
+                    "squash": {
+                      "$ref": "#/$defs/layer-squash"
+                    },
+                    "radius": {
+                      "oneOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 512
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 512
+                          },
+                          "maxItems": 8,
+                          "minItems": 2
+                        }
+                      ],
+                      "description": "Pixels it reaches at its widest. A number, or 2–8 keys spread evenly over the layer's frames through its ease."
+                    },
+                    "puffs": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 48,
+                      "description": "Default 14; fewer for a small one (6 for a radius of 12)."
+                    },
+                    "cool": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "description": "Share of a puff's life in which it burns; the rest is smoke. Default 0.55; 1 burns out without smoke, 0 is a cloud of smoke or dust from the start."
+                    },
+                    "noise": {
+                      "oneOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "maxItems": 8,
+                          "minItems": 2
+                        }
+                      ],
+                      "description": "How ragged its puffs are; default 0.5. A number, or 2–8 keys spread evenly over the layer's frames through its ease."
+                    },
+                    "scale": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 64,
+                      "description": "Noise feature size in pixels; default a fifth of the radius."
+                    },
+                    "boil": {
+                      "type": "number",
+                      "minimum": -512,
+                      "maximum": 512,
+                      "description": "Pixels the noise rises through each puff in its life; default a quarter of the radius."
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "radius"
+                  ],
+                  "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "at"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "path"
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "description": "An explosion: puffs that swell, are thrown outward, cool through the look's colours to smoke each at its own time and are eaten away. The field is heat: 0.2 and up burns, 0.03 to 0.19 is smoke, lighter toward the upper left."
                 }
               ]
             },
             "maxItems": 16,
             "minItems": 1,
-            "description": "Shape layers: ring, slash, beam, bolt, glyph, star, burst, stream, aura, trail, sector. Needs looks."
+            "description": "Shape layers: ring, slash, beam, bolt, glyph, star, burst, stream, aura, trail, sector, blast. Needs looks."
           },
           "cleanup": {
             "type": "object",

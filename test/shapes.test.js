@@ -17,6 +17,7 @@ const sha = value => createHash('sha256').update(JSON.stringify(value)).digest('
 // updates them, after looking at the art.
 const golden = goldens(new URL('./goldens/shapes.json', import.meta.url));
 const palette = { k: '#112', b: '#24a', c: '#5af', W: '#fff', o: '#f93', y: '#fe6', g: '#2a5', s: '#999' };
+const boil = { colors: ['k', 's', 'b', 'o', 'y', 'W'], thresholds: [0.02, 0.1, 0.2, 0.4, 0.65, 0.86] };
 const looks = { cool: { colors: ['b', 'c', 'W'], thresholds: [0.15, 0.45, 0.8] }, warm: { colors: ['o', 'y', 'W'], thresholds: [0.2, 0.5, 0.8] } };
 const source = (effect, extra = {}) => ({ format: 'pixelforge-fx', version: 1, name: 'shapes', width: 48, height: 48, palette, effects: { hit: { frames: 8, looks, ...effect } }, ...extra });
 // One layer of each kind, as the docs describe them.
@@ -31,7 +32,8 @@ const LAYERS = {
   stream: { kind: 'stream', look: 'cool', at: [6, 40], through: [[18, 14], [32, 30], [42, 8]], width: [4, 8, 5], head: [0.3, 1], tail: [0, 0.4], sway: 2, noise: 0.3, power: [1.3, 0.8] },
   aura: { kind: 'aura', look: 'warm', symbol: 'man', at: [20, 24], width: 4, rise: 2, noise: 0.5 },
   trail: { kind: 'trail', look: 'cool', at: [2, 2], points: [[4, 34], [8, 14], [20, 4], [34, 10], [40, 26], [36, 36], [30, 40], [26, 42]], width: [7, 5], length: 3 },
-  sector: { kind: 'sector', look: 'warm', at: [24, 24], radius: [18, 12], arc: [[-90, 200], 270], fade: 0.5, soft: 0.6 }
+  sector: { kind: 'sector', look: 'warm', at: [24, 24], radius: [18, 12], arc: [[-90, 200], 270], fade: 0.5, soft: 0.6 },
+  blast: { kind: 'blast', look: 'warm', at: [24, 24], radius: 20 }
 };
 // The sprite an aura hugs: a head, a body and two legs, 6 × 12.
 const MAN = { man: ['..yy..', '..yy..', '.yyyy.', 'yyyyyy', 'y.yy.y', 'y.yy.y', '..yy..', '..yy..', '.y..y.', '.y..y.', '.y..y.', 'yy..yy'] };
@@ -115,7 +117,7 @@ test('every shape kind compiles alone into an ordinary recipe of one grid per fr
     assert.deepEqual(project.warnings, [], kind);
     assert.deepEqual(metadata.effects.hit.layers, [{ kind, look: layer.look, frames: [1, 7] }]);
     recipe.frames.forEach((frame, i) => {
-      const grid = gridOf(frame), inside = i >= 1 && i < 7;
+      const grid = gridOf(frame), inside = i >= 1 && i < (kind === 'blast' ? 6 : 7);  // A blast has burnt out by its window's last frame.
       if (!inside) assert.equal(grid, undefined, `${kind} draws nothing outside its window (frame ${i})`);
       else {
         assert.ok(grid && visible(grid.rows) > 0, `${kind} draws in frame ${i}`);
@@ -129,8 +131,8 @@ test('every shape kind compiles alone into an ordinary recipe of one grid per fr
 });
 
 golden.test('shape layers compile to golden recipes, the same every time', () => {
-  // The aura, the trail and the sector came later, so they have goldens of their own and stay out of all.
-  const all = source({ cleanup: { corners: true, strays: true }, layers: Object.values(LAYERS).filter(layer => !['aura', 'trail', 'sector'].includes(layer.kind)).map((layer, i) => ({ ...layer, frames: [i % 3, 8] })) });
+  // The aura, the trail, the sector and the blast came later, so they have goldens of their own and stay out of all.
+  const all = source({ cleanup: { corners: true, strays: true }, layers: Object.values(LAYERS).filter(layer => !['aura', 'trail', 'sector', 'blast'].includes(layer.kind)).map((layer, i) => ({ ...layer, frames: [i % 3, 8] })) });
   const first = compileEffects(all), second = compileEffects(structuredClone(all));
   assert.deepEqual(first, second);
   // Two compiles can agree on the same wrong glow. Measure bright pixels in each published frame
@@ -444,6 +446,32 @@ const wedge = (layer, effect = {}) => compileEffects(source({ looks: { flat: { c
 // The drawn pixels of a frame as [x, y] from the layer's centre.
 const key = list => new Set(list.map(([x, y]) => `${x},${y}`));
 const drawn = (recipe, frame, centre = [24, 24]) => { const grid = gridOf(recipe.frames[frame]); return grid ? grid.rows.flatMap((row, j) => [...row].flatMap((key, i) => (key === '.' ? [] : [[grid.x + i - centre[0], grid.y + j - centre[1]]]))) : []; };
+
+test('a blast swells white, cools through its colours to smoke lit from above, and is gone by its last frame at any size, count and seed', () => {
+  const blast = (layer, frames = 18, seed = 1) => {
+    const { recipe, warnings } = compileEffects(source({ frames, seed, looks: { boil }, layers: [{ kind: 'blast', look: 'boil', at: [24, 24], radius: 20, ...layer }] }));
+    return { warnings, frames: recipe.frames.map(frame => (gridOf(frame) ?? { rows: Array(48).fill('.'.repeat(48)) }).rows) };
+  };
+  const count = (rows, keys) => [...rows.join('')].filter(key => keys.includes(key)).length;
+  for (const [layer, frames] of [[{}, 18], [{ radius: 8, puffs: 5 }, 12], [{ puffs: 40 }, 24], [{ noise: 0 }, 18]]) for (const seed of [1, 2, 3]) {
+    const { frames: drawn, warnings } = blast(layer, frames, seed), size = drawn.map(visible), label = JSON.stringify({ layer, seed });
+    assert.deepEqual(warnings ?? [], [], label);
+    assert.ok(count(drawn[0], 'W') > size[0] / 2, `${label}: it starts white`);
+    const widest = size.indexOf(Math.max(...size));
+    assert.ok(widest > frames * 0.2 && widest < frames * 0.7, `${label}: it swells first`);
+    assert.equal(size[frames - 1], 0, `${label}: nothing is left at the end`);
+    const late = drawn[Math.floor(frames * 0.75)];
+    assert.ok(count(late, 'ks') > count(late, 'yW'), `${label}: it ends as smoke`);
+  }
+  // cool: 1 burns out without smoke, and 0 is dust from the start, lighter above than below.
+  assert.equal(blast({ cool: 1 }).frames.slice(0, 12).reduce((sum, rows) => sum + count(rows, 'ks'), 0), 0);
+  const dust = blast({ cool: 0 }).frames;
+  assert.equal(dust.reduce((sum, rows) => sum + count(rows, 'boyW'), 0), 0);
+  const middle = dust[6], above = middle.slice(0, 24), below = middle.slice(24);
+  assert.ok(count(above, 's') / visible(above) > count(below, 's') / visible(below) + 0.1);
+  assert.throws(() => blast({ puffs: 49 }), /layers\[0\]\.puffs/);
+  assert.throws(() => blast({ cool: 1.5 }), /layers\[0\]\.cool/);
+});
 
 test('a sector is the wedge clockwise from its first angle to its second, out to its radius and no nearer than inner', () => {
   // A quarter from right (0) to down (90): every pixel is right of and below the centre, within the radius.

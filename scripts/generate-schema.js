@@ -751,7 +751,8 @@ const layer = { oneOf: [
     fade: num(0, 1, 'Share by which it dims from the centre to the rim (a cone of light thinning out); default 0.'),
     soft: num(0, 1, 'Share of each half of the wedge over which it dims toward its side: 1 is brightest on the axis and nothing at the sides, 0 (default) flat with crisp sides.'),
     tail: num(-1, 1, 'Share by which it dims from its second angle back to its first: the fading wake of a sweep that turns clockwise. Negative dims the other way. Default 0.'),
-    box: vector(1, 1024, 'Cut the wedge off outside a box [width, height] centred on the layer: a cooldown wipe over a square slot. An even side is centred between pixels (at [15.5, 15.5] on 32×32).'), ...grain }, ['radius', 'arc'])
+    box: vector(1, 1024, 'Cut the wedge off outside a box [width, height] centred on the layer: a cooldown wipe over a square slot. An even side is centred between pixels (at [15.5, 15.5] on 32×32).'), ...grain }, ['radius', 'arc']),
+  shapeLayer('blast', 'An explosion: puffs that swell, are thrown outward, cool through the look\'s colours to smoke each at its own time and are eaten away. The field is heat: 0.2 and up burns, 0.03 to 0.19 is smoke, lighter toward the upper left.', { radius: tween(0, 512, 'Pixels it reaches at its widest.'), puffs: int(1, 48, 'Default 14; fewer for a small one (6 for a radius of 12).'), cool: num(0, 1, 'Share of a puff\'s life in which it burns; the rest is smoke. Default 0.55; 1 burns out without smoke, 0 is a cloud of smoke or dust from the start.'), noise: tween(0, 1, 'How ragged its puffs are; default 0.5.'), scale: int(1, 64, 'Noise feature size in pixels; default a fifth of the radius.'), boil: num(-512, 512, 'Pixels the noise rises through each puff in its life; default a quarter of the radius.') }, ['radius'])
 ] };
 const fx = {
   $schema: schema.$schema, title: 'Pixelbolt particle effects',

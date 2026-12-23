@@ -1426,7 +1426,7 @@ function turnLayer(layer, view) {
   if (Array.isArray(layer.through)) out.through = layer.through.map(place);
   if (Array.isArray(layer.path)) out.path = layer.path.map(place);
   if (layer.drift !== undefined) out.drift = isPair(layer.drift) ? shift(layer.drift) : Array.isArray(layer.drift) ? layer.drift.map(key => (isPair(key) ? shift(key) : key)) : layer.drift;
-  if (['ring', 'slash', 'beam', 'glyph', 'star', 'burst', 'sector'].includes(layer.kind)) { const tilt = typeof layer.tilt === 'number' ? layer.tilt : 0; out.tilt = view.turn + (view.mirror ? -tilt : tilt); }
+  if (['ring', 'slash', 'beam', 'glyph', 'star', 'burst', 'sector', 'blast'].includes(layer.kind)) { const tilt = typeof layer.tilt === 'number' ? layer.tilt : 0; out.tilt = view.turn + (view.mirror ? -tilt : tilt); }
   if (view.mirror) {
     if (layer.kind === 'slash' && isPair(layer.arc)) out.arc = [180 - layer.arc[0], 180 - layer.arc[1]];
     // A mirrored wedge runs clockwise from the mirror of its second angle to the mirror of its first.
