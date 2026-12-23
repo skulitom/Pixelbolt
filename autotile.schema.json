@@ -2552,6 +2552,10 @@
                     "type": "boolean",
                     "description": "Keep the plain colour whatever the light: eyes, a lit window, a screen, a gem."
                   },
+                  "outline": {
+                    "type": "boolean",
+                    "description": "false: no outline round this shape, for a line one pixel wide (a string, a wire, a whisker). Default true."
+                  },
                   "texture": {
                     "oneOf": [
                       {

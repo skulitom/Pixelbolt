@@ -782,3 +782,16 @@ test('a tilted typed mark keeps its small pieces as typed and carries them round
   // A long piece turns.
   assert.ok(box(seen(['qqqqqqqq', 'qqqqqqqq'], 45)).length > 5);
 });
+
+test('a shape with outline false has no line round it, and its neighbour keeps its own', () => {
+  const line = { limb: [[2, 3, 0.3], [20, 3, 0.3]], curve: false, color: 'x', form: 'flat' }, body = { ellipse: [11, 14, 5, 5], color: 'q' };
+  const lined = rows({ shapes: [body, line] }), bare = rows({ shapes: [body, { ...line, outline: false }] });
+  assert.ok(/[^.]/.test(lined[2]) && /[^.]/.test(lined[4]));
+  assert.ok(/^\.*$/.test(bare[2]) && /^\.*$/.test(bare[4]));
+  assert.equal(bare[3], bare[3].replace(/[^.x]/g, '?'));
+  assert.deepEqual(bare.slice(6), lined.slice(6));
+  // Beside each other: the cell between them is the body's outline.
+  const close = rows({ shapes: [body, { ...line, limb: [[2, 7, 0.3], [20, 7, 0.3]], outline: false }] });
+  assert.notEqual(close[8][11], '.');
+  refused({ shapes: [{ ...line, outline: 'k' }] }, '.shapes[0].outline', /boolean/);
+});

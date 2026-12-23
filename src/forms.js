@@ -15,7 +15,7 @@ export const FORM_TEXTURES = ['grain', 'hair', 'leaves', 'stone', 'planks', 'bri
 // Those laid in courses, which go round a turned shape, and those `bend` curves round one.
 const COURSES = ['planks', 'bricks', 'tiles'], BENT = [...COURSES, 'stone'];
 export const FORM_LIMIT = 256;
-const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'puffs', 'rows', 'at', 'holes', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow'];
+const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'puffs', 'rows', 'at', 'holes', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow', 'outline'];
 // What a typed mark (`rows`) takes: it is flat, and its characters are its colours.
 const TYPED_FIELDS = ['name', 'rows', 'at', 'turn', 'mirror', 'tone', 'on', 'glow'];
 const LIGHT = [-0.5, -0.62, 0.8];
@@ -86,6 +86,8 @@ function readShape(shape, path, names, { fail, object, ramps }) {
   }
   if (shape.glow !== undefined && typeof shape.glow !== 'boolean') fail(`${path}.glow`, 'expected a boolean');
   out.glow = shape.glow === true;
+  if (shape.outline !== undefined && typeof shape.outline !== 'boolean') fail(`${path}.outline`, 'expected a boolean: false leaves the line round the drawing off this shape. Its colour is the outline of the operation or the source');
+  out.bare = shape.outline === false;
   if (shape.curve !== undefined && typeof shape.curve !== 'boolean') fail(`${path}.curve`, 'expected a boolean');
   if (shape.curve !== undefined && ['ellipse', 'puffs'].includes(out.kind)) fail(`${path}.curve`, 'curve goes with points or limb');
   if (shape.turn !== undefined && out.kind !== 'ellipse') fail(`${path}.turn`, 'turn goes with ellipse; give points where they are');
@@ -974,7 +976,8 @@ function tidy(tone, body, width, height) {
 
 // A line round the whole drawing in each material's own dark, a step lighter where it faces the light and that is still
 // dark. A ramp that starts light (glass, steel, cloud) borrows the darkest first key of the drawing, or its edge would
-// melt into what is behind it. A given colour is kept for the side away from the light.
+// melt into what is behind it. A given colour is kept for the side away from the light. A shape may go without (`bare`): a
+// bowstring is one pixel wide, and lined on both sides it would be a dark bar.
 const INK = 0.2;
 function outline(setting, { cells, body, read, width, height, ux, uy, brightness }) {
   if (setting === false) return;
@@ -986,7 +989,7 @@ function outline(setting, { cells, body, read, width, height, ux, uy, brightness
     let from = -1, side = 0, by = i;
     for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
       const px = x + dx, py = y + dy;
-      if (px < 0 || py < 0 || px >= width || py >= height || body[py * width + px] < 0) continue;
+      if (px < 0 || py < 0 || px >= width || py >= height || body[py * width + px] < 0 || read[body[py * width + px]].bare) continue;
       if (body[py * width + px] > from) { by = py * width + px; from = body[by]; }
       side -= dx * ux + dy * uy;
     }
