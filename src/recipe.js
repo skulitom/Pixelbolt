@@ -1,5 +1,6 @@
 // Browser-compatible, deterministic recipe validation, rasterization, guide overlays and atlas packing.
 // No I/O and no dependencies. Shared primitives here are imported by src/inspect.js and re-exported by src/core.js.
+import { reflection } from './reflect.js';
 import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf, idsOf, ruleVariants, rewriteIds, ease } from './craft.js';
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
@@ -321,7 +322,7 @@ export function largestScale(pixels, limit, scale) {
 }
 // What may stand in a layer with sort "ground", and what works on an area instead.
 const STANDING = new Set(['pixel', 'rect', 'ellipse', 'line', 'polygon', 'grid', 'stamp', 'text', 'copy', 'autotile', 'box', 'forms']);
-const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither', 'shade', 'rewrite']);
+const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither', 'shade', 'reflect', 'rewrite']);
 
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
 // smaller canvas its own (pose sources compile to animations at most POSE_SIDE a side).
@@ -987,7 +988,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   const bandScratch = {};
   // Operations draw in list order; ground-sorted layers draw far to near and ties keep list order.
   // A part layer paints its transformed geometry first, then any canvas-space operations.
-  function drawOps(data, ops, path, origins, bounds = null, sorted = false, instance = null) {
+  function drawOps(data, ops, path, origins, bounds = null, sorted = false, instance = null, beneath = null) {
     // All operations in this list draw with the same frame or layer palette.
     let colours;
     // Conservative dirty bounds, including writes later erased. Global operations still see the complete buffer.
@@ -1064,6 +1065,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         outline: ['color', 'diagonal', 'position', 'width', 'directions'],
         dither: ['x', 'y', 'w', 'h', 'color', 'erase', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
         shade: ['x', 'y', 'w', 'h', 'steps', 'shape', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
+        reflect: ['x', 'y', 'w', 'h', 'line', 'own', 'color', 'reach', 'strength', 'wave', 'gap', 'smear', 'phase', 'seed', 'over', 'skip'],
         rewrite: ['x', 'y', 'w', 'h', 'rules', 'empty', 'steps', 'chance', 'limit', 'seed', 'rotate', 'mirror']
       };
       if (typeof op.op !== 'string' || !own(fields, op.op)) fail(`${p}.op`, typeof op.op === 'string' ? unknownName('operation', op.op, Object.keys(fields), OP_ALIASES) : `unknown operation ${JSON.stringify(op.op)}; operations: ${Object.keys(fields).join(', ')}`);
@@ -1158,7 +1160,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         };
       };
       // `over`: only pixels whose exact current colour is listed.
-      const overSet = () => op.over === undefined ? null : new Set((typeof op.over === 'string' ? [op.over] : list(op.over, `${p}.over`, 64)).map((value, i) => pixelId(color(value, typeof op.over === 'string' ? `${p}.over` : `${p}.over[${i}]`), 0)));
+      const overSet = (key = 'over') => op[key] === undefined ? null : new Set((typeof op[key] === 'string' ? [op[key]] : list(op[key], `${p}.${key}`, 64)).map((value, i) => pixelId(color(value, typeof op[key] === 'string' ? `${p}.${key}` : `${p}.${key}[${i}]`), 0)));
       // One autotile tile at left/top: the four quarters that a neighbour mask selects from a template symbol two tiles
       // wide and three tall (see autotile.js). Blob masks are reduced (a diagonal counts only with both of its sides); a
       // corner tile's quarters are the inner quarters of the four cells it sits between.
@@ -1478,6 +1480,53 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           const next = shift(id, steps);
           if (next) { data.set(next, at); origins.set(at / 4, false); }
         });
+      } else if (op.op === 'reflect') {
+        // Mirrors what stands above the waterline into the water below it (see reflect.js). In a layer it also sees the
+        // layers under this one, so the water, what stands by it and its reflection can be three layers; `own` keeps to
+        // this layer's drawing, for one thing that floats.
+        const slanted = op.line !== undefined;
+        if (slanted === (op.y !== undefined)) fail(p, 'reflect needs its waterline: y, or line for one that slants');
+        const line = slanted ? list(op.line, `${p}.line`, 64).map((value, i) => point(value, `${p}.line[${i}]`)) : [[0, integer(op.y, `${p}.y`, 1, height - 1)]];
+        if (slanted) {
+          if (line.length < 2) fail(`${p}.line`, 'expected 2 to 64 points from left to right');
+          line.forEach(([lx, ly], i) => {
+            if (ly < 1 || ly > height - 1 || lx < 0 || lx > width - 1) fail(`${p}.line[${i}]`, `expected a point on the canvas, its y from 1 to ${height - 1}`);
+            if (i && lx <= line[i - 1][0]) fail(`${p}.line[${i}]`, 'the points run from left to right, each x greater than the last');
+          });
+          for (const key of ['x', 'w']) if (op[key] !== undefined) fail(`${p}.${key}`, 'line gives the columns itself, from its first point to its last');
+        }
+        const rx = slanted ? line[0][0] : integer(op.x ?? 0, `${p}.x`, 0, width - 1), rw = slanted ? line.at(-1)[0] - rx + 1 : integer(op.w ?? width - rx, `${p}.w`, 1, width - rx);
+        // The waterline's row at each column, and the highest and lowest of them.
+        const shore = Int32Array.from({ length: rw }, (_, i) => {
+          const k = line.findIndex(each => each[0] >= rx + i);
+          if (!slanted || k < 1) return line[0][1];
+          const [ax, ay] = line[k - 1], [bx, by] = line[k];
+          return Math.round(ay + (by - ay) * (rx + i - ax) / (bx - ax));
+        });
+        const high = shore.reduce((a, b) => Math.min(a, b)), low = shore.reduce((a, b) => Math.max(a, b));
+        const rh = integer(op.h ?? height - high, `${p}.h`, 1, height - high), own = boolean(op.own ?? false, `${p}.own`);
+        const water = color(op.color, `${p}.color`), over = overSet(), skip = overSet('skip');
+        const reach = integer(op.reach ?? Math.min(low, rh * 2), `${p}.reach`, 1, low), candidates = Object.keys(activePalette).map(key => color(key, p)).filter(c => c[3] === 255);
+        const seen = (px, py, through = true) => {
+          const at = (py * width + px) * 4;
+          if (data[at + 3] || !beneath || !through) return [data, at];
+          const bx = px + beneath.lx, by = py + beneath.ly;
+          return bx < 0 || by < 0 || bx >= width || by >= height ? [data, at] : [beneath.data, (by * width + bx) * 4];
+        };
+        const smear = integer(op.smear ?? 0, `${p}.smear`, 0, 32);
+        spend(rw * rh * (smear ? 6 * smear + 5 : 2));
+        // On a slant a column may be read after the one beside it was painted, so what is painted waits for the end.
+        const strokes = [];
+        reflection({ w: rw, h: rh, reach, smear, water, candidates: candidates.length ? candidates : [water], spend, seed: integer(op.seed ?? 0, `${p}.seed`, 0, 2147483647), phase: number(op.phase ?? 0, `${p}.phase`, 0, 1),
+          strength: number(op.strength ?? 0.35, `${p}.strength`, 0, 1), wave: number(op.wave ?? 2, `${p}.wave`, 0, 16), gap: number(op.gap ?? 0.3, `${p}.gap`, 0, 1),
+          read: (i, up) => {
+            const px = Math.max(0, Math.min(width - 1, rx + i)), py = shore[Math.max(0, Math.min(rw - 1, i))] - 1 - up;
+            if (py < 0) return null;
+            const [from, at] = seen(px, py, !own);
+            return from[at + 3] < 128 || skip?.has(pixelId(from, at)) ? null : from.subarray(at, at + 4);
+          }
+        }, (i, j, c) => { const py = shore[i] + j; if (py < height && (!over || over.has(pixelId(...seen(rx + i, py))))) strokes.push(rx + i, py, c); });
+        for (let k = 0; k < strokes.length; k += 3) put(strokes[k], strokes[k + 1], strokes[k + 2]);
       } else if (op.op === 'rewrite') {
         // Markov-style rules: small palette grids matched against exact RGBA and replaced in place (see craft.js).
         const rx = integer(op.x ?? 0, `${p}.x`, 0, width - 1), ry = integer(op.y ?? 0, `${p}.y`, 0, height - 1);
@@ -1693,7 +1742,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       const cel = texture(image, width, bounds, tx, ty, opacity);
       let placed;
       if (!filtered && spec.stableMotion && !noted.length && !layer.palette && !frame.palette && !layer.sort &&
-          !instance && !clipped && !dx && !dy && first && ['polygon','line'].includes(first.op)) {
+          !instance && !clipped && !dx && !dy && first && ['polygon','line'].includes(first.op) && !raw.ops.some(o => o?.op === 'reflect')) {
         if (key) {
           const ref = references.get(key);
           if (!ref) references.set(key, {ops: raw.ops, cel:finish?.original ?? cel});
@@ -1772,7 +1821,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       }
       let filtered = false, finishDisplay, shifted;
       const bounds = [width, height, -1, -1], beforeClip = clippedSamples;
-      drawOps(pixels, layer.ops ?? [], `${lp}.ops`, layerOrigins, bounds, layer.sort === 'ground', instance);
+      drawOps(pixels, layer.ops ?? [], `${lp}.ops`, layerOrigins, bounds, layer.sort === 'ground', instance, { data, lx: Math.round(lx), ly: Math.round(ly) });
       activePalette = framePalette;
       if (visible && opacity > 0 && bounds[2] >= 0) {
         const area = (bounds[2] - bounds[0] + 1) * (bounds[3] - bounds[1] + 1);

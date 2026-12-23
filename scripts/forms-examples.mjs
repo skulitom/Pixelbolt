@@ -116,7 +116,75 @@ const face = [
 const captain = still('captain', 64, 64, { a:'#2a1526',b:'#5e2a3a',c:'#9c4b48',d:'#d1835f',e:'#efb585',f:'#ffe0b5', g:'#161a33',h:'#27355c',i:'#3f5f93',j:'#6f98bf',k:'#b4d4dc',
   l:'#2b161c',m:'#5a2622',n:'#96432a',o:'#cc7434',p:'#f0b35c', v:'#232a3d',w:'#465570',x:'#8195a8',y:'#c4d3d6',z:'#f4faf2', A:'#4a2a1c',B:'#94521e',C:'#d99a2b',D:'#f7d35a',E:'#fff6b8','0':'#18121f' }, ['abcdef', 'ghijk', 'lmnop', 'vwxyz', 'ABCDE'], { calm: face });
 
-export const formsExamples = { ranger, captain, windmill, supplies, 'hand-props': handProps };
+// A cabin by a lake at dusk: planes from far to near, then the water, then its reflection. One still holds the scene and
+// each frame of the loop adds the `reflect` operation over it with a phase of its own.
+const lakeColours = { a:'#1d1a38', b:'#33285a', c:'#5a3a72', d:'#93507d', e:'#d06f76', f:'#f0a072', g:'#fcd48c', h:'#fff3c4',
+  i:'#47386a', j:'#6d4d7d', k:'#9c6485', l:'#2c2a50', m:'#40406a', n:'#101a2a', o:'#182f3a', p:'#24504c', q:'#4b7a55', r:'#93a860',
+  s:'#231622', t:'#4a2a30', u:'#7a4938', v:'#b27647', w:'#e2b06a', x:'#3a2440', y:'#6b3448', z:'#a54f50',
+  A:'#262a56', B:'#383a70', C:'#f7b23c' };
+// Nothing leaves the canvas, so a cut or a render reports nothing clipped.
+const inside = x => Math.max(0, Math.min(159, x));
+const poly = (color, points) => ({ op:'polygon', points: points.map(([x, y]) => [inside(x), y]), color });
+const pine = (x, y, h, lit = true) => {
+  // Tiers that overlap, each a little wider than the one above, its left edge catching the low sun.
+  const tiers = Math.max(3, Math.round(h / 5)), out = [];
+  for (let i = tiers - 1; i >= 0; i--) {
+    const top = y - h + Math.round(i * (h - 4) / tiers), low = y - h + Math.round((i + 1) * (h - 4) / tiers) + 2, half = 1 + Math.round((i + 1) * h * .3 / tiers);
+    out.push(poly('o', [[x, top], [x + half, low], [x + Math.round(half / 2), low - 1], [x, low], [x - Math.round(half / 2), low - 1], [x - half, low]]));
+    out.push(poly('p', [[x - 1, top + 1], [x - 1, low - 1], [x - Math.round(half / 2), low - 1], [x - half + 1, low - 1]]));
+    if (lit) out.push({ op:'line', x:x - 1, y:top + 1, x2:inside(x - half + 1), y2:low - 1, color:i % 2 ? 'q' : 'r' });
+  }
+  return out;
+};
+// Each band of the sky begins in long low steps, nearer the sun lower: a straight edge reads as a stripe.
+const band = (y, h, color, sag = 0) => [{ op:'rect', x:0, y:y + sag, w:160, h:h, color }, ...(sag ? [[0, 26, 0], [26, 18, 1], [82, 22, 1], [104, 56, 0]].map(([x, w, down]) => ({ op:'rect', x, y:y + down, w, h:sag, color })) : []),
+  ...(sag ? [[4, 1, 19], [44, 1, 15], [66, 1, 13], [92, 2, 14], [120, 1, 27]].map(([x, up, w]) => ({ op:'rect', x, y:y - up - (x < 40 || x > 100 ? 1 : 0) + (x > 40 && x < 80 ? 2 : 0), w, h:1, color })) : [])];
+const cloud = (x, y, w, color, light) => [poly(color, [[x, y], [x + w * .2, y - 1], [x + w * .45, y - 3], [x + w * .6, y - 2], [x + w * .8, y - 1], [x + w, y], [x + w * .7, y + 1], [x + w * .25, y + 1]].map(p => p.map(Math.round))),
+  ...[[.12, .3, 1], [.38, .34, 1], [.3, .2, 2], [.62, .24, 0]].map(([at, long, down]) => ({ op:'rect', x:Math.round(x + w * at), y:y + down, w:Math.min(Math.round(w * long), 160 - Math.round(x + w * at)), h:1, color:light }))];
+const lakeScene = [
+...band(0, 14, 'a'), ...band(12, 13, 'b', 2), ...band(23, 11, 'c', 2), ...band(32, 10, 'd', 2), ...band(40, 9, 'e', 2), ...band(47, 7, 'f', 2), { op:'rect', x:0, y:54, w:160, h:10, color:'g' },
+  ...[[12, 5], [31, 9], [70, 4], [97, 8], [118, 3], [146, 7], [54, 13]].map(([x, y]) => ({ op:'pixel', x, y, color:'k' })), { op:'pixel', x:84, y:11, color:'g' }, { op:'pixel', x:134, y:12, color:'g' },
+  { op:'ellipse', x:50, y:44, w:17, h:17, color:'h' },
+  ...cloud(4, 27, 44, 'd', 'e'), ...cloud(74, 21, 50, 'd', 'e'), ...cloud(26, 38, 30, 'e', 'g'), ...cloud(70, 37, 34, 'e', 'g'), ...cloud(134, 17, 30, 'd', 'e'),
+  // Far range: the faces turned to the sun are the paler ones.
+  poly('k', [[0, 48], [10, 42], [17, 45], [28, 37], [36, 44], [44, 50], [52, 55], [52, 64], [0, 64]]), poly('j', [[0, 48], [10, 42], [12, 47], [9, 52], [14, 58], [10, 64], [0, 64]]), poly('j', [[17, 45], [28, 37], [27, 43], [22, 48], [25, 53], [18, 64], [12, 64]]),
+  poly('k', [[66, 56], [78, 48], [88, 42], [97, 33], [106, 40], [116, 45], [126, 38], [140, 46], [160, 41], [160, 64], [66, 64]]),
+  poly('j', [[97, 33], [106, 40], [116, 45], [122, 52], [120, 64], [98, 64], [103, 55], [96, 48], [100, 42]]), poly('j', [[126, 38], [140, 46], [160, 41], [160, 64], [130, 64], [134, 54], [127, 47]]),
+  // The hills across the water, and the trees along them.
+  poly('i', [[0, 55], [14, 53], [30, 56], [46, 60], [62, 61], [80, 59], [98, 56], [120, 54], [142, 51], [160, 50], [160, 64], [0, 64]]),
+  ...[3, 8, 12, 19, 24, 29, 35, 41, 47, 72, 78, 83, 88, 94].map((x, i) => poly('l', [[x, 51 + (i * 5) % 4 + (x > 60 ? 2 : 0)], [x + 3, 63], [x - 3, 63]])),
+  { op:'rect', x:0, y:61, w:160, h:3, color:'l' },
+  // The near shore with its pines.
+  poly('o', [[88, 64], [94, 61], [104, 59], [122, 58], [160, 56], [160, 64]]), poly('p', [[92, 62], [104, 59], [122, 58], [138, 57], [130, 60], [110, 61]]), { op:'line', x:96, y:60, x2:108, y2:59, color:'q' }, { op:'line', x:112, y:58, x2:124, y2:58, color:'q' },
+  ...pine(153, 60, 34), ...pine(144, 59, 26), ...pine(97, 62, 20),
+  { op:'forms', light:[-.8,-.35,.6], shapes: [
+    { points:[[126, 34], [131, 34], [131, 45], [126, 45]], color:'t', texture:{ type:'bricks', size:2, depth:.5 } },
+    { points:[[107, 46], [128, 46], [128, 61], [107, 61]], color:'v', texture:{ type:'planks', size:2.4, depth:.6 } },
+    { points:[[128, 46], [136, 44], [136, 60], [128, 61]], color:'u', tone:-1, texture:{ type:'planks', size:2.4, depth:.6 } },
+    { points:[[118, 35], [103, 48], [106, 50], [118, 40], [130, 50], [132, 48]], color:'z', lift:1 },
+    { points:[[118, 35], [131, 33], [141, 46], [132, 49]], color:'z', texture:{ type:'tiles', size:3, depth:.6 } }
+  ] },
+  poly('v', [[118, 41], [111, 47], [125, 47]]), { op:'rect', x:117, y:43, w:3, h:3, color:'g' },
+  { op:'rect', x:109, y:50, w:7, h:6, color:'t' }, { op:'rect', x:110, y:51, w:5, h:4, color:'g' }, { op:'line', x:112, y:51, x2:112, y2:54, color:'C' }, { op:'pixel', x:110, y:51, color:'h' },
+  { op:'rect', x:119, y:50, w:6, h:11, color:'t' }, { op:'rect', x:120, y:51, w:4, h:10, color:'y' }, { op:'pixel', x:123, y:56, color:'g' }, { op:'rect', x:121, y:52, w:2, h:2, color:'g' },
+  { op:'rect', x:131, y:50, w:3, h:4, color:'C' },
+  // Smoke, thin and drifting with the clouds.
+  ...[[128, 31, 3], [130, 28, 4], [133, 25, 5], [137, 23, 5]].map(([x, y, w]) => ({ op:'ellipse', x, y, w, h:3, color:'k' })),
+  // Water in flat bands, darker towards us, and the jetty that stands in it.
+  { op:'rect', x:0, y:64, w:160, h:8, color:'c' }, { op:'rect', x:0, y:72, w:160, h:10, color:'B' }, { op:'rect', x:0, y:82, w:160, h:14, color:'A' }
+];
+const jetty = [
+  ...[92, 103, 114].map(x => ({ op:'rect', x, y:64, w:2, h:8, color:'s' })),
+  { op:'rect', x:88, y:62, w:36, h:2, color:'v' }, { op:'line', x:88, y:62, x2:122, y2:62, color:'w' }, { op:'rect', x:88, y:64, w:36, h:1, color:'t' },
+  { op:'rect', x:89, y:55, w:1, h:8, color:'t' }, { op:'rect', x:88, y:52, w:3, h:3, color:'g' }, { op:'pixel', x:89, y:53, color:'h' }, { op:'rect', x:88, y:51, w:3, h:1, color:'t' }
+];
+const dusk = Array.from({ length: 12 }, (_, i) => `dusk-${i + 1}`);
+const lakeside = { version: 1, name: 'lakeside', width: 160, height: 96, palette: lakeColours, ramps: ramps(['abcdefgh', 'nopqr', 'stuvw', 'xyz']),
+  frames: [{ name: 'scene', ops: [...lakeScene, ...jetty] },
+    ...dusk.map((name, i) => ({ name, duration: 180, from: 'scene', ops: [{ op: 'reflect', y: 64, color: 'A', reach: 58, phase: i / 12 }] }))],
+  animations: { dusk: { frames: dusk, loop: true } } };
+
+export const formsExamples = { ranger, captain, windmill, supplies, 'hand-props': handProps, lakeside };
 
 const bone = (length, width, ramp, base, caps) => ({ length, width, ramp, base, outline: null, ...(caps && { caps }) });
 export const courier = { format: 'pixelforge-poses', version: 1, name: 'courier', width: 64, height: 68,

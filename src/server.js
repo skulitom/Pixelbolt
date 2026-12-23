@@ -33,6 +33,7 @@ const routes = new Map([
   ['/craft.js', ['./craft.js', 'text/javascript; charset=utf-8']],
   ['/ink.js', ['./ink.js', 'text/javascript; charset=utf-8']],
   ['/forms.js', ['./forms.js', 'text/javascript; charset=utf-8']],
+  ['/reflect.js', ['./reflect.js', 'text/javascript; charset=utf-8']],
   ['/pose-forms.js', ['./pose-forms.js', 'text/javascript; charset=utf-8']],
   ['/font.js', ['./font.js', 'text/javascript; charset=utf-8']],
   ['/gif.js', ['./gif.js', 'text/javascript; charset=utf-8']],

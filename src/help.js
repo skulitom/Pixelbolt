@@ -50,6 +50,34 @@ const ASK = {
   mcp: topic => `call pixel_help with topic "${topic}" and name set to its heading`,
   cli: topic => `run pixelbolt help ${topic} "<heading>" (the start of a heading is enough)`
 };
+// What people ask to have drawn, by the words they ask with: the part of the craft notes that says how, the presets to
+// start from and, where a shipped still is the nearest finished picture, that still (presets.js names it in a search).
+// A search of the guides opens with it. Agents searched the guide for "icon", "portrait", "bird" and "boss" and got an
+// error or a paragraph on something else, where the advice was in the craft notes under a name they did not know.
+export const SUBJECTS = [
+  { words: 'portrait, face, bust', section: 'Painted forms', still: 'captain' },
+  { words: 'building, house, shop, cottage, hut, tower, workshop, castle', section: 'Painted forms', still: 'windmill', presets: ['iso-cottage', 'iso-tower'] },
+  { words: 'icon, item, inventory, food, ingredient, weapon', section: 'Painted forms', still: 'supplies' },
+  { words: 'prop, tool', section: 'Painted forms', still: 'hand-props' },
+  { words: 'tree, plant, bush', section: 'Painted forms', presets: ['iso-pine'] },
+  { words: 'vehicle, car, truck, ship, boat, train', section: 'Painted forms', presets: ['copper-rally'] },
+  { words: 'landscape, backdrop, background, scenery, skyline, city, sunset, interior, lake, water reflection', section: 'Building it', presets: ['lakeside'] },
+  { words: 'character, person, people, villager, enemy, enemies, npc', section: 'Painted characters', presets: ['courier', 'fisher', 'owl'] },
+  { words: 'boss, bosses, monster, creature, dragon, serpent, dinosaur, golem', section: 'Painted characters', presets: ['perched-dragon', 'moss-golem'] },
+  { words: 'animal, quadruped, horse, dog, cat, wolf, bear', section: 'Painted characters', presets: ['pony', 'fox', 'walking-bear'] },
+  { words: 'bird, bat, insect, butterfly, butterflies', section: 'Painted characters', presets: ['kingfisher'] },
+  { words: 'walk cycle', section: 'Painted characters', presets: ['courier', 'pony'] },
+  { words: 'hand, finger', section: 'The weakest spot, last', still: 'hand-props' },
+  { words: 'top-down, four-way, four direction, four-direction', section: 'Drawing by hand', presets: ['four-way-knight', 'iso-villager'] },
+  { words: 'ui, interface, button, menu, hud, panel', section: 'Drawing by hand' }
+].map(({ words, section, still, presets = [] }) => ({ words: words.split(', '), section, still, presets: still ? [still, ...presets] : presets }));
+// Whether a word is one of a subject's, in either number.
+export const isSubject = (subject, word) => subject.words.some(each => word === each || word === `${each}s`);
+const subjectOf = name => SUBJECTS.find(subject => isSubject(subject, name.trim().toLowerCase()));
+const subjectLine = ({ section, presets }, name, via) => {
+  const list = presets.map(preset => `"${preset}"`).join(', ').replace(/, ([^,]*)$/, ' or $1');
+  return `> To draw this (${name.trim()}), ${via === 'mcp' ? `call pixel_help with topic "craft" and name "${section}"` : `run pixelbolt help craft "${section}"`}${list ? `, and start from the preset ${list} where one is near` : ''}.`;
+};
 // The size past which a section with parts lists them, what a search returns at most, and the length past which a
 // line gives only its sentences that mention the word.
 const PART_BYTES = 12288, FOUND_BYTES = 6144, LONG_LINE = 900;
@@ -217,7 +245,13 @@ export async function helpText(topic, name, via = 'mcp') {
   const file = topic === undefined ? QUICK_START : HELP_TOPICS[topic], text = await readFile(new URL(file, import.meta.url), 'utf8');
   if (topic === undefined) return quickStart(text, via);
   if (SECTIONED.has(topic)) {
-    try { return helpDocument(topic, text.replace(/\r\n/g, '\n'), name, via); } catch (error) {
+    const subject = typeof name === 'string' ? subjectOf(name) : undefined;
+    try {
+      const reply = helpDocument(topic, text.replace(/\r\n/g, '\n'), name, via);
+      // A heading of that name is what was asked for; a search is opened by where the subject is.
+      return subject && reply.includes(`\n> No section of ${topic} starts with `) ? reply.replace('\n> No section', () => `\n${subjectLine(subject, name, via)}\n>\n> No section`) : reply;
+    } catch (error) {
+      if (subject && error instanceof PixelError && error.message.includes('no paragraph that mentions it')) return `${text.split(/\r?\n/)[0]}\n\n${subjectLine(subject, name, via)}\n`;
       // A word one document never uses may be in another (the guide is about recipes, the workflow about sources and
       // their fields): the reply names the documents that have it, with the call that reads the first.
       if (!(error instanceof PixelError) || !error.message.includes('no paragraph that mentions it')) throw error;

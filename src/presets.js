@@ -5,6 +5,7 @@
 // and notes come from the Fluid, Effects and Powder labs' lists where those have one; anything else is described from its own
 // name and animations. A listing reuses shipped measurements only for the same engine and resolved source.
 // A shipped scene's stills and normal maps also resolve by exact filename.
+import { SUBJECTS, isSubject } from './help.js';
 import { readdir, readFile, writeFile, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -289,7 +290,7 @@ function about(entry, source, animations) {
   // Frames no animation plays are pictures of their own: the tiles of a set beside its one animated tile.
   const played = new Set(Object.values(source.animations ?? {}).flatMap(item => (Array.isArray(item?.frames) ? item.frames : []).map(frame => frame?.frame ?? frame)));
   const stills = (Array.isArray(source.frames) ? source.frames : []).map(frame => frame?.name).filter(name => typeof name === 'string' && !played.has(name));
-  return `A hand-drawn recipe: ${listNames(names)}${stills.length ? `; stills ${listNames(stills)}` : ''}.`;
+  return `${Object.hasOwn(RECIPE_SHOW, entry.base) ? `${RECIPE_SHOW[entry.base]}. ` : ''}A hand-drawn recipe: ${listNames(names)}${stills.length ? `; stills ${listNames(stills)}` : ''}.`;
 }
 
 // One line of facts per preset, from compiling it: what an agent compares with the request before picking one.
@@ -512,6 +513,8 @@ export function presetWords(query, where = 'find') {
   if (!words.length) throw new PixelError(where, 'expected words to look for, such as "fire" or "water splash"');
   return words;
 }
+// What a shipped recipe is, where its name and animations do not say it.
+const RECIPE_SHOW = { lakeside: 'A cabin by a lake at dusk: the landscape to start from' };
 // What each shipped sprite stack is, found by these words as a rigid-body preset is by its line. A test holds that
 // every stack preset has one.
 const STACK_SHOW = {
@@ -537,11 +540,10 @@ const SCULPT_SHOW = {
 // Shipped stills painted with the `forms` operation: no preset (nothing plays), but the examples a picture starts from,
 // so their names find them and a search that finds no preset says so.
 export const PAINTED = { ranger: 'a character standing', captain: 'a portrait', windmill: 'a building', supplies: 'icons', 'hand-props': 'things a hand holds' };
-// What a still picture is asked for by, each with the painted example nearest it. A search by one names that example
-// beside whatever preset it finds: "icon" found the plus signs of a healing aura and nothing else.
-const PICTURE_WORDS = { ranger: '', captain: 'portrait face bust', windmill: 'building house shop cottage hut tower workshop', supplies: 'icon item inventory food ingredient', 'hand-props': 'prop tool' };
+// What a still picture is asked for by is help.js's list of subjects. A search by one names its example beside whatever
+// preset it finds: "icon" found the plus signs of a healing aura and nothing else.
 const pictureNote = words => {
-  const names = Object.keys(PICTURE_WORDS).filter(name => words.some(word => PICTURE_WORDS[name].split(' ').some(each => each && (word === each || word === `${each}s`))));
+  const names = Object.keys(PAINTED).filter(name => SUBJECTS.some(subject => subject.still === name && subject.section === 'Painted forms' && words.some(word => isSubject(subject, word))));
   return names.length ? { picture: `A picture of one is painted with the forms operation, or typed as a grid: pixel_help {"topic": "craft", "name": "Painted forms"} (pixelbolt help craft "Painted forms"), then ${names.map(name => `pixel_help {"topic": "preset", "name": "${name}"} (${PAINTED[name]})`).join(' and ')}, a finished one to start from.` } : undefined;
 };
 const NOT_A_CHARACTER = /,? not a character/g;

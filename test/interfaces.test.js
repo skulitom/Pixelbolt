@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { startMCP } from '../src/mcp.js';
 import { startStudio, STUDIO_PATHS, REFUSED_PORTS } from '../src/server.js';
 import { renderProject, inspectProject } from '../src/core.js';
-import { resolveTopic } from '../src/help.js';
+import { resolveTopic, helpText, SUBJECTS } from '../src/help.js';
 import { encodePNG } from '../src/png.js';
 import { createSequence, SEQUENCE_SIDE, SEQUENCE_CANVAS_PIXELS } from '../src/sequence.js';
 import { readZip } from '../scripts/build-studio.mjs';
@@ -166,6 +166,12 @@ test('CLI help topics print what pixel_help returns, and one section of a long g
   // fields): the reply names the documents that have it and the call that reads the first.
   assert.match(JSON.parse(help('guide', 'sway').stderr).error, /^name: topic guide has no section "sway" and no paragraph that mentions it; its sections are .+\. Topic workflow( and topic craft)? ha(s|ve) it: run pixelbolt help workflow sway$/);
   assert.match(JSON.parse(help('craft', 'zzzzqq').stderr).error, /and no paragraph that mentions it; its sections are [^.]+$/);
+  // What is to be drawn opens with where the craft notes say how, whether the guide mentions the word or not; a
+  // heading of that name is the heading.
+  assert.match(help('guide', 'portraits').stdout, /^# .*\n\n> To draw this \(portraits\), run pixelbolt help craft "Painted forms", and start from the preset "captain" where one is near\.\n$/);
+  assert.match(help('guide', 'icon').stdout, /^# .*\n\n> To draw this \(icon\), run .*\n>\n> No section of guide starts with "icon"\./);
+  assert.match(help('guide', 'Walk', 'cycle').stdout, /help craft "Painted characters"/);
+  assert.doesNotMatch(help('craft', 'Characters').stdout, /To draw this/);
   assert.ok(help('workflow', 'all').stdout.length > 200000);
   // JSON topics print their file, and presets read as the presets command does.
   // A schema prints its outline, one part by a path, or all of it.
@@ -220,6 +226,15 @@ test('CLI help topics print what pixel_help returns, and one section of a long g
   }
   // help with no topic, and --help after a topic, still print the command list.
   assert.match(help('workflow', '--help').stdout, /pixelbolt help \[topic\] \[section\]/);
+});
+
+test('every subject a search knows names a section that is there and presets that load', async () => {
+  const { findPreset } = await import('../src/presets.js'), seen = new Set();
+  for (const { words, section, presets } of SUBJECTS) {
+    assert.ok((await helpText('craft', section)).split('\n').some(line => line.replace(/^#+ /, '') === section && line.startsWith('##')), section);
+    for (const name of presets) assert.equal((await findPreset(name)).name, name);
+    for (const word of words) { assert.ok(!seen.has(word), `${word} is listed once`); seen.add(word); }
+  }
 });
 
 test('CLI consumes stdin, emits machine-readable diagnostics and handles unknown flags', () => {
