@@ -848,7 +848,9 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
   const measurements = reportGrid ? await import('./pixel-faults.js') : undefined;
   const bundle = await createBundle(recipe, { normal, plain, motionTrack, paper2d, emissive, origins: measurements?.cellOrigins(recipe) }).catch(error => { throw columns === undefined ? error : columnsOfCall(error, optionName(call, 'columns')); });
   if (checkStillsAnimation && animation !== undefined && bundle.still) throw new PixelError('animation', stillsHaveNoAnimation('choose', bundle.project.stillTiles));
-  const view = previewView ? inspectProject(bundle.project, { ...(animation !== undefined && { animation }), maxCells: 256 }) : null;
+  const view = previewView ? inspectProject(bundle.project, { ...(animation !== undefined && { animation }), maxCells: 256,
+    // The rows asked for show in the preview too, where they fit across it.
+    ...(columns !== undefined && columns <= 256 && columns * (bundle.project.width + 8) <= 1024 && { columns }) }) : null;
   if (columns !== undefined && columns > bundle.project.frames.length) {
     const count = bundle.project.frames.length;
     refuse(call, 'columns', call === 'cli'

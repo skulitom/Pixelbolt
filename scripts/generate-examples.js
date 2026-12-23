@@ -12,6 +12,7 @@ import { fluidBodyPresets } from './fluid-body-presets.mjs';
 import { crystalPresets } from './crystal-presets.mjs';
 import { sculptPresets } from './sculpt-presets.mjs';
 import { rpgInterface } from './interface-example.mjs';
+import { tinyDungeon } from './small-example.mjs';
 import { formsExamples, courier, fisher, pony, kingfisher, owl } from './forms-examples.mjs';
 import { powderPresets } from './powder-presets.mjs';
 import { spriteWalk } from './sprite-presets.mjs';
@@ -1258,6 +1259,8 @@ for (const [name, source] of Object.entries(sculptPresets)) authored[`${name}.sc
 Object.assign(authored, formsExamples);
 // The pieces of a game's interface, each a still (scripts/interface-example.mjs).
 authored['rpg-interface'] = rpgInterface;
+// Sprites, things and tiles at 16 by 16 (scripts/small-example.mjs).
+authored['tiny-dungeon'] = tinyDungeon;
 Object.assign(authored, { 'courier.poses': courier, 'fisher.poses': fisher, 'pony.poses': pony, 'kingfisher.poses': kingfisher, 'owl.poses': owl });
 // Falling sand: a hut that burns and falls into its pool, lava pouring into water, a quarry blast and rain on a campfire
 // (scripts/powder-presets.mjs).

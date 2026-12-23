@@ -539,7 +539,7 @@ const SCULPT_SHOW = {
 };
 // Shipped stills painted with the `forms` operation: no preset (nothing plays), but the examples a picture starts from,
 // so their names find them and a search that finds no preset says so.
-export const PAINTED = { ranger: 'a character standing', captain: 'a portrait', windmill: 'a building', supplies: 'icons', 'hand-props': 'things a hand holds', 'rpg-interface': 'a panel, buttons and bars' };
+export const PAINTED = { ranger: 'a character standing', captain: 'a portrait', windmill: 'a building', supplies: 'icons', 'hand-props': 'things a hand holds', 'rpg-interface': 'a panel, buttons and bars', 'tiny-dungeon': 'heroes, monsters, things and tiles at 16×16' };
 // What a still picture is asked for by is help.js's list of subjects. A search by one names its example beside whatever
 // preset it finds: "icon" found the plus signs of a healing aura and nothing else.
 const pictureNote = words => {

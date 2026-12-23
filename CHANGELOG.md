@@ -35,6 +35,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - A frame's `tile` takes a `mask` (and `mode`): tiles drawn by hand join a Godot terrain and a Tiled Wang set, which only tiles drawn with `autotile` did.
 - The point of a painted blade at 45 degrees no longer ends in a little cross of outline, and a clipping warning names the painted shape that leaves the canvas.
 - `pixel_inspect` takes `columns` (CLI `inspect --columns`), so each walk of a sheet can stand on a row of its own.
+- New still `tiny-dungeon`: heroes, monsters, things and tiles at 16×16, found by "16x16", "roguelike" and "dungeon", with advice for drawing that small. The preview of a render keeps the `columns` asked for, and a set of sprites and solid tiles is told how to pass `expect.transparent`.
 - `shade` takes any outline (`points`), lays coloured light (`onto`, a key on the light's ramp) without greying what it falls on, and in a layer reaches the layers under it (`below`).
 - A painted shape can have `holes`: the inside of a letter, a ring, a handle, a window.
 - A painted shape can be `puffs`: smoke, dust, steam, spray, clouds and foliage as one mass with folds in it, lit as a whole. Drawn as separate balls they read as stones.

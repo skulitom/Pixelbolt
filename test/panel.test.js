@@ -4,7 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PixelError, inspectProject, renderProject } from '../src/core.js';
+import { renderAction } from '../src/actions.js';
 import { rpgInterface } from '../scripts/interface-example.mjs';
+import { tinyDungeon } from '../scripts/small-example.mjs';
 
 const palette = { a: '#102030', b: '#405060', c: '#708090', d: '#a0b0c0', e: '#d0e0f0' }, symbols = { box: ['abcd', 'b.ec', 'cdeb', 'dcba'] };
 const recipe = (more, size = 16) => ({ version: 1, name: 'p', width: size, height: size, palette, symbols, frames: [{ name: 'f', ops: [{ op: 'panel', symbol: 'box', slice: 1, ...more }] }] });
@@ -48,4 +50,24 @@ test('an inspection takes the columns it is asked for, and no more than it has c
   assert.deepEqual([[sheet(4).sheet.columns, sheet(4).sheet.rows], [sheet(1).sheet.columns, sheet(1).sheet.rows], sheet(40).sheet.columns, sheet(4).nativeSheet.columns], [[4, 2], [1, 6], 6, 4]);
   assert.equal(inspectProject(project, { columns: 2, view: 'tile' }).sheet.columns, 2);
   for (const columns of [0, 257, 1.5]) assert.throws(() => sheet(columns), error => error.path === 'inspect.columns');
+});
+
+test('the 16 by 16 example fills its squares, stands out from its floor and is the file shipped', async () => {
+  assert.deepEqual(JSON.parse(await readFile(new URL('../examples/tiny-dungeon.json', import.meta.url), 'utf8')), tinyDungeon);
+  const project = renderProject(tinyDungeon), tiles = ['floor', 'wall', 'door'];
+  assert.deepEqual(project.warnings, []);
+  for (const { name, data } of project.frames) {
+    const cells = Array.from({ length: 256 }, (_, i) => i).filter(i => data[i * 4 + 3]), across = cells.map(i => i % 16), down = cells.map(i => i >> 4);
+    if (tiles.includes(name)) { assert.equal(cells.length, 256, name); continue; }
+    assert.ok(Math.max(Math.max(...across) - Math.min(...across), Math.max(...down) - Math.min(...down)) + 1 >= 14, `${name} fills its square one way`);
+  }
+});
+
+test('a render of stills keeps the columns asked for in its preview, and solid tiles in a set are told of', async () => {
+  const made = more => renderAction(tinyDungeon, { previewView: true, ...more });
+  const [five, two] = [await made({ columns: 5 }), await made({ columns: 2 })];
+  assert.notDeepEqual([five.view.sheet.width, five.view.sheet.height], [two.view.sheet.width, two.view.sheet.height]);
+  assert.ok(two.view.sheet.height > two.view.sheet.width);
+  const { check } = await made({ expect: { transparent: true } });
+  assert.match(JSON.stringify(check), /tiles in a set with sprites\), render again without expect\.transparent/);
 });

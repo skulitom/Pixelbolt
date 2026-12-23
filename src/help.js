@@ -71,7 +71,8 @@ export const SUBJECTS = [
   { words: 'walk cycle', section: 'Painted characters', presets: ['courier', 'pony'] },
   { words: 'hand, finger', section: 'The weakest spot, last', still: 'hand-props' },
   { words: 'top-down, four-way, four direction, four-direction', section: 'Drawing by hand', presets: ['four-way-knight', 'iso-villager'] },
-  { words: 'ui, interface, button, menu, hud, panel, health bar, dialogue box, inventory panel', section: 'Drawing by hand', still: 'rpg-interface' }
+  { words: 'ui, interface, button, menu, hud, panel, health bar, dialogue box, inventory panel', section: 'Drawing by hand', still: 'rpg-interface' },
+  { words: '16x16, 16×16, 8x8, small sprite, tiny, chibi, roguelike, dungeon, dungeon crawler', section: 'Drawing by hand', still: 'tiny-dungeon' }
 ].map(({ words, section, still, presets = [] }) => ({ words: words.split(', '), section, still, presets: still ? [still, ...presets] : presets }));
 // Whether a word is one of a subject's, in either number.
 export const isSubject = (subject, word) => subject.words.some(each => word === each || word === `${each}s`);
