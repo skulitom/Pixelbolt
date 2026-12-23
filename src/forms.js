@@ -273,11 +273,32 @@ function surface(shape, width, height, light) {
 // A typed mark's cells in one of its colours. It stands on whole pixels and is the same picture wherever it moves. A
 // body's sway leaves it upright (within 10 degrees); further round it turns by whole pixels, 15 degrees at a time.
 const pictures = new WeakMap();
+// Between quarter turns, each piece of the mark (pixels that touch) up to 5 long keeps the pixels it was typed with and is
+// carried round the mark's middle: an eye stays an eye and a digit legible, where turning so few pixels one by one
+// scrambles them. Longer pieces turn. The result has turnRows' form: rows, and where their corner stands from the mark's.
+function tilt(rows, degrees, quarter) {
+  const H = rows.length, W = rows[0].length, c = cosDeg(degrees), s = sinDeg(degrees);
+  const empty = (x, y) => x < 0 || y < 0 || x >= W || y >= H || rows[y][x] === '.' || rows[y][x] === ' ', seen = new Uint8Array(W * H), put = [];
+  for (let i = 0; i < W * H; i++) {
+    if (seen[i] || empty(i % W, Math.floor(i / W))) continue;
+    const piece = [[i % W, Math.floor(i / W)]]; seen[i] = 1;
+    for (const [x, y] of piece) for (let v = y - 1; v <= y + 1; v++) for (let u = x - 1; u <= x + 1; u++) if (!empty(u, v) && !seen[v * W + u]) { seen[v * W + u] = 1; piece.push([u, v]); }
+    const xs = piece.map(p => p[0]), ys = piece.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1;
+    const own = Array.from({ length: h }, () => new Array(w).fill('.'));
+    for (const [x, y] of piece) own[y - y0][x - x0] = rows[y][x];
+    const { rows: turned, origin } = turnRows(own.map(row => row.join('')), Math.max(w, h) <= 5 ? quarter : degrees);
+    const mx = x0 + w / 2 - W / 2, my = y0 + h / 2 - H / 2, left = Math.floor(x0 + mx * c - my * s - mx + origin[0] + 0.5), top = Math.floor(y0 + mx * s + my * c - my + origin[1] + 0.5);
+    turned.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.' && row[x] !== ' ') put.push([left + x, top + y, row[x]]); });
+  }
+  const x0 = Math.min(...put.map(p => p[0])), y0 = Math.min(...put.map(p => p[1])), out = Array.from({ length: Math.max(...put.map(p => p[1])) - y0 + 1 }, () => new Array(Math.max(...put.map(p => p[0])) - x0 + 1).fill('.'));
+  for (const [x, y, key] of put) out[y - y0][x - x0] = key;
+  return { rows: out.map(row => row.join('')), origin: [x0, y0] };
+}
 function typed({ rows, points: [[cx, cy]], turn, flip, only }) {
-  const angle = ((turn % 360) + 360) % 360, quarter = Math.round(angle / 90) * 90, step = (Math.abs(angle - quarter) <= 10 ? quarter : Math.round(angle / 15) * 15) % 360, id = `${step}${flip}`;
+  const angle = ((turn % 360) + 360) % 360, quarter = Math.round(angle / 90) * 90, step = (Math.abs(angle - quarter) <= 10 ? quarter : Math.round(angle / 15) * 15) % 360, id = `${step} ${quarter} ${flip}`;
   if (!pictures.has(rows)) pictures.set(rows, new Map());
   const known = pictures.get(rows);
-  if (!known.has(id)) known.set(id, turnRows(flip ? rows.map(row => [...row].reverse().join('')) : rows, step));
+  if (!known.has(id)) known.set(id, (step % 90 ? tilt : turnRows)(flip ? rows.map(row => [...row].reverse().join('')) : rows, step, quarter));
   const { rows: drawn, origin } = known.get(id), place = (middle, size, off) => Math.floor(Math.floor(middle - (size - 1) / 2 + 0.5) + off + 0.5) - 1;
   const x0 = place(cx, rows[0].length, origin[0]), y0 = place(cy, rows.length, origin[1]), w = drawn[0].length + 2, h = drawn.length + 2, mask = new Uint8Array(w * h);
   let area = 0;

@@ -763,3 +763,22 @@ test('a mark typed on a bone reads as written when the figure stands at rest, wh
   // Turned about, the figure is mirrored and so is its number.
   assert.deepEqual(seen([{ angle: 270 }, { angle: 90, flipX: true }])[1], nine.map(row => [...row].reverse().join('')));
 });
+
+test('a tilted typed mark keeps its small pieces as typed and carries them round', () => {
+  // The cells of the mark, cut out of the picture; `q` and `x` are the mark's own colours.
+  const seen = (rows_, turn) => {
+    const drawn = rows({ shapes: [{ name: 'face', ellipse: [12, 12, 11, 11], color: 'd' }, { on: 'face', at: [12, 12], rows: rows_, turn, glow: true }] });
+    const cells = drawn.flatMap((row, y) => [...row].map((key, x) => [x, y, key])).filter(([, , key]) => key === 'q' || key === 'x');
+    return cells;
+  };
+  const box = cells => { const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), left = Math.min(...xs), top = Math.min(...ys), out = Array.from({ length: Math.max(...ys) - top + 1 }, () => Array(Math.max(...xs) - left + 1).fill('.')); for (const [x, y, key] of cells) out[y - top][x - left] = key; return out.map(row => row.join('')); };
+  const nine = ['qqq', 'q.q', 'qqq', '..q', 'qq.'];
+  for (const turn of [15, 30, 44, -40]) assert.deepEqual(box(seen(nine, turn)), nine, `${turn}`);
+  // Two eyes: each the same picture, the far one lower as the head tips forward.
+  const eyes = box(seen(['qqq...qqq', 'qxq...qxq'], 30));
+  assert.deepEqual(eyes.slice(0, 2).map(row => row.slice(0, 3)), ['qqq', 'qxq']);
+  assert.deepEqual(eyes.slice(-2).map(row => row.slice(-3)), ['qqq', 'qxq']);
+  assert.ok(eyes.length > 3);
+  // A long piece turns.
+  assert.ok(box(seen(['qqqqqqqq', 'qqqqqqqq'], 45)).length > 5);
+});
