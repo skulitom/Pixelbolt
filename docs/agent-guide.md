@@ -215,6 +215,7 @@ Coordinates are integers; origin is the top-left; positive y points down. x/y de
 | `replace` | from, to | Replace every exact RGBA match in the current buffer |
 | `grid` | x, y, rows, scale?, flipX?, flipY?, rotate?, remap? | Draw palette rows; dot and space skip |
 | `stamp` | x, y, symbol, scale?, flipX?, flipY?, rotate?, remap? | Place a named symbol |
+| `panel` | x, y, symbol, slice, w?, h?, scale?, flipX?, flipY?, rotate?, remap? | A symbol at any size, as a 9-slice: `slice` is the margin that stays as drawn (or `[top, right, bottom, left]`) and what lies between repeats. Draw a frame, a button or a bar once, small, and lay it as large as each use needs |
 | `text` | x, y, text, color, align?, spacing?, lineHeight?, scale?, flipX?, flipY?, rotate? | Text in the built-in pixel font |
 | `copy` | x, y, symbol \| from, sx?, sy?, w?, h?, scale?, flipX?, flipY?, rotate?, remap? | Copy a rectangle of a symbol (palette characters) or an earlier frame (exact RGBA, optionally swapped) |
 | `autotile` | x?, y?, symbol, mask, mode?, remap? | One autotile tile: the four quarters of a template symbol that a neighbour mask selects |

@@ -54,7 +54,7 @@ const OP_ALIASES = { circle: 'ellipse', oval: 'ellipse', rectangle: 'rect', squa
 // an ellipse with its box, and the name alone left an agent to look the fields up.
 const OP_FIELDS = {
   ellipse: 'x, y, w, h (the box it fills: a circle of radius r about cx, cy is x cx - r, y cy - r, w and h 2r + 1), color and optionally filled', rect: 'x, y, w, h, color and optionally filled', pixel: 'x, y, color',
-  fill: 'x, y, color (a flood fill from that pixel)', clear: 'x, y, w, h', text: 'x, y, text, color and optionally align', stamp: 'symbol, x, y', grid: 'x, y, rows',
+  fill: 'x, y, color (a flood fill from that pixel)', clear: 'x, y, w, h', text: 'x, y, text, color and optionally align', stamp: 'symbol, x, y', panel: 'symbol, x, y, w, h, slice', grid: 'x, y, rows',
   replace: 'from, to (two colours)', outline: 'color and optionally position, width'
 };
 // One letter changed, added or removed: a typo of the other name.
@@ -321,7 +321,7 @@ export function largestScale(pixels, limit, scale) {
   return k;
 }
 // What may stand in a layer with sort "ground", and what works on an area instead.
-const STANDING = new Set(['pixel', 'rect', 'ellipse', 'line', 'polygon', 'grid', 'stamp', 'text', 'copy', 'autotile', 'box', 'forms']);
+const STANDING = new Set(['pixel', 'rect', 'ellipse', 'line', 'polygon', 'grid', 'stamp', 'panel', 'text', 'copy', 'autotile', 'box', 'forms']);
 const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither', 'shade', 'reflect', 'rewrite']);
 
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
@@ -935,7 +935,11 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     clipped.set(path, (clipped.get(path) ?? 0) + pixels);
   };
   // Outlines that found nothing in their buffer to surround, by the operation's path.
-  const hollow = [], unseen = [];
+  const hollow = [], unseen = [], hidden = new Map(), shown = new Set();
+  // The shape at the same place in the frames of an animation, by its name where it has one: a buckle on a figure that
+  // turns goes out of sight and comes back, which is no mistake. Frames that never play are pictures of their own.
+  const plays = Array.isArray(spec.frames) && spec.frames.length > 1 && !(isObject(spec.animations) && !Object.keys(spec.animations).length);
+  const placeOf = (at, shape) => { const [, frame, rest] = /frames\[(\d+)\](.*)$/.exec(at); return `${plays ? '' : frame} ${shape.name === undefined ? rest : `${rest.replace(/\.shapes\[\d+\]$/, '')} ${shape.name}`}`; };
   // Frames that set a palette and draw nothing of their own, as [name, the frame continued or undefined]: a frame
   // palette recolours the frame's own drawing, so there it changes nothing.
   const idlePalettes = [];
@@ -969,6 +973,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     if (op.op === 'grid') return Array.isArray(op.rows) && typeof op.rows[0] === 'string' ? box(op.rows[0].length, op.rows.length) : y;
     const grid = typeof op.symbol === 'string' && own(symbols, op.symbol) ? symbols[op.symbol] : null;
     if (op.op === 'stamp') return grid ? box(grid.width, grid.height) : y;
+    if (op.op === 'panel') return box(whole(op.w, 1), whole(op.h, 1));
     if (op.op === 'autotile') return grid ? y + grid.width / 2 - 1 : y;
     if (op.op === 'box') return y + Math.floor((whole(op.w, 2) + whole(op.d, 2)) / 2) + whole(op.h, 0) - 1;
     // copy: the copied rectangle, from a symbol or from an earlier frame (the canvas).
@@ -1057,6 +1062,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         grid: ['x', 'y', 'rows', ...transform, 'remap', 'ground'],
         stamp: ['x', 'y', 'symbol', ...transform, 'remap', 'ground', 'turn'], replace: ['from', 'to'],
         text: ['x', 'y', 'text', 'color', 'align', 'spacing', 'lineHeight', ...transform, 'ground'],
+        panel: ['x', 'y', 'symbol', 'w', 'h', 'slice', ...transform, 'remap', 'ground'],
         copy: ['x', 'y', 'from', 'symbol', 'sx', 'sy', 'w', 'h', ...transform, 'remap', 'ground'],
         autotile: ['x', 'y', 'symbol', 'mask', 'mode', 'remap', 'ground'],
         box: ['x', 'y', 'w', 'd', 'h', 'top', 'left', 'right', 'edge', 'ground'],
@@ -1278,6 +1284,23 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           }
         }
         drawCells(grid.width, grid.height, (gx, gy) => sample(grid.rows[gy][gx]));
+      } else if (op.op === 'panel') {
+        // A symbol laid at any size, as a 9-slice: its corners stay as they are drawn, and what lies between the margins
+        // repeats from the left and from the top, so a pattern in the middle keeps its pixels and is never stretched.
+        const grid = symbols[name(op.symbol, `${p}.symbol`)];
+        if (!grid) fail(`${p}.symbol`, `unknown symbol ${JSON.stringify(op.symbol)}`);
+        const slice = op.slice;
+        if (!Number.isInteger(slice) && !(Array.isArray(slice) && slice.length === 4)) fail(`${p}.slice`, 'expected the margin that keeps its corners, or [top, right, bottom, left]');
+        const [top, right, bottom, left] = Array.isArray(slice) ? slice.map((side, i) => integer(side, `${p}.slice[${i}]`, 0, 512)) : Array(4).fill(integer(slice, `${p}.slice`, 0, 512));
+        const along = (side, whole, before, after) => {
+          const middle = whole - before - after, across = side === 'w';
+          if (middle < 1) fail(`${p}.slice`, `the margins take ${before + after} ${across ? 'columns' : 'rows'} of a symbol ${whole} ${across ? 'wide' : 'tall'}; leave at least one between them to repeat`);
+          const size = integer(op[side] ?? whole, `${p}.${side}`, 1, 4096);
+          if (size < before + after) fail(`${p}.${side}`, `the corners alone are ${before + after} ${across ? 'wide' : 'tall'}; make it at least that`);
+          return [size, i => i < before ? i : i >= size - after ? i - size + whole : before + (i - before) % middle];
+        };
+        const [w, column] = along('w', grid.width, left, right), [h, row] = along('h', grid.height, top, bottom), sample = paletteSampler();
+        drawCells(w, h, (gx, gy) => sample(grid.rows[row(gy)][column(gx)]));
       } else if (op.op === 'text') {
         // Text in the built-in font. x is the block's left edge, its centre or its right edge, by `align`; y is the
         // top of the first line's capitals, and the accents of capitals in that line reach two rows above it.
@@ -1374,6 +1397,10 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         const { cells, empty, lost } = paintForms(op, { path: p, width, height, ramps, brightness, fail, object, spend, settled: settledFor(op) });
         if (checkGrids) return;
         unseen.push(...empty);
+        op.shapes.forEach((shape, i) => {
+          const at = `${p}.shapes[${i}]`, missing = empty.find(says => says.startsWith(`${at} `)), place = placeOf(at, shape);
+          if (missing) hidden.set(missing, place); else shown.add(place);
+        });
         // A still may run off its canvas on purpose (a portrait's shoulders, a backdrop); a wing cut in one frame of eight is a slip.
         if (lost && spec.frames.length > 1) clip(p, lost);
         cells.forEach((key, i) => { if (key !== null) put(i % width, Math.floor(i / width), line && key === op.outline ? line : look(key)); });
@@ -2003,7 +2030,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   // outline among the ops of a frame drawn in layers has nothing to surround. In a frame that draws nothing at all
   // (an effect's empty frame) it is no mistake.
   const idle = hollow.filter(path => frames[Number(/frames\[(\d+)\]/.exec(path)?.[1])]?.data.some((value, i) => i % 4 === 3 && value));
-  if (unseen.length) warnings.push(`${unseen.length > 1 ? `${unseen.length} shapes` : 'A shape'} drew nothing: ${unseen.slice(0, 12).join('; ')}${unseen.length > 12 ? ` and ${unseen.length - 12} more` : ''} ${unseen.length > 1 ? 'lie' : 'lies'} outside the canvas or outside the shape it is on, or a later shape covers that place: a mark goes on the shape seen there.`);
+  const never = unseen.filter(says => !shown.has(hidden.get(says)));
+  if (never.length) warnings.push(`${never.length > 1 ? `${never.length} shapes` : 'A shape'} drew nothing: ${never.slice(0, 12).join('; ')}${never.length > 12 ? ` and ${never.length - 12} more` : ''} ${never.length > 1 ? 'lie' : 'lies'} outside the canvas or outside the shape it is on, or a later shape covers that place: a mark goes on the shape seen there.`);
   if (idle.length) warnings.push(`An outline drew nothing: ${idle[0]}${idle.length > 1 ? ` and ${idle.length - 1} more` : ''} surrounds what its own buffer holds, and a frame's ops and each of its layers are buffers apart. Put the outline at the end of the layer it should surround.`);
   // A frame continued with `from` keeps that frame's pixels as exact colours, and a frame palette recolours only what
   // the frame itself draws: with nothing drawn, the frame is the same picture again. (A lit fuse and a relic's glint
