@@ -329,11 +329,15 @@ function textured({ type, size, depth, along, seed }, x, y, run) {
     return { tip: (fine * 1.3 + broad * (type === 'hair' ? 0.8 : 0.3)) * depth };
   }
   if (type === 'planks' || type === 'bricks') {
-    const turn = along ?? 0, tc = cosDeg(turn), ts = sinDeg(turn), u = x * tc + y * ts, v = y * tc - x * ts;
-    const row = Math.floor(v / size), long = type === 'bricks' ? size * 2 : size * 6, shift = type === 'bricks' ? (row & 1) * size : random(seed, row, 5) * long, cell = Math.floor((u + shift) / long);
-    const inRow = v - row * size, inCell = u + shift - cell * long;
-    if ((inRow < 1 || inCell < 1) && kept(x, y, size, depth, seed)) return { cut: true };
-    return { tip: (random(seed, row, cell) - 0.5) * 0.7 * depth + (inRow < 2 ? 0.3 * depth : 0) + (type === 'planks' ? (noise(u / 9, v / 1.6, seed + 1) - 0.5) * 0.9 * depth : 0) };
+    const planks = type === 'planks', turn = along ?? 0, tc = cosDeg(turn), ts = sinDeg(turn), u = x * tc + y * ts, v = y * tc - x * ts;
+    const row = Math.floor(v / size), long = size * (planks ? 14 : 2), shift = planks ? random(seed, row, 5) * long : (row & 1) * size, cell = Math.floor((u + shift) / long);
+    const inRow = v - row * size, seam = inRow < 1 || u + shift - cell * long < 1;
+    if (!planks) return seam && kept(x, y, size, depth, seed) ? { cut: true } : { tip: (random(seed, row, cell) - 0.5) * 0.7 * depth + (inRow < 2 ? 0.3 * depth : 0) };
+    // Boards: seams that run long before they stop (short dashes read as bricks), a tone for each board that differs
+    // from its neighbours' (the golden ratio's steps), and grain that stays within its board.
+    if (seam && (depth >= 0.6 || noise(u / (size * 5), row * 7.3, seed + 9) < 0.35 + depth * 0.7)) return { cut: true };
+    const step = row * 0.618 + random(seed, cell, 11) * 0.35, tone = step - Math.floor(step) - 0.5, grain = noise(u / (size * 3), inRow / 1.1 + row * 17 + cell * 9, seed + 1);
+    return { tip: (tone * 1.1 + (inRow < 2 ? 0.4 : 0.12) - (grain > 0.68 ? 0.55 : 0)) * depth };
   }
   // Leaves and stones: each cell the nearest of points scattered one to a square, domed toward the viewer.
   let best = Infinity, next = Infinity, dx = 0, dy = 0, id = 0;

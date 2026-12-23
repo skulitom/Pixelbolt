@@ -164,10 +164,11 @@ const stillDrawing = project => {
   return is;
 };
 // A picture or a character, which is finished in rounds (looks.js) and not held beside effects: what is painted from
-// shapes, a scene, whose every frame leaves less than a fiftieth of its canvas empty, and a drawing that mostly keeps
-// still (stillDrawing).
+// shapes, a drawing with shading ramps (sculpted, posed and stacked figures have them and no effect does: a breathing
+// dragon, all of whose pixels move, was sent to compare itself with a torch), a scene, whose every frame leaves less
+// than a fiftieth of its canvas empty, and a drawing that mostly keeps still (stillDrawing).
 export const pictured = project => {
-  if (project.painted || stillDrawing(project)) return true;
+  if (project.painted || project.ramps?.length || stillDrawing(project)) return true;
   const area = project.width * project.height, empty = area / 50;
   return project.frames.length > 0 && project.frames.every(({ data }) => { let clear = 0; for (let i = 3; i < data.length && clear < empty; i += 4) if (!data[i]) clear++; return clear < empty; });
 };

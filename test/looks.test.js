@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePNG, renderProject } from '../src/index.js';
 import { pictured } from '../src/actions.js';
+import { loadPreset, presetEntries } from '../src/presets.js';
 import { encodePNG } from '../src/png.js';
 import { embedLook, lookOf, looksIn } from '../src/looks.js';
 import { startMCP } from '../src/mcp.js';
@@ -412,6 +413,16 @@ test('a drawing that mostly keeps still is a picture, and an effect in a still v
   assert.equal(pictured(drawing(24, 20)), true);
   assert.equal(pictured(drawing(16, 30)), false, 'few colours: a tank, a rock');
   assert.equal(pictured(drawing(24, 2)), false, 'more of it moves');
+});
+
+test('a figure with shading ramps is a picture however much of it moves, and no shipped effect has them', async () => {
+  const moving = extra => renderProject({ version: 1, name: 'dragon', width: 40, height: 40, palette: { a: '#401020', b: '#a03030' }, ...extra, frames: [0, 1, 2, 3].map(k => ({ name: `f${k}`, ops: [{ op: 'rect', x: 4 + k * 8, y: 8, w: 8, h: 20, color: 'b' }] })), animations: { idle: { frames: ['f0', 'f1', 'f2', 'f3'] } } });
+  assert.equal(pictured(moving({ ramps: [['a', 'b']] })), true);
+  assert.equal(pictured(moving({})), false);
+  for (const entry of await presetEntries()) if (['fx', 'fluid', 'powder', 'bodies', 'wave'].includes(entry.kind)) {
+    const { source } = await loadPreset(entry);
+    assert.equal(source.ramps, undefined, entry.name);
+  }
 });
 
 test('a scene that fills its canvas is finished in rounds and not held beside effects', async t => {

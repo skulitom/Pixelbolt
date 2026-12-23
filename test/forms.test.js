@@ -530,3 +530,14 @@ test('an arm that carries something gives a little under each step of a walk, an
   rest.parts = rest.parts.filter(part => (part.name ?? part.part) !== 'rod'); bare.rig.tail = (bare.rig.tail ?? []).filter(name => name !== 'rod'); if (!bare.rig.tail.length) delete bare.rig.tail;
   bare.poses = [rest]; assert.equal(new Set(hands(bare)).size, 1, 'a bare hand');
 });
+
+test('planks are boards: their seams run on, and a board and the next differ in tone', () => {
+  const recipe = texture => ({ version: 1, name: 'wall', width: 80, height: 40, palette: { a: '#2a1418', b: '#4a2420', c: '#7a4028', d: '#a86038', e: '#d08a50', f: '#f0b878' }, ramps: [['a', 'b', 'c', 'd', 'e', 'f']], frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ points: [[-4, -4], [84, -4], [84, 44], [-4, 44]], form: 'flat', color: 'd', texture }] }] }] });
+  const row = (project, y) => [...Array(80)].map((_, x) => project.frames[0].data.slice((y * 80 + x) * 4, (y * 80 + x) * 4 + 3).join());
+  const longest = cells => { let most = 0, run = 0; for (let x = 0; x < cells.length; x++) { run = x && cells[x] === cells[x - 1] ? run + 1 : 1; most = Math.max(most, run); } return most; };
+  const wall = renderProject(recipe({ type: 'planks', size: 5 }));
+  const seams = [5, 10, 15, 20, 25, 30, 35].map(y => longest(row(wall, y)));
+  assert.ok(seams.filter(run => run >= 30).length >= 4, `long seams: ${seams}`);
+  const tones = [2, 7, 12, 17, 22, 27, 32, 37].map(y => { const seen = new Map(); for (const cell of row(wall, y)) seen.set(cell, (seen.get(cell) ?? 0) + 1); return [...seen].sort((a, b) => b[1] - a[1])[0][0]; });
+  assert.ok(new Set(tones).size >= 2, 'boards of one tone read as one slab');
+});

@@ -251,7 +251,7 @@ A fin can be drawn with `{"op":"polygon","points":[[0,0],[7,2],[3,3],[1,6]],"col
 | `bevel`, `facing` | 0, `[0, 0]` | Flat forms: the rim rounded by that many pixels, and the way the face leans, `[0, -1]` up |
 | `bulge` | 1 | How strongly a surface curves, 0 to 3 |
 | `name`, `on` | none | A mark `on` an earlier named shape is clipped to it and takes its light |
-| `lift` | 1–3 by size | How far its shadow falls on what is behind it, in pixels; 0 also leaves out the dark line between it and a shape of the same tone |
+| `lift` | 1–3 by size | How far its shadow falls on what is behind it, in pixels; 0 also leaves out the dark line between it and a shape of the same tone. Not for a mark `on` a shape, which lies flush |
 | `shine` | 0 | Highlight, 0 to 1 |
 | `glow` | false | Keeps the plain colour whatever the light: an eye, a lit window, a screen |
 | `texture` | none | `grain`, `hair`, `leaves`, `stone`, `planks`, `bricks`, or `{type, size, depth, along, seed}` |
