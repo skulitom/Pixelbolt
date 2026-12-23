@@ -93,7 +93,8 @@ test('the render check passes a delivery that matches the request and names each
   // A GIF background makes an opaque GIF with one more colour, though the frames meet the request.
   const dot = { version: 1, name: 'dot', width: 2, height: 2, palette: { r: '#ff0000' }, frames: [{ name: 'a', ops: [{ op: 'pixel', x: 0, y: 0, color: 'r' }] }] }, dotProject = renderProject(dot);
   const matte = check(dot, { gifs: [animationGIF(dotProject, undefined, { background: '#ffffff' })], expect: { transparent: true, colors: 1 } });
-  assert.deepEqual(matte.problems.map(problem => [problem.file, problem.asked, problem.got]), [['gifs/default.gif', 'a transparent background', 'an opaque GIF'], ['gifs/default.gif', 'at most 1 colours', 2]]);
+  assert.deepEqual(matte.problems.map(problem => [problem.file, problem.asked, problem.got]), [['gifs/default.gif', 'at most 1 colours', 2]]);
+  assert.match(matte.notes.join(' '), /gifs\/default\.gif is opaque, on the "background" this call gave/);
   assert.equal(check(dot, { gifs: [animationGIF(dotProject, undefined, {})], expect: { transparent: true, colors: 1 } }).ok, true);
   // With one animation named, only its GIF is checked: an opaque, three-colour "sky" doesn't fail the "sprite".
   const two = { ...dot, palette: { r: '#ff0000', b: '#0000ff', w: '#ffffff' }, frames: [...dot.frames, { name: 'sky', ops: [{ op: 'rect', x: 0, y: 0, w: 2, h: 2, color: 'b' }, { op: 'pixel', x: 1, y: 1, color: 'w' }, { op: 'pixel', x: 0, y: 1, color: 'r' }] }], animations: { sprite: { frames: ['a'] }, sky: { frames: ['sky'] } } }, twoProject = renderProject(two);
@@ -147,6 +148,18 @@ test('the render check sees frame counts, pingpong, loops, recipes without anima
   const change = quoted(loose.problems[1].fix.replace('the recipe has no animations field: ', ''));
   assert.deepEqual(change, { set: 'animations', value: { default: { frames: ['a', 'b', 'c'], loop: false } } });
   assert.equal(check(patchRecipe(bare, [change]).recipe, { expect: { loop: false } }).ok, true);
+});
+
+test('expect.loop takes an answer per animation, so an idle that loops and a blink that plays once are asked for together', () => {
+  // spirit: idle and bob loop, blink plays once.
+  assert.equal(check(spirit, { expect: { loop: { idle: true, blink: false } } }).ok, true);
+  const missed = check(spirit, { expect: { loop: { idle: false, blink: true, walk: true } } }).problems;
+  assert.deepEqual(missed.map(problem => [problem.file, problem.asked, problem.got]), [['animations/idle.png', 'one play', 'a loop'], ['animations/blink.png', 'a loop', 'one play'], ['animations/walk.png', 'a loop', 'no such animation']]);
+  assert.match(missed[1].fix, /"animations\.blink\.loop", "value": true/);
+  assert.equal(check(spirit, { expect: { loop: { idle: false, blink: false } }, animation: 'blink' }).ok, true);
+  // One answer for all, which some animations meet: the fix also shows how to ask for each.
+  assert.match(check(spirit, { expect: { loop: true } }).problems[0].fix, /where this one is meant to play once, ask for each: "loop": \{"idle":true,"bob":true,"blink":false\}$/);
+  for (const [loop, where] of [[{}, 'expect.loop'], [{ idle: 1 }, 'expect.loop.idle'], ['yes', 'expect.loop']]) assert.throws(() => readExpect({ loop }), error => error.path === where && /true or false/.test(error.message));
 });
 
 test('expect.frames takes a count per animation, and a count that only the whole sheet makes says so', () => {

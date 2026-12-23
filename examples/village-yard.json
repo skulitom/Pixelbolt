@@ -1,0 +1,801 @@
+{
+  "version": 1,
+  "name": "village-yard",
+  "width": 208,
+  "height": 160,
+  "palette": {
+    "1": "#51405a",
+    "2": "#94808a",
+    "3": "#ccb5a2",
+    "4": "#eedfbe",
+    "5": "#fff8e0",
+    "8": "#a8e2ea",
+    "9": "#62b8de",
+    "a": "#16323a",
+    "b": "#24584a",
+    "c": "#46904a",
+    "d": "#68ae4c",
+    "e": "#8fc957",
+    "g": "#c8e472",
+    "h": "#112733",
+    "i": "#1b4549",
+    "j": "#27694f",
+    "k": "#3c924c",
+    "l": "#74b64a",
+    "m": "#c0dc62",
+    "n": "#13243a",
+    "o": "#1b4153",
+    "p": "#286467",
+    "q": "#41907a",
+    "r": "#83c48c",
+    "s": "#5d3a3d",
+    "t": "#97664b",
+    "u": "#bf8c5a",
+    "v": "#d8ae74",
+    "w": "#efd298",
+    "A": "#1d3f78",
+    "B": "#2a68a8",
+    "C": "#3a8cc8",
+    "D": "#62b8de",
+    "E": "#a8e2ea",
+    "G": "#2b2139",
+    "H": "#4e3a4f",
+    "I": "#785860",
+    "J": "#a47d6c",
+    "K": "#cba886",
+    "L": "#ecd3a8",
+    "M": "#2a1a24",
+    "N": "#573239",
+    "O": "#875340",
+    "P": "#b67e4e",
+    "Q": "#dcae70",
+    "R": "#f5dda0",
+    "S": "#36142c",
+    "T": "#7c2a3c",
+    "U": "#b8433e",
+    "V": "#de6d45",
+    "W": "#f4a25e",
+    "X": "#fdd592",
+    "Y": "#1a2047",
+    "Z": "#2d437e",
+    "z": "#3f6fae",
+    "y": "#5fa0cb",
+    "x": "#a5d6de",
+    "(": "#262b40",
+    ")": "#4c5673",
+    "*": "#7d8a9f",
+    "+": "#adb9bf",
+    "=": "#e0e8dc",
+    "?": "#ffd34e",
+    "<": "#fff3a8",
+    ">": "#f08a35",
+    "F": "#fbfaf0",
+    "[": "#e8577a",
+    "]": "#b23a68"
+  },
+  "ramps": [
+    ["a", "b", "c", "d", "e", "g"],
+    ["h", "i", "j", "k", "l", "m"],
+    ["n", "o", "p", "q", "r"],
+    ["s", "t", "u", "v", "w"],
+    ["A", "B", "C", "D", "E"],
+    ["G", "H", "I", "J", "K", "L"],
+    ["M", "N", "O", "P", "Q", "R"],
+    ["S", "T", "U", "V", "W", "X"],
+    ["Y", "Z", "z", "y", "x"],
+    ["1", "2", "3", "4", "5"],
+    ["(", ")", "*", "+", "="],
+    [">", "?", "<"]
+  ],
+  "symbols": {
+    "none": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+    ],
+    "path": [
+      "................ctvvvvvvvvvvvvuc",
+      "........c.......tvvvvvvvvvvvvvvt",
+      "......cctcc.....vvvvvvvvvvvvvvvu",
+      "....ccttuttc....vvvvvvvvvvwvvvvv",
+      "...cttuuvuutc...vvvvvvvvvvvvvvvv",
+      "..ctuuvvvvvuc...vvvvvvvvvvvvvvvv",
+      "..cuuuuvvvvvtc..vvvvvvvvvvvvvvvv",
+      ".ctvvvvvvvvvuc..vvvvvvvvvvvvvvvv",
+      "..euvvvvvvvve...vvvvvvvvvvvvvvvv",
+      "..cuvvvvvvvuc...vvvvvvvvvvvvvvvv",
+      "...euuvvvtue....vvvvvuuvvvvvvvvv",
+      "....eeuuuee.....vvvvvvvvvvvvvvvv",
+      "......eee.......vvvvvvvvvvvvvvvv",
+      "................uvvvvvvvvvvvvvvv",
+      "................euvvvvvvvvvvvvvu",
+      ".................euvvvvvvvvvvvue",
+      "................................",
+      "........c.....cccc......c.......",
+      "......cctcc.ccttttcc..cctcc.....",
+      "....ccttuttcttuuuuttccttuttc....",
+      "...cttuuvuutuuuvvvuutttuvuutc...",
+      "..ctuuvvvvvvvvvvvvvvuvvvvvvuc...",
+      "..cuuuuvvvvvvvvvvvvvvvvvvvvvtc..",
+      ".ctvvvvvvvvvvvvvvvvvvvvvvvvvuc..",
+      ".cuvvvvvvvvvvvvvvvvvvvvvvvvve...",
+      "..euvvvvvvvvvvvvvvvvvvvvvvvwc...",
+      "..cuvvvvvvvvvvvvvvvvvvvvvvvvtc..",
+      ".ctvvvvvvvvvvvvvvvvvvvvvvvvvuc..",
+      ".cuvvvvvvvvvvvvvvvvvvvvvvvvvvtc.",
+      "..euvvvvvvvvvvvvvvvvvvvvvvvvvuc.",
+      "..cuvvvvvvvvvvvvvvvvvvvvvvvvwc..",
+      ".ctvvvvvvvvvvvvvvvvvvvvvvvvvvtc.",
+      ".cuvvvvvvvvvvvvvvvvvvvvvvvvvvuc.",
+      "..euvvvvvvvvvvvvvvvvvvvvvvvvvtc.",
+      "..cuvvvvvvvvvvvvvvvvvvvvvvvvwe..",
+      "...euvvvvvvvvvvvvvvvvvvvvvwvwc..",
+      "...cuvvvvvvvvvvvvvvvvvvvvvvvvc..",
+      "..ctvvvvvvvvvvvvvvvvvvvvvvvvvtc.",
+      "..cuvvvvvvvvvvvvvvvvvvvvvvvvwe..",
+      ".ctvvvvvvvvvvvvvvvvvvvvvvvvvuc..",
+      "..euvvvvvvvvvvvvvvvvvvvvvvvve...",
+      "..cuwvvvvvvwwwvvvvvvvvvvvvvuc...",
+      "...euuwvvwwwwwwvvvvvvuuvvuue....",
+      "....eeuuvvwwwuvvvvvvvvuutee.....",
+      "......eeutvuueuuvuuvuueee.......",
+      "........eeuee.eeueeuee..........",
+      "..........e.....e..e............",
+      "................................"
+    ],
+    "pond": [
+      "....ceeeeeec....sCCCCCCCCCCCCCCs",
+      "..ceebbbbcbeec..BCCCCCCCCCCCCCCB",
+      ".ceccssssbsbbec.9CCCCCCCCCCCCCC9",
+      ".cbbststtttssbc.CCCCCCCCCCCCCCCC",
+      "cesttssssssstsecCCCCCCCCCCCCCCCC",
+      "cbtssBBBBBBsstccCCCCCCCCCCCCCCCC",
+      "cssBB999889BBsscCCCCCCCCCCCCCCCC",
+      "ctB88CCCCCC98BtcCCCCCCCCCCCCCCCC",
+      "cs8CCCCCCCCCC8scCCCCCCCCCCCCCCCC",
+      "cBECCCCCCCCCEsBcCCCCCCCCCCCCCCCC",
+      "cecsECCCCCCEsDecCCCCCCCCCCCCCCCC",
+      ".cEDsCCCCCCDCEc.CCCCCCCCCCCCCCCC",
+      ".ceEECCDDDDEDec.CCCCCCCCCCCCCCCC",
+      "..ceeDDEEEEeec..CCCCCCCCCCCCCCCC",
+      "....ceeeeeec....CCCCCCCCCCCCCCCC",
+      "................DCCCCCCCCCCCCCCD",
+      "....ceeeeeeeeecbbbbeeeeeeeec....",
+      "..ceebbbbcbbbbsssssccbbbbcbeec..",
+      ".ceccssssbssssttsttbsssssbsbbec.",
+      ".cbbststtttsttssssstttsttttssbc.",
+      "cesttsssssssssBBBBBssssssssstsec",
+      "cbtssBBBBBBBBB89988BBBBBBBBsstcc",
+      "cssBB999889988CCCCC88999889BBssc",
+      "ctB88CCCCCCCCCCCCCCCCCCCCCC98Btc",
+      "cs8CCCCCCCCCCCCCCCCCCCCCCCCCC8sc",
+      "cBECCCCCCCCCCCCCCCCCCCCCCCCCEsBc",
+      "c8sECCCCCCCCCCCCCCCCCCCCCCCCEs8c",
+      "cdcsCCCCCCCCCCCCCCCCCCCCCCCCEscc",
+      "cdcsCCCCCCCCCCCCCCCCCCCCCCCCDscc",
+      "ccsDCCCCCCCCCCCCCCCCCCCCCCCCCDsc",
+      "csDCCCCCCCCCCCCCCCCCCCCCCCCCCDsc",
+      "csDCCCCCCCCCCCCCCCCCCCCCCCCCCDsc",
+      "csDCCCCCCCCCCCCCCCCCCCCCCCCCCDsc",
+      "csDCCCCCCCCCCCCCCCCCCCCCCCCCDscc",
+      "ccsDCCCCCCCCCCCCCCCCCCCCCCCCscec",
+      "ccsECCCCCCCCCCCCCCCCCCCCCCCCscec",
+      "ccsDCCCCCCCCCCCCCCCCCCCCCCCCEscc",
+      "ccsDCCCCCCCCCCCCCCCCCCCCCCCCCDsc",
+      "csDCCCCCCCCCCCCCCCCCCCCCCCCCCDsc",
+      "csDCCCCCCCCCCCCCCCCCCCCCCCCCCDsc",
+      "csDCCCCCCCCCCCCCCCCCCCCCCCCCCDDc",
+      "cEECCCCCCCCCCCCCCCCCCCCCCCCCEsEc",
+      "cecsECCCCCCCCCCCCCCCCCCCCCCEsDec",
+      ".cEDsCCCCCCCCCCCCCCCCCCCCCCDCEc.",
+      ".ceEECCDDDDDCCCCCCDDDCCDDDDEDec.",
+      "..ceeDDEEEEEDDDDDDEEEDDEEEEeec..",
+      "....ceeeeeeeeEEEEEeeeeeeeeec....",
+      "............ceeeeec............."
+    ],
+    "lip": [
+      "dddddddddddddddddddddddddddddddd",
+      "eeeegeeeeeeeeeegeeeeeeeeeegeeeee",
+      "ceeecccddeecccedeecedddeeceddcee",
+      "cdddcbceddccbbdddccddddcbcdecbcc",
+      "bcecbGbdddcbGGcecbbcdddcGbcdcGbb",
+      "GbdcG.GcecbG..bdcGGbedcb.Gbcb.GG",
+      ".Gcb...bdcG...Gcb..GdecG..GbG...",
+      "..bG...Gcb.....bG...cdb....G....",
+      "..G.....bG.....G....bcG.........",
+      "........G...........Gb..........",
+      ".....................G.........."
+    ],
+    "foot": [
+      "........G...........G...........",
+      "..G.....e..........Ge.......G...",
+      "..e....Gdb.....b...edb.....be...",
+      ".Gdb..bedeG....eG.bdde....GedG..",
+      "bedeGGedddeGb.GdeGedddGG.GeddebG",
+      "edddeedddddeeGeddeddddeebeddddee"
+    ],
+    "grass": [
+      "................",
+      "................",
+      "............e.e.",
+      ".c...........e..",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "......c...c.....",
+      ".......c.c......",
+      ".......ccc......",
+      "................",
+      "................",
+      "................",
+      "................"
+    ],
+    "tuft": [
+      "................",
+      "................",
+      ".........e..e...",
+      "........e.ee.e..",
+      ".........cbbc...",
+      "................",
+      "................",
+      "................",
+      "...e...e........",
+      "..e.e.e.e.......",
+      "..ecbecbe.......",
+      "...cbcbc........",
+      "................",
+      "................",
+      "................",
+      "................"
+    ],
+    "flowers": [
+      "................",
+      "................",
+      "................",
+      "....F...........",
+      "...F?F..........",
+      "....F...........",
+      "....b...........",
+      "...........F....",
+      "..........F?F...",
+      "...........F....",
+      "...........b....",
+      "......F.........",
+      ".....F?F........",
+      "......F.....c...",
+      "......b.........",
+      "................"
+    ],
+    "flowerbox": [
+      "..[..?...[..?..",
+      ".[[ee[?.e[[e?[.",
+      "e[]ce[cee[]ec[e",
+      "MNbNNcNNbNNcNNM",
+      "MPQQPPQPPQPPPOM",
+      ".MMMMMMMMMMMMM."
+    ]
+  },
+  "animations": {},
+  "frames": [
+    {
+      "name": "pieces",
+      "ops": [
+        {
+          "op": "forms",
+          "x": 0,
+          "y": 0,
+          "shapes": [
+            {
+              "points": [[9, 58], [95, 58], [95, 96], [9, 96]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "4",
+              "lift": 0
+            },
+            {
+              "points": [[9, 89], [95, 89], [95, 96], [9, 96]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "*",
+              "lift": 0,
+              "texture": { "type": "stone", "size": 5, "depth": 0.6 }
+            },
+            {
+              "points": [[9, 87], [95, 87], [95, 88.4], [9, 88.4]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "P",
+              "lift": 0
+            },
+            {
+              "points": [[9, 58], [10.6, 58], [10.6, 89], [9, 89]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "P",
+              "lift": 0
+            },
+            {
+              "points": [[93, 58], [94.6, 58], [94.6, 89], [93, 89]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "P",
+              "lift": 0
+            },
+            {
+              "points": [[15, 69], [27, 69], [27, 82], [15, 82]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "O",
+              "lift": 1
+            },
+            {
+              "points": [[17, 71], [24, 71], [24, 79], [17, 79]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "y",
+              "lift": 0,
+              "glow": true
+            },
+            {
+              "points": [[17, 71], [21.5, 71], [17, 77]],
+              "form": "flat",
+              "facing": [0, 0],
+              "color": "x",
+              "lift": 0,
+              "glow": true
+            },
+            { "limb": [[20.5, 71, 0], [20.5, 79, 0]], "curve": false, "color": "O", "lift": 0 },
+            { "limb": [[17, 74.5, 0], [24, 74.5, 0]], "curve": false, "color": "O", "lift": 0 },
+            {
+              "points": [[74, 69], [88, 69], [88, 82], [74, 82]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "O",
+              "lift": 1
+            },
+            {
+              "points": [[76, 71], [85, 71], [85, 79], [76, 79]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "y",
+              "lift": 0,
+              "glow": true
+            },
+            {
+              "points": [[76, 71], [81.6, 71], [76, 77]],
+              "form": "flat",
+              "facing": [0, 0],
+              "color": "x",
+              "lift": 0,
+              "glow": true
+            },
+            { "limb": [[80.5, 71, 0], [80.5, 79, 0]], "curve": false, "color": "O", "lift": 0 },
+            { "limb": [[76, 74.5, 0], [85, 74.5, 0]], "curve": false, "color": "O", "lift": 0 },
+            {
+              "points": [[70, 69], [73, 69], [73, 81], [70, 81]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "z",
+              "lift": 1
+            },
+            {
+              "points": [[88, 69], [91, 69], [91, 81], [88, 81]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "z",
+              "lift": 1
+            },
+            {
+              "points": [[9, 12], [95, 12], [102, 62], [2, 62]],
+              "form": "flat",
+              "facing": [0, -0.35],
+              "color": "V",
+              "lift": 4,
+              "texture": { "type": "tiles", "size": 5, "depth": 0.75 }
+            },
+            {
+              "points": [[1, 61], [103, 61], [103, 65], [1, 65]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "P",
+              "lift": 3
+            },
+            {
+              "points": [[6, 12], [10, 11], [4, 63], [0, 63]],
+              "form": "flat",
+              "facing": [0, 0],
+              "color": "Q",
+              "lift": 1
+            },
+            {
+              "points": [[94, 11], [98, 12], [104, 63], [100, 63]],
+              "form": "flat",
+              "facing": [0, 0],
+              "color": "P",
+              "lift": 1
+            },
+            { "limb": [[7, 12, 2.4], [97, 12, 2.4]], "curve": false, "color": "W", "lift": 2 },
+            {
+              "points": [[74, 6], [87, 6], [87, 28], [74, 28]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "*",
+              "lift": 3,
+              "texture": { "type": "bricks", "size": 4, "depth": 0.6 }
+            },
+            {
+              "points": [[72, 2], [89, 2], [89, 7], [72, 7]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "+",
+              "lift": 1
+            },
+            {
+              "points": [[76, 3], [85, 3], [85, 5], [76, 5]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "(",
+              "lift": 0
+            },
+            {
+              "points": [[48, 42], [64, 58], [64, 96], [32, 96], [32, 58]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "4",
+              "lift": 2
+            },
+            {
+              "points": [[32, 89], [64, 89], [64, 96], [32, 96]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "*",
+              "lift": 0,
+              "texture": { "type": "stone", "size": 5, "depth": 0.6 }
+            },
+            {
+              "points": [[32, 58], [35, 58], [35, 96], [32, 96]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "P",
+              "lift": 0
+            },
+            {
+              "points": [[61, 58], [64, 58], [64, 96], [61, 96]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "O",
+              "lift": 0
+            },
+            {
+              "points": [[33, 61], [63, 61], [63, 63], [33, 63]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "P",
+              "lift": 0
+            },
+            {
+              "points": [[48, 30], [48, 42], [26, 64], [26, 53]],
+              "form": "flat",
+              "facing": [-0.45, -0.4],
+              "color": "V",
+              "lift": 3,
+              "texture": { "type": "tiles", "size": 4, "depth": 0.6, "plane": [[1, -1], [0, 1]] }
+            },
+            {
+              "points": [[48, 30], [70, 53], [70, 64], [48, 42]],
+              "form": "flat",
+              "facing": [0.6, -0.05],
+              "color": "V",
+              "lift": 3,
+              "texture": { "type": "tiles", "size": 4, "depth": 0.6, "plane": [[1, 1], [0, 1]] }
+            },
+            { "limb": [[26, 64.5, 1.4], [48, 42.5, 1.4]], "curve": false, "color": "Q", "lift": 2 },
+            { "limb": [[70, 64.5, 1.4], [48, 42.5, 1.4]], "curve": false, "color": "P", "lift": 2 },
+            { "ellipse": [48, 54, 3, 3], "color": "O", "lift": 0 },
+            { "ellipse": [48, 54, 1.6, 1.6], "color": "?", "lift": 0, "glow": true },
+            {
+              "points": [[39, 96], [39, 72], [42, 67], [48, 65], [54, 67], [57, 72], [57, 96]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "N",
+              "lift": 0
+            },
+            {
+              "points": [[41, 96], [41, 73], [44, 69], [48, 67.5], [52, 69], [55, 73], [55, 96]],
+              "form": "flat",
+              "facing": [0, 0.1],
+              "color": "P",
+              "lift": 0,
+              "texture": { "type": "planks", "size": 4, "depth": 0.7, "along": 90 }
+            },
+            { "limb": [[41, 76, 0.4], [46, 76, 0.4]], "curve": false, "color": "(", "lift": 0 },
+            { "limb": [[41, 88, 0.4], [46, 88, 0.4]], "curve": false, "color": "(", "lift": 0 },
+            { "ellipse": [52, 83, 1, 1], "color": "?", "lift": 0, "glow": true },
+            {
+              "points": [[36, 95], [60, 95], [60, 99], [36, 99]],
+              "form": "flat",
+              "facing": [0, -0.4],
+              "color": "+",
+              "lift": 1
+            }
+          ]
+        },
+        {
+          "op": "forms",
+          "x": 106,
+          "y": 1,
+          "shapes": [
+            {
+              "limb": [[26, 40, 4], [26, 52, 3.6], [26, 58, 4.4]],
+              "color": "O",
+              "form": "column",
+              "texture": { "type": "grain", "size": 3, "depth": 0.6, "along": 90 }
+            },
+            { "limb": [[25, 57, 2.4], [19, 60, 1]], "color": "O", "lift": 0 },
+            { "limb": [[27, 57, 2.4], [33, 60, 1]], "color": "O", "lift": 0 },
+            {
+              "puffs": [[9, 34, 8], [18, 39, 8], [29, 40, 8], [40, 36, 8], [44, 28, 7], [8, 24, 7], [26, 28, 14]],
+              "color": "k",
+              "lift": 3,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 },
+              "tone": -1,
+              "bulge": 0.75
+            },
+            {
+              "puffs": [[13, 18, 9], [25, 12, 11], [37, 18, 9], [40, 27, 7], [12, 28, 8], [25, 26, 12]],
+              "color": "k",
+              "lift": 2,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            },
+            {
+              "puffs": [[13, 15, 6], [22, 9, 7], [30, 12, 6]],
+              "color": "l",
+              "lift": 1,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            },
+            {
+              "puffs": [[9, 27, 5], [16, 29, 5]],
+              "color": "l",
+              "lift": 1,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            },
+            {
+              "puffs": [[33, 25, 5], [40, 23, 4]],
+              "color": "l",
+              "lift": 1,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            }
+          ]
+        },
+        {
+          "op": "forms",
+          "x": 163,
+          "y": 0,
+          "shapes": [
+            { "limb": [[17, 50, 2.6], [17, 60, 3]], "color": "O", "form": "column" },
+            {
+              "points": [
+                [17, 26],
+                [23.8, 40.3],
+                [32, 50],
+                [26.3, 51],
+                [23.8, 54.5],
+                [18.8, 52],
+                [14.8, 55],
+                [10.3, 52],
+                [6.8, 54],
+                [2, 50],
+                [10.3, 40.3]
+              ],
+              "form": "column",
+              "color": "q",
+              "lift": 3,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            },
+            {
+              "points": [
+                [17, 17],
+                [22.9, 30.2],
+                [30, 39],
+                [25.1, 40],
+                [22.9, 43.5],
+                [18.6, 41],
+                [15.1, 44],
+                [11.1, 41],
+                [8.2, 43],
+                [4, 39],
+                [11.1, 30.2]
+              ],
+              "form": "column",
+              "color": "q",
+              "lift": 3,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            },
+            {
+              "points": [
+                [17, 9],
+                [21.7, 20.6],
+                [27.5, 28],
+                [23.5, 29],
+                [21.7, 32.5],
+                [18.3, 30],
+                [15.4, 33],
+                [12.3, 30],
+                [9.9, 32],
+                [6.5, 28],
+                [12.3, 20.6]
+              ],
+              "form": "column",
+              "color": "q",
+              "lift": 3,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            },
+            {
+              "points": [
+                [17, 1],
+                [20.4, 10.4],
+                [24.5, 16],
+                [21.7, 17],
+                [20.4, 20.5],
+                [17.9, 18],
+                [15.9, 21],
+                [13.6, 18],
+                [11.9, 20],
+                [9.5, 16],
+                [13.6, 10.4]
+              ],
+              "form": "column",
+              "color": "q",
+              "lift": 3,
+              "texture": { "type": "leaves", "size": 4, "depth": 0.8 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "yard",
+      "layers": [
+        {
+          "name": "ground",
+          "ops": [
+            { "op": "rect", "x": 0, "y": 0, "w": 208, "h": 160, "color": "d" },
+            {
+              "op": "tilemap",
+              "tile": [16, 16],
+              "rows": [
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG",
+                "GGGGGGGGGGGGG"
+              ],
+              "seed": 4,
+              "legend": { "G": { "symbols": ["grass", "tuft", "flowers", "none"], "weights": [6, 2, 1, 6] } }
+            },
+            {
+              "op": "tilemap",
+              "tile": [16, 16],
+              "rows": [
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".pppppppp....",
+                "ppppppppp...."
+              ],
+              "legend": { "p": { "template": "path", "autotile": "blob" } },
+              "outside": "match"
+            },
+            {
+              "op": "tilemap",
+              "tile": [16, 16],
+              "rows": [
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                ".............",
+                "..........www",
+                ".........wwww",
+                ".........wwww"
+              ],
+              "legend": { "w": { "template": "pond", "autotile": "blob" } },
+              "outside": "match"
+            }
+          ]
+        },
+        {
+          "name": "cliff",
+          "ops": [
+            {
+              "op": "forms",
+              "x": 0,
+              "y": 14,
+              "shapes": [
+                {
+                  "points": [[-8, 0], [216, 0], [216, 32], [-8, 32]],
+                  "form": "flat",
+                  "facing": [0, 0.1],
+                  "color": "K",
+                  "lift": 0,
+                  "texture": { "type": "stone", "size": 13, "depth": 1 }
+                }
+              ],
+              "outline": "G"
+            },
+            { "op": "shade", "x": 0, "y": 14, "w": 208, "h": 9, "steps": -1 },
+            { "op": "shade", "x": 0, "y": 40, "w": 208, "h": 6, "steps": -1 },
+            { "op": "stamp", "symbol": "lip", "x": 0, "y": 12 },
+            { "op": "stamp", "symbol": "lip", "x": 32, "y": 12 },
+            { "op": "stamp", "symbol": "lip", "x": 64, "y": 12 },
+            { "op": "stamp", "symbol": "lip", "x": 96, "y": 12 },
+            { "op": "stamp", "symbol": "lip", "x": 128, "y": 12 },
+            { "op": "stamp", "symbol": "lip", "x": 160, "y": 12 },
+            { "op": "stamp", "symbol": "lip", "x": 192, "y": 12 },
+            { "op": "stamp", "symbol": "foot", "x": 0, "y": 42 },
+            { "op": "stamp", "symbol": "foot", "x": 32, "y": 42 },
+            { "op": "stamp", "symbol": "foot", "x": 64, "y": 42 },
+            { "op": "stamp", "symbol": "foot", "x": 96, "y": 42 },
+            { "op": "stamp", "symbol": "foot", "x": 128, "y": 42 },
+            { "op": "stamp", "symbol": "foot", "x": 160, "y": 42 },
+            { "op": "stamp", "symbol": "foot", "x": 192, "y": 42 }
+          ]
+        },
+        {
+          "name": "shadows",
+          "ops": [
+            {
+              "op": "shade",
+              "points": [[106, 134], [106, 80], [118, 88], [120, 134], [114, 139], [18, 139], [14, 134]],
+              "steps": -1,
+              "below": true
+            },
+            { "op": "shade", "shape": "ellipse", "x": 134, "y": 104, "w": 50, "h": 15, "steps": -1, "below": true },
+            { "op": "shade", "shape": "ellipse", "x": 6, "y": 9, "w": 30, "h": 9, "steps": -1, "below": true },
+            { "op": "shade", "shape": "ellipse", "x": 150, "y": 13, "w": 30, "h": 9, "steps": -1, "below": true },
+            { "op": "shade", "shape": "ellipse", "x": 178, "y": 5, "w": 30, "h": 9, "steps": -1, "below": true }
+          ]
+        },
+        {
+          "name": "things",
+          "sort": "ground",
+          "ops": [
+            { "op": "copy", "from": "pieces", "sx": 162, "sy": 0, "w": 36, "h": 64, "x": 3, "y": -48, "ground": 16 },
+            { "op": "copy", "from": "pieces", "sx": 162, "sy": 0, "w": 36, "h": 64, "x": 147, "y": -44, "ground": 20 },
+            { "op": "copy", "from": "pieces", "sx": 162, "sy": 0, "w": 36, "h": 64, "x": 175, "y": -52, "ground": 12 },
+            { "op": "copy", "from": "pieces", "sx": 0, "sy": 0, "w": 105, "h": 100, "x": 12, "y": 34, "ground": 134 },
+            { "op": "stamp", "symbol": "flowerbox", "x": 86, "y": 115, "ground": 135 },
+            { "op": "copy", "from": "pieces", "sx": 106, "sy": 0, "w": 54, "h": 64, "x": 132, "y": 50, "ground": 114 }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -168,7 +168,7 @@ function settle(shape, frame) {
 
 // The cells a shape covers and the surface normal at each. `along` is the direction its texture runs, in degrees,
 // where the shape has one of its own (a limb).
-function surface(shape, width, height) {
+function surface(shape, width, height, light) {
   let line = shape.points;
   if (shape.curve) line = smooth(line, shape.kind === 'points');
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -181,7 +181,7 @@ function surface(shape, width, height) {
   const w = x1 - x0 + 1, h = y1 - y0 + 1;
   if (w <= 0 || h <= 0) return { x0, y0, w: 0, h: 0, area: 0 };
   const mask = new Uint8Array(w * h), nx = new Float64Array(w * h), ny = new Float64Array(w * h), run = shape.kind === 'limb' ? new Float64Array(w * h) : null;
-  let area = 0;
+  let area = 0, even;
   if (shape.kind === 'ellipse') {
     const [cx, cy, rx, ry] = line[0], c = cosDeg(shape.turn), s = sinDeg(shape.turn), a = rx + 0.25, b = ry + 0.25;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
@@ -192,7 +192,10 @@ function surface(shape, width, height) {
     area -= rounded(mask, w, h);
     // A ring is round about its own band, not about the middle that is gone.
     if (shape.holes) { area -= pierce(shape.holes, x0, y0, w, h, mask, width, height); nx.fill(0); ny.fill(0); if (shape.form === 'round') inflate(mask, w, h, nx, ny); }
-  } else if (shape.kind === 'puffs') area = billow(line, x0, y0, w, h, mask, nx, ny);
+  } else if (shape.kind === 'puffs') {
+    area = billow(line, x0, y0, w, h, mask, nx, ny);
+    if (!shape.texture && shape.form === 'round') { area += mended(line, w, h, mask); even = lobed(line, x0, y0, w, h, mask, light, shape.bulge); }
+  }
   else if (shape.kind === 'limb' && line.every(p => p[2] < 0.25)) {
     for (const [x, y, angle] of thread(line)) { const i = (y - y0) * w + x - x0; if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && !mask[i]) { mask[i] = 1; run[i] = angle; area++; } }
   } else if (shape.kind === 'limb') {
@@ -238,7 +241,7 @@ function surface(shape, width, height) {
   if (shape.form === 'column' || shape.form === 'roll') turned(mask, w, h, shape.form === 'column', nx, ny);
   if (shape.form === 'flat') flat(mask, w, h, shape, nx, ny);
   if (shape.form !== 'flat' && shape.bulge !== 1) for (let i = 0; i < mask.length; i++) { nx[i] *= shape.bulge; ny[i] *= shape.bulge; }
-  return { x0, y0, w, h, mask, nx, ny, run, area };
+  return { x0, y0, w, h, mask, nx, ny, run, area, even };
 }
 
 // What holes take out of a shape: the counter of a letter, a ring, a handle, a window. Returns how many cells went.
@@ -279,6 +282,50 @@ function billow(list, x0, y0, w, h, mask, nx, ny) {
     mask[i] = 1; area++; nx[i] = u * (1 - MASS) + a * MASS; ny[i] = v * (1 - MASS) + b * MASS;
   }
   return area;
+}
+
+// The chinks left between puffs that meet round a point are filled: too small to be a gap in the cloud. A ring of smoke
+// keeps its middle. Returns how many cells were added.
+function mended(list, w, h, mask) {
+  const puffs = list.filter(p => p[2] > 0), seen = new Uint8Array(w * h), most = puffs.reduce((sum, p) => sum + p[2] * p[2], 0) / (puffs.length || 1) * 0.4; let more = 0;
+  for (let from = 0; from < mask.length; from++) {
+    if (mask[from] || seen[from]) continue;
+    const cells = [from]; let open = false;
+    seen[from] = 1;
+    for (let k = 0; k < cells.length; k++) {
+      const i = cells[k], x = i % w, y = (i - x) / w;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) open = true;
+      for (const [on, j] of [[x > 0, i - 1], [x < w - 1, i + 1], [y > 0, i - w], [y < h - 1, i + w]]) if (on && !mask[j] && !seen[j]) { seen[j] = 1; cells.push(j); }
+    }
+    if (!open && cells.length <= most) for (const i of cells) { mask[i] = 1; more++; }
+  }
+  return more;
+}
+
+// How a cloud takes the light, 1 lit, 0.65 plain and 0.2 in shade, before any texture: flat within, with the light as an
+// edge that follows the lobes on the side it comes from and the shade as one on the other. A lobe in front of the mass
+// has an edge of its own where it stands near the lit side. Lit as a ball each, or as one round body, lobes met in
+// straight creases and were cut across by the light, which is a heap of stones. Measured in the lobe's own radius.
+const SUN = 0.6, OWN = 0.35, AWAY = 0.85, DEEP = 2.4;
+function lobed(list, x0, y0, w, h, mask, [lx, ly], bulge) {
+  // The one lowest down is the nearest, and is seen whole.
+  const puffs = list.filter(p => p[2] > 0).sort((p, q) => p[1] - q[1]), out = new Float64Array(w * h);
+  // How clear each stands of the rest, 0 to 1: packed close they are one billow, and an edge on each would be a coil.
+  const clear = puffs.map(([px, py, pr], k) => puffs.reduce((least, [qx, qy, qr], j) => j === k ? least : Math.min(least, clamp((Math.sqrt((px - qx) ** 2 + (py - qy) ** 2) / Math.max(pr, qr) - 0.6) / 0.4, 0, 1)), 1));
+  const covered = (x, y) => { const i = Math.floor(x + 0.5), j = Math.floor(y + 0.5); return i >= 0 && j >= 0 && i < w && j < h && mask[j * w + i] === 1; };
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (!mask[i]) continue;
+    let own = 0, best = Infinity;
+    for (let k = 0; k < puffs.length; k++) {
+      const [px, py, pr] = puffs[k], off = Math.max(0, Math.sqrt((x + x0 - px) ** 2 + (y + y0 - py) ** 2) - pr - 0.25);
+      if (off <= best) { best = off; own = k; }
+    }
+    const [px, py, pr] = puffs[own], within = far => covered(x + lx * pr * far, y + ly * pr * far), step = pr * OWN * bulge * clear[own];
+    if (!within(SUN * bulge)) out[i] = 1;
+    else if (!within(-AWAY * bulge)) out[i] = 0.2;
+    else out[i] = step > 0 && (x + x0 + lx * step - px) ** 2 + (y + y0 + ly * step - py) ** 2 > (pr + 0.25) ** 2 && !within(DEEP) ? 1 : 0.65;
+  }
+  return out;
 }
 
 // A tip that hangs on by its corner alone (the point of a sword at 45 degrees) takes an outline on all four sides and
@@ -589,7 +636,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
   // Tones relative to a shape's own colour: 1 lit, 0 plain, -1 half shade, -2 dark. `body` is the shape whose surface a
   // cell shows, which a mark laid on it does not change.
   for (const shape of read) {
-    const form = surface(shape, width, height);
+    const form = surface(shape, width, height, across ? [lx / across, ly / across] : [0, 0]);
     spend(form.w * form.h * (shape.kind === 'points' && shape.form === 'round' ? 8 : 1));
     // Along its axis a turned form cannot face the light, so only the rest of the light is weighed.
     const part = shape.form === 'column' ? Math.sqrt(lx * lx + lz * lz) : shape.form === 'roll' ? Math.sqrt(ly * ly + lz * lz) : 1, full = part || 1;
@@ -621,14 +668,14 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
       } else cut[at] = 0;
       const l = Math.sqrt(a * a + b * b);
       if (l > 0.995) { a *= 0.995 / l; b *= 0.995 / l; }
-      const n = Math.sqrt(1 - a * a - b * b), d = (a * lx + b * ly + n * lz) / full;
+      const n = Math.sqrt(1 - a * a - b * b), squarely = (a * lx + b * ly + n * lz) / full, d = form.even ? form.even[i] : squarely;
       owner[at] = body[at] = shape.index; facing[at] = d; if (lamps.length) { leanX[at] = form.nx[i]; leanY[at] = form.ny[i]; } drawn++;
       const lit = (even ?? d) + tip;
       tone[at] = lit > LIT ? 1 : lit > HALF ? 0 : lit > DARK ? -1 : -2;
       // Light thrown back from below lifts the last of the shaded edge out of the darkest tone.
       if (tone[at] === -2 && l > 0.86 && -(a * lx + b * ly) > 0.8 * across) tone[at] = -1;
       if (bump?.step) tone[at] += tone[at] > 0 ? -1 : 1;
-      hot[at] = shape.shine && 2 * d * n - lz > 1 - 0.16 * shape.shine ? 1 : 0;
+      hot[at] = shape.shine && 2 * squarely * n - lz > 1 - 0.16 * shape.shine ? 1 : 0;
     }
     if (!drawn && !empty.includes(shape.says)) empty.push(shape.says);
   }

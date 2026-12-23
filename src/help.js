@@ -13,7 +13,7 @@ export const HELP_TOPICS = {
 export const TOPICS = [...Object.keys(HELP_TOPICS), 'presets', 'preset'];
 // A topic that is none, with the topics. A shell's command name (`help inspect`) also says where the command's options
 // are, which a cold run looked for in the topics and found only a call later in `inspect --help`.
-export const unknownTopic = (topic, commands = []) => `Unknown help topic "${topic}"; topics: quickstart, ${TOPICS.join(', ')}${commands.includes(topic) ? `; for a command's options run pixelbolt ${topic} --help` : ''}`;
+export const unknownTopic = (topic, commands = []) => `Unknown help topic "${topic}"; topics: quickstart, ${TOPICS.join(', ')}${commands.includes(topic) ? `; for a command's options run pixelbolt ${topic} --help` : `; to look for a word in the craft notes run pixelbolt help craft "${topic}"`}`;
 // Words an agent reaches for that are a topic under another name, or one part of a topic: [topic, its part]. They
 // are taken wherever a topic is and are not listed among the topics, so the listing stays short. (Agents drawing
 // ground tiles from another project read terrain.js for the fills, where `help terrain` answered "unknown topic".)
@@ -61,11 +61,12 @@ export const SUBJECTS = [
   { words: 'building, house, shop, cottage, hut, tower, workshop, castle', section: 'Painted forms', still: 'windmill', presets: ['iso-cottage', 'iso-tower'] },
   { words: 'icon, item, inventory, food, ingredient, weapon', section: 'Painted forms', still: 'supplies' },
   { words: 'logo, title, title screen, lettering', section: 'Building it' },
-  { words: 'cloud, foliage', section: 'Building it' },
+  { words: 'cloud, foliage, sea, ocean, wave, sail, sailing', section: 'Building it' },
   { words: 'prop, tool', section: 'Painted forms', still: 'hand-props' },
-  { words: 'tree, plant, bush', section: 'Painted forms', presets: ['iso-pine'] },
-  { words: 'vehicle, car, truck, ship, boat, train', section: 'Painted forms', presets: ['copper-rally'] },
-  { words: 'landscape, backdrop, background, scenery, skyline, city, sunset, interior, lake, water reflection', section: 'Building it', presets: ['lakeside'] },
+  { words: 'overworld, village, town, cliff, top-down map, top-down house, top-down building, interior, room, furniture, kitchen, bedroom, shop interior', section: 'Tiles and scenes', still: 'village-yard' },
+  { words: 'tree, plant, bush', section: 'Painted forms', still: 'village-yard', presets: ['iso-pine'] },
+  { words: 'vehicle, car, truck, ship, boat, train, racing car, race car, spaceship', section: 'Building it', presets: ['copper-rally'] },
+  { words: 'landscape, backdrop, background, scenery, skyline, city, sunset, lake, water reflection', section: 'Building it', presets: ['lakeside'] },
   { words: 'character, person, people, villager, enemy, enemies, npc', section: 'Painted characters', presets: ['courier', 'fisher', 'owl'] },
   { words: 'boss, bosses, monster, creature, dragon, serpent, dinosaur, golem', section: 'Painted characters', presets: ['perched-dragon', 'moss-golem'] },
   { words: 'animal, quadruped, horse, dog, cat, wolf, bear', section: 'Painted characters', presets: ['pony', 'fox', 'walking-bear'] },
@@ -74,6 +75,8 @@ export const SUBJECTS = [
   { words: 'hand, finger', section: 'The weakest spot, last', still: 'hand-props' },
   { words: 'top-down, four-way, four direction, four-direction', section: 'Drawing by hand', presets: ['four-way-knight', 'iso-villager'] },
   { words: 'ui, interface, button, menu, hud, panel, health bar, dialogue box, inventory panel', section: 'Drawing by hand', still: 'rpg-interface' },
+  { words: 'four-colour, four-color, 4-colour, 4-color, four colours, four colors, limited palette, handheld, game boy, gameboy, monster battle, battle, battle scene', section: 'Drawing by hand', still: 'rpg-interface' },
+  { words: '1-bit, one-bit, 1bit, monochrome, black and white, two colours, two colors', section: 'Drawing by hand', still: 'tiny-dungeon' },
   { words: '16x16, 16×16, 8x8, small sprite, tiny, chibi, roguelike, dungeon, dungeon crawler', section: 'Drawing by hand', still: 'tiny-dungeon' }
 ].map(({ words, section, still, presets = [] }) => ({ words: words.split(', '), section, still, presets: still ? [still, ...presets] : presets }));
 // Whether a word is one of a subject's, in either number.

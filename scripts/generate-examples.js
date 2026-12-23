@@ -14,6 +14,7 @@ import { sculptPresets } from './sculpt-presets.mjs';
 import { rpgInterface } from './interface-example.mjs';
 import { tinyDungeon } from './small-example.mjs';
 import { timberCottage } from './iso-example.mjs';
+import { villageYard } from './topdown-example.mjs';
 import { formsExamples, courier, fisher, pony, kingfisher, owl } from './forms-examples.mjs';
 import { powderPresets } from './powder-presets.mjs';
 import { spriteWalk } from './sprite-presets.mjs';
@@ -1264,6 +1265,8 @@ authored['rpg-interface'] = rpgInterface;
 authored['tiny-dungeon'] = tinyDungeon;
 // A building for an isometric game (scripts/iso-example.mjs).
 authored['timber-cottage'] = timberCottage;
+// A village corner seen from above and in front (scripts/topdown-example.mjs).
+authored['village-yard'] = villageYard;
 Object.assign(authored, { 'courier.poses': courier, 'fisher.poses': fisher, 'pony.poses': pony, 'kingfisher.poses': kingfisher, 'owl.poses': owl });
 // Falling sand: a hut that burns and falls into its pool, lava pouring into water, a quarry blast and rain on a campfire
 // (scripts/powder-presets.mjs).

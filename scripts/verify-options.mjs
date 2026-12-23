@@ -123,7 +123,7 @@ function valueCases(schema, route = []) {
   const cases = [];
   if (route.length && (schema.type || schema.enum || schema.oneOf)) {
     const types = [schema.type].flat();
-    cases.push([route, null], [route, schema.type === 'boolean' ? 'true' : true]);
+    cases.push([route, null], [route, types.includes('boolean') ? 'true' : true]);
     if (types.includes('integer')) cases.push([route, 1.5]);
     if (types.some(type => type === 'integer' || type === 'number') && !types.includes('string')) cases.push([route, '2']);
     if (types.includes('object') && !types.includes('array')) cases.push([route, []]);

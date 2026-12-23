@@ -198,6 +198,20 @@ test('puffs are one mass: lit above, dim below, with folds and no line between t
   for (const [puffs, where] of [[[], '.puffs'], [[[1, 2]], '.puffs[0]'], [[[1, 2, -1]], '.puffs[0][2]']]) refused({ shapes: [{ puffs, color: 'c' }] }, `.shapes[0]${where}`, /./);
 });
 
+test('a cloud is flat within, lit along the lobes on the side of the light, and keeps a gap but not a chink', () => {
+  const heap = [[14, 26, 9], [28, 18, 11], [42, 26, 9], [28, 28, 10]], draw = (puffs, more = {}) => rows({ shapes: [{ puffs, color: 'c', ...more }], outline: false }, 60);
+  const cloud = draw(heap), at = (x, y) => cloud[y][x], middle = at(28, 30);
+  assert.notEqual(at(20, 11), middle, 'the outer edge toward the light is lit');
+  assert.equal(at(20, 11), at(21, 22), 'and so is the edge of the lobe in front, within the mass');
+  assert.notEqual(at(50, 31), middle, 'the far edge is in shade');
+  // `bulge` is how deep the light goes in: at 0 the mass is one flat tone.
+  assert.equal(new Set(draw(heap, { bulge: 0 }).join('').replaceAll('.', '')).size, 1);
+  // Four puffs round a point leave a chink, which closes; a ring of smoke keeps its middle.
+  assert.notEqual(draw([[16, 16, 7], [27, 16, 7], [16, 27, 7], [27, 27, 7]])[21][21], '.');
+  const ring = [[30, 8, 5], [38, 12, 5], [41, 20, 5], [38, 28, 5], [30, 32, 5], [22, 28, 5], [19, 20, 5], [22, 12, 5]];
+  assert.equal(draw(ring)[20][30], '.');
+});
+
 test('a tip that hangs by its corner is taken off, and a thin line keeps its end', () => {
   // A blade at 45 degrees whose point is one pixel past its body: outlined, it was a little cross.
   const blade = rows({ shapes: [{ points: [[5, 16], [15, 6], [19, 2], [17, 8], [7, 18]], color: 'c' }], outline: false }), alone = grid => grid.flatMap((row, y) => [...row].flatMap((key, x) => (key !== '.' && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (grid[y + dy]?.[x + dx] ?? '.') !== '.') ? [[x, y]] : [])));
