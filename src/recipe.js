@@ -961,7 +961,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     clipped.set(path, (clipped.get(path) ?? 0) + pixels);
   };
   // Outlines that found nothing in their buffer to surround, by the operation's path.
-  const hollow = [], unseen = [], hidden = new Map(), shown = new Set();
+  const hollow = [], unseen = [], away = new Set(), hidden = new Map(), shown = new Set();
   // The shape at the same place in the frames of an animation, by its name where it has one: a buckle on a figure that
   // turns goes out of sight and comes back, which is no mistake. Frames that never play are pictures of their own.
   const plays = Array.isArray(spec.frames) && spec.frames.length > 1 && !(isObject(spec.animations) && !Object.keys(spec.animations).length);
@@ -1426,6 +1426,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         op.shapes.forEach((shape, i) => {
           const at = `${p}.shapes[${i}]`, missing = empty.find(says => says.startsWith(`${at} `)), place = placeOf(at, shape);
           if (missing) hidden.set(missing, place); else shown.add(place);
+          if (missing && shape.on === undefined) away.add(missing);
         });
         // A picture may run off its canvas on purpose (a portrait's shoulders, a backdrop), and so may each of a set of them; a wing cut in one frame of eight is a slip.
         if (plays) for (const [shape, pixels] of lost) clip(shape, pixels);
@@ -2088,7 +2089,9 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   // outline among the ops of a frame drawn in layers has nothing to surround. In a frame that draws nothing at all
   // (an effect's empty frame) it is no mistake.
   const idle = hollow.filter(path => frames[Number(/frames\[(\d+)\]/.exec(path)?.[1])]?.data.some((value, i) => i % 4 === 3 && value));
-  const never = unseen.filter(says => !shown.has(hidden.get(says)));
+  // Off the canvas in a whole picture that plays, a shape is a cloud or a ship yet to come in: a balloon's sky named 525.
+  const waits = says => away.has(says) && played.has(Number(/^project\.frames\[(\d+)\]/.exec(says)?.[1])) && picture(says);
+  const never = unseen.filter(says => !shown.has(hidden.get(says)) && !waits(says));
   if (never.length) warnings.push(`${never.length > 1 ? `${never.length} shapes` : 'A shape'} drew nothing: ${never.slice(0, 12).join('; ')}${never.length > 12 ? ` and ${never.length - 12} more` : ''} ${never.length > 1 ? 'lie' : 'lies'} outside the canvas or outside the shape it is on, or a later shape covers that place: a mark goes on the shape seen there.`);
   if (idle.length) warnings.push(`An outline drew nothing: ${idle[0]}${idle.length > 1 ? ` and ${idle.length - 1} more` : ''} surrounds what its own buffer holds, and a frame's ops and each of its layers are buffers apart. Put the outline at the end of the layer it should surround.`);
   // A frame continued with `from` keeps that frame's pixels as exact colours, and a frame palette recolours only what

@@ -70,8 +70,13 @@ test('a render of stills keeps the columns asked for in its preview, and solid t
   const [five, two] = [await made({ columns: 5 }), await made({ columns: 2 })];
   assert.notDeepEqual([five.view.sheet.width, five.view.sheet.height], [two.view.sheet.width, two.view.sheet.height]);
   assert.ok(two.view.sheet.height > two.view.sheet.width);
+  // A recipe's own columns show without being asked for again.
+  const own = await renderAction({ ...tinyDungeon, sheet: { ...tinyDungeon.sheet, columns: 2 } }, { previewView: true });
+  assert.deepEqual([own.view.sheet.width, own.view.sheet.height], [two.view.sheet.width, two.view.sheet.height]);
   const { check } = await made({ expect: { transparent: true } });
-  assert.match(JSON.stringify(check), /tiles in a set with sprites\), render again without expect\.transparent/);
+  // Tiles in a set of sprites are solid by nature: said, and no failure.
+  assert.equal(check.ok, true);
+  assert.match(check.notes.join(' '), /sprites are transparent, as asked; .*as a tile has none/);
 });
 
 test('the isometric example is the file shipped, warns of nothing and is turned to the light by its faces', async () => {

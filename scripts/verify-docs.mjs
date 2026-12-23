@@ -366,6 +366,8 @@ function guideReviewExamples(page, line) {
     add('pixel_scene', { export: true }, { camp: scene });
     add('pixel_scene', { gif: { scale: Number(/\x60pixelbolt gif [^\x60]+--scale (\d+)\x60/.exec(line)[1]) } }, { camp: scene });
   }
+  if (page === 'docs/agent-craft.md' && line.includes('**An effect on a character**'))
+    add('pixel_compile', { source: JSON.parse(spans.find(span => span.startsWith('{"format": "pixelforge-scene"'))) }, { timed: true });
   if (spans.includes('pixel_render') && spans.includes('normal') && ['docs/agent-craft.md', 'docs/art-workflow.md'].includes(page)) {
     const call = spans.find(span => span.includes(' --normal '));
     if (call) {
@@ -1057,6 +1059,10 @@ async function userInputs(page, text, dir) {
     saved.set('barrel.normals.json', text.match(/\x60(\{ "format": "pixelforge-normals", "version": 1, "recipe": "barrel.json" \})\x60/)[1]);
     await mkdir(path.join(dir, 'shots/prism'), { recursive: true });
     for (const index of ['0001', '0002']) await copyFile(path.join(root, 'examples/sprite-walk.png'), path.join(dir, 'shots/prism/prism_' + index + '.png'));
+    // The boss that blows up, its body and its explosion compiled from shipped sources.
+    saved.set('boss.scene.json', text.match(/\*\*An effect on a character\*\*[^\n]*?\x60(\{[^\x60]+\})\x60/)[1]);
+    writeCompiled('owl.poses.json', 'boss.json');
+    writeCompiled('fireball-explosion.fluid.json', 'boom.json');
     const camera = JSON.parse(text.match(/`"camera": (\[[^`]+\])`/)[1]);
     saved.set('room.scene.json', JSON.stringify({ format: 'pixelforge-scene', version: 1, name: 'hills',
       width: 48, height: 32, duration: 1200, camera,
@@ -1734,6 +1740,9 @@ async function runReviewExample(item, cwd, supplied) {
     }
     for (const [src, dest] of [['forest-spirit.json', 'spirit.json'], ['forest-spirit-normal.json', 'spirit-normal.json']])
       await copyFile(path.join(root, 'examples', src), inside(cwd, dest));
+  } else if (item.timed) {
+    for (const [source, dest] of [['owl.poses.json', 'boss.json'], ['fireball-explosion.fluid.json', 'boom.json']])
+      execFileSync(process.execPath, [cli, 'compile', path.join(root, 'examples', source), '--out', dest], { cwd });
   } else if (item.material) {
     const [recipe, normal] = item.material;
     project = await jsonFile(inside(supplied, recipe));
@@ -1757,6 +1766,7 @@ async function runReviewExample(item, cwd, supplied) {
   const info = JSON.parse(await runTool({ ...item, args, check(parts) {
     if (item.tool !== 'pixel_validate') assert.ok(parts.find(part => part.type === 'image'), item.command);
   } }, cwd));
+  if (item.timed) assert.deepEqual([info.animations.play.loop, info.animations.play.duration], [false, args.source.duration]);
   if (item.camp && args.export) await checkOutput(inside(info.directory, 'scene.tscn'));
   if (item.camp && args.gif) await checkOutput(info.gif.file);
   if (item.material) {

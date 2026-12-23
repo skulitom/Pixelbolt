@@ -230,6 +230,10 @@ test('a mark that turns out of sight in some frames of an animation is no mistak
   const film = (xs, more) => ({ ...recipe(mark(11)), animations: undefined, frames: xs.map((x, i) => ({ name: `f${i}`, ops: [mark(x)] })), ...more });
   assert.deepEqual(renderProject(film([11, 90, 11])).warnings, []);
   assert.match(renderProject(film([90, 90])).warnings.join(' '), /2 shapes drew nothing/);
+  // In a whole picture that plays it waits to drift in; in a still one it is a slip.
+  const sky = (place, more) => { const made = film(place, more); for (const frame of made.frames) frame.ops.unshift({ op: 'rect', x: 0, y: 0, w: made.width, h: made.height, color: 'a' }); return made; };
+  assert.deepEqual(renderProject(sky([90, 90])).warnings, []);
+  assert.match(renderProject(sky([90, 90], { animations: {} })).warnings.join(' '), /2 shapes drew nothing/);
   assert.match(renderProject(film([11, 90], { animations: {} })).warnings.join(' '), /A shape drew nothing: project\.frames\[1\]/);
   // By name, wherever in the list it stands.
   const named = film([11, 90]); named.frames[0].ops = [{ op: 'forms', shapes: [{ ellipse: [4, 4, 2, 2], color: 'c' }, ball, { ellipse: [11, 11, 2, 2], color: 'c', name: 'buckle' }] }]; named.frames[1].ops = [mark(90, 'buckle')];

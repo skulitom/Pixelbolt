@@ -109,6 +109,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 - `puffs` in `forms` look like cloud and smoke, not stone. The mass stays flat within and the light follows its lobes on the side it comes from; lobes that stand clear have a lit edge of their own, and chinks between puffs close. Leaves and other textured masses are drawn as before.
 - `village-yard`, a new still to start a top-down village from: a house, trees, a cliff, a path and a pond, in pieces and laid out. `help craft "Tiles and scenes"` says how that view is drawn.
+- The preview in a render reply lays a set of stills out in the recipe's own `sheet.columns`.
+- The craft guide has a section on skies, water and landscapes, and advice for feathers, for crops and for putting a shipped effect on a character through a scene.
+- Shapes that wait off the canvas in an animated full picture (clouds yet to drift in) are no longer reported as drawing nothing.
+- Solid tiles in a set of stills no longer fail `expect.transparent` when the sprites beside them are transparent. The reply names them.
 - A GIF with a `background` no longer fails `expect.transparent` when the sprites are transparent. The reply notes it.
 - "Tiles and scenes" says how to draw a room seen from above.
 - "Building it" says how to draw a solid thing in perspective at several angles.

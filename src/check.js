@@ -669,7 +669,9 @@ export function checkDelivery(project, { recipe, gifs, expect, animation, call, 
     : 'merge similar colours with pixel_patch recolor (or fewer palette entries), check with pixel_inspect diagnostics, then render again' });
   if (expect.transparent === true && clearOpen.length !== open.length) {
     const filled = open.map(frame => frame.name).filter(frameName => !clear.includes(frameName));
-    problems.push({ file: frameFiles, asked: 'a transparent background', got: `no transparent pixel in ${list(filled)}`, fix: `${patch('{ "set": "background", "value": "transparent" }')} and remove any fill that covers the whole canvas, then render again${clearOpen.length ? '; or, where those are meant to be solid (tiles in a set with sprites), render again without expect.transparent' : ''}` });
+    // A set of stills with sprites and tiles in it: a wall is meant to be solid, and the sprites are what was asked about.
+    if (stills && clearOpen.length) notes.push(`The sprites are transparent, as asked; ${list(filled)} ${filled.length === 1 ? 'has' : 'have'} no transparent pixel, as a tile has none. If one of those is a sprite, remove the fill behind it and render again.`);
+    else problems.push({ file: frameFiles, asked: 'a transparent background', got: `no transparent pixel in ${list(filled)}`, fix: `${patch('{ "set": "background", "value": "transparent" }')} and remove any fill that covers the whole canvas, then render again${clearOpen.length ? '; or, where those are meant to be solid (tiles in a set with sprites), render again without expect.transparent' : ''}` });
   }
   if (expect.transparent === false && solid.length !== frames.length) {
     const holes = frames.map(frame => frame.name).filter(frameName => !solid.includes(frameName));
