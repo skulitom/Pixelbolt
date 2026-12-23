@@ -374,6 +374,7 @@ const poses = {
         // No multipleOf: 0.05 has no exact binary form, so validators would reject 0.95 or 1.15 that the compiler accepts.
         squash: num(.5, 2, 'Mass parts only, in steps of 0.05. Height scales by squash and width by its inverse; contour adjustments keep opaque pixel area stable.'),
         curl: int(-180, 180, 'Parts painted from shapes: clockwise degrees the far end turns beyond the joint, less nearer to it, so a cape, a tail or a tentacle bends. What hangs from it stays where it was.'),
+        swell: num(-16, 16, 'Bones painted from shapes: pixels wider across, none at the joint and all of them from halfway along, so a chest fills without its waist. What hangs from it stays where it was.'),
         cleanup: { type: 'boolean', description: 'Remove doubled corners the rotation leaves (default true; false names the symbol with -raw).' } }, ['name', 'part']), 64),
       markers: array(object({ name: id, part: id, point: id }, ['name', 'part', 'point']), 64),
       contacts: { ...array(id, 64), uniqueItems: true, description: 'Markers planted on the ground in this pose. Mirrors inherit contacts; tweens must declare their own.' }

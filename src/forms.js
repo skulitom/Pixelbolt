@@ -122,8 +122,10 @@ const reflect = (shape, axis) => ({ ...shape, turn: -shape.turn, axis, facing: [
 const faced = ({ angle = 0, flipX = false }, x, y) => { const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1; return [side * x * c - y * s, side * x * s + y * c]; };
 // A part that curls turns further the farther out it is, by `curl` degrees at `far` pixels from its joint.
 const curled = ({ curl, far }, x, y) => curl ? curl * Math.min(1, Math.sqrt(x * x + y * y) / far) : 0;
+// A bone that swells is wider by a share of its width, none at its joint and all of it from `full` pixels along.
+const swollen = ({ swell }, x) => swell ? 1 + swell.by * clamp(x / swell.full, 0, 1) : 1;
 export const settled = (frame, x, y) => {
-  const [sx, sy] = frame.stretch ?? [1, 1], [u, v] = faced(frame, x * sx, y * sy), more = curled(frame, x, y);
+  const [sx, sy] = frame.stretch ?? [1, 1], [u, v] = faced(frame, x * sx, y * sy * swollen(frame, x)), more = curled(frame, x, y);
   if (!more) return [frame.at[0] + u, frame.at[1] + v];
   const c = cosDeg(more), s = sinDeg(more);
   return [frame.at[0] + u * c - v * s, frame.at[1] + u * s + v * c];
@@ -135,9 +137,9 @@ function settle(shape, frame) {
   const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1;
   const face = ([x, y]) => faced(frame, x, y), place = ([x, y]) => settled(frame, x, y);
   return { ...shape, group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
-    points: shape.points.map(p => shape.kind === 'ellipse' ? [...place(p), p[2] * sx, p[3] * sy] : [...place(p), ...p.slice(2)]),
+    points: shape.points.map(p => shape.kind === 'ellipse' ? [...place(p), p[2] * sx, p[3] * sy * swollen(frame, p[0])] : [...place(p), ...p.slice(2)]),
     // Texture is read in the part's own frame, so it turns with the part and does not crawl over it.
-    local: { cell: (x, y) => { const u = x - ax, v = y - ay; return [side * (u * c + v * s) / sx, (v * c - u * s) / sy]; }, run: a => flipX ? 180 - (a - angle) : a - angle, out: face } };
+    local: { cell: (x, y) => { const u = x - ax, v = y - ay; const along = side * (u * c + v * s) / sx; return [along, (v * c - u * s) / sy / swollen(frame, along)]; }, run: a => flipX ? 180 - (a - angle) : a - angle, out: face } };
 }
 
 // The cells a shape covers and the surface normal at each. `along` is the direction its texture runs, in degrees,

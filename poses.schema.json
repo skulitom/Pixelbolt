@@ -2069,6 +2069,12 @@
                   "maximum": 180,
                   "description": "Parts painted from shapes: clockwise degrees the far end turns beyond the joint, less nearer to it, so a cape, a tail or a tentacle bends. What hangs from it stays where it was."
                 },
+                "swell": {
+                  "type": "number",
+                  "minimum": -16,
+                  "maximum": 16,
+                  "description": "Bones painted from shapes: pixels wider across, none at the joint and all of them from halfway along, so a chest fills without its waist. What hangs from it stays where it was."
+                },
                 "cleanup": {
                   "type": "boolean",
                   "description": "Remove doubled corners the rotation leaves (default true; false names the symbol with -raw)."

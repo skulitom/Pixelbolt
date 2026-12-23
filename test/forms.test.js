@@ -384,6 +384,57 @@ test('an idle dips onto planted feet, follows with the arms and blinks once', ()
   for (const [motion, message] of [[{ blink: { head: 'nothing' } }, /blink\.head: expected the part/], [{ blink: { nobody: 'shut' } }, /blink/], [{ dip: 9 }, /dip/], [{ sway: -1 }, /sway/]]) assert.throws(() => idle(motion), message);
 });
 
+test('a painted chest breathes about two pixels with the head a beat late, whatever part of that is dip', () => {
+  const headTops = motion => {
+    const { recipe } = compilePoses({ ...structuredClone(fisher), motions: { idle: { template: 'idle', frames: 8, ...motion } } });
+    const project = renderProject(recipe);
+    const tops = project.animations.idle.frames.map(index => { const { data } = project.frames[index]; for (let i = 3; i < data.length; i += 4) if (data[i]) return Math.floor(i / 4 / recipe.width); });
+    return tops.map(top => top - Math.min(...tops));
+  };
+  const breath = [0, 0, 0, 1, 2, 2, 2, 1];
+  for (const dip of [0, 1, 2]) assert.deepEqual(headTops({ dip }), breath, `dip ${dip}`);
+  assert.ok(Math.max(...headTops({ dip: 1, breath: 0 })) < 2, 'breath: 0 leaves only the dip');
+});
+
+test('a bone that swells widens from its joint outward, and only a painted bone can', () => {
+  const widths = (swell, part = { bone: { length: 12, width: [8, 8], ramp: 0, base: 1 }, shapes: [{ points: [[0, -4], [12, -4], [12, 4], [0, 4]], color: 'b' }] }) => {
+    const { recipe } = compilePoses({ format: 'pixelforge-poses', version: 1, name: 'chest', width: 32, height: 32, palette: { a: '#223344', b: '#446688', c: '#88aacc' }, ramps: [['a', 'b', 'c']], ...(part.shapes && { outline: false }),
+      parts: { chest: part }, poses: [{ name: 'stand', origin: [16, 24], parts: [{ name: 'chest', part: 'chest', angle: -90, ...(swell !== undefined && { swell }) }] }], animations: { still: { frames: ['stand'] } } });
+    const { data } = renderProject(recipe).frames[0], rows = Array(32).fill(0);
+    for (let i = 3; i < data.length; i += 4) if (data[i]) rows[Math.floor(i / 128)]++;
+    return rows.filter(Boolean);
+  };
+  const plain = widths(), full = widths(6), empty = widths(-4);
+  assert.equal(full.length, plain.length, 'its length stays');
+  assert.equal(full.at(-1), plain.at(-1), 'so does the end at its joint');
+  assert.ok(full[1] >= plain[1] + 5 && empty[1] <= plain[1] - 3, `${full} | ${plain} | ${empty}`);
+  assert.throws(() => widths(20), /swell/);
+  assert.throws(() => widths(2, { mass: { size: [8, 8], ramp: 0, base: 1 } }), /swell: a bone painted from shapes/);
+});
+
+test('a staff that stands on the ground stays there while an idle breathes, and a gesture may only lift it', () => {
+  const still = { ...structuredClone(fisher), animations: { still: { frames: [fisher.poses[0].name] } } }; delete still.motions; delete still.rig;
+  const [, hand] = compilePoses(still).metadata.poses[fisher.poses[0].name].parts.nearFore.joints.end;
+  const staff = (bottom, act) => {
+    const source = structuredClone(fisher), long = bottom - hand + 11;
+    source.palette['!'] = '#ff00ff'; source.parts.staff = { rows: Array(long).fill('!'), anchor: [0, 10] };
+    source.poses[0].parts.push({ name: 'staff', part: 'staff', attach: { part: 'nearFore', point: 'end' }, at: [14, 0], angle: 0 });
+    const { recipe } = compilePoses({ ...source, animations: undefined, motions: { idle: { template: 'idle', frames: 8, dip: 1, sway: 8, ...(act && { act }) } } }), project = renderProject(recipe);
+    return project.animations.idle.frames.map(index => {
+      const { data } = project.frames[index], at = [];
+      for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 0 && data[i + 2] === 255) at.push(i / 4);
+      return at.join();
+    });
+  };
+  const ground = 44, stands = staff(ground), carried = staff(ground - 9);
+  assert.ok(stands[0].split(',').length > 20);
+  assert.equal(new Set(stands).size, 1, 'the staff stays in its place');
+  assert.ok(new Set(carried).size > 1, 'one that ends above the ground moves with the hand');
+  const lowest = frame => Math.floor(Math.max(...frame.split(',').map(Number)) / 48), gesture = staff(ground, [{ dip: 2 }, { turn: { nearUpper: -40 } }]).slice(8);
+  assert.equal(lowest(gesture[0]), lowest(stands[0]), 'a crouch leaves it on the ground');
+  assert.ok(lowest(gesture[1]) < lowest(stands[0]), 'a raised arm lifts it');
+});
+
 test('an idle acts once after its breathing, each pose its own time, on the same planted feet', () => {
   const compiled = (motion, source = fisher) => compilePoses({ ...structuredClone(source), animations: undefined, motions: { idle: { template: 'idle', frames: 8, duration: 100, dip: 1, sway: 5, ...motion } } });
   const act = [{ dip: 1, turn: { nearUpper: 12 } }, { turn: { nearUpper: -20 }, move: { head: [1, 0] }, swap: { head: 'shut' }, duration: 400 }, { dip: -1, turn: { chest: -4 }, duration: 90 }];

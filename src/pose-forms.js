@@ -87,6 +87,16 @@ export function shapedParts(source) {
 const outline = rows => rows.join('\n').replace(/[^.\n]/g, '#');
 export const unusedRows = source => Object.entries(source.parts).filter(([name, part]) => part.shapes && Array.isArray(part.rows) && outline(part.rows) !== outline(drawAlone(part.shapes, `poses.parts.${name}`, source).rows)).map(([name]) => name);
 
+// How wide a bone's shapes are across it, by their points: what its `swell` is a share of.
+const widths = new WeakMap();
+const acrossOf = shapes => {
+  if (!widths.has(shapes)) {
+    let low = 0, high = 0;
+    for (const shape of shapes) for (const [, y, r = 0, ry = r] of shape.ellipse ? [shape.ellipse] : shape.points ?? shape.limb) { low = Math.min(low, y - ry); high = Math.max(high, y + ry); }
+    widths.set(shapes, Math.max(1, high - low));
+  }
+  return widths.get(shapes);
+};
 // How far a part's shapes reach from its joint, by their points: where its `curl` is whole.
 const farOf = shapes => Math.max(1, ...shapes.flatMap(shape => (shape.ellipse ? [[shape.ellipse[0], shape.ellipse[1]]] : shape.points ?? shape.limb).map(([x, y]) => Math.sqrt(x * x + y * y))));
 
@@ -140,6 +150,7 @@ export function paintFigure(source, frames, poses, symbols, turns) {
           // From joint to joint as they were placed, so neighbours always meet.
           const [dx, dy] = at.joints.end.map((v, axis) => v - at.joints.start[axis]), long = Math.sqrt(dx * dx + dy * dy);
           if (long) where = { ...where, at: at.joints.start, angle: atan2Deg(dy, dx) + (where.flipX ? 180 : 0), stretch: [long / part.bone.length, 1] };
+          if (at.swell) where.swell = { by: at.swell / acrossOf(part.shapes), full: part.bone.length / 2 };
         } else if (part.mass) where.stretch = [1 / (at.squash ?? 1), at.squash ?? 1];
         shine(part, where);
         if (!part.shapes && !plain.has(at.definition)) plain.set(at.definition, plainShapes(part, ramps));
