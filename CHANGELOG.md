@@ -112,7 +112,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - The craft guide covers vehicles seen from above and whatever else a game turns on screen.
 - The craft guide says what a large animated scene may hold and how to stay within it.
 - A shape in `forms` or in a painted part takes `outline: false`, for a line one pixel wide (a bowstring, a wire, a whisker), which was all outline before.
-- Craft advice for fish and whatever else swims, for archers, and for rooms seen from the front.
+- The error that stops a drawing over its work budget says where it stopped and which operations took the most.
+- Craft advice for fish and whatever else swims, for creatures with many legs, for archers, and for rooms seen from the front.
 - A typed mark that tilts keeps its small pieces (an eye, a digit) as they were typed and carries them round, instead of turning them pixel by pixel.
 - A mark that a later shape covers whole (a nose under a muzzle) is named in the warnings when its colour is lost with it.
 - Shapes in `forms` and in painted parts can carry a typed mark, `rows` with `at` and `on`: a crest, a number, an eye. It keeps the same whole pixels as the body under it moves and takes that body's light.

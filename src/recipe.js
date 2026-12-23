@@ -939,7 +939,17 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   // layers[i] for an unnamed one, background, frame.ops or frame.pixels), 0 for nothing. Only the parts view asks.
   const ownerNames = options.owners ? [] : null, ownerIds = new Map();
   const ownerId = label => { if (!ownerIds.has(label)) { ownerNames.push(label); ownerIds.set(label, ownerNames.length); } return ownerIds.get(label); };
-  const spend = amount => { work += amount; if (work > 67108864) fail('project', 'drawing work exceeds the 67-million-pixel budget; simplify repeated operations'); };
+  // What each kind of operation has cost, so the error that stops the drawing says where the work went.
+  const costs = new Map();
+  let drawing = null;
+  const spend = amount => { work += amount; if (work > 67108864) fail('project', `drawing work exceeds the 67-million-pixel budget${spentOn()}`); };
+  const spentOn = () => {
+    if (!drawing) return '; simplify repeated operations';
+    const { kind, path, before } = drawing, had = costs.get(kind) ?? { pixels: 0, count: 0 };
+    costs.set(kind, { pixels: had.pixels + work - before, count: had.count + 1 });
+    const [most, { pixels, count }] = [...costs].reduce((a, b) => b[1].pixels > a[1].pixels ? b : a), whole = Math.round(pixels / 1e6);
+    return ` at ${path}; ${count} ${most} operation${count === 1 ? '' : 's'} took about ${whole} million. Simplify repeated operations${most === 'reflect' ? ' (a smaller smear, h or w costs less)' : ''}; what stands still can be drawn in one frame and taken into the others with copy`;
+  };
   // An invalid drawing operation is noted and skipped while the rest are checked, so one reply names every broken
   // operation (up to ten) instead of one per run. Operations don't depend on each other being valid, and a render that
   // noted one returns no pixels. Anything else (a frame field, animations, the sheet, a budget) still stops at once.
@@ -1075,7 +1085,12 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       if (++operationCount > 20000) fail(path, 'project exceeds 20,000 drawing operations');
       if (refused.has(index)) continue;
       const p = `${path}[${index}]`;
+      const outer = drawing, kind = ops[index]?.op, before = work;
+      drawing = { kind, path: p, before };
       try { drawOp(ops[index], p, index+1); } catch (error) { note(error, p); }
+      drawing = outer;
+      const cost = costs.get(kind);
+      if (cost) { cost.pixels += work - before; cost.count++; } else costs.set(kind, { pixels: work - before, count: 1 });
     }
     bands?.finish();
     function drawOp(op, p, id) {

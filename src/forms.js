@@ -750,7 +750,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
   // by its colour, which nothing in sight has: feathers, scales and the stripes of a lance are laid over each other too.
   for (const i of new Set(owner)) if (i >= 0) seen.add(read[i].says);
   const inks = new Set(read.filter(shape => seen.has(shape.says)).map(shape => shape.color));
-  for (const shape of read) if (shape.on && shape.drawn && !seen.has(shape.says) && !empty.includes(shape.says) && !inks.has(shape.color)) empty.push(shape.says);
+  for (const shape of read) if (shape.on && shape.drawn && shape.drawn <= 40 && !seen.has(shape.says) && !empty.includes(shape.says) && !inks.has(shape.color)) empty.push(shape.says);
   tidy(tone, body, width, height);
   // A small form goes one step dark and no further, or its shade is a black speck; it keeps its lights, which are what
   // make a buckle gold and a boot round at its own size.

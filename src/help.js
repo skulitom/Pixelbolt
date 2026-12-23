@@ -78,6 +78,7 @@ export const SUBJECTS = [
   { words: 'bird, bat, insect, butterfly, butterflies', section: 'Painted characters', presets: ['kingfisher'] },
   { words: 'visual novel background, point and click, study, library, tavern, inn', section: 'Skies, water and landscapes' },
   { words: 'fish, shark, eel, whale, dolphin, swim, swimming, sea creature', section: 'Organic motion' },
+  { words: 'spider, crab, beetle, scorpion, ant', section: 'Characters' },
   { words: 'archer, bow, bowman, crossbow, aiming', section: 'Characters', presets: ['courier'] },
   { words: 'walk cycle', section: 'Painted characters', presets: ['courier', 'pony'] },
   { words: 'hand, finger', section: 'The weakest spot, last', still: 'hand-props' },

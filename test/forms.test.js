@@ -742,6 +742,8 @@ test('a mark covered whole by a later shape is named when its colour is lost wit
   const says = shapes => renderProject(recipe({ shapes })).warnings.join(' '), muzzle = { ellipse: [11, 14, 5, 4], color: 'q' }, nose = { on: 'head', ellipse: [11, 14, 1.5, 1], color: 'x' }, head = { name: 'head', ...ball };
   assert.match(says([head, nose, muzzle]), /A shape drew nothing: .*shapes\[1\] .*a later shape covers that place/);
   assert.equal(says([head, { ...nose, ellipse: [11, 8, 1.5, 1] }, muzzle]), '');
+  // A large mark under everything (the well of a plate under its food) was meant to be covered; what gets lost is small.
+  assert.equal(says([head, { ...nose, ellipse: [11, 13, 4, 3.6] }, { ...muzzle, ellipse: [11, 13, 6, 5] }]), '');
   // One stripe of several under a hand is no loss.
   assert.equal(says([head, nose, { ...nose, ellipse: [11, 7, 1.5, 1] }, muzzle]), '');
 });
@@ -794,4 +796,10 @@ test('a shape with outline false has no line round it, and its neighbour keeps i
   const close = rows({ shapes: [body, { ...line, limb: [[2, 7, 0.3], [20, 7, 0.3]], outline: false }] });
   assert.notEqual(close[8][11], '.');
   refused({ shapes: [{ ...line, outline: 'k' }] }, '.shapes[0].outline', /boolean/);
+});
+
+test('the work budget error says where the drawing stopped and what took the most', () => {
+  const ops = [{ op: 'rect', x: 0, y: 0, w: 640, h: 120, color: 'b' }, { op: 'reflect', y: 120, color: 'a', smear: 24 }];
+  const project = { version: 1, name: 'street', width: 640, height: 180, palette: { a: '#102030', b: '#ff80a0' }, frames: Array.from({ length: 16 }, (_, i) => ({ name: `f${i}`, ops })) };
+  assert.throws(() => renderProject(project), error => error.path === 'project' && /67-million-pixel budget at project\.frames\[\d+\]\.ops\[1\]; \d+ reflect operations took about \d+ million\..*smaller smear/.test(error.message));
 });
