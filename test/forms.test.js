@@ -437,3 +437,15 @@ test('a lamp lights what is turned toward it more, a little beyond its radius, a
   assert.equal(gain({ x: 47, y: 16, radius: 8, steps: 2 }, 15, 33), 0, 'and no farther than half as far again');
   assert.equal(gain({ x: 38, y: 16, radius: 26, steps: 0 }, 15, 33), 0);
 });
+
+test('an arm that carries something gives a little under each step of a walk, and a bare still arm stays as posed', async () => {
+  const fisher = JSON.parse(await readFile(new URL('../examples/fisher.poses.json', import.meta.url), 'utf8')); delete fisher.animations; fisher.motions = { walk: { template: 'walk' } };
+  // The hand against the chest it hangs from, over the walk.
+  const hands = source => { const { metadata } = compilePoses(source), poses = Object.entries(metadata.poses).filter(([name]) => name.startsWith('walk-')).map(([, pose]) => pose.parts); return poses.map(parts => parts.nearHand.anchor[1] - parts.chest.anchor[1]); };
+  const drop = hands(fisher), half = drop.length / 2;
+  assert.ok(Math.max(...drop) - Math.min(...drop) >= 1 && Math.max(...drop) - Math.min(...drop) <= 3, drop.join(' '));
+  assert.deepEqual(drop.slice(0, half), drop.slice(half), 'the same under both steps');
+  const bare = structuredClone(fisher), rest = bare.poses.find(pose => pose.name === bare.rig.rest);
+  rest.parts = rest.parts.filter(part => (part.name ?? part.part) !== 'rod'); bare.rig.tail = (bare.rig.tail ?? []).filter(name => name !== 'rod'); if (!bare.rig.tail.length) delete bare.rig.tail;
+  bare.poses = [rest]; assert.equal(new Set(hands(bare)).size, 1, 'a bare hand');
+});

@@ -347,12 +347,16 @@ test('a rig rest pose is a frame only when an animation plays it', async () => {
   assert.equal(compilePoses(plain).recipe.frames.length, recipe.frames.length + 1);
 });
 
-test('an arm left out of rig.arms holds what it carries: the shield of the knight stays put while the sword arm swings', async () => {
+test('an arm left out of rig.arms holds what it carries: the shield of the knight does not swing with the sword arm', async () => {
   const source = JSON.parse(await readFile(new URL('../examples/knight.poses.json', import.meta.url), 'utf8')), expanded = expandPoses(source);
   const angle = (pose, name) => pose.parts.find(part => part.name === name).angle, rest = expanded.poses.find(pose => pose.name === source.rig.rest);
   const generated = expanded.poses.filter(pose => pose !== rest);
   assert.ok(generated.length >= 16);
-  for (const pose of generated) for (const name of ['shieldUpper', 'shieldFore']) assert.equal(angle(pose, name), angle(rest, name), `${pose.name} ${name}`);
+  // A walk lets the arm give a few degrees under each step; every other motion leaves it exactly as posed.
+  for (const pose of generated) for (const name of ['shieldUpper', 'shieldFore']) {
+    const off = Math.abs(angle(pose, name) - angle(rest, name)), walks = pose.name.startsWith('walk');
+    assert.ok(walks ? Math.min(off, 360 - off) <= 8 : off === 0, `${pose.name} ${name} ${off}`);
+  }
   for (const motion of ['walk', 'attack']) assert.ok(generated.filter(pose => pose.name.startsWith(motion)).some(pose => angle(pose, 'farUpper') !== angle(rest, 'farUpper')), `${motion} swings the sword arm`);
   // The shield hangs from the arm, so in the drawing it moves only as the body does: never more than the walk's bob and sway.
   const { recipe } = compilePoses(source), project = renderProject(recipe), gold = [217, 162, 58];

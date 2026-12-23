@@ -338,6 +338,45 @@ export function expandMotions(input, compileRest, probeJoints) {
       [shoulder.angle, elbow.angle] = fix;
     }
   };
+  // Arms no template swings that hold something up: two bones on what the head or the other
+  // arm hangs from, ending in a hand and something else, or in one thing over twice the forearm's length (a shield). An arm that ends in a bare hand stays as posed,
+  // since what it grips may hang from the body, and the hand would slide along it.
+  const carriers = () => {
+    const bones = name => source.parts[instances.get(name)?.part]?.bone, on = name => instances.get(name)?.attach?.part, torso = new Set([rig.chest, on(rig.head), ...(rig.arms ?? []).map(chain => on(chain[0]))]);
+    const posed = new Set([...used, ...(rig.tail ?? []), ...torso, rig.neck, rig.head]);
+    const chains = quad ? [] : rest.parts.filter(p => p.attach && torso.has(p.attach.part) && bones(p.name) && !posed.has(p.name)).flatMap(p => {
+      const next = rest.parts.filter(q => q.attach?.part === p.name && bones(q.name) && !posed.has(q.name));
+      return next.length === 1 ? [[p.name, next[0].name]] : [];
+    }).map(chain => ({ chain, held: rest.parts.filter(p => p.attach?.part === chain[1]).map(p => p.name) })).filter(({ held }) => held.length);
+    if (!chains.some(({ held }) => held.length === 1)) return chains;
+    const spans = new Map();
+    drawing(rest, (at, name) => { const [x, y] = at.split(',').map(Number), b = spans.get(name) ?? [x, y, x, y]; spans.set(name, [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]); });
+    return chains.filter(({ chain, held }) => {
+      const b = spans.get(held[0]);
+      return held.length > 1 || b && Math.max(b[2] - b[0], b[3] - b[1]) + 1 > 2 * bones(chain[1]).length;
+    });
+  };
+  let carrying;
+  // A carrying arm gives a little under each step of a walk: it sinks just after the body does, the forearm a little
+  // later than the upper arm, and the wrist keeps most of the turn from what it holds, which a long rod or a halberd
+  // would magnify. Held stiff the thing looked glued to the body. Judged blind on eight figures this won 19 votes to
+  // 5; with a share of a free arm's swing on top it moved more on one step than on the other, and lost.
+  const giveArms = (poses, direction) => {
+    const height = poses.map(pose => pose.origin[1] + (pose.parts.find(p => p.name === rig.body).at?.[1] ?? 0)), beat = poses.map((_, i) => 720 * i / poses.length);
+    const c = height.reduce((sum, y, i) => sum + y * cosDeg(beat[i]), 0), s = height.reduce((sum, y, i) => sum + y * sinDeg(beat[i]), 0), size = Math.sqrt(c * c + s * s);
+    if (size < 1e-6) return;
+    const sunk = (i, late) => (c * cosDeg(beat[i] - late) + s * sinDeg(beat[i] - late)) / size, turned = v => Math.round(v) % 360;
+    poses.forEach((pose, i) => {
+      const byName = new Map(pose.parts.map(p => [p.name, p]));
+      for (const { chain, held } of carrying) {
+        const [upper, fore] = chain.map(name => byName.get(name));
+        if (upper.angle === undefined || fore.angle === undefined) continue;
+        const a = direction * GIVE.upper * sunk(i, GIVE.late[0]), b = direction * GIVE.fore * sunk(i, GIVE.late[1]);
+        upper.angle = turned(upper.angle + a); fore.angle = turned(fore.angle + b);
+        for (const name of held) { const p = byName.get(name); if (p.angle !== undefined) p.angle = turned(p.angle - GIVE.wrist * (a + b)); }
+      }
+    });
+  };
   // A probe of the named instances of a pose and every part they hang from: where each is placed and turned.
   const probeParts = (pose, wanted) => {
     const byName = new Map(pose.parts.map(p => [p.name, p])), needed = new Set();
@@ -701,6 +740,8 @@ export function expandMotions(input, compileRest, probeJoints) {
     const timed = names.flatMap((shown, i) => Array(act.length ? Math.max(1, Math.min(64, Math.round(motionPoses[i].duration / duration))) : 1).fill(shown));
     if (tails) followTails(tails, motionPoses, { playback: act.length ? timed : playback, loop, duration, speed, template, follow, swing: { by: swing, beats: quad && template === 'run' ? 1 : 2 }, lowered, probeParts });
     if (locomotion || template === 'jump') for (const pose of motionPoses) attachHands(pose, direction);
+    // Last, since a carried shield that sinks a pixel would have attachHands bend the other arm out from behind it.
+    if (template === 'walk' && (carrying ??= carriers()).length) giveArms(motionPoses, direction);
     if (Object.hasOwn(animations, name)) fail(`${path}`, 'the generated animation name is already authored; choose another motion name');
     animations[name] = { frames: playback, loop };
     motionInfo[name] = { template, speed, keyPoses: keyIndices.map(i => names[i]) };
@@ -730,6 +771,10 @@ export function expandMotions(input, compileRest, probeJoints) {
   if (source.poses.length > 256) fail('poses.motions', 'expanded source exceeds 256 poses');
   return source;
 }
+
+// How far a carrying arm gives in a walk: degrees at the shoulder and the elbow each way, how late each is in the step
+// (a step is 360), and the share of that turn the wrist takes back from what is held.
+const GIVE = { upper: 5, fore: 7, late: [50, 80], wrist: 0.75 };
 
 // Tails follow through. Each rig.tail instance is a rod hung from its attach point on a damped spring that holds its
 // rest angle, relative to what it hangs from, so a still figure's tail hangs exactly as drawn. The attach point's
