@@ -32,6 +32,13 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - A figure typed in rows is asked for the same rounds, known by an animation named for what a creature does (`idle`, `walk`, `run`, `jump`, `attack`, `hurt` and the like).
 - New operation `reflect`: what stands above a waterline mirrored in the water below it, in palette colours, broken into strokes on ripples that grow towards the viewer; `phase` moves it in a loop without a seam, `line` follows a slanted hull `own` mirrors one layer alone and `smear` draws lights out as on a wet street. New preset `lakeside`, a cabin by a lake at dusk, to start a landscape from.
 - New operation `panel`: a symbol laid at any size as a 9-slice, so a frame, a button or a bar is drawn once, small. New still `rpg-interface` (panel, slots, buttons with their states, bars) to start an interface from.
+- A frame's `tile` takes a `mask` (and `mode`): tiles drawn by hand join a Godot terrain and a Tiled Wang set, which only tiles drawn with `autotile` did.
+- The point of a painted blade at 45 degrees no longer ends in a little cross of outline, and a clipping warning names the painted shape that leaves the canvas.
+- `pixel_inspect` takes `columns` (CLI `inspect --columns`), so each walk of a sheet can stand on a row of its own.
+- `shade` takes any outline (`points`), lays coloured light (`onto`, a key on the light's ramp) without greying what it falls on, and in a layer reaches the layers under it (`below`).
+- A painted shape can have `holes`: the inside of a letter, a ring, a handle, a window.
+- A painted shape can be `puffs`: smoke, dust, steam, spray, clouds and foliage as one mass with folds in it, lit as a whole. Drawn as separate balls they read as stones.
+- Advice for a game's logo: drawn letters in what the name is about. The craft notes used to send every title to the built-in font.
 - The capital V of the built-in font comes to a point; in a word such as INVENTORY it read as a U.
 - A painted mark that turns out of sight in some frames of an animation no longer warns that it drew nothing.
 - `help guide`, `workflow` or `craft` with what is to be drawn (icon, portrait, bird, boss, building, vehicle, landscape and the like) opens with the section that says how and the presets to start from, where it gave an error or a paragraph on something else.

@@ -17,6 +17,26 @@ const read = (data, width, height) => Array.from({ length: height }, (_, y) => A
 }).join(''));
 const draw = (ops, extra = {}) => { const p = renderProject({ version: 1, name: 's', width: 6, height: 2, palette, ramps, frames: [{ name: 'a', ops }], ...extra }); return read(p.frames[0].data, 6, 2); };
 
+test('shade lays coloured light in any outline, and reaches the layers under it', () => {
+  // Stone lit by the moss ramp takes its tones by lightness (a is much like m, b and c like n); a black line stays black.
+  const lamp = { palette: { ...palette, k: '#000000', y: '#806020', z: '#ffe080' }, ramps: [...ramps, ['y', 'z']] };
+  const hue = (ops, more = {}) => { const p = renderProject({ version: 1, name: 's', width: 6, height: 4, ...lamp, frames: [{ name: 'a', ops, ...more }] }), keys = new Map(Object.entries(lamp.palette).map(([key, hex]) => [hex, key]));
+    return Array.from({ length: 4 }, (_, y) => Array.from({ length: 6 }, (_, x) => { const at = (y * 6 + x) * 4, d = p.frames[0].data; return d[at + 3] ? keys.get(`#${[0, 1, 2].map(i => d[at + i].toString(16).padStart(2, '0')).join('')}`) ?? '?' : '.'; }).join('')); };
+  const wall = { op: 'grid', rows: ['cbkcbk', 'cbkcbk', 'cbkcbk', 'cbkcbk'] };
+  assert.deepEqual(hue([wall, { op: 'shade', onto: 'z', x: 0, w: 3, h: 2 }]), ['yykcbk', 'yykcbk', 'cbkcbk', 'cbkcbk']);
+  assert.deepEqual(hue([wall, { op: 'shade', onto: 'z', steps: 1, x: 0, w: 3, h: 1 }])[0], 'zzkcbk');
+  // Points give any outline, moved by x and y.
+  assert.deepEqual(hue([{ op: 'rect', w: 6, h: 4, color: 'c' }, { op: 'shade', points: [[0, 0], [0, 3], [3, 3]], x: 1 }]), ['cbcccc', 'cbbccc', 'cbbbcc', 'cbbbbc']);
+  // Light in a layer of its own shows what is under it, moves with the layer and leaves the rest see-through.
+  const lit = more => ({ layers: [{ name: 'wall', ops: [wall] }, { name: 'light', ops: [{ op: 'shade', onto: 'z', w: 2, h: 1, ...more }] }] });
+  assert.equal(hue([], lit({}))[0], 'cbkcbk');
+  assert.equal(hue([], lit({ below: true }))[0], 'yykcbk');
+  const moved = lit({ below: true }); moved.layers[1].x = 3;
+  assert.equal(hue([], moved)[0], 'cbkyyk');
+  for (const [op, where] of [[{ onto: 'k' }, '.onto'], [{ steps: 0 }, '.steps'], [{ below: true }, '.below'], [{ points: [[0, 0], [1, 1], [0, 1]], w: 2 }, '.w'], [{ points: [[0, 0]] }, '.points']])
+    assert.throws(() => hue([wall, { op: 'shade', ...op }]), error => error.path === `project.frames[0].ops[1]${where}`, where);
+});
+
 test('shade moves each pixel along its own ramp, clamped at the ends, and keeps the palette', () => {
   const ground = { op: 'grid', rows: ['bbnnxa', 'ccnmxa'] };
   // One step darker: stone and moss each darken within their own ramp; x (on no ramp) and the darkest stone stay.

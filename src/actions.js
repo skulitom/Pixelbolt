@@ -226,7 +226,7 @@ const hex = color => `#${color.map(channel => channel.toString(16).padStart(2, '
 function besideStrip(projects, asked) {
   // A character painted from shapes is no effect: beside others it is drawn like any recipe, and not measured as one.
   if (pictured(projects[0])) return null;
-  if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
+  if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'columns', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
   // What each plays: the animation asked for, or the only one it has.
   const plays = projects.map((project, index) => {
     const whole = wholeAnimations(project), name = asked[index].animation ?? (whole.length === 1 ? whole[0] : undefined);

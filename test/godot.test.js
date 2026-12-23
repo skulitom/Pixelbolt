@@ -381,9 +381,12 @@ test('autotileFrames finds frames drawn by one autotile mask at the corner, with
     { name: 'two', ops: [op(1), op(4)] },
     { name: 'same', ops: [op(1), op(1 | 2)] }, // both reduce to N
     { name: 'drawn', ops: [{ op: 'rect', x: 0, y: 0, w: 2, h: 2, color: '#fff' }] },
-    { name: 'empty' }
+    { name: 'empty' },
+    { name: 'hand', tile: { mask: 2 | 4, terrain: 'snow' }, ops: [{ op: 'rect', x: 0, y: 0, w: 2, h: 2, color: '#fff' }] },
+    { name: 'hand-side', tile: { mask: 9, mode: 'cardinal' } }
   ] };
-  assert.deepEqual(autotileFrames(recipe), [{ frame: 'a', mask: 255, mode: 'blob' }, { frame: 'raw', mask: 4, mode: 'blob' }, { frame: 'card', mask: 9, mode: 'cardinal' }, { frame: 'same', mask: 1, mode: 'blob' }]);
+  assert.deepEqual(autotileFrames(recipe).slice(-2), [{ frame: 'hand', mask: 4, mode: 'blob', terrain: 'snow' }, { frame: 'hand-side', mask: 9, mode: 'cardinal' }]);
+  assert.deepEqual(autotileFrames(recipe).slice(0, -2), [{ frame: 'a', mask: 255, mode: 'blob' }, { frame: 'raw', mask: 4, mode: 'blob' }, { frame: 'card', mask: 9, mode: 'cardinal' }, { frame: 'same', mask: 1, mode: 'blob' }]);
 });
 
 test('retexture renames only the sheet a resource names', () => {
@@ -415,4 +418,16 @@ test('a scene with iso tilemaps exports an isometric Godot TileSet of its diamon
   const made = tileSets([{ atlas, tiles: [{ frame: 'grass', mask: 0, mode: 'blob' }], plain: ['stone'], name: 'blocks', margin: 1, separation: 2 }], { iso: [8, 4] });
   assert.deepEqual(made.warnings, ['blocks: its terrains are left out: a terrain\'s peering bits are a square grid\'s, so paint an isometric map tile by tile']);
   assert.doesNotMatch(made.text, /terrain/);
+});
+
+test('tiles drawn by hand with a mask export the same terrain as ones drawn with autotile', async () => {
+  const symbols = { t: Array.from({ length: 24 }, (_, y) => Array.from({ length: 16 }, (_, x) => (x < 2 || y < 2 || x > 13 || y > 21 ? 'a' : 'b')).join('')) }, base = { version: 1, name: 'snow', width: 8, height: 8, palette: { a: '#ffffff', b: '#334455' }, symbols, animations: {} };
+  const masks = [0, 1, 4, 5, 255], drawn = { ...base, frames: masks.map(mask => ({ name: `snow-${mask}`, ops: [{ op: 'autotile', symbol: 't', mask }] })) };
+  const project = renderProject(drawn), key = data => (data[0] === 255 ? 'a' : 'b');
+  const byHand = { ...base, frames: masks.map((mask, i) => ({ name: `snow-${mask}`, tile: { mask }, ops: [{ op: 'grid', x: 0, y: 0, rows: Array.from({ length: 8 }, (_, y) => Array.from({ length: 8 }, (_, x) => key(project.frames[i].data.slice((y * 8 + x) * 4))).join('')) }] })) };
+  const [one, two] = await Promise.all([drawn, byHand].map(async recipe => Object.fromEntries((await createBundle(recipe)).files)));
+  for (const file of ['snow.tileset.tres', 'snow.tsx', 'snow.png']) assert.deepEqual(two[file], one[file], file);
+  assert.match(String(two['snow.tileset.tres']), /terrains_peering_bit/);
+  const refused = (tile, where, pattern) => assert.throws(() => renderProject({ ...byHand, frames: [{ ...byHand.frames[0], tile }] }), error => error.path === `project.frames[0].tile${where}` && pattern.test(error.message));
+  refused({ mode: 'blob' }, '.mode', /give the tile its mask/); refused({ mask: 16, mode: 'corner' }, '.mask', /./); refused({ mask: 1, corners: ['a', 'a', 'a', 'a'] }, '.mask', /leave mask out/);
 });

@@ -58,6 +58,8 @@ export const SUBJECTS = [
   { words: 'portrait, face, bust', section: 'Painted forms', still: 'captain' },
   { words: 'building, house, shop, cottage, hut, tower, workshop, castle', section: 'Painted forms', still: 'windmill', presets: ['iso-cottage', 'iso-tower'] },
   { words: 'icon, item, inventory, food, ingredient, weapon', section: 'Painted forms', still: 'supplies' },
+  { words: 'logo, title, title screen, lettering', section: 'Building it' },
+  { words: 'cloud, foliage', section: 'Building it' },
   { words: 'prop, tool', section: 'Painted forms', still: 'hand-props' },
   { words: 'tree, plant, bush', section: 'Painted forms', presets: ['iso-pine'] },
   { words: 'vehicle, car, truck, ship, boat, train', section: 'Painted forms', presets: ['copper-rally'] },
@@ -84,14 +86,14 @@ const PART_BYTES = 12288, FOUND_BYTES = 6144, LONG_LINE = 900;
 const kilobytes = lines => `${Math.ceil(Buffer.byteLength(lines.join('\n')) / 1024)} KB`;
 
 // The paragraphs of a document that mention a word, each cut to what mentions it: a table to its matching rows, a
-// list to its matching items, a long line to its matching sentences. Those with the word as a name (`text`, "text")
+// list to its matching items, a long line to its matching sentences (an item headed by the word stays whole). Those with the word as a name (`text`, "text")
 // come first, then the rest, as far as FOUND_BYTES go; `more` counts what was left out, by section.
 function mentions(lines, sections, word) {
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), has = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'i'), named = new RegExp(`[\`"]${escaped}(?![A-Za-z0-9])|(?<![A-Za-z0-9])${escaped}[\`"]`, 'i');
   const cut = block => {
     if (block[0].startsWith('```')) return block.join('\n').length <= LONG_LINE * 2 ? block : block.filter((line, index) => index === 0 || index === block.length - 1 || has.test(line));
     const table = block.length > 2 && block.every(line => line.startsWith('|'));
-    return block.filter((line, index) => (table && index < 2) || has.test(line)).map(line => (line.length <= LONG_LINE ? line : line.split(/(?<=[.)]) (?=[A-Z`])/).filter(sentence => has.test(sentence)).join(' … ')));
+    return block.filter((line, index) => (table && index < 2) || has.test(line)).map(line => (line.length <= LONG_LINE || has.test(/^- \*\*(.*?)\*\*/.exec(line)?.[1] ?? '') ? line : line.split(/(?<=[.)]) (?=[A-Z`])/).filter(sentence => has.test(sentence)).join(' … ')));
   };
   const found = [];
   [{ heading: '', index: 0, end: sections[0]?.index ?? lines.length }, ...sections].forEach(section => {

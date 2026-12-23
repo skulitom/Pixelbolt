@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { PixelError, renderProject } from '../src/core.js';
+import { PixelError, inspectProject, renderProject } from '../src/core.js';
 import { rpgInterface } from '../scripts/interface-example.mjs';
 
 const palette = { a: '#102030', b: '#405060', c: '#708090', d: '#a0b0c0', e: '#d0e0f0' }, symbols = { box: ['abcd', 'b.ec', 'cdeb', 'dcba'] };
@@ -41,4 +41,11 @@ test('the interface example draws without a warning, and its panel stretches cle
   const drawn = rows(rpgInterface, 1).slice(0, 48).map(row => row.slice(0, 48));
   for (const row of drawn) assert.equal(new Set(row.slice(12, 36)).size, 1);
   for (const row of drawn.slice(12, 36)) assert.equal(row, drawn[12]);
+});
+
+test('an inspection takes the columns it is asked for, and no more than it has cells', () => {
+  const project = renderProject({ ...recipe({}), frames: Array.from({ length: 6 }, (_, i) => ({ name: `f${i}`, ops: [] })) }), sheet = columns => inspectProject(project, { columns, native: true });
+  assert.deepEqual([[sheet(4).sheet.columns, sheet(4).sheet.rows], [sheet(1).sheet.columns, sheet(1).sheet.rows], sheet(40).sheet.columns, sheet(4).nativeSheet.columns], [[4, 2], [1, 6], 6, 4]);
+  assert.equal(inspectProject(project, { columns: 2, view: 'tile' }).sheet.columns, 2);
+  for (const columns of [0, 257, 1.5]) assert.throws(() => sheet(columns), error => error.path === 'inspect.columns');
 });

@@ -166,6 +166,51 @@ test('every form and texture draws, a large one as a small one does', () => {
   assert.ok('ab'.includes(large[195][180]));
 });
 
+test('holes are cut out, and what is left is lit about its own band', () => {
+  const plain = { ellipse: [11, 11, 9, 9], color: 'c' }, ring = { ...plain, holes: [{ ellipse: [11, 11, 4, 4] }] }, at = (grid, x, y) => grid[y][x];
+  const grid = rows({ shapes: [ring], outline: false }), shade = key => 'abcde'.indexOf(key);
+  assert.equal(at(grid, 11, 11), '.');
+  assert.equal(at(rows({ shapes: [plain], outline: false }), 11, 11) === '.', false);
+  // The far side of the hole faces the light again, as the near side turns from it.
+  assert.ok(shade(at(grid, 16, 16)) > shade(at(grid, 7, 7)), `${at(grid, 16, 16)} ${at(grid, 7, 7)}`);
+  // It moves, turns over and is drawn with the operation it is in; a hole through the whole leaves nothing.
+  const letter = { points: [[2, 2], [9, 2], [9, 20], [2, 20]], holes: [{ points: [[4, 5], [6, 5], [6, 9], [4, 9]] }], color: 'c', form: 'flat' };
+  const pair = rows({ shapes: [{ ...letter, mirror: 11 }], outline: false });
+  assert.deepEqual([at(pair, 5, 7), at(pair, 17, 7), at(pair, 5, 14), at(pair, 17, 14)].map(key => key === '.'), [true, true, false, false]);
+  assert.equal(at(rows({ x: 3, y: 2, shapes: [letter], outline: false }), 8, 9), '.');
+  assert.equal(rows({ shapes: [{ ...plain, holes: [{ ellipse: [11, 11, 12, 12] }] }], outline: false }).join('').replace(/\./g, ''), '');
+  refused({ shapes: [{ limb: [[1, 1, 2], [9, 9, 2]], color: 'c', holes: [{ ellipse: [5, 5, 1, 1] }] }] }, '.shapes[0].holes', /points or an ellipse/);
+  refused({ shapes: [{ ...plain, holes: [] }] }, '.shapes[0].holes', /1 to 16/);
+  refused({ shapes: [{ ...plain, holes: [{ curve: true }] }] }, '.shapes[0].holes[0]', /one of points/);
+});
+
+test('puffs are one mass: lit above, dim below, with folds and no line between them', () => {
+  const list = [[7, 14, 4], [12, 10, 5], [17, 14, 4]], cloud = rows({ shapes: [{ puffs: list, color: 'c' }], outline: false }), balls = rows({ shapes: list.map(([x, y, r]) => ({ ellipse: [x, y, r, r], color: 'c' })), outline: false });
+  const shade = key => 'abcde'.indexOf(key), mean = grid => { const cells = grid.join('').replace(/\./g, ''); return [...cells].reduce((sum, key) => sum + shade(key), 0) / cells.length; };
+  // The same cells, and none of the darkest seams the balls draw where one lies on another.
+  assert.equal(cloud.join('').replace(/[^.]/g, '#'), balls.join('').replace(/[^.]/g, '#'));
+  assert.ok(mean(cloud.slice(4, 10)) > mean(cloud.slice(14, 19)) + .5, `${mean(cloud.slice(4, 10))} above, ${mean(cloud.slice(14, 19))} below`);
+  const changes = grid => grid.reduce((sum, row) => sum + [...row].filter((key, x) => x && key !== '.' && row[x - 1] !== '.' && key !== row[x - 1]).length, 0);
+  assert.ok(changes(cloud) < changes(balls), `${changes(cloud)} steps in the mass, ${changes(balls)} in the balls`);
+  // One that has shrunk to nothing is gone.
+  assert.deepEqual(rows({ shapes: [{ puffs: [...list, [3, 3, 0]], color: 'c' }], outline: false }), cloud);
+  assert.equal(rows({ shapes: [{ puffs: [[9, 9, 0]], color: 'c' }], outline: false }).join('').replace(/\./g, ''), '');
+  for (const [puffs, where] of [[[], '.puffs'], [[[1, 2]], '.puffs[0]'], [[[1, 2, -1]], '.puffs[0][2]']]) refused({ shapes: [{ puffs, color: 'c' }] }, `.shapes[0]${where}`, /./);
+});
+
+test('a tip that hangs by its corner is taken off, and a thin line keeps its end', () => {
+  // A blade at 45 degrees whose point is one pixel past its body: outlined, it was a little cross.
+  const blade = rows({ shapes: [{ points: [[5, 16], [15, 6], [19, 2], [17, 8], [7, 18]], color: 'c' }], outline: false }), alone = grid => grid.flatMap((row, y) => [...row].flatMap((key, x) => (key !== '.' && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (grid[y + dy]?.[x + dx] ?? '.') !== '.') ? [[x, y]] : [])));
+  assert.deepEqual(alone(blade), []);
+  assert.equal(alone(rows({ shapes: [{ limb: [[4, 14, 0], [14, 4, 0]], color: 'c' }], outline: false })).length, 11);
+});
+
+test('a shape cut by the canvas is named with how much of it is lost', () => {
+  const op = x => ({ op: 'forms', shapes: [ball, { name: 'wing', ellipse: [x, 11, 4, 2], color: 'c' }] }), film = { ...recipe(op(12)), animations: undefined, frames: [{ name: 'a', ops: [op(12)] }, { name: 'b', ops: [op(23)] }] };
+  const { clipping } = renderProject(film);
+  assert.equal(clipping.length, 1); assert.match(clipping[0].path, /^project\.frames\[1\]\.ops\[0\]\.shapes\[1\] \("wing", ellipse/); assert.ok(clipping[0].pixels > 5);
+});
+
 test('a mark that turns out of sight in some frames of an animation is no mistake', () => {
   const mark = (x, name) => ({ op: 'forms', shapes: [ball, { ellipse: [x, 11, 2, 2], color: 'c', ...(name && { name }) }] });
   const film = (xs, more) => ({ ...recipe(mark(11)), animations: undefined, frames: xs.map((x, i) => ({ name: `f${i}`, ops: [mark(x)] })), ...more });

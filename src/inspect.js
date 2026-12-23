@@ -641,7 +641,7 @@ function compositeSelection(frames, indices, stacks, under, width, height, diagn
 // `others`, the least each other sheet takes). `measure` is stackEvery's: the sheet laid out with no pixels drawn.
 // `row` is inspectAction's: the cells in a line of a comparison of different animations, each a row at one scale.
 export function inspectProject(project, options = {}, { sheets = 1, share, measure = false, pixelFaults, row = false } = {}) {
-  object(options, 'inspect', ['frames', 'animation', 'region', 'grid', 'scale', 'background', 'view', 'native', 'diagnostics', 'maxCells', 'step', 'offset', 'every', 'guides', 'stack', 'under']);
+  object(options, 'inspect', ['frames', 'animation', 'region', 'grid', 'scale', 'background', 'view', 'native', 'diagnostics', 'maxCells', 'columns', 'step', 'offset', 'every', 'guides', 'stack', 'under']);
   // The project as given: stack and under replace `project` with their composites, and a refit starts again from this.
   const source = project, { width, height } = project;
   let stacks, backdrop;
@@ -730,6 +730,7 @@ export function inspectProject(project, options = {}, { sheets = 1, share, measu
   // refused by stackViews, which knows the whole stack: the every this sheet alone needs could be refused again by
   // another sheet or when the stack is refitted. Such a sheet is drawn with one cell, only to be measured.
   const box = mode === 'tile' ? { w: width * 3, h: height * 3 } : region;
+  const across = options.columns === undefined ? undefined : integer(options.columns, 'inspect.columns', 1, 256);
   const requested = options.maxCells === undefined ? undefined : integer(options.maxCells, 'inspect.maxCells', 1, 256);
   // The refusal carries the bounds stackEvery uses to fit all the sheets at one interval.
   const thinEvery = (held, why, cells = positions.length) => {
@@ -816,16 +817,17 @@ export function inspectProject(project, options = {}, { sheets = 1, share, measu
     compositeSelection(frames, needed, stacks, backdrop, width, height, diagnostics);
   }
   let view;
+  const inColumns = across !== undefined && { columns: Math.min(cells.length, across) };
   if (mode === 'tile') {
     const repeats = new Map(unique.map(i => [i, measure ? null : tileRepeat(frames[i].data, width, height)]));
     const tiled = { x: 0, y: 0, w: width * 3, h: height * 3 };
-    view = { cells: cells.map(i => ({ frame: frames[i].name, duration: frames[i].duration })), region, sheet: drawSheet(cells.map(i => repeats.get(i)), width * 3, tiled, { scale, background, room, layoutOnly: measure }), mode };
+    view = { cells: cells.map(i => ({ frame: frames[i].name, duration: frames[i].duration })), region, sheet: drawSheet(cells.map(i => repeats.get(i)), width * 3, tiled, { scale, background, room, layoutOnly: measure, ...inColumns }), mode };
     if (!measure) view.tiles = unique.map(i => ({ frame: frames[i].name, ...tileReport(frames[i].data, width, height) }));
-    if (native && !measure && view.sheet.scale > 1) view.nativeSheet = drawSheet(cells.map(i => repeats.get(i)), width * 3, tiled, { scale: 1, background });
+    if (native && !measure && view.sheet.scale > 1) view.nativeSheet = drawSheet(cells.map(i => repeats.get(i)), width * 3, tiled, { scale: 1, background, ...inColumns });
   } else {
     const parts = mode === 'parts' ? partColors(project, unique, region) : null;
     const sources = cells.map((i, n) => measure ? null : mode === 'onion' ? onionPixels(project, project.animations[options.animation], positions[n]) : parts ? parts.pixels.get(i) : reviewPixels(frames[i].data, mode));
-    view = { cells: cells.map(i => ({ frame: frames[i].name, duration: frames[i].duration })), region, sheet: drawSheet(sources, width, region, { scale, background, room, run, layoutOnly: measure, ...(row && scale !== undefined && { columns: Math.min(sources.length, row) }) }) };
+    view = { cells: cells.map(i => ({ frame: frames[i].name, duration: frames[i].duration })), region, sheet: drawSheet(sources, width, region, { scale, background, room, run, layoutOnly: measure, ...(row && scale !== undefined && { columns: Math.min(sources.length, row) }), ...inColumns }) };
     if (guides && !measure) {
       // Over every cell of the enlarged sheet; the native sheet keeps its exact pixels.
       const { sheet } = view, w = region.w * sheet.scale, h = region.h * sheet.scale;
@@ -833,7 +835,7 @@ export function inspectProject(project, options = {}, { sheets = 1, share, measu
       view.guides = guides;
     }
     if (mode !== 'color') view.mode = mode;
-    if (native && !measure && (view.sheet.scale > 1 || guides)) view.nativeSheet = drawSheet(sources, width, region, { scale: 1, background, run });
+    if (native && !measure && (view.sheet.scale > 1 || guides)) view.nativeSheet = drawSheet(sources, width, region, { scale: 1, background, run, ...inColumns });
     if (parts) {
       view.parts = parts.legend.map(({ name, color, pixels }) => ({ name, color: toHex(color), pixels }));
       view.sheet = drawPartLegend(view.sheet, parts.legend);

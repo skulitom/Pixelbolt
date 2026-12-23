@@ -128,13 +128,21 @@ export function layerOffset(layer, groups, path = 'layer', fractional = false) {
 // them and land on top. Exports turn the polygons into the engine's own; the renderer draws nothing from them. One
 // polygon, or a list of up to 8 for a tile with separate solid parts, is kept as a list.
 function tileFacts(value, path, width, height) {
-  object(value, path, ['terrain', 'corners', 'weight', 'collision', 'oneWay']);
+  object(value, path, ['terrain', 'mask', 'mode', 'corners', 'weight', 'collision', 'oneWay']);
   const tile = {};
   if (value.terrain !== undefined) tile.terrain = name(value.terrain, `${path}.terrain`);
+  // A tile drawn by hand says which neighbours it is for, which one drawn with `autotile` has from that operation.
+  if (value.mode !== undefined) {
+    if (!AUTOTILE_MODES.includes(value.mode)) fail(`${path}.mode`, `expected ${AUTOTILE_MODES.join(', ')}`);
+    if (value.mask === undefined) fail(`${path}.mode`, 'mode says how to read mask; give the tile its mask');
+    tile.mode = value.mode;
+  }
+  if (value.mask !== undefined) tile.mask = integer(value.mask, `${path}.mask`, 0, (value.mode ?? 'blob') === 'blob' ? 255 : 15);
   // A tile of a layered set names the terrains at its four corners (NW, NE, SW, SE) instead of one terrain.
   if (value.corners !== undefined) {
     if (!Array.isArray(value.corners) || value.corners.length !== 4) fail(`${path}.corners`, 'expected the terrains at the tile\'s four corners, [NW, NE, SW, SE], each a terrain name');
     if (value.terrain !== undefined) fail(`${path}.terrain`, 'a tile with corners belongs to the terrains they name; leave terrain out');
+    if (value.mask !== undefined) fail(`${path}.mask`, 'a tile with corners is matched by them; leave mask out');
     tile.corners = value.corners.map((corner, i) => name(corner, `${path}.corners[${i}]`));
   }
   if (value.weight !== undefined) tile.weight = integer(value.weight, `${path}.weight`, 1, 1000);
@@ -210,6 +218,24 @@ export function rampShifter(palette, ramps) {
     if (!at) return null;
     const ramp = colours[at[0]];
     return ramp[Math.max(0, Math.min(ramp.length - 1, at[1] + steps))];
+  };
+}
+
+// Coloured light: each colour goes to the tone of one ramp nearest its own lightness, then `steps` along it, so what the
+// light falls on keeps its drawing and takes the light's hue. Blended, warm light on blue snow is grey. What is much
+// darker than the ramp's darkest stays: light does not fill a black line. Answers as rampShifter does.
+const LEFT_DARK = 48;
+export function rampOnto(palette, keys) {
+  const light = c => (c[0] * 3 + c[1] * 6 + c[2]) / 10, ramp = keys.map(key => parseColor(key, palette)), tones = ramp.map(light), known = new Map();
+  return (id, steps) => {
+    if (!known.has(id)) {
+      const own = [id >>> 24 & 255, id >>> 16 & 255, id >>> 8 & 255, id & 255], tone = light(own);
+      let best = 0;
+      tones.forEach((each, i) => { if (Math.abs(each - tone) < Math.abs(tones[best] - tone)) best = i; });
+      const next = ramp[Math.max(0, Math.min(ramp.length - 1, best + steps))];
+      known.set(id, Math.min(...tones) - tone > LEFT_DARK ? null : [next[0], next[1], next[2], own[3]]);
+    }
+    return known.get(id);
   };
 }
 
@@ -1070,7 +1096,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         tilemap: ['x', 'y', 'tile', 'rows', 'legend', 'outside', 'empty', 'classes', 'seed', 'layout'],
         outline: ['color', 'diagonal', 'position', 'width', 'directions'],
         dither: ['x', 'y', 'w', 'h', 'color', 'erase', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
-        shade: ['x', 'y', 'w', 'h', 'steps', 'shape', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
+        shade: ['x', 'y', 'w', 'h', 'points', 'steps', 'onto', 'below', 'shape', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
         reflect: ['x', 'y', 'w', 'h', 'line', 'own', 'color', 'reach', 'strength', 'wave', 'gap', 'smear', 'phase', 'seed', 'over', 'skip'],
         rewrite: ['x', 'y', 'w', 'h', 'rules', 'empty', 'steps', 'chance', 'limit', 'seed', 'rotate', 'mirror']
       };
@@ -1136,8 +1162,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       // The canvas-anchored threshold field shared by dither and shade: a region from x/y (to the canvas edge unless w/h
       // say otherwise), a density or [from, to] ramp along a direction, and a pattern. The returned function visits
       // every pixel of the region, optionally limited by `inside(i, j, w, h)`, whose threshold is below the density.
-      const densityField = (fallback, inside = null) => {
-        const w = integer(op.w ?? Math.max(1, width - x), `${p}.w`, 1, boxWidth), h = integer(op.h ?? Math.max(1, height - y), `${p}.h`, 1, boxHeight);
+      const densityField = (fallback, inside = null, region = null) => {
+        const [left, top, w, h] = region ?? [x, y, integer(op.w ?? Math.max(1, width - x), `${p}.w`, 1, boxWidth), integer(op.h ?? Math.max(1, height - y), `${p}.h`, 1, boxHeight)];
         const ramp = Array.isArray(op.density);
         if (ramp && op.density.length !== 2) fail(`${p}.density`, 'expected a number from 0 to 1, or [from, to]');
         const [from, to] = ramp ? op.density : [op.density ?? fallback, op.density ?? fallback];
@@ -1158,7 +1184,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
             let s = 0;
             if (direction === 'radial') { const u = (i + 0.5) / w * 2 - 1, v = (j + 0.5) / h * 2 - 1; s = Math.min(1, Math.sqrt(u * u + v * v)); }
             else s = direction === 'down' ? (j + 0.5) / h : direction === 'up' ? 1 - (j + 0.5) / h : direction === 'right' ? (i + 0.5) / w : 1 - (i + 0.5) / w;
-            const px = x + i, py = y + j;
+            const px = left + i, py = top + j;
             if (!(threshold(px, py) < from + (to - from) * s)) continue;
             if (px < 0 || py < 0 || px >= width || py >= height) { clip(p); continue; }
             visit(px, py);
@@ -1402,7 +1428,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           if (missing) hidden.set(missing, place); else shown.add(place);
         });
         // A still may run off its canvas on purpose (a portrait's shoulders, a backdrop); a wing cut in one frame of eight is a slip.
-        if (lost && spec.frames.length > 1) clip(p, lost);
+        if (spec.frames.length > 1) for (const [shape, pixels] of lost) clip(shape, pixels);
         cells.forEach((key, i) => { if (key !== null) put(i % width, Math.floor(i / width), line && key === op.outline ? line : look(key)); });
       } else if (op.op === 'tilemap') {
         // A character map drawn from this recipe's symbols and autotile templates, with the legend, variants and rules of
@@ -1495,17 +1521,38 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         // so a shadow or a pool of light keeps the palette whatever it falls on. Colours on no ramp stay as they are. The
         // density field gives a dithered edge; shape "ellipse" keeps to the ellipse inside the region.
         if (!ramps.length) fail(p, 'shade moves colours along the recipe\'s ramps; declare ramps, lists of palette keys from dark to light');
-        const steps = integer(op.steps ?? -1, `${p}.steps`, -8, 8);
-        if (!steps) fail(`${p}.steps`, 'expected a nonzero number of steps: negative darkens, positive lightens');
+        const lit = op.onto === undefined ? undefined : ramps.find(keys => keys.includes(op.onto));
+        if (op.onto !== undefined && !lit) fail(`${p}.onto`, 'expected a palette key on one of the ramps: the colour of the light, with darker and lighter tones of it beside it');
+        const steps = integer(op.steps ?? (lit ? 0 : -1), `${p}.steps`, -8, 8);
+        if (!steps && !lit) fail(`${p}.steps`, 'expected a nonzero number of steps: negative darkens, positive lightens');
+        const below = boolean(op.below ?? false, `${p}.below`);
+        if (below && !beneath) fail(`${p}.below`, 'below reads the layers under this one, so it goes in a layer\'s ops; frame ops see their own drawing without it');
         const shape = op.shape ?? 'rect';
-        if (!['rect', 'ellipse'].includes(shape)) fail(`${p}.shape`, 'expected rect or ellipse');
-        const ellipse = (i, j, w, h) => ((i + .5 - w / 2) / (w / 2)) ** 2 + ((j + .5 - h / 2) / (h / 2)) ** 2 <= 1;
-        const shift = rampShifter(activePalette, ramps), field = densityField(1, shape === 'ellipse' ? ellipse : null), over = overSet();
+        if (!['rect', 'ellipse'].includes(shape)) fail(`${p}.shape`, 'expected rect or ellipse, or points for any other outline');
+        let inside = shape === 'ellipse' ? (i, j, w, h) => ((i + .5 - w / 2) / (w / 2)) ** 2 + ((j + .5 - h / 2) / (h / 2)) ** 2 <= 1 : null, region = null;
+        if (op.points !== undefined) {
+          for (const key of ['w', 'h', 'shape']) if (op[key] !== undefined) fail(`${p}.${key}`, 'points give the region itself');
+          const corners = polygonPoints(op, p), xs = corners.map(at => at[0]), ys = corners.map(at => at[1]);
+          const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left + 1, h = Math.max(...ys) - top + 1;
+          if (w > boxWidth || h > boxHeight) fail(`${p}.points`, `expected a region of at most ${boxWidth} by ${boxHeight} pixels`);
+          const cells = new Uint8Array(w * h);
+          polygonSpans(corners, true, spend, (row, first, last) => { for (let px = Math.max(first, left); px <= Math.min(last, left + w - 1); px++) cells[(row - top) * w + px - left] = 1; });
+          inside = (i, j) => cells[j * w + i];
+          region = [x + left, y + top, w, h];
+        }
+        const shift = lit ? rampOnto(activePalette, lit) : rampShifter(activePalette, ramps), field = densityField(1, inside, region), over = overSet();
         field((px, py) => {
-          const at = (py * width + px) * 4, id = pixelId(data, at);
+          const at = (py * width + px) * 4;
+          let from = data, i = at;
+          if (below && !data[at + 3]) {
+            const bx = px + beneath.lx, by = py + beneath.ly;
+            if (bx < 0 || by < 0 || bx >= width || by >= height) return;
+            from = beneath.data; i = (by * width + bx) * 4;
+          }
+          const id = pixelId(from, i);
           if (!id || (over && !over.has(id))) return;
           const next = shift(id, steps);
-          if (next) { data.set(next, at); origins.set(at / 4, false); }
+          if (next) { if (from !== data) touch(px, py); data.set(next, at); origins.set(at / 4, false); }
         });
       } else if (op.op === 'reflect') {
         // Mirrors what stands above the waterline into the water below it (see reflect.js). In a layer it also sees the
@@ -1769,7 +1816,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       const cel = texture(image, width, bounds, tx, ty, opacity);
       let placed;
       if (!filtered && spec.stableMotion && !noted.length && !layer.palette && !frame.palette && !layer.sort &&
-          !instance && !clipped && !dx && !dy && first && ['polygon','line'].includes(first.op) && !raw.ops.some(o => o?.op === 'reflect')) {
+          !instance && !clipped && !dx && !dy && first && ['polygon','line'].includes(first.op) && !raw.ops.some(o => o?.op === 'reflect' || o?.below === true)) {
         if (key) {
           const ref = references.get(key);
           if (!ref) references.set(key, {ops: raw.ops, cel:finish?.original ?? cel});

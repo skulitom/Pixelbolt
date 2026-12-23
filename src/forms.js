@@ -15,7 +15,7 @@ export const FORM_TEXTURES = ['grain', 'hair', 'leaves', 'stone', 'planks', 'bri
 // Those laid in courses, which go round a turned shape, and those `bend` curves round one.
 const COURSES = ['planks', 'bricks', 'tiles'], BENT = [...COURSES, 'stone'];
 export const FORM_LIMIT = 256;
-const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow'];
+const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'puffs', 'holes', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow'];
 const LIGHT = [-0.5, -0.62, 0.8];
 // Where the tone steps, by how squarely a surface faces the light. A surface facing the viewer sits in the middle of
 // `color` itself.
@@ -44,8 +44,8 @@ export function readLamps(lamps, path, { fail, object }) {
 }
 function readShape(shape, path, names, { fail, object, ramps }) {
   object(shape, path, SHAPE_FIELDS);
-  const given = ['points', 'limb', 'ellipse'].filter(key => shape[key] !== undefined);
-  if (given.length !== 1) fail(path, `expected one of points (a closed outline), limb ([x, y, radius] along a line) or ellipse ([cx, cy, rx, ry])${given.length ? `, not ${given.join(' and ')}` : ''}`);
+  const given = ['points', 'limb', 'ellipse', 'puffs'].filter(key => shape[key] !== undefined);
+  if (given.length !== 1) fail(path, `expected one of points (a closed outline), limb ([x, y, radius] along a line), ellipse ([cx, cy, rx, ry]) or puffs ([x, y, radius] each, one cloud)${given.length ? `, not ${given.join(' and ')}` : ''}`);
   const out = { path, kind: given[0] };
   if (shape.points !== undefined) {
     if (!Array.isArray(shape.points) || shape.points.length < 3 || shape.points.length > 128) fail(`${path}.points`, 'expected 3 to 128 [x, y] points');
@@ -54,6 +54,10 @@ function readShape(shape, path, names, { fail, object, ramps }) {
     if (!Array.isArray(shape.limb) || shape.limb.length < 2 || shape.limb.length > 64) fail(`${path}.limb`, 'expected 2 to 64 [x, y, radius] points');
     out.points = shape.limb.map((p, i) => tuple(p, `${path}.limb[${i}]`, 3, -4096, 4096, fail, '[x, y, radius]'));
     out.points.forEach((p, i) => num(p[2], `${path}.limb[${i}][2]`, 0, 256, fail));
+  } else if (shape.puffs !== undefined) {
+    if (!Array.isArray(shape.puffs) || !shape.puffs.length || shape.puffs.length > 64) fail(`${path}.puffs`, 'expected 1 to 64 [x, y, radius] puffs');
+    out.points = shape.puffs.map((p, i) => tuple(p, `${path}.puffs[${i}]`, 3, -4096, 4096, fail, '[x, y, radius]'));
+    out.points.forEach((p, i) => num(p[2], `${path}.puffs[${i}][2]`, 0, 256, fail));
   } else {
     out.points = [tuple(shape.ellipse, `${path}.ellipse`, 4, -4096, 4096, fail, '[cx, cy, rx, ry]')];
     out.points[0].slice(2).forEach((r, i) => num(r, `${path}.ellipse[${i + 2}]`, 0, 1024, fail));
@@ -61,10 +65,19 @@ function readShape(shape, path, names, { fail, object, ramps }) {
   if (shape.glow !== undefined && typeof shape.glow !== 'boolean') fail(`${path}.glow`, 'expected a boolean');
   out.glow = shape.glow === true;
   if (shape.curve !== undefined && typeof shape.curve !== 'boolean') fail(`${path}.curve`, 'expected a boolean');
-  if (shape.curve !== undefined && out.kind === 'ellipse') fail(`${path}.curve`, 'curve goes with points or limb');
+  if (shape.curve !== undefined && ['ellipse', 'puffs'].includes(out.kind)) fail(`${path}.curve`, 'curve goes with points or limb');
   if (shape.turn !== undefined && out.kind !== 'ellipse') fail(`${path}.turn`, 'turn goes with ellipse; give points where they are');
   out.curve = shape.curve ?? out.kind === 'limb';
   out.turn = num(shape.turn ?? 0, `${path}.turn`, -360, 360, fail);
+  if (shape.holes !== undefined) {
+    const p = `${path}.holes`;
+    if (!['points', 'ellipse'].includes(out.kind)) fail(p, 'holes go in a shape of points or an ellipse; a ring can also be a limb that ends where it starts');
+    if (!Array.isArray(shape.holes) || !shape.holes.length || shape.holes.length > 16) fail(p, 'expected 1 to 16 holes, each {points} or {ellipse}');
+    out.holes = shape.holes.map((hole, i) => {
+      object(hole, `${p}[${i}]`, ['points', 'ellipse', 'curve', 'turn']);
+      return readShape({ ...hole, color: shape.color, form: 'flat' }, `${p}[${i}]`, names, { fail, object, ramps });
+    });
+  }
   if (shape.mirror !== undefined) out.mirror = num(shape.mirror, `${path}.mirror`, -4096, 4096, fail);
   if (typeof shape.color !== 'string') fail(`${path}.color`, 'expected a palette key: the colour in plain light');
   out.color = shape.color;
@@ -122,7 +135,7 @@ function smooth(points, closed) {
 }
 
 const reflect = (shape, axis) => ({ ...shape, turn: -shape.turn, axis, facing: [-shape.facing[0], shape.facing[1]],
-  points: shape.points.map(p => [2 * axis - p[0], ...p.slice(1)]) });
+  points: shape.points.map(p => [2 * axis - p[0], ...p.slice(1)]), ...(shape.holes && { holes: shape.holes.map(hole => reflect(hole, axis)) }) });
 
 // Where a spot of a part lies on the canvas, given how the part stands there; `faced` is its direction alone.
 const faced = ({ angle = 0, flipX = false }, x, y) => { const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1; return [side * x * c - y * s, side * x * s + y * c]; };
@@ -142,7 +155,7 @@ function settle(shape, frame) {
   const { at: [ax, ay], angle = 0, flipX = false, stretch: [sx, sy] = [1, 1], group, socket } = frame;
   const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1;
   const face = ([x, y]) => faced(frame, x, y), place = ([x, y]) => settled(frame, x, y);
-  return { ...shape, group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
+  return { ...shape, ...(shape.holes && { holes: shape.holes.map(hole => settle(hole, { ...frame, group: undefined, socket: undefined })) }), group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
     points: shape.points.map(p => shape.kind === 'ellipse' ? [...place(p), p[2] * sx, p[3] * sy * swollen(frame, p[0])] : [...place(p), ...p.slice(2)]),
     // Texture is read in the part's own frame, so it turns with the part and does not crawl over it.
     local: { cell: (x, y) => { const u = x - ax, v = y - ay; const along = side * (u * c + v * s) / sx; return [along, (v * c - u * s) / sy / swollen(frame, along)]; }, run: a => flipX ? 180 - (a - angle) : a - angle, out: face } };
@@ -155,7 +168,7 @@ function surface(shape, width, height) {
   if (shape.curve) line = smooth(line, shape.kind === 'points');
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of line) {
-    const rx = shape.kind === 'limb' ? p[2] : shape.kind === 'ellipse' ? Math.max(p[2], p[3]) : 0;
+    const rx = shape.kind === 'limb' || shape.kind === 'puffs' ? p[2] : shape.kind === 'ellipse' ? Math.max(p[2], p[3]) : 0;
     x0 = Math.min(x0, p[0] - rx); y0 = Math.min(y0, p[1] - rx); x1 = Math.max(x1, p[0] + rx); y1 = Math.max(y1, p[1] + rx);
   }
   // The whole shape, even where it leaves the canvas, so its surface does not change as it does. Far outside is dropped.
@@ -172,7 +185,10 @@ function surface(shape, width, height) {
       mask[i] = 1; area++; nx[i] = u * c - v * s; ny[i] = u * s + v * c;
     }
     area -= rounded(mask, w, h);
-  } else if (shape.kind === 'limb' && line.every(p => p[2] < 0.25)) {
+    // A ring is round about its own band, not about the middle that is gone.
+    if (shape.holes) { area -= pierce(shape.holes, x0, y0, w, h, mask, width, height); nx.fill(0); ny.fill(0); if (shape.form === 'round') inflate(mask, w, h, nx, ny); }
+  } else if (shape.kind === 'puffs') area = billow(line, x0, y0, w, h, mask, nx, ny);
+  else if (shape.kind === 'limb' && line.every(p => p[2] < 0.25)) {
     for (const [x, y, angle] of thread(line)) { const i = (y - y0) * w + x - x0; if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && !mask[i]) { mask[i] = 1; run[i] = angle; area++; } }
   } else if (shape.kind === 'limb') {
     const best = new Float64Array(w * h).fill(Infinity);
@@ -189,6 +205,7 @@ function surface(shape, width, height) {
       }
     }
     for (let i = 0; i < best.length; i++) if (best[i] <= 0) { mask[i] = 1; area++; }
+    area -= hanging(mask, w, h);
   } else {
     // Even-odd on pixel centres, and any centre within a third of a pixel of the line, so a given corner is drawn.
     const near = 0.33 * 0.33;
@@ -204,10 +221,12 @@ function surface(shape, width, height) {
       }
     }
     for (let i = 0; i < mask.length; i++) if (mask[i]) { mask[i] = 1; area++; }
+    if (shape.holes) area -= pierce(shape.holes, x0, y0, w, h, mask, width, height);
+    area -= hanging(mask, w, h);
     if (shape.form === 'round') inflate(mask, w, h, nx, ny);
   }
   // A glint or a fang smaller than a pixel may fall between the centres of all of them: it takes the pixel it is nearest.
-  if (!area) {
+  if (!area && !shape.holes && !(shape.kind === 'puffs' && line.every(p => !p[2]))) {
     const middle = axis => shape.kind === 'ellipse' ? line[0][axis] : line.reduce((sum, p) => sum + p[axis], 0) / line.length, x = Math.floor(middle(0) + 0.5) - x0, y = Math.floor(middle(1) + 0.5) - y0;
     if (x >= 0 && y >= 0 && x < w && y < h) { mask[y * w + x] = 1; area = 1; }
   }
@@ -215,6 +234,54 @@ function surface(shape, width, height) {
   if (shape.form === 'flat') flat(mask, w, h, shape, nx, ny);
   if (shape.form !== 'flat' && shape.bulge !== 1) for (let i = 0; i < mask.length; i++) { nx[i] *= shape.bulge; ny[i] *= shape.bulge; }
   return { x0, y0, w, h, mask, nx, ny, run, area };
+}
+
+// What holes take out of a shape: the counter of a letter, a ring, a handle, a window. Returns how many cells went.
+function pierce(holes, x0, y0, w, h, mask, width, height) {
+  let gone = 0;
+  for (const hole of holes) {
+    const cut = surface(hole, width, height);
+    for (let y = 0, i = 0; y < cut.h; y++) for (let x = 0; x < cut.w; x++, i++) {
+      const X = x + cut.x0 - x0, Y = y + cut.y0 - y0;
+      if (cut.mask[i] && X >= 0 && Y >= 0 && X < w && Y < h && mask[Y * w + X]) { mask[Y * w + X] = 0; gone++; }
+    }
+  }
+  return gone;
+}
+
+// Smoke, dust, steam, spray and cloud: puffs that are one mass. Each cell shows the puff that stands highest there, and
+// two fifths of its light come from where it lies in the whole, so the mass is lit above and dim below and its lobes are
+// folds in it. Drawn as balls of their own they were a heap of stones.
+const MASS = 0.4;
+function billow(list, x0, y0, w, h, mask, nx, ny) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity, area = 0;
+  // One that has shrunk to nothing is gone, so an animation keeps its list and moves the numbers.
+  const puffs = list.filter(p => p[2] > 0);
+  for (const [x, y, r] of puffs) { left = Math.min(left, x - r); right = Math.max(right, x + r); top = Math.min(top, y - r); bottom = Math.max(bottom, y + r); }
+  const cx = (left + right) / 2, cy = (top + bottom) / 2, rx = (right - left) / 2 + 0.25, ry = (bottom - top) / 2 + 0.25;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    let high = -1, u = 0, v = 0;
+    for (const [px, py, pr] of puffs) {
+      const r = pr + 0.25, dx = x + x0 - px, dy = y + y0 - py, z = r * r - dx * dx - dy * dy;
+      if (z >= 0 && z > high) { high = z; u = dx / r; v = dy / r; }
+    }
+    if (high < 0) continue;
+    mask[i] = 1; area++; nx[i] = u * (1 - MASS) + (x + x0 - cx) / rx * MASS; ny[i] = v * (1 - MASS) + (y + y0 - cy) / ry * MASS;
+  }
+  return area;
+}
+
+// A tip that hangs on by its corner alone (the point of a sword at 45 degrees) takes an outline on all four sides and
+// comes out as a little cross. It is taken off where the shape beside it is solid; a line one pixel thin keeps its end.
+function hanging(mask, w, h) {
+  const beside = (x, y) => (x > 0 && mask[y * w + x - 1]) + (x < w - 1 && mask[y * w + x + 1]) + (y > 0 && mask[(y - 1) * w + x]) + (y < h - 1 && mask[(y + 1) * w + x]), off = [];
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (mask[i] && !beside(x, y)) {
+    let solid = 0, touching = 0;
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h && mask[i + dy * w + dx]) { touching++; if (beside(x + dx, y + dy) > 1) solid++; }
+    if (touching === 1 && solid === 1) off.push(i);
+  }
+  for (const i of off) mask[i] = 0;
+  return off.length;
 }
 
 // A four pixel ellipse whose corner centres all lie just inside it would come out a square: its corners are taken off.
@@ -470,7 +537,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     shape.says = `${at} (${source.name ? `"${source.name}", ` : ''}${shape.kind} at ${shape.points[0].slice(0, 2).join(', ')} in ${JSON.stringify(source.color)}${source.on ? `, on "${source.on}"` : ''})`;
     // A part's own `tone` (a far limb's) moves its shapes from the colours they were given (`own`, `sunk` below).
     if (frame?.tone) { shape.own = shape.base + shape.tone; shape.tone += frame.tone; }
-    shape.points = shape.points.map(([x, y, ...rest]) => [x + ox, y + oy, ...rest]);
+    for (const each of [shape, ...shape.holes ?? []]) each.points = each.points.map(([x, y, ...rest]) => [x + ox, y + oy, ...rest]);
     if (shape.mirror !== undefined) shape.mirror += ox;
     const index = read.length, both = shape.mirror === undefined ? [shape] : [shape, reflect(shape, shape.mirror)];
     // The name a shape keeps from frame to frame: which part it is of and which shape of that part.
@@ -487,7 +554,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
   const [lx, ly, lz] = light.map(n => n / long), across = Math.sqrt(lx * lx + ly * ly);
   const lamps = readLamps(op.lamps, `${path}.lamps`, { fail, object }).map(lamp => ({ ...lamp, x: lamp.x + ox, y: lamp.y + oy }));
 
-  let lost = 0;
+  const lost = new Map();
   const size = width * height, owner = new Int32Array(size).fill(-1), body = new Int32Array(size).fill(-1), tone = new Int8Array(size), facing = new Float64Array(size), leanX = new Float64Array(lamps.length ? size : 0), leanY = new Float64Array(leanX.length), hot = new Uint8Array(size), cut = new Uint8Array(size), empty = [];
   // Tones relative to a shape's own colour: 1 lit, 0 plain, -1 half shade, -2 dark. `body` is the shape whose surface a
   // cell shows, which a mark laid on it does not change.
@@ -510,7 +577,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     for (let y = 0, i = 0; y < form.h; y++) for (let x = 0; x < form.w; x++, i++) {
       if (!form.mask[i]) continue;
       const cx = x + form.x0, cy = y + form.y0;
-      if (cx < 0 || cy < 0 || cx >= width || cy >= height) { if (!shape.on) lost++; continue; }
+      if (cx < 0 || cy < 0 || cx >= width || cy >= height) { if (!shape.on) lost.set(shape.says, (lost.get(shape.says) ?? 0) + 1); continue; }
       const at = cy * width + cx;
       if (shape.on) { if (!shape.on.has(body[at]) && !shape.on.has(owner[at])) continue; owner[at] = shape.index; drawn++; continue; }
       let a = form.nx[i], b = form.ny[i], tip = 0, even;

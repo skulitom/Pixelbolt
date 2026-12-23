@@ -235,6 +235,20 @@
               "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
               "description": "The autotile set this frame belongs to; default the recipe name. Each terrain is a Godot terrain set of its own."
             },
+            "mask": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255,
+              "description": "The neighbours this tile is drawn for, as autotile's mask; for a tile drawn by hand, which one drawn with autotile does not need."
+            },
+            "mode": {
+              "enum": [
+                "blob",
+                "cardinal",
+                "corner"
+              ],
+              "description": "How mask reads; default blob. Cardinal and corner masks are 0 to 15."
+            },
             "corners": {
               "type": "array",
               "items": {
@@ -1677,7 +1691,7 @@
               "type": "integer",
               "minimum": -8,
               "maximum": 8,
-              "description": "Steps along each colour's ramp: negative darkens (default -1), positive lightens. Clamped at the ramp's ends; not 0."
+              "description": "Steps along each colour's ramp: negative darkens (default -1; 0 with onto), positive lightens. Clamped at the ramp's ends."
             },
             "shape": {
               "enum": [
@@ -1685,6 +1699,33 @@
                 "ellipse"
               ],
               "description": "rect (default) or the ellipse inside the region."
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -4096,
+                  "maximum": 4096
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "description": "[x, y] in unscaled canvas pixels; the top-left corner of that pixel."
+              },
+              "maxItems": 256,
+              "minItems": 3,
+              "description": "Any other region, by its corners from x/y, instead of w, h and shape: light from a window, a beam."
+            },
+            "onto": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A palette key on a ramp, the colour of a light: each pixel takes the tone of that ramp nearest its own lightness, so what is lit keeps its drawing."
+            },
+            "below": {
+              "type": "boolean",
+              "description": "In a layer, also shade what the layers under it show, so light or shadow can be a layer of its own."
             },
             "density": {
               "oneOf": [
@@ -1792,6 +1833,28 @@
             "op"
           ],
           "additionalProperties": false,
+          "not": {
+            "required": [
+              "points"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "w"
+                ]
+              },
+              {
+                "required": [
+                  "h"
+                ]
+              },
+              {
+                "required": [
+                  "shape"
+                ]
+              }
+            ]
+          },
           "description": "Move every pixel of the region along its colour's ramp (see ramps), so shadows and light keep the palette on any surface. Colours on no ramp stay. density (default 1) and pattern give a dithered edge. x/y default to 0 and w/h reach the canvas edge."
         },
         {
@@ -1870,6 +1933,83 @@
                     "maxItems": 4,
                     "minItems": 4,
                     "description": "[cx, cy, rx, ry]"
+                  },
+                  "puffs": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": -4096,
+                        "maximum": 4096
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "description": "[x, y, radius]"
+                    },
+                    "maxItems": 64,
+                    "minItems": 1,
+                    "description": "Smoke, dust, steam, spray, a cloud, a bush: puffs that are one mass with folds in it, lit as a whole. A puff of radius 0 is gone."
+                  },
+                  "holes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "points": {
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "number",
+                              "minimum": -4096,
+                              "maximum": 4096
+                            },
+                            "maxItems": 2,
+                            "minItems": 2,
+                            "description": "[x, y]"
+                          },
+                          "maxItems": 128,
+                          "minItems": 3
+                        },
+                        "ellipse": {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": -4096,
+                            "maximum": 4096
+                          },
+                          "maxItems": 4,
+                          "minItems": 4,
+                          "description": "[cx, cy, rx, ry]"
+                        },
+                        "curve": {
+                          "type": "boolean"
+                        },
+                        "turn": {
+                          "type": "number",
+                          "minimum": -360,
+                          "maximum": 360
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false,
+                      "oneOf": [
+                        {
+                          "required": [
+                            "points"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "ellipse"
+                          ]
+                        }
+                      ]
+                    },
+                    "maxItems": 16,
+                    "minItems": 1,
+                    "description": "Cut out of points or an ellipse: the inside of an O or an A, a ring, a handle, a window."
                   },
                   "curve": {
                     "type": "boolean",
@@ -2035,6 +2175,11 @@
                   {
                     "required": [
                       "ellipse"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "puffs"
                     ]
                   }
                 ]

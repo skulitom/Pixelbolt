@@ -277,15 +277,16 @@ function toolDefinitions() {
       stack: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'Cells of frames laid over one another, bottom first, instead of frames: [["body", "plate"]].' },
       region: { type: 'object', properties: { x: coordinate(0, 4095, 'Left pixel.'), y: coordinate(0, 4095, 'Top pixel.'), w: coordinate(1, 4096, 'Width in pixels.'), h: coordinate(1, 4096, 'Height in pixels.') }, required: ['x', 'y', 'w', 'h'], additionalProperties: false, description: 'Crop every frame to this canvas rectangle.' },
       grid: { type: 'boolean', default: false, description: 'Also return palette-key text grids with x/y rulers (at most 16,384 pixels).' },
-      scale: { type: 'integer', minimum: 1, maximum: 16, description: 'Contact sheet scale. Default: the largest that fits about 1024 px, at least 1.' },
+      scale: { type: 'integer', minimum: 1, maximum: 16, description: 'Default: the largest that fits about 1024 px, at least 1.' },
       background: { type: 'string', default: 'checker', description: 'checker (default), transparent, a palette name or a hex color.' },
       view: { enum: ['color', 'silhouette', 'grayscale', 'onion', 'tile', 'parts', 'motion', 'walks'], default: 'color', description: 'walks reviews every rigid walk cycle in the pose source. onion and motion need animation; motion reports gait and loop joins. parts colours pixels by their owner. tile repeats each frame 3x3.' },
       native: { type: 'boolean', default: false, description: 'Also return a 1x contact sheet.' },
       palette: { type: 'boolean', default: false, description: 'Also list each palette key with its colour, pixels and the parts it colours.' },
       diagnostics: { type: 'boolean', default: false, description: 'Advisory frame, palette, timing and cleanup checks plus grid, stroke, ramp and dither faults.' },
-      maxCells: { type: 'integer', minimum: 1, maximum: 256, description: 'Show at most this many evenly spaced cells; step and offset pick positions instead.' },
+      maxCells: { type: 'integer', minimum: 1, maximum: 256, description: 'At most this many evenly spaced cells; step and offset pick positions instead.' },
+      columns: { type: 'integer', minimum: 1, maximum: 256, description: 'Cells to a row.' },
       step: { type: 'integer', minimum: 1, maximum: 1024, default: 1, description: 'Keep every step-th cell from offset; step 2 shows the A frames of an A/B strobe.' },
-      offset: { type: 'integer', minimum: 0, maximum: 2047, default: 0, description: 'First sampled position, counting from zero.' },
+      offset: { type: 'integer', minimum: 0, maximum: 2047, default: 0, description: 'First position, from zero.' },
       every: { type: 'integer', minimum: 10, maximum: 60000, description: 'With animation: a cell per this many ms of playback, so holds and pacing show.' }
     }
   };

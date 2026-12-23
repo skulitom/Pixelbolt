@@ -543,8 +543,10 @@ export const PAINTED = { ranger: 'a character standing', captain: 'a portrait', 
 // What a still picture is asked for by is help.js's list of subjects. A search by one names its example beside whatever
 // preset it finds: "icon" found the plus signs of a healing aura and nothing else.
 const pictureNote = words => {
-  const names = Object.keys(PAINTED).filter(name => SUBJECTS.some(subject => subject.still === name && subject.section === 'Painted forms' && words.some(word => isSubject(subject, word))));
-  return names.length ? { picture: `A picture of one is painted with the forms operation, or typed as a grid: pixel_help {"topic": "craft", "name": "Painted forms"} (pixelbolt help craft "Painted forms"), then ${names.map(name => `pixel_help {"topic": "preset", "name": "${name}"} (${PAINTED[name]})`).join(' and ')}, a finished one to start from.` } : undefined;
+  // A subject may be two words (a health bar).
+  const asked = words.flatMap((word, i) => [word, `${word} ${words[i + 1]}`]), subjects = SUBJECTS.filter(({ still, words: own }) => still && PAINTED[still] && !own.includes('hand') && asked.some(word => isSubject({ words: own }, word)));
+  const names = [...new Set(subjects.map(subject => subject.still))], section = subjects[0]?.section;
+  return names.length ? { picture: `A picture of one is painted with the forms operation, or typed as a grid: pixel_help {"topic": "craft", "name": "${section}"} (pixelbolt help craft "${section}"), then ${names.map(name => `pixel_help {"topic": "preset", "name": "${name}"} (${PAINTED[name]})`).join(' and ')}, a finished one to start from.` } : undefined;
 };
 const NOT_A_CHARACTER = /,? not a character/g;
 // What each kind of preset is called, for a search word that names a kind rather than a preset.

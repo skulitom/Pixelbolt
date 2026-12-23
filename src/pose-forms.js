@@ -42,7 +42,7 @@ function drawAlone(shapes, path, source) {
   let far = 0;
   shapes.forEach((shape, i) => {
     if (shape?.color !== undefined && (typeof shape.color !== 'string' || shape.color.length !== 1 || !Object.hasOwn(palette, shape.color))) fail(`${path}.shapes[${i}].color`, 'expected a one-character palette key');
-    const list = shape?.ellipse ? [shape.ellipse] : shape?.points ?? shape?.limb;
+    const list = shape?.ellipse ? [shape.ellipse] : shape?.points ?? shape?.limb ?? shape?.puffs;
     for (const p of Array.isArray(list) ? list : []) if (Array.isArray(p)) far = Math.max(far, ...p.slice(0, 2).map(n => Math.abs(Number(n) || 0) + Math.max(0, ...p.slice(2).map(r => Number(r) || 0)) + Math.abs(2 * (Number(shape.mirror) || 0))));
   });
   if (far > 120) fail(`${path}.shapes`, 'a part reaches at most 120 pixels from its joint; coordinates count from there, not from the canvas corner');
@@ -92,13 +92,13 @@ const widths = new WeakMap();
 const acrossOf = shapes => {
   if (!widths.has(shapes)) {
     let low = 0, high = 0;
-    for (const shape of shapes) for (const [, y, r = 0, ry = r] of shape.ellipse ? [shape.ellipse] : shape.points ?? shape.limb) { low = Math.min(low, y - ry); high = Math.max(high, y + ry); }
+    for (const shape of shapes) for (const [, y, r = 0, ry = r] of shape.ellipse ? [shape.ellipse] : shape.points ?? shape.limb ?? shape.puffs) { low = Math.min(low, y - ry); high = Math.max(high, y + ry); }
     widths.set(shapes, Math.max(1, high - low));
   }
   return widths.get(shapes);
 };
 // How far a part's shapes reach from its joint, by their points: where its `curl` is whole.
-const farOf = shapes => Math.max(1, ...shapes.flatMap(shape => (shape.ellipse ? [[shape.ellipse[0], shape.ellipse[1]]] : shape.points ?? shape.limb).map(([x, y]) => Math.sqrt(x * x + y * y))));
+const farOf = shapes => Math.max(1, ...shapes.flatMap(shape => (shape.ellipse ? [[shape.ellipse[0], shape.ellipse[1]]] : shape.points ?? shape.limb ?? shape.puffs).map(([x, y]) => Math.sqrt(x * x + y * y))));
 
 // What a bone or mass without shapes of its own looks like.
 function plainShapes(part, ramps) {
