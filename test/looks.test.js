@@ -416,13 +416,13 @@ test('a drawing that mostly keeps still is a picture, and an effect in a still v
 });
 
 test('a figure with shading ramps is a picture however much of it moves, and no shipped effect has them', async () => {
-  const moving = extra => renderProject({ version: 1, name: 'dragon', width: 40, height: 40, palette: { a: '#401020', b: '#a03030' }, ...extra, frames: [0, 1, 2, 3].map(k => ({ name: `f${k}`, ops: [{ op: 'rect', x: 4 + k * 8, y: 8, w: 8, h: 20, color: 'b' }] })), animations: { idle: { frames: ['f0', 'f1', 'f2', 'f3'] } } });
+  const moving = extra => renderProject({ version: 1, name: 'dragon', width: 40, height: 40, palette: { a: '#401020', b: '#a03030' }, ...extra, frames: [0, 1, 2, 3].map(k => ({ name: `f${k}`, ops: [{ op: 'rect', x: 4 + k * 8, y: 8, w: 8, h: 20, color: 'b' }] })), animations: { sway: { frames: ['f0', 'f1', 'f2', 'f3'] } } });
   assert.equal(pictured(moving({ ramps: [['a', 'b']] })), true);
   assert.equal(pictured(moving({})), false);
   // A figure typed in rows has no ramps, and says what it is by what it does.
   const plays = name => ({ ...moving({}), animations: { [name]: { frames: [0, 1, 2, 3] } } });
-  for (const name of ['walk-down', 'run', 'Attack_1', 'jump2']) assert.equal(pictured(plays(name)), true, name);
-  for (const name of ['rune', 'flying-embers', 'slash', 'idle']) assert.equal(pictured(plays(name)), false, name);
+  for (const name of ['walk-down', 'run', 'Attack_1', 'jump2', 'idle']) assert.equal(pictured(plays(name)), true, name);
+  for (const name of ['rune', 'flying-embers', 'slash', 'burst']) assert.equal(pictured(plays(name)), false, name);
   for (const entry of await presetEntries()) if (['fx', 'fluid', 'powder', 'bodies', 'wave'].includes(entry.kind)) {
     const { source } = await loadPreset(entry);
     assert.equal(source.ramps, undefined, entry.name);

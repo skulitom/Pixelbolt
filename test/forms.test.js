@@ -180,6 +180,7 @@ test('mistakes are refused at their path', () => {
   refused({ shapes: [{ ...ball, bevel: 2 }] }, '.shapes[0].bevel', /flat/);
   refused({ shapes: [{ ...ball, name: 'b' }, { ...ball, name: 'b' }] }, '.shapes[1].name', /taken/);
   refused({ shapes: [{ ...ball, texture: 'wood' }] }, '.shapes[0].texture', /planks/);
+  refused({ shapes: [{ ...ball, texture: { type: 'hair', bend: 0.3 } }] }, '.shapes[0].texture.bend', /planks, bricks, tiles, stone/);
   refused({ shapes: [{ ...ball, texture: { type: 'stone', seed: 0.5 } }] }, '.shapes[0].texture.seed', /whole/);
   refused({ shapes: [{ ...ball, shade: 1 }] }, '.shapes[0].shade', /./);
   refused({ shapes: [ball], light: [0, 0, 0] }, '.light', /direction/);
@@ -564,4 +565,24 @@ test('legs drawn with their knees back walk on them so, and legs bent to both si
   assert.ok(back.length >= 6 && back.every(off => off < .5) && Math.min(...back) < -3, `${back}`);
   for (const forward of [person, front]) assert.ok(forward.every(off => off > -.5) && Math.max(...forward) > 2, `${forward}`);
   assert.ok(left.every(off => off > -.5) && Math.max(...left) > 3, `drawn facing left, back is to the right: ${left}`);
+});
+
+test('courses go round a turned shape: lowest in the middle seen from above, and tiles overlap row on row', () => {
+  const tower = texture => rows({ outline: false, shapes: [{ points: [[10, 4], [30, 4], [30, 60], [10, 60]], color: 'c', form: 'column', texture: { type: 'bricks', size: 6, depth: 1, ...texture } }] }, 64);
+  // The rows between bricks, found at one column by the cells darker than what is above and below.
+  const joints = (drawn, x) => drawn.map((row, y) => y > 5 && y < 58 && row[x] < drawn[y - 1][x] && row[x] < drawn[y + 2][x] ? y : -1).filter(y => y >= 0);
+  const drop = drawn => { const [side] = joints(drawn, 10), middle = joints(drawn, 20).find(y => y >= side); return middle - side; };
+  assert.equal(drop(tower({})), 0);
+  assert.ok(drop(tower({ bend: 0.4 })) >= 2, `${drop(tower({ bend: 0.4 }))}`);
+  assert.notDeepEqual(tower({ bend: 0.4 }), tower({ bend: -0.4 }));
+  // A cone's tiles are as large at its tip as at its eaves, whole, and travel with it.
+  const cone = (x = 0) => rows({ outline: false, x, shapes: [{ points: [[30, 2], [54, 50], [30, 56], [6, 50]], color: 'c', form: 'column', texture: { type: 'tiles', size: 6, depth: 0.8, bend: 0.3 } }] }, 64);
+  assert.deepEqual(cone(3).map(row => row.slice(3)), cone().map(row => row.slice(0, -3)));
+  // No specks: a cell unlike all eight of its neighbours.
+  const drawn = cone(); let cells = 0, specks = 0;
+  for (let y = 1; y < 63; y++) for (let x = 1; x < 63; x++) if (drawn[y][x] !== '.') { cells++; if (![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => drawn[y + dy][x + dx] === drawn[y][x])) specks++; }
+  assert.ok(specks < cells * 0.02, `${specks} of ${cells}`);
+  // On a large canvas the rows are found without a search through every one above.
+  const start = renderProject({ version: 1, name: 'big', width: 1024, height: 1024, palette, ramps, frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ points: [[0, 0], [1023, 0], [1023, 1023], [0, 1023]], color: 'c', form: 'column', texture: { type: 'tiles', size: 4, bend: 0.5 } }] }] }] });
+  assert.equal(start.frames.length, 1);
 });

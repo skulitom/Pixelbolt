@@ -11,7 +11,9 @@
 import { cosDeg, sinDeg, atan2Deg, random } from './craft.js';
 
 export const FORM_KINDS = ['round', 'flat', 'column', 'roll'];
-export const FORM_TEXTURES = ['grain', 'hair', 'leaves', 'stone', 'planks', 'bricks'];
+export const FORM_TEXTURES = ['grain', 'hair', 'leaves', 'stone', 'planks', 'bricks', 'tiles'];
+// Those laid in courses, which go round a turned shape, and those `bend` curves round one.
+const COURSES = ['planks', 'bricks', 'tiles'], BENT = [...COURSES, 'stone'];
 export const FORM_LIMIT = 256;
 const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow'];
 const LIGHT = [-0.5, -0.62, 0.8];
@@ -87,11 +89,15 @@ function readShape(shape, path, names, { fail, object, ramps }) {
   out.shine = num(shape.shine ?? 0, `${path}.shine`, 0, 1, fail);
   if (shape.texture !== undefined) {
     const p = `${path}.texture`, texture = typeof shape.texture === 'string' ? { type: shape.texture } : shape.texture;
-    object(texture, p, ['type', 'size', 'depth', 'along', 'seed']);
+    object(texture, p, ['type', 'size', 'depth', 'along', 'bend', 'seed']);
     if (!FORM_TEXTURES.includes(texture.type)) fail(typeof shape.texture === 'string' ? p : `${p}.type`, `expected ${FORM_TEXTURES.join(', ')}`);
     out.texture = { type: texture.type, size: num(texture.size ?? (texture.type === 'grain' ? 2 : texture.type === 'hair' ? 1.5 : 6), `${p}.size`, 1, 64, fail),
       depth: num(texture.depth ?? 0.5, `${p}.depth`, 0, 1, fail), along: texture.along === undefined ? undefined : num(texture.along, `${p}.along`, -360, 360, fail),
       seed: num(texture.seed ?? 0, `${p}.seed`, 0, 2147483647, fail) };
+    if (texture.bend !== undefined) {
+      if (!BENT.includes(texture.type)) fail(`${p}.bend`, `bend curves courses: it goes with ${BENT.join(', ')}`);
+      out.texture.bend = num(texture.bend, `${p}.bend`, -1, 1, fail);
+    }
     if (!Number.isInteger(out.texture.seed)) fail(`${p}.seed`, 'expected a whole number');
   }
   return out;
@@ -319,6 +325,101 @@ function noise(x, y, seed) {
 }
 // Seams are drawn whole at full depth and break off in patches below it, which leaves the eye somewhere to rest.
 const kept = (x, y, size, depth, seed) => depth >= 0.8 || noise(x / (size * 1.6), y / (size * 1.6), seed + 9) < 0.25 + depth * 0.7;
+// The middle and half width of each row of a turned shape (a tower, a barrel, a cone roof), evened over the rows by it, or
+// courses would jump where the edge steps.
+function spans({ mask, w, h }) {
+  const rows = Array.from({ length: h }, (_, y) => {
+    let from = -1, to = -1;
+    for (let x = 0; x < w; x++) if (mask[y * w + x]) { if (from < 0) from = x; to = x; }
+    return from < 0 ? null : [(from + to) / 2, (to - from + 1) / 2];
+  });
+  return rows.map((row, y) => {
+    if (!row) return null;
+    let mid = 0, half = 0, n = 0;
+    for (let k = -3; k <= 3; k++) if (rows[y + k]) { mid += rows[y + k][0]; half += rows[y + k][1]; n++; }
+    return [mid / n, half / n];
+  });
+}
+// Where across a row a cell is seen: as pixels round the front from its middle, and how far that stands toward the viewer.
+const turnedBy = (x, [mid, half], broad = half) => { const s = clamp((x - mid) / half, -1, 1), c = Math.sqrt(1 - s * s); const angle = atan2Deg(Math.abs(s), c) / 180 * Math.PI; return [(s < 0 ? -angle : angle) * broad, half * c]; };
+// How far a cell of a turned shape is from where its courses would be on flat paper: they narrow toward its sides, and
+// seen from above by `bend` they hang lowest in the middle (negative, from below).
+function around(form, { bend = 0, type }) {
+  const even = spans(form), { h } = form;
+  // Boards run the length of a barrel and narrow together toward its ends; bricks and tiles keep their size, and a
+  // narrower row has fewer.
+  const widest = even.reduce((most, row) => row && row[1] > most[1] ? row : most, [0, 0]), staves = type === 'planks';
+  // A row that is suddenly narrower than the one above, or below, is the curved end of the shape and not its side.
+  const wide = even.map(row => row?.[1] ?? 0);
+  for (let y = 1; y < h; y++) wide[y] = Math.max(wide[y], wide[y - 1] - 0.25);
+  for (let y = h - 2; y >= 0; y--) wide[y] = Math.max(wide[y], wide[y + 1] - 0.25);
+  return (x, y) => {
+    // The ring a cell is on lies higher on the shape than the cell, and is as wide as the shape is there: the curved foot
+    // of a tower seen from above is not the tower growing narrow.
+    const ring = bend ? even[clamp(Math.round(y - bend * turnedBy(x, even[y])[1]), 0, h - 1)] ?? even[y] : [even[y][0], wide[y]];
+    const [round, out] = turnedBy(x, ring, staves ? widest[1] : undefined);
+    return [(staves ? widest : ring)[0] + round - x, -bend * out];
+  };
+}
+// Bricks and tiles, laid whole: each takes the light at its middle and has a tone of its own, so the edge of the shade
+// steps from one to the next as it does on masonry drawn by hand and never cuts through them. Bricks lie half over the
+// two below and differ a little in length. Tiles have round ends that overlap the row below, with a dark line under each
+// end and up its sides. On a turned shape a row is a ring as wide as the shape is there, spaced evenly down its front:
+// laid by rows of pixels, a cone's tiles were sheared into specks. `lightAt(i)` is how a cell of the form faces the light.
+function laid(form, { type, size, depth, along = 0, bend = 0, seed }, cellOf, turned, lightAt) {
+  const { mask, w, h } = form, bricks = type === 'bricks', long = size * (bricks ? 2 : 1.2), course = new Int32Array(w * h), piece = new Int32Array(w * h).fill(-1), foot = new Uint8Array(w * h);
+  // Which piece of a row, and where its lower end is there.
+  const across = (round, row) => {
+    const at = round / long + (row & 1) * 0.5 + (bricks ? random(seed, row, 8) * 0.24 : 0.2); let cell = Math.floor(at);
+    if (bricks) { if (at - cell < 0.3 * random(seed, row, cell, 7)) cell--; return [cell, 0]; }
+    const side = (at - cell) * 2 - 1;
+    return [cell, 0.6 * size * Math.sqrt(1 - side * side)];
+  };
+  const c = cosDeg(along), s = sinDeg(along);
+  let find;
+  if (turned) {
+    const even = spans(form), last = even.findLastIndex(Boolean), first = even.findIndex(Boolean), ring = y => even[clamp(Math.round(y), first, last)] ?? even[last];
+    // How far down its front each ring hangs; one that would lie above the ring before is no lower than it. The curved
+    // foot of a tower seen from above is not the tower growing narrow, so the last rings are as wide as the one above.
+    const front = [], wide = [];
+    for (let y = first; y <= last; y++) { wide[y] = bend > 0 && y > first ? Math.max(ring(y)[1], wide[y - 1] - 0.6) : ring(y)[1]; front[y] = Math.max(y + Math.max(0, bend) * wide[y], front[y - 1] ?? -Infinity); }
+    let low = last; while (low > first && front[low] > last + 1) low--;
+    // The rows from the lowest up, each `size` above the next where it hangs lowest.
+    const rows = [], end = bricks ? 0 : 0.6 * size;
+    for (let want = last + 1 - end, y = low; want > first - size; want -= size) { while (y > first && front[y] > want) y--; rows.unshift(want - front[y] + y); }
+    const hold = rows.map(y => [ring(y)[0], wide[clamp(Math.round(y), first, last)]]);
+    find = (x, y) => {
+      // From the first row that can reach down to this cell.
+      for (let row = clamp(Math.floor((y - first) / size) - Math.ceil(end / size) - 1, 0, rows.length - 1); ; row++) {
+        const [round, out] = turnedBy(x, hold[row]), [cell, more] = across(round, row), left = rows[row] + bend * out + more - y;
+        if (left > 0 || row === rows.length - 1) return [row, cell, left];
+      }
+    };
+  } else {
+    find = (x, y) => {
+      const [px, py] = cellOf(x, y), round = px * c + py * s, v = py * c - px * s;
+      for (let row = Math.floor(v / size) - (bricks ? 0 : 1); ; row++) { const [cell, more] = across(round, row), left = (row + 1) * size + more - v; if (left > 0) return [row, cell, left]; }
+    };
+  }
+  const pieces = new Map(), light = [], cells = [], own = [];
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (mask[i]) {
+    const [row, cell, left] = find(x, y), key = `${row} ${cell}`;
+    let n = pieces.get(key);
+    if (n === undefined) { pieces.set(key, n = light.length); light.push(0); cells.push(0); own.push((random(seed, row, cell) - 0.5) * 0.9 * depth); }
+    course[i] = row; piece[i] = n; foot[i] = left <= 1.5 ? 1 : 0; light[n] += lightAt(i); cells[n]++;
+  }
+  const steep = Math.abs(s) > 0.7072, row = (i, j) => mask[j] && course[j] !== course[i], over = (i, j) => mask[j] && course[j] < course[i];
+  const edge = (x, y) => {
+    const i = y * w + x, up = y ? i - w : -1, back = x ? i - 1 : -1;
+    if (!bricks) return up >= 0 && over(i, up) || y < h - 1 && over(i, i + w) || back >= 0 && over(i, back) || x < w - 1 && over(i, i + 1);
+    const [above, beside] = steep ? [back, up] : [up, back];
+    return above >= 0 && row(i, above) || beside >= 0 && mask[beside] && course[beside] === course[i] && piece[beside] !== piece[i];
+  };
+  return (x, y) => {
+    const i = y * w + x, n = piece[i];
+    return depth && edge(x, y) ? { cut: true, light: light[n] / cells[n] } : { tip: own[n] + (foot[i] ? 0.3 * depth : 0), light: light[n] / cells[n] };
+  };
+}
 // How a texture tips a surface at one cell: a change to how squarely it faces the light, or a seam (`cut`).
 function textured({ type, size, depth, along, seed }, x, y, run) {
   const angle = along ?? run ?? (type === 'grain' ? 0 : 90), c = cosDeg(angle), s = sinDeg(angle);
@@ -328,11 +429,10 @@ function textured({ type, size, depth, along, seed }, x, y, run) {
     const fine = noise(u / (size * long), v / size, seed) - 0.5, broad = noise(u / (size * long * 1.5), v / (size * 3), seed + 1) - 0.5;
     return { tip: (fine * 1.3 + broad * (type === 'hair' ? 0.8 : 0.3)) * depth };
   }
-  if (type === 'planks' || type === 'bricks') {
-    const planks = type === 'planks', turn = along ?? 0, tc = cosDeg(turn), ts = sinDeg(turn), u = x * tc + y * ts, v = y * tc - x * ts;
-    const row = Math.floor(v / size), long = size * (planks ? 14 : 2), shift = planks ? random(seed, row, 5) * long : (row & 1) * size, cell = Math.floor((u + shift) / long);
+  if (type === 'planks') {
+    const turn = along ?? 0, tc = cosDeg(turn), ts = sinDeg(turn), u = x * tc + y * ts, v = y * tc - x * ts;
+    const row = Math.floor(v / size), long = size * 14, shift = random(seed, row, 5) * long, cell = Math.floor((u + shift) / long);
     const inRow = v - row * size, seam = inRow < 1 || u + shift - cell * long < 1;
-    if (!planks) return seam && kept(x, y, size, depth, seed) ? { cut: true } : { tip: (random(seed, row, cell) - 0.5) * 0.7 * depth + (inRow < 2 ? 0.3 * depth : 0) };
     // Boards: seams that run long before they stop (short dashes read as bricks), a tone for each board that differs
     // from its neighbours' (the golden ratio's steps), and grain that stays within its board.
     if (seam && (depth >= 0.6 || noise(u / (size * 5), row * 7.3, seed + 9) < 0.35 + depth * 0.7)) return { cut: true };
@@ -398,6 +498,14 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     const part = shape.form === 'column' ? Math.sqrt(lx * lx + lz * lz) : shape.form === 'roll' ? Math.sqrt(ly * ly + lz * lz) : 1, full = part || 1;
     let drawn = 0;
     shape.thick = thickness(form); shape.area = form.area;
+    // Counted from the shape's own corner, so a texture travels with a shape that moves.
+    const flip = shape.axis === undefined ? 1 : -1, cellOf = (x, y) => {
+      const [u, v] = shape.local ? shape.local.cell(x + form.x0, y + form.y0) : [x + (flip < 0 ? form.x0 : 0), y];
+      return [flip < 0 ? 2 * shape.axis - u : u, v];
+    };
+    const { texture } = shape, turned = !shape.on && texture && (texture.bend !== undefined || shape.form === 'column' && COURSES.includes(texture.type));
+    const lightAt = i => { const a = form.nx[i], b = form.ny[i]; return (a * lx + b * ly + Math.sqrt(Math.max(0.01, 1 - a * a - b * b)) * lz) / full; };
+    const whole = !shape.on && form.area && ['bricks', 'tiles'].includes(texture?.type) ? laid(form, texture, cellOf, turned, lightAt) : undefined, round = turned && !whole ? around(form, texture) : undefined;
     shape.lift ??= shape.on ? 0 : clamp(Math.round(Math.sqrt(form.area) / 12), 1, 3);
     for (let y = 0, i = 0; y < form.h; y++) for (let x = 0; x < form.w; x++, i++) {
       if (!form.mask[i]) continue;
@@ -405,21 +513,19 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
       if (cx < 0 || cy < 0 || cx >= width || cy >= height) { if (!shape.on) lost++; continue; }
       const at = cy * width + cx;
       if (shape.on) { if (!shape.on.has(body[at]) && !shape.on.has(owner[at])) continue; owner[at] = shape.index; drawn++; continue; }
-      let a = form.nx[i], b = form.ny[i], tip = 0;
+      let a = form.nx[i], b = form.ny[i], tip = 0, even;
       if (shape.texture) {
-        // Counted from the shape's own corner, so a texture travels with a shape that moves.
-        const flip = shape.axis === undefined ? 1 : -1;
-        let [u, v] = shape.local ? shape.local.cell(cx, cy) : [x + (flip < 0 ? form.x0 : 0), y], run = form.run?.[i];
-        if (flip < 0) u = 2 * shape.axis - u;
+        const [du, dv] = round ? round(x, y) : [0, 0], [u, v] = cellOf(x + du, y + dv);
+        let run = form.run?.[i];
         if (run !== undefined && shape.local) run = shape.local.run(run);
-        const bump = textured(shape.texture, u, v, run), [bx, by] = shape.local ? shape.local.out([(bump.nx ?? 0) * flip, bump.ny ?? 0]) : [(bump.nx ?? 0) * flip, bump.ny ?? 0];
-        a += bx; b += by; tip = bump.tip ?? 0; cut[at] = bump.cut ? 1 : 0;
+        const bump = whole ? whole(x, y) : textured(texture, u, v, run), [bx, by] = shape.local ? shape.local.out([(bump.nx ?? 0) * flip, bump.ny ?? 0]) : [(bump.nx ?? 0) * flip, bump.ny ?? 0];
+        a += bx; b += by; tip = bump.tip ?? 0; even = bump.light; cut[at] = bump.cut ? 1 : 0;
       } else cut[at] = 0;
       const l = Math.sqrt(a * a + b * b);
       if (l > 0.995) { a *= 0.995 / l; b *= 0.995 / l; }
       const n = Math.sqrt(1 - a * a - b * b), d = (a * lx + b * ly + n * lz) / full;
       owner[at] = body[at] = shape.index; facing[at] = d; if (lamps.length) { leanX[at] = form.nx[i]; leanY[at] = form.ny[i]; } drawn++;
-      const lit = d + tip;
+      const lit = (even ?? d) + tip;
       tone[at] = lit > LIT ? 1 : lit > HALF ? 0 : lit > DARK ? -1 : -2;
       // Light thrown back from below lifts the last of the shaded edge out of the darkest tone.
       if (tone[at] === -2 && l > 0.86 && -(a * lx + b * ly) > 0.8 * across) tone[at] = -1;

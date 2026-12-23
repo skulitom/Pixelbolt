@@ -174,7 +174,7 @@ const stillDrawing = project => {
 // dragon, all of whose pixels move, was sent to compare itself with a torch), a figure typed in rows, by what it does
 // (FIGURE_PLAYS, words no shipped effect starts an animation's name with), a scene, whose every frame leaves less
 // than a fiftieth of its canvas empty, and a drawing that mostly keeps still (stillDrawing).
-const FIGURE_PLAYS = /^(?:walk|run|jump|attack|hurt|stand|fly|swim)(?![a-z])/i;
+const FIGURE_PLAYS = /^(?:idle|walk|run|jump|attack|hurt|stand|sit|sleep|fly|swim)(?![a-z])/i;
 export const pictured = project => {
   if (project.painted || project.ramps?.length || Object.keys(project.animations ?? {}).some(name => FIGURE_PLAYS.test(name)) || stillDrawing(project)) return true;
   const area = project.width * project.height, empty = area / 50;

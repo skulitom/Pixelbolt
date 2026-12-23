@@ -1864,7 +1864,8 @@
                           "leaves",
                           "stone",
                           "planks",
-                          "bricks"
+                          "bricks",
+                          "tiles"
                         ]
                       },
                       {
@@ -1877,7 +1878,8 @@
                               "leaves",
                               "stone",
                               "planks",
-                              "bricks"
+                              "bricks",
+                              "tiles"
                             ]
                           },
                           "size": {
@@ -1897,6 +1899,12 @@
                             "minimum": -360,
                             "maximum": 360,
                             "description": "Direction in degrees."
+                          },
+                          "bend": {
+                            "type": "number",
+                            "minimum": -1,
+                            "maximum": 1,
+                            "description": "Curves courses round a shape: 0.5 seen from above, -0.5 from below."
                           },
                           "seed": {
                             "type": "integer",

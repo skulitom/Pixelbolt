@@ -85,7 +85,7 @@ const windmill = still('windmill', 96, 112, field, fieldRamps, { still: [
   { points:[[42,104],[42,90],[45,85],[48,84],[51,85],[54,90],[54,104]], form:'flat', bevel:1, color:'n' }, { points:[[44,104],[44,91],[48,86],[52,91],[52,104]], form:'flat', color:'o', texture:{ type:'planks', size:3, along:90 }, lift:0 }, { ellipse:[50.5,97,.8,.8], color:'D' },
   { ellipse:[42,66,5,6], color:'n' }, { ellipse:[42,66,3.2,4.2], form:'flat', color:'D', lift:0 }, { limb:[[42,61,0],[42,71,0]], color:'n', lift:0 }, { limb:[[38,66,0],[46,66,0]], color:'n', lift:0 },
   ...[[1,-.35],[.35,1],[-1,.35],[-.35,-1]].flatMap(([u,v]) => { const c=[48,39], at=(l,s)=>[c[0]+u*l-v*s, c[1]+v*l+u*s]; return [
-    { points:[at(9,1),at(34,1),at(34,9),at(9,8)], form:'flat', color:'e', texture:{ type:'bricks', size:4, depth:.3, along: Math.round(Math.atan2(v,u)*180/Math.PI) }, lift:3 }, { limb:[[...at(0,0),1.2],[...at(36,0),1]], curve:false, color:'n', lift:2 }]; }),
+    { points:[at(9,1),at(34,1),at(34,9),at(9,8)], form:'flat', color:'e', lift:3 }, { limb:[[...at(0,0),1.2],[...at(36,0),1]], curve:false, color:'n', lift:2 }]; }),
   { ellipse:[48,39,3.5,3.5], color:'x', shine:1 },
   { points:[[12,106],[13,97],[17,93],[24,95],[26,106]], curve:true, color:'j', texture:{ type:'leaves', size:5, depth:.8 } }, { points:[[74,107],[75,100],[80,97],[86,101],[87,107]], curve:true, color:'i', texture:{ type:'leaves', size:4, depth:.8 } } ] });
 

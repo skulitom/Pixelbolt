@@ -254,7 +254,7 @@ A fin can be drawn with `{"op":"polygon","points":[[0,0],[7,2],[3,3],[1,6]],"col
 | `lift` | 1–3 by size | How far its shadow falls on what is behind it, in pixels; 0 also leaves out the dark line between it and a shape of the same tone. Not for a mark `on` a shape, which lies flush |
 | `shine` | 0 | Highlight, 0 to 1 |
 | `glow` | false | Keeps the plain colour whatever the light: an eye, a lit window, a screen |
-| `texture` | none | `grain`, `hair`, `leaves`, `stone`, `planks`, `bricks`, or `{type, size, depth, along, seed}` |
+| `texture` | none | `grain`, `hair`, `leaves`, `stone`, `planks`, `bricks`, `tiles` (round ends that overlap: a roof, scales), or `{type, size, depth, along, bend, seed}`. `bend` lays planks, bricks, tiles or stone round a turned shape in curved courses: 0.3 to 0.5 for a tower or a cone roof seen from above, negative from below |
 
 `light` points toward the light, `[x right, y down, z toward the viewer]`, by default `[-0.5, -0.62, 0.8]`. Each of up to 32 `lamps` (`{x, y, radius, steps?}`) lifts what is near it by `steps` along its ramp (1 by default), fading to its `radius`. A surface turned toward the lamp takes a step more, and is lit up to half the radius beyond; one turned away gets only the first part. `outline` is `"self"` (each ramp's first key, or the darkest first key where a ramp starts light), a palette key, or `false`. A shape that draws nothing is named in a warning.
 
