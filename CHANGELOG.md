@@ -82,6 +82,11 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - `pixelforge-sculpt` is a new source format for creatures and figures. Limbs, balls and blocks placed in three dimensions blend into one body, skin stretches between ribs, and one light shades it all with the source's palette, with scales, plates, cells, fur or veins where a material asks for them. Faces and details are drawn on top in pixels. One figure gives every heading and every frame of its animations, as an ordinary recipe. See `pixelbolt help workflow "Sculpted figures"`.
 - Three presets: `perched-dragon`, `walking-bear` (eight directions) and `moss-golem`.
 
+### Video frames
+
+- `sequence` no longer drops poses from a clip timed to its video frames. Durations are whole milliseconds, so one pose a frame at 30 fps is written 33, 34, 33, and a pose due at 66.67 ms but written as 67 missed its frame: 20 poses of 60 were never shown. A video frame now shows the pose that is active at its start to the whole millisecond, so every pose is shown once however the times were rounded, at every rate. `validate --fps`, event files, contact tracks, scenes and scene GIFs read the clock the same way. Clips whose times fall between video frames can differ by a frame from before; at rates whose frames are whole milliseconds, such as 25 and 50 fps, nothing changes.
+- A loop that runs a fraction of a millisecond past its last video frame, such as five frames in 167 ms at 30 fps, is written as those five frames and counts as closing. It used to get a sixth.
+
 - The playground, the fluid toy and Character Studio load 0.26.0 by default. Links that name an earlier version still open on it.
 
 ## 0.26.0 (2026-12-18)

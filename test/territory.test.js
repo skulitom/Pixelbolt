@@ -216,9 +216,9 @@ test('what the renderer or a sequence would refuse is refused before simulating,
   assert.equal(streamed.info.frames, 2244);
   assert.ok(files.every(([, bytes]) => typeof bytes === 'function') && files.length === 2246);
   assert.equal(streamed.info.figures, undefined, 'the match has not run');
-  // Video frames 0 and 1 show the match's frame 0 (34 ms at 30 frames a second), made once; the ball has moved by frame 60.
-  const first = files[0][1](), again = files[1][1](), later = files[60][1]();
-  assert.ok(first.subarray(1, 4).equals(Buffer.from('PNG')));
+  // Video frames 1 and 2 show the match's frame 1 (34 ms at 30 frames a second), made once; the ball has moved by frame 60.
+  const start = files[0][1](), first = files[1][1](), again = files[2][1](), later = files[60][1]();
+  assert.ok(start.subarray(1, 4).equals(Buffer.from('PNG')));
   assert.equal(again, first);
   assert.ok(!later.equals(first));
 });

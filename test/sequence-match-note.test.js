@@ -19,8 +19,8 @@ const sidecar = (frames, duration, options, how) => {
 // [frames not shown, of how many, whether those are only the match's first frames]. These sources draw no other note.
 const skipped = info => info.notes.map(note => { const found = note.match(/^(\d+) of the match's (first )?(\d+) frames\b.*\bfalls? between video frames\b/); assert.ok(found, note); return [Number(found[1]), Number(found[3]), found[2] !== undefined]; });
 // The match frames a clip shows, worked out apart from the planner: video frame k starts at k / fps seconds and shows
-// the match frame under way then; past the match's end it holds the last one.
-const shown = (frames, duration, fps, count) => new Set(Array.from({ length: count }, (_, k) => Math.min(frames - 1, Math.floor(k * 1000 / (fps * duration)))));
+// the match frame under way at the first whole millisecond from then; past the match's end it holds the last one.
+const shown = (frames, duration, fps, count) => new Set(Array.from({ length: count }, (_, k) => Math.min(frames - 1, Math.floor(Math.ceil(k * 1000 / fps) / duration))));
 
 test('a match cut short by seconds still says which frames fall between video frames', () => {
   // 20 ms frames at 30 frames a second: 0.3 seconds is 9 video frames, which reach the match's 14th frame and show 9.
@@ -77,14 +77,14 @@ test('sequence.json maps every video frame to the match frame it shows', () => {
   // P-102: a sound timed to a match frame needs its video frame, and a 33 ms match at 30 frames a second skips one
   // match frame in about a hundred; a 34 ms one shows one twice in about fifty. The map is checked against the same
   // model as the note; video frame k is the PNG numbered k + 1, drawn from the same list (build keys it on the pose).
-  const model = (frames, duration, fps, count) => Array.from({ length: count }, (_, k) => Math.min(frames - 1, Math.floor(k * 1000 / (fps * duration))));
+  const model = (frames, duration, fps, count) => Array.from({ length: count }, (_, k) => Math.min(frames - 1, Math.floor(Math.ceil(k * 1000 / fps) / duration)));
   for (const [frames, duration, options] of [[120, 33, { fps: 30 }], [120, 34, { fps: 30 }], [30, 20, { fps: 30, seconds: 2 }], [30, 20, { fps: 30, seconds: 0.3 }], [61, 10, { fps: 24 }], [40, 25, { fps: '30000/1001' }]]) {
     const rate = typeof options.fps === 'number' ? options.fps : 30000 / 1001;
     for (const how of [undefined, { stream: true }]) {
       const info = sidecar(frames, duration, options, how), label = `${frames} frames of ${duration} ms, ${JSON.stringify(options)}${how ? ', streamed' : ''}`;
       assert.equal(info.matchFrames.length, info.frames, label);
       // The NTSC rate's frame starts fall between whole milliseconds, so it is checked against the exact fraction.
-      const expected = rate === 30000 / 1001 ? Array.from({ length: info.frames }, (_, k) => Math.min(frames - 1, Math.floor(k * 1001 / (30 * duration)))) : model(frames, duration, rate, info.frames);
+      const expected = rate === 30000 / 1001 ? Array.from({ length: info.frames }, (_, k) => Math.min(frames - 1, Math.floor(Math.ceil(k * 1001 / 30) / duration))) : model(frames, duration, rate, info.frames);
       assert.deepEqual(info.matchFrames, expected, label);
     }
   }
