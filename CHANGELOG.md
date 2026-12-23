@@ -41,6 +41,9 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - `shade` rounds the points of its region, which `forms` always took with fractions.
 - Over MCP, a version rendered before it is compared with the last one is told that the comparison counts its round, from the first round on.
 - The note on uneven movement says that breath, a spark or a weapon reaching out for a moment may stay as it is.
+- `help` with a word that stands in one heading (`layers` in "Frames and layers") gives that section, and among paragraphs the one that explains the word comes first.
+- `help craft "Painted characters"` says how a combo and a death are posed and timed.
+- `validate` lists three of the places a scene is cut by its canvas, and a count of the rest, where that is no fault.
 - A thin shadow under a stepped edge is one unbroken band. Falling at a slant it passed some pixels and struck the next, which left dark specks under cuffs, belts and collars that lie at an angle.
 - `puffs` take most of their light from where they lie across the plume about them, so smoke that winds is one column and not a string of balls.
 - A scene that fills its canvas, and a frame no animation plays, no longer warn of shapes cut by the edge. `clipping` still lists them.

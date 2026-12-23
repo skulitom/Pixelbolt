@@ -688,3 +688,16 @@ test('CLI inspect prints a row to a line and sums a long sheet\'s diagnostics un
   assert.match(grid.stdout, /^        "kk\.{6}",\n        "kk\.{6}",\n        "\.{8}",\n        "\.{6}k\."$/m);
   assert.deepEqual(JSON.parse(grid.stdout).grids[0].rows, ['kk......', 'kk......', '........', '......k.']);
 });
+
+test('help finds a word inside a heading, puts what explains a word first, and validate cuts a long list of harmless clipping', async () => {
+  const { helpDocument } = await import('../src/help.js'), { validateAction } = await import('../src/validate.js');
+  const guide = '# Guide\n\nOpening.\n\n## Frames and layers\n\nA frame has them.\n\n## Colour\n\nWrite `shade` with a ramp.\n\n## Operations\n\n- `shade` moves a colour along its ramp.\n';
+  assert.match(helpDocument('guide', guide, 'layers'), /^# Guide\n\n## Frames and layers\n\nA frame has them\.\n$/);
+  const found = helpDocument('guide', guide, 'shade');
+  assert.match(found, /No section of guide starts with "shade"/); assert.ok(found.indexOf('moves a colour') < found.indexOf('with a ramp'), found);
+  const line = x => ({ op: 'rect', x, y: 3, w: 4, h: 1, color: 'b' });
+  const scene = first => validateAction({ version: 1, name: 'scene', width: 8, height: 8, palette: { a: '#101020', b: '#ffffff' }, frames: [{ name: 'f', ops: [...first, ...Array.from({ length: 6 }, (_, i) => line(5 + i))] }] }).summary;
+  const full = scene([{ op: 'rect', x: 0, y: 0, w: 8, h: 8, color: 'a' }]);
+  assert.deepEqual(full.warnings, []); assert.equal(full.clipping.length, 3); assert.equal(full.clippingOmitted, 3);
+  const open = scene([]); assert.equal(open.clippingOmitted, undefined); assert.equal(open.clipping.length, 6);
+});

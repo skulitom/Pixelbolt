@@ -89,10 +89,10 @@ const PART_BYTES = 12288, FOUND_BYTES = 6144, LONG_LINE = 900;
 const kilobytes = lines => `${Math.ceil(Buffer.byteLength(lines.join('\n')) / 1024)} KB`;
 
 // The paragraphs of a document that mention a word, each cut to what mentions it: a table to its matching rows, a
-// list to its matching items, a long line to its matching sentences (an item headed by the word stays whole). Those with the word as a name (`text`, "text")
-// come first, then the rest, as far as FOUND_BYTES go; `more` counts what was left out, by section.
+// list to its matching items, a long line to its matching sentences (an item headed by the word stays whole). The one that explains it (a line, item or row that
+// opens with it) comes first; then those with the word as a name (`text`, "text"), then the rest, as far as FOUND_BYTES go; `more` counts what was left out, by section.
 function mentions(lines, sections, word) {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), has = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'i'), named = new RegExp(`[\`"]${escaped}(?![A-Za-z0-9])|(?<![A-Za-z0-9])${escaped}[\`"]`, 'i');
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), has = new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`, 'i'), named = new RegExp(`[\`"]${escaped}(?![A-Za-z0-9])|(?<![A-Za-z0-9])${escaped}[\`"]`, 'i'), opens = new RegExp(`^(?:- |\\| )?(?:\`${escaped}\`|\\*\\*${escaped}\\b)`, 'im');
   const cut = block => {
     if (block[0].startsWith('```')) return block.join('\n').length <= LONG_LINE * 2 ? block : block.filter((line, index) => index === 0 || index === block.length - 1 || has.test(line));
     const table = block.length > 2 && block.every(line => line.startsWith('|'));
@@ -101,7 +101,7 @@ function mentions(lines, sections, word) {
   const found = [];
   [{ heading: '', index: 0, end: sections[0]?.index ?? lines.length }, ...sections].forEach(section => {
     let block = [], fenced = false;
-    const flush = () => { if (block.length && has.test(block.join('\n'))) found.push({ heading: section.heading, text: cut(block).join('\n'), named: named.test(block.join('\n')) }); block = []; };
+    const flush = () => { if (block.length && has.test(block.join('\n'))) found.push({ heading: section.heading, text: cut(block).join('\n'), named: named.test(block.join('\n')), opens: opens.test(block.join('\n')) }); block = []; };
     for (const line of lines.slice(section.index + 1, section.end)) {
       if (line.startsWith('```')) { if (!fenced) flush(); fenced = !fenced; block.push(line); if (!fenced) flush(); }
       else if (!fenced && (line.trim() === '' || line.startsWith('#'))) flush();
@@ -109,12 +109,13 @@ function mentions(lines, sections, word) {
     }
     flush();
   });
-  const order = [...found.filter(item => item.named), ...found.filter(item => !item.named)], kept = new Set();
+  const order = [...found.filter(item => item.opens), ...found.filter(item => !item.opens && item.named), ...found.filter(item => !item.opens && !item.named)], kept = new Set();
   let bytes = 0;
   for (const item of order) { bytes += Buffer.byteLength(item.text); if (kept.size && bytes > FOUND_BYTES) break; kept.add(item); }
   const more = new Map();
   for (const item of found) if (!kept.has(item)) more.set(item.heading || 'the opening', (more.get(item.heading || 'the opening') ?? 0) + 1);
-  return { found: found.filter(item => kept.has(item)), more };
+  const shown = found.filter(item => kept.has(item));
+  return { found: [...shown.filter(item => item.opens), ...shown.filter(item => !item.opens)], more };
 }
 
 export function helpDocument(topic, text, name, via = 'mcp') {
@@ -137,7 +138,12 @@ export function helpDocument(topic, text, name, via = 'mcp') {
   if (whole && !wanted) return text;
   // The heading that is the name, else the first that starts with it: a section's before a part's.
   const pick = items => items.find(item => item.heading.toLowerCase() === wanted) ?? items.find(item => item.heading.toLowerCase().startsWith(wanted));
-  const section = wanted ? pick(sections) : undefined;
+  // A word that starts no heading and stands in just one is that section: "layers" is "Frames and layers".
+  const inside = () => {
+    const word = new RegExp(`(?<![a-z0-9])${wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`), holds = item => word.test(item.heading.toLowerCase());
+    return sections.some(item => pick(item.parts)) || sections.filter(holds).length !== 1 ? undefined : sections.find(holds);
+  };
+  const section = wanted ? pick(sections) ?? inside() : undefined;
   if (section) {
     const first = section.parts[0]?.index;
     if (whole || first === undefined || Buffer.byteLength(lines.slice(section.index, section.end).join('\n')) <= PART_BYTES) return page(lines.slice(section.index, section.end));
