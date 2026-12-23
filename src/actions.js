@@ -135,8 +135,14 @@ export async function inspectCommand(recipe, options = {}) {
 // What a recipe drawn beside another is asked to show: the same view, and of a shipped preset (an item with an
 // `animation`: its name, or null for none named) its own frames, since the first recipe's frame and animation names
 // are not its own. Where the first shows one animation, the preset shows the one named or its only one.
-function besideInspection(item, other, inspection) {
-  if (item.animation === undefined) return inspection;
+function besideInspection(item, other, inspection, project) {
+  if (item.animation === undefined) {
+    // A frame asked for that this recipe calls something else is the one in its place, where both have as many: an
+    // artist whose new version renamed its frames could not hold them against the last one's.
+    if (!Array.isArray(inspection.frames) || other.frames.length !== project.frames.length || other.stills !== project.stills) return inspection;
+    const named = ({ frames }, ref) => frames.findIndex(frame => frame.name === ref);
+    return { ...inspection, frames: inspection.frames.map(ref => { const place = named(project, ref); return place >= 0 && named(other, ref) < 0 ? other.frames[place].name : ref; }) };
+  }
   const { animation, frames, stack, every, ...rest } = inspection, names = Object.keys(other.animations ?? {});
   const own = item.animation ?? (names.length === 1 ? names[0] : undefined);
   return animation === undefined || own === undefined ? rest : { ...rest, animation: own, ...(every !== undefined && { every }) };
@@ -165,10 +171,12 @@ const stillDrawing = project => {
 };
 // A picture or a character, which is finished in rounds (looks.js) and not held beside effects: what is painted from
 // shapes, a drawing with shading ramps (sculpted, posed and stacked figures have them and no effect does: a breathing
-// dragon, all of whose pixels move, was sent to compare itself with a torch), a scene, whose every frame leaves less
+// dragon, all of whose pixels move, was sent to compare itself with a torch), a figure typed in rows, by what it does
+// (FIGURE_PLAYS, words no shipped effect starts an animation's name with), a scene, whose every frame leaves less
 // than a fiftieth of its canvas empty, and a drawing that mostly keeps still (stillDrawing).
+const FIGURE_PLAYS = /^(?:walk|run|jump|attack|hurt|stand|fly|swim)(?![a-z])/i;
 export const pictured = project => {
-  if (project.painted || project.ramps?.length || stillDrawing(project)) return true;
+  if (project.painted || project.ramps?.length || Object.keys(project.animations ?? {}).some(name => FIGURE_PLAYS.test(name)) || stillDrawing(project)) return true;
   const area = project.width * project.height, empty = area / 50;
   return project.frames.length > 0 && project.frames.every(({ data }) => { let clear = 0; for (let i = 3; i < data.length && clear < empty; i += 4) if (!data[i]) clear++; return clear < empty; });
 };
@@ -656,7 +664,7 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
   if (beside.length && inspection.grid) {
     refuse(call, 'beside', call === 'cli' ? '--beside draws several recipes in one image, and --grid writes one recipe\'s pixels as text: run inspect --grid on that recipe without --beside' : 'beside draws several recipes in one image, and grid writes one recipe\'s pixels as text: inspect that recipe with grid and no beside');
   }
-  const peers = beside.map(item => { const other = renderProject(item.recipe, layerOptions); return { item, other, asked: besideInspection(item, other, inspection) }; });
+  const peers = beside.map(item => { const other = renderProject(item.recipe, layerOptions); return { item, other, asked: besideInspection(item, other, inspection, project) }; });
   const rows = beside.length && !walks && poseSheet === undefined && !motion ? besideStrip([project, ...peers.map(peer => peer.other)], [inspection, ...peers.map(peer => peer.asked)]) : null;
   if (rows) share = { ...share, row: rows.options.maxCells };
   // What a recipe beside others shows: its row of the comparison (the first its frames, in lines as wide as a row),

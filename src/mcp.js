@@ -126,16 +126,18 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
   };
   // The drafts of painted pictures and characters shown so far, as another such file: a draft's revision and name, and
   // of a comparison with a draft of the same name, that one's revision, marked "round" where it is one version beside
-  // the one before (the first named) at its own size too. By it a picture's reply asks for the rounds (roundsNext), as the CLI does by the files in a folder. `others` are the
+  // the one before (the first named), at its own size too or once rounds have been asked for (a line "asked"): two artists of
+  // six left "native" out, and were told after every version that three rounds were left. By it a picture's reply asks for the rounds (roundsNext), as the CLI does by the files in a folder. `others` are the
   // recipes it is shown beside, of a preset's name too ("knight" is one); `ask` is false where a draft is only being looked at.
-  const paintingsFile = path.join(output, '.revisions', 'paintings'), PAINTING_LINE = /^([a-f0-9]{12}) ([A-Za-z][A-Za-z0-9_-]{0,127})(?: (beside|round) ([a-f0-9]{12}))?$/;
+  const paintingsFile = path.join(output, '.revisions', 'paintings'), PAINTING_LINE = /^([a-f0-9]{12}) ([A-Za-z][A-Za-z0-9_-]{0,127})(?: (beside|round|asked) ([a-f0-9]{12}))?$/;
   const paintingNext = async (id, recipe, { others = [], native = false, ask = true, moving = false } = {}) => {
     if (!PAINTING_LINE.test(`${id} ${recipe.name}`)) return undefined;
     let text = '';
     try { text = await readFile(paintingsFile, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') storageFailure(error); }
     const seen = text.split('\n').slice(-8192).map(line => PAINTING_LINE.exec(line)).filter(line => line?.[2] === recipe.name).map(([line, draft, , kind, base]) => ({ line, draft, kind, base }));
     const own = others.filter(other => other.recipe.name === recipe.name && other.id !== id && /^[a-f0-9]{12}$/.test(other.id));
-    const lines = own.length ? own.map((other, i) => `${id} ${recipe.name} ${native && !i ? 'round' : 'beside'} ${other.id}`) : seen.some(each => each.draft === id) ? [] : [`${id} ${recipe.name}`];
+    const asked = `${id} ${recipe.name} asked ${id}`, counts = native || seen.some(each => each.kind === 'asked');
+    const lines = own.length ? own.map((other, i) => `${id} ${recipe.name} ${counts && !i ? 'round' : 'beside'} ${other.id}`) : seen.some(each => each.draft === id) ? [] : [`${id} ${recipe.name}`];
     const added = lines.filter(line => !seen.some(each => each.line === line));
     if (added.length) await appendFile(paintingsFile, `\n${added.join('\n')}\n`).catch(storageFailure);
     if (!ask) return undefined;
@@ -143,7 +145,12 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
     const compare = (version, revisions, more = '') => `pixel_inspect with ${version} and "beside": ${JSON.stringify(revisions)}${more}`;
     const done = new Set(all.filter(each => each.kind === 'round').map(each => each.base)).size, drafts = [...new Set(all.map(each => each.draft))], earlier = drafts.slice(0, drafts.indexOf(id));
     if (!done && earlier.length < 2) return undefined;
+    if (!seen.some(each => each.line === asked)) await appendFile(paintingsFile, `\n${asked}\n`).catch(storageFailure);
     const last = all.findLastIndex(each => each.kind === 'round');
+    // Beside a version whose round another draft has made already, a new one counts for nothing: it is told which one
+    // is the version before it, where an artist was left at "one round is left" and stopped.
+    const again = added.length && all[last]?.draft === id && !seen.some(each => each.draft === id && each.kind === 'round') ? seen.findLast(each => each.kind === 'round' && each.base === all[last].base) : undefined;
+    if (again) return roundUncounted(done, compare(`revision "${id}"`, [again.draft], ', "native": true'), moving);
     if (done && all.findIndex(each => each.draft === id) > last) return roundUncounted(done, compare(`revision "${id}"`, [all[last].draft], ', "native": true'), moving);
     return roundsNext(done, 'pixel_patch this revision, or change the source and compile it again', compare('its revision', done ? [id] : [id, earlier[Math.floor((earlier.length - 1) / 2)]], ', "native": true'), moving);
   };

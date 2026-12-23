@@ -419,6 +419,10 @@ test('a figure with shading ramps is a picture however much of it moves, and no 
   const moving = extra => renderProject({ version: 1, name: 'dragon', width: 40, height: 40, palette: { a: '#401020', b: '#a03030' }, ...extra, frames: [0, 1, 2, 3].map(k => ({ name: `f${k}`, ops: [{ op: 'rect', x: 4 + k * 8, y: 8, w: 8, h: 20, color: 'b' }] })), animations: { idle: { frames: ['f0', 'f1', 'f2', 'f3'] } } });
   assert.equal(pictured(moving({ ramps: [['a', 'b']] })), true);
   assert.equal(pictured(moving({})), false);
+  // A figure typed in rows has no ramps, and says what it is by what it does.
+  const plays = name => ({ ...moving({}), animations: { [name]: { frames: [0, 1, 2, 3] } } });
+  for (const name of ['walk-down', 'run', 'Attack_1', 'jump2']) assert.equal(pictured(plays(name)), true, name);
+  for (const name of ['rune', 'flying-embers', 'slash', 'idle']) assert.equal(pictured(plays(name)), false, name);
   for (const entry of await presetEntries()) if (['fx', 'fluid', 'powder', 'bodies', 'wave'].includes(entry.kind)) {
     const { source } = await loadPreset(entry);
     assert.equal(source.ramps, undefined, entry.name);
@@ -460,8 +464,10 @@ test('over MCP a picture is asked for the same rounds', async t => {
   assert.match(next, new RegExp(`^Not finished: two rounds are left before .* pixel_inspect with its revision and "beside": \\["${final.revision}","${drafts[1]}"\\], "native": true, and put back`));
   // Another picture beside it is a reference, and leaves the rounds to be made.
   assert.match((await tool('pixel_inspect', { revision: final.revision, beside: [pear] })).next, /^Not finished: two rounds are left/);
-  // Several versions beside the same one are one round.
-  for (const size of [9, 10]) assert.match((await tool('pixel_inspect', { project: picture(size), beside: [final.revision], native: true })).next, /^Not finished: one round is left\. /);
+  // Several versions beside the same one are one round, and the second is told which one it comes after.
+  const ninth = await tool('pixel_inspect', { project: picture(9), beside: [final.revision], native: true });
+  assert.match(ninth.next, /^Not finished: one round is left\. /);
+  assert.match((await tool('pixel_inspect', { project: picture(10), beside: [final.revision], native: true })).next, new RegExp(`^Not finished: this version is not compared .* "beside": \\["${ninth.revision}"\\], "native": true, .* After that, hand it over\\.$`));
   const second = await looked(10);
   // Rendered before it is compared, a version is asked for its comparison and not for the round again.
   const third = await looked(12);
@@ -474,4 +480,14 @@ test('over MCP a picture is asked for the same rounds', async t => {
   let before = (await tool('pixel_inspect', { project: moving(4) })).revision; const asked = [];
   for (const size of [5, 6, 7]) { const reply = await tool('pixel_inspect', { project: moving(size), beside: [before], native: true }); before = reply.revision; asked.push(/ (one|two) rounds? .* left\. (This one is for how it moves|Look at it)/.exec(reply.next)?.slice(1).join(': ')); }
   assert.deepEqual(asked, ['two: This one is for how it moves', 'one: Look at it', undefined]);
+  // Without "native", a version beside the one before is a look like any other until a render has asked for rounds,
+  // and a round from then on.
+  const quince = size => picture(size, 'quince');
+  let last = (await tool('pixel_inspect', { project: quince(4) })).revision;
+  for (const size of [5, 6]) last = (await tool('pixel_inspect', { project: quince(size), beside: [last] })).revision;
+  assert.match((await tool('pixel_render', { revision: last })).next, /^Not finished: two rounds are left before/);
+  const mended = await tool('pixel_inspect', { project: quince(7), beside: [last] });
+  assert.match(mended.next, /^Not finished: one round is left\. /);
+  assert.equal((await tool('pixel_inspect', { project: quince(8), beside: [mended.revision] })).next, undefined);
+  assert.equal((await tool('pixel_render', { project: quince(8) })).next, undefined);
 });

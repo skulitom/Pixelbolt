@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderProject, inspectProject, stackViews, paletteUse, decodePNG } from '../src/index.js';
 import { startMCP } from '../src/mcp.js';
-import { compileAction } from '../src/actions.js';
+import { compileAction, inspectAction } from '../src/actions.js';
 import { YARDSTICKS, yardsticks, tintOf, findPreset, loadPreset } from '../src/presets.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -38,6 +38,19 @@ test('stacked views keep every sheet whole, each under the one before and under 
   const inSheet = (x, y) => [[red, band], [blue, 2 * band + red.height]].some(([sheet, top]) => y >= top && y < top + sheet.height && x < sheet.width);
   for (let y = 0; y < stacked.sheet.height; y++) for (let x = 0; x < stacked.sheet.width; x++) if (!inSheet(x, y) && pixel(stacked.sheet, x, y)[0] <= 200) assert.deepEqual(pixel(stacked.sheet, x, y), pixel(red, 0, 0), `${x},${y}`);
   assert.deepEqual([stacked.cells, stacked.name], [views[0].cells, undefined]);
+});
+
+test('a version that renamed its frames is held against the older one place for place', () => {
+  const picture = (names, xs) => ({ version: 1, name: 'plum', width: 8, height: 4, palette: { a: '#ff0000' }, frames: names.map((name, i) => ({ name, ops: [{ op: 'rect', x: xs[i], y: 0, w: 2, h: 4, color: 'a' }] })) });
+  const look = (project, other, frames) => inspectAction(project, { inspection: { frames, scale: 1 }, beside: [{ id: 'old', recipe: other }], call: 'cli' }).drawn;
+  const now = picture(['g1', 'g2'], [0, 6]), old = picture(['f1', 'f2'], [0, 6]);
+  const drawn = look(now, old, ['g2']), [first, second] = drawn.stack;
+  // The second row draws the old version's own second frame: the same picture as the first row's.
+  const rows = ({ y, height }) => drawn.sheet.data.subarray(y * drawn.sheet.width * 4, (y + height) * drawn.sheet.width * 4);
+  assert.deepEqual(rows(second), rows(first));
+  // Swapped names are names both have, and mean what each calls so; with another number of frames, no place is meant.
+  assert.doesNotThrow(() => look(picture(['f2', 'f1'], [0, 6]), old, ['f2']));
+  assert.throws(() => look(now, picture(['f1', 'f2', 'f3'], [0, 3, 6]), ['g2']), /unknown frame "g2"/);
 });
 
 test('inspect --beside takes a shipped preset by its name, whole or one animation of it, with its own frames', async t => {
