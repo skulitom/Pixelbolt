@@ -669,6 +669,8 @@ function textured({ type, size, depth, along, plane, seed }, x, y, run) {
 export function paintForms(op, { path, width, height, ramps, brightness, fail, object, spend = () => {}, placed, settled = new Map() }) {
   if (!Array.isArray(op.shapes) || !op.shapes.length || op.shapes.length > FORM_LIMIT) fail(`${path}.shapes`, `expected 1 to ${FORM_LIMIT} shapes, back to front`);
   const names = new Map(), read = [];
+  // Whether the shape seen at a pixel is one of `on`, or a mark lying on one: a pupil goes over the iris on its eye.
+  const lies = (index, on) => index >= 0 && (on.has(index) || [...read[index].on ?? []].some(under => under < index && lies(under, on)));
   const ox = op.x ?? 0, oy = op.y ?? 0;
   op.shapes.forEach((source, i) => {
     const frame = placed?.[i], at = frame?.path ?? `${path}.shapes[${i}]`, scope = frame?.scope ?? '';
@@ -722,7 +724,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
       const cx = x + form.x0, cy = y + form.y0;
       if (cx < 0 || cy < 0 || cx >= width || cy >= height) { if (!shape.on) lost.set(shape.says, (lost.get(shape.says) ?? 0) + 1); continue; }
       const at = cy * width + cx;
-      if (shape.on) { if (!shape.on.has(body[at]) && !shape.on.has(owner[at])) continue; owner[at] = shape.index; drawn++; continue; }
+      if (shape.on) { if (!shape.on.has(body[at]) && !lies(owner[at], shape.on)) continue; owner[at] = shape.index; drawn++; continue; }
       let a = form.nx[i], b = form.ny[i], tip = 0, even, bump;
       if (shape.texture) {
         const [du, dv] = round ? round(x, y) : [0, 0], [u, v] = cellOf(x + du, y + dv);

@@ -803,3 +803,13 @@ test('the work budget error says where the drawing stopped and what took the mos
   const project = { version: 1, name: 'street', width: 640, height: 180, palette: { a: '#102030', b: '#ff80a0' }, frames: Array.from({ length: 16 }, (_, i) => ({ name: `f${i}`, ops })) };
   assert.throws(() => renderProject(project), error => error.path === 'project' && /67-million-pixel budget at project\.frames\[\d+\]\.ops\[1\]; \d+ reflect operations took about \d+ million\..*smaller smear/.test(error.message));
 });
+
+test('a mark laid on a mark covers what already lies on it: a pupil over the iris of the same eye', () => {
+  const shapes = [{ name: 'head', ellipse: [20, 20, 14, 16], color: 's' }, { name: 'eye', on: 'head', ellipse: [20, 18, 6, 4], color: 'w' }, { on: 'eye', ellipse: [21, 18, 3, 3], color: 'g' }, { on: 'eye', at: [21, 18], rows: ['kk', 'kk'] }, { on: 'eye', at: [20, 30], rows: ['kk'] }];
+  const { frames: [{ data }], warnings } = renderProject({ version: 1, name: 'eye', width: 40, height: 40, palette: { s: '#e0a070', w: '#ffffff', g: '#30a080', k: '#201020' }, frames: [{ name: 'a', ops: [{ op: 'forms', shapes }] }] });
+  let dark = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] === 0x20 && data[i + 1] === 0x10) dark++;
+  assert.equal(dark, 4);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /rows at 20, 30/);
+});

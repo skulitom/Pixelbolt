@@ -848,6 +848,8 @@ A mass has one shape: `points` for a limb (`[x, y, z, radius]` from the root to 
 
 A material's `colors` run from the darkest shade to the highlight. Five to seven read as round; three read as flat. Shift their hue as well as their brightness (shadows toward purple or blue, lights toward yellow). `edge` is the line where a part passes in front of another. `shine` adds a glint for wet or metal surfaces, and `glow` ignores the light, for eyes and embers.
 
+`lamps` are lights near the figure: `"lamps": [{"on": "jaw", "at": [0, 90, 96], "radius": 120, "during": {"fire": [4, 5, 6]}}]` lights the throat and the chest of a dragon while its fire burns. A lamp lifts what faces it along that material's own `colors`, less the farther it is, and casts no shadow. `strength` is 1 by default; two lamps `during` alternate frames with a different `strength` flicker.
+
 `pattern` lays `scales`, `plates`, `cells` (uneven patches, as on a turtle's shell) or `fur` on a mass, or `veins` on a sheet, where it turns with the figure. It is kept to the middle tones (`from`, `to`), which leaves the lit and shaded sides calm. Under 3 pixels a cell it is left out, since it would only be noise.
 
 ### Marks

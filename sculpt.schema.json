@@ -80,6 +80,68 @@
       "type": "boolean",
       "description": "Parts cast shadows on what is behind them. Default true."
     },
+    "lamps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -2048,
+              "maximum": 2048
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "description": "Where it burns, at rest."
+          },
+          "on": {
+            "type": "string",
+            "description": "The joint or mass it rides: it turns, moves and bends with it. Positions are still given for the figure at rest."
+          },
+          "point": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31,
+            "description": "With on naming a limb: which of its points to ride, counted from 0. Default the last, its tip."
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2048,
+            "description": "Units its light reaches, fading all the way."
+          },
+          "strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Light added beside it on a surface that faces it. Default 1."
+          },
+          "during": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "maxItems": 256,
+              "minItems": 1
+            },
+            "description": "Burn only in these frames of these animations, counted from 0: {\"fire\": [3, 4, 5]}."
+          }
+        },
+        "required": [
+          "at",
+          "radius"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 16,
+      "description": "Lights near or on the figure: its own fire, a lantern. Each lifts what is near and faces it along its own material; it casts no shadow."
+    },
     "headings": {
       "type": "array",
       "items": {

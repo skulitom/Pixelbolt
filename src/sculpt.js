@@ -1,8 +1,8 @@
 // Figures built from posed masses (pixelforge-sculpt). Limbs, balls and boxes given in three dimensions blend into one
 // body where they share a group and stay apart where they do not; sheets of skin hang between ribs. Every pixel traces
 // one ray to the nearest surface, and one light, its shadows and the shade where masses meet choose a colour from that
-// surface's material, always one of the palette's. Marks (an eye, teeth, a seam) are drawn on last, in pixels, held to
-// a point of the model. A pose turns joints and bends limbs, so one figure gives every heading and every frame.
+// surface's material, always one of the palette's. Lamps near the figure (its own fire, a lantern) add to that light.
+// Marks (an eye, teeth, a seam) are drawn on last, in pixels, held to a point of the model. A pose turns joints and bends limbs, so one figure gives every heading and every frame.
 // The axes, headings, directions and animation names are the sprite stack's (stack.js): x to the right, y to the front,
 // z up, heading 0 shows the front. What must stay true: the output is a palette grid a frame, the same on every engine
 // (craft.js trigonometry, + − × ÷ and sqrt), the canvas and the ground point stay still through every frame, and the
@@ -14,9 +14,9 @@ import { sinDeg, cosDeg, atan2Deg, ease, EASINGS, hash, random, traceLine } from
 import { readHeadingList, readDirections, readClip, clipVariants, facingOnScreen } from './headings.js';
 
 export const SCULPT_PATTERNS = ['scales', 'plates', 'cells', 'fur', 'veins'];
-const SOURCE = ['format', 'version', 'name', 'width', 'height', 'palette', 'scale', 'origin', 'pitch', 'light', 'shadows', 'headings', 'directions', 'duration', 'outline', 'materials', 'joints', 'masses', 'sheets', 'marks', 'animations'];
+const SOURCE = ['format', 'version', 'name', 'width', 'height', 'palette', 'scale', 'origin', 'pitch', 'light', 'shadows', 'lamps', 'headings', 'directions', 'duration', 'outline', 'materials', 'joints', 'masses', 'sheets', 'marks', 'animations'];
 const SHAPES = ['points', 'ball', 'box'];
-const LIMITS = { masses: 128, joints: 64, sheets: 32, marks: 256, materials: 32, points: 32, pieces: 1024, triangles: 40000 };
+const LIMITS = { masses: 128, joints: 64, sheets: 32, marks: 256, materials: 32, lamps: 16, points: 32, pieces: 1024, triangles: 40000 };
 // The most distance measurements a source may take, over all of its frames.
 export const SCULPT_WORK = 1_000_000_000;
 const FAR = 1e9, TILE = 8;
@@ -226,7 +226,13 @@ function readModel(source) {
   const marks = [];
   if (source.marks !== undefined && (!Array.isArray(source.marks) || source.marks.length > LIMITS.marks)) fail('sculpt.marks', `expected at most ${LIMITS.marks} marks`);
   (source.marks ?? []).forEach((mark, i) => readMark(mark, `sculpt.marks[${i}]`, { palette, groups, masses, carrier, clips }, marks));
-  return { width, height, scale, origin, pitch, light, outline, shadows: boolean(source.shadows ?? true, 'sculpt.shadows'), masses, order, sheets, groups, marks, headings, directions, duration, clips, materials };
+  if (source.lamps !== undefined && (!Array.isArray(source.lamps) || source.lamps.length > LIMITS.lamps)) fail('sculpt.lamps', `expected at most ${LIMITS.lamps} lamps`);
+  const lamps = (source.lamps ?? []).map((lamp, i) => {
+    const path = `sculpt.lamps[${i}]`;
+    fields(lamp, ['at', 'on', 'point', 'radius', 'strength', 'during'], path);
+    return { at: triple(lamp.at, `${path}.at`), radius: number(lamp.radius, `${path}.radius`, 1, 2048), strength: number(lamp.strength ?? 1, `${path}.strength`, 0, 2), during: readDuring(lamp.during, `${path}.during`, clips), carrier: carrier(lamp.on, lamp.point, false, path) };
+  });
+  return { lamps, width, height, scale, origin, pitch, light, outline, shadows: boolean(source.shadows ?? true, 'sculpt.shadows'), masses, order, sheets, groups, marks, headings, directions, duration, clips, materials };
 }
 
 const MOVES = { turn: [3600, 'degrees'], move: [2048, 'units'], bend: [3600, 'degrees'] };
@@ -277,6 +283,19 @@ function readMotion(motion, path, nodes, count) {
   return moving;
 }
 
+// The frames of the animations in which a mark is drawn or a lamp burns; undefined is always.
+function readDuring(during, path, clips) {
+  if (during === undefined) return undefined;
+  if (!isObject(during)) fail(path, 'expected animations and their frames, such as {"idle": [12, 13]}');
+  return new Map(Object.entries(during).map(([name, list]) => {
+    const clip = clips.find(c => c.name === name);
+    if (!clip) fail(`${path}.${name}`, `unknown animation; there are ${clips.map(c => c.name).join(', ') || 'none'}`);
+    if (!Array.isArray(list) || !list.length) fail(`${path}.${name}`, 'expected frame numbers, counted from 0');
+    return [name, new Set(list.map((f, i) => integer(f, `${path}.${name}[${i}]`, 0, clip.count - 1)))];
+  }));
+}
+const isDuring = ({ during }, step) => !during || Boolean(during.get(step.clip?.name)?.has(step.frame));
+
 const PAINTS = ['rows', 'polygon', 'line', 'path'];
 function readMark(mark, path, { palette, groups, masses, carrier, clips }, out) {
   fields(mark, ['name', 'at', 'on', 'point', 'mirror', 'color', 'shift', 'clip', 'reach', 'drawn', 'headings', 'during', 'anchor', ...PAINTS], path);
@@ -316,15 +335,7 @@ function readMark(mark, path, { palette, groups, masses, carrier, clips }, out) 
     entry.drawn = integer(mark.drawn, `${path}.drawn`, 0, 359);
   }
   if (mark.headings !== undefined) entry.headings = new Set(readHeadingList(mark.headings, `${path}.headings`));
-  if (mark.during !== undefined) {
-    if (!isObject(mark.during)) fail(`${path}.during`, 'expected animations and their frames, such as {"idle": [12, 13]}');
-    entry.during = new Map(Object.entries(mark.during).map(([name, list]) => {
-      const clip = clips.find(c => c.name === name);
-      if (!clip) fail(`${path}.during.${name}`, `unknown animation; there are ${clips.map(c => c.name).join(', ') || 'none'}`);
-      if (!Array.isArray(list) || !list.length) fail(`${path}.during.${name}`, 'expected frame numbers, counted from 0');
-      return [name, new Set(list.map((f, i) => integer(f, `${path}.during.${name}[${i}]`, 0, clip.count - 1)))];
-    }));
-  }
+  entry.during = readDuring(mark.during, `${path}.during`, clips);
   out.push({ ...entry, carrier: carrier(mark.on, mark.point, false, path) });
   if (boolean(mark.mirror ?? false, `${path}.mirror`)) {
     const other = entry.clip === undefined ? undefined : [...groups].find(([, i]) => i === entry.clip)[0] + MIRROR;
@@ -571,6 +582,18 @@ function draw(model, posed, seen, unit, step, budget, report) {
     if (sheetSun) { const sx = Math.floor(u - x0), sy = Math.floor(v - y0); if (sx >= 0 && sy >= 0 && sx < sunW && sy < sunH && sheetSun[sy * sunW + sx] > w + 5 * unit) open *= .45; }
     return open;
   };
+  // What the lamps that burn in this frame add at a point: less the farther it is, none on a surface turned well away.
+  const lamps = model.lamps.filter(lamp => isDuring(lamp, step)).map(lamp => ({ ...lamp, spot: seen.place(move(posed.ride(lamp.carrier), lamp.at)), radius: lamp.radius * seen.scale }));
+  const glowing = (x, y, z, nx, ny, nz, thin) => {
+    let sum = 0;
+    for (const { spot, radius, strength } of lamps) {
+      const dx = spot[0] - x, dy = spot[1] - y, dz = spot[2] - z, far = length3(dx, dy, dz);
+      if (far >= radius) continue;
+      const face = far > .01 ? (nx * dx + ny * dy + nz * dz) / far : 1;
+      sum += strength * (1 - far / radius) * Math.max(0, .25 + .75 * (thin ? Math.abs(face) : face));
+    }
+    return sum;
+  };
   const crowded = (list, x, y, z, nx, ny, nz) => {
     let sum = 0;
     for (const h of [2 * unit, 5 * unit, 9 * unit]) sum += Math.max(0, h - distance(built, list, x + nx * (h + .2 * unit), y + ny * (h + .2 * unit), z + nz * (h + .2 * unit))) / h;
@@ -601,6 +624,7 @@ function draw(model, posed, seen, unit, step, budget, report) {
     let shade = .13 + .17 * ((nx * up[0] + ny * up[1] + nz * up[2]) * .5 + .5) + .78 * Math.max(0, face) * (.18 + .82 * open);
     shade *= crowded(around(px, py), px, py, z, nx, ny, nz);
     if (material.shine && open > .2) { let g = Math.max(0, 2 * face * nz - L[2]); g *= g; g *= g; g *= g; shade += material.shine * g * open; }
+    if (lamps.length) shade += glowing(px, py, z, nx, ny, nz);
     shade += mass.tone; value[i] = shade;
     const { pattern } = material;
     // A pattern whose cells are under three pixels, or seen edge on, would be noise.
@@ -627,20 +651,21 @@ function draw(model, posed, seen, unit, step, budget, report) {
   // Sheets: lit from either side, brightest beside the rib they hang from and darkest where they sag between two.
   const skins = new Map(model.sheets.map((sheet, i) => [sheet, model.groups.size + i]));
   for (const [sheet, panel, a, b, d] of triangles) {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], face = Math.abs(n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / (length3(...n) || 1);
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], long = length3(...n) || 1, face = Math.abs(n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / long, way = n.map(v => v / long);
     cover(a, b, d, 0, 0, W - 1, H - 1, (x, y, z, p, q) => {
       const i = y * W + x;
       if (z <= depth[i]) return;
       depth[i] = z; owner[i] = skins.get(sheet); kinds[i] = sheet.material; value[i] = -1;
-      web[i] = [sheet, panel, a[3] + p * (b[3] - a[3]) + q * (d[3] - a[3]), a[4] + p * (b[4] - a[4]) + q * (d[4] - a[4]), face];
+      web[i] = [sheet, panel, a[3] + p * (b[3] - a[3]) + q * (d[3] - a[3]), a[4] + p * (b[4] - a[4]) + q * (d[4] - a[4]), face, way];
     });
   }
   for (let i = 0; i < area; i++) if (Array.isArray(web[i])) {
-    const [sheet, , along, over, face] = web[i], x = i % W, y = Math.floor(i / W), material = kinds[i], first = 1 - over;
+    const [sheet, , along, over, face, way] = web[i], x = i % W, y = Math.floor(i / W), material = kinds[i], first = 1 - over;
     report.mass(sheet.name, x, y); web[i] = 0;
     if (material.glow) { value[i] = 1; continue; }
     const open = reaches(x + .5 + L[0] * unit, y + .5 + L[1] * unit, depth[i] + L[2] * unit);
     value[i] = .12 + .34 * face * (.45 + .55 * open) + .3 * first * Math.sqrt(first) + .16 * along - .12 * 4 * over * first + sheet.tone;
+    if (lamps.length) value[i] += glowing(x + .5, y + .5, depth[i], ...way, true);
     if (material.pattern?.type === 'veins' && along > .28 && along < .94) for (const [at, curl] of [[.3, .12], [.55, -.1], [.78, .08]]) if (Math.abs(over - at - curl * (along - .5) * (along - .5) * 4) < .017 / along * Math.max(1, unit)) web[i] = -material.pattern.steps;
   }
   // Colours, and then a tidy: a pixel alone in its colour takes the one most of its neighbours on that surface have.
@@ -662,7 +687,7 @@ function draw(model, posed, seen, unit, step, budget, report) {
 
   // Marks, in the order they are written: each pixel shows unless something of the figure stands in front of its point.
   for (const mark of model.marks) {
-    if ((mark.headings && !mark.headings.has(step.heading)) || (mark.during && !mark.during.get(step.clip?.name)?.has(step.frame))) continue;
+    if ((mark.headings && !mark.headings.has(step.heading)) || !isDuring(mark, step)) continue;
     const m = posed.ride(mark.carrier), spots = mark.points.map(p => seen.place(move(m, p))), reach = mark.reach * seen.scale;
     const dab = (x, y, z, code) => {
       if (x < 0 || y < 0 || x >= W || y >= H) return;

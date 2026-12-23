@@ -1246,6 +1246,8 @@ const sculpt = {
     pitch: num(0, 90, 'Degrees the camera looks down: 0 is level, 30 a dimetric view, 90 from straight above. Default 10.'),
     light: sculptXYZ('Toward the light as the camera sees it: x right, y toward the viewer, z up. Default [-1, 1, 2], the upper left.'),
     shadows: { type: 'boolean', description: 'Parts cast shadows on what is behind them. Default true.' },
+    lamps: { ...array(object({ at: sculptXYZ('Where it burns, at rest.'), ...sculptRide, radius: num(1, 2048, 'Units its light reaches, fading all the way.'), strength: num(0, 2, 'Light added beside it on a surface that faces it. Default 1.'),
+      during: { ...sculptMark.during, description: 'Burn only in these frames of these animations, counted from 0: {"fire": [3, 4, 5]}.' } }, ['at', 'radius']), 16), description: 'Lights near or on the figure: its own fire, a lantern. Each lifts what is near and faces it along its own material; it casts no shadow.' },
     headings: sculptHeadings('The headings to draw, as frames heading-<degrees> in the animation turn. Default [0], the front.'),
     directions: { type: 'object', maxProperties: 64, propertyNames: fileId, additionalProperties: int(0, 359), description: 'Names for headings, used in the names of animations and their frames: {"south": 0, "east": 270}.' },
     duration: int(1, 60000, 'Milliseconds a frame. Default 100.'),

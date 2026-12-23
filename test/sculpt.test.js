@@ -162,3 +162,19 @@ test('compiling leaves the source as it was', async () => {
   const packed = await packageFiles(root);
   for (const file of ['src/sculpt.js', 'src/headings.js', 'sculpt.schema.json', 'examples/perched-dragon.sculpt.json']) assert.ok(packed.has?.(file) ?? packed.includes(file), file);
 });
+
+test('a lamp brightens what is near it and faces it, rides its joint and burns only in the frames named', () => {
+  const masses = { body: ball([0, 0, 14], 9) }, joints = { hand: { at: [12, 0, 14] } }, bright = rows => rows.map(row => [...row].map(key => 'abcde'.indexOf(key)));
+  const lamp = { at: [14, 4, 14], on: 'hand', radius: 30 }, dark = first(source(masses, { joints })), lit = first(source(masses, { joints, lamps: [lamp] }));
+  const gain = (from, to) => { let sum = 0; bright(lit).forEach((row, y) => row.forEach((v, x) => { if (v >= 0 && x >= from && x < to) sum += v - bright(dark)[y][x]; })); return sum; };
+  assert.equal(count(lit, 'abcde'), count(dark, 'abcde'));
+  assert.ok(gain(20, 40) > 20 && gain(20, 40) > 3 * gain(0, 20), `right ${gain(20, 40)}, left ${gain(0, 20)}`);
+  assert.deepEqual(first(source(masses, { joints, lamps: [{ ...lamp, strength: 0 }] })), dark);
+  const animations = { fire: { frames: 3, motion: { hand: { sway: { move: [0, 0, 0] } } } } }, moving = grids(compileSculpt(source(masses, { joints, animations, lamps: [{ ...lamp, during: { fire: [1] } }] })));
+  assert.deepEqual([moving['heading-0'], moving['fire-0-0'], moving['fire-0-1'], moving['fire-0-2']], [dark, dark, lit, dark]);
+  const sheet = { fin: { material: 'skin', ribs: [[[-10, 0, 4], [-10, 0, 26]], [[10, 0, 4], [10, 0, 26]]] } }, small = { nub: ball([0, -8, 2], 2) };
+  assert.notDeepEqual(first(source(small, { sheets: sheet, lamps: [{ at: [6, 8, 14], radius: 20 }] })), first(source(small, { sheets: sheet })));
+  refused(source(masses, { lamps: [{ at: [0, 0, 0] }] }), 'sculpt.lamps[0].radius', /number/);
+  refused(source(masses, { lamps: [{ ...lamp }] }), 'sculpt.lamps[0].on', /unknown joint or mass/);
+  refused(source(masses, { joints, lamps: [{ ...lamp, during: { roar: [0] } }] }), 'sculpt.lamps[0].during.roar', /unknown animation/);
+});

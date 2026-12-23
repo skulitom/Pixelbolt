@@ -77,6 +77,7 @@ export const SUBJECTS = [
   { words: 'animal, quadruped, horse, dog, cat, wolf, bear', section: 'Painted characters', presets: ['pony', 'fox', 'walking-bear'] },
   { words: 'bird, bat, insect, butterfly, butterflies', section: 'Painted characters', presets: ['kingfisher'] },
   { words: 'visual novel background, point and click, study, library, tavern, inn', section: 'Skies, water and landscapes' },
+  { words: 'cutscene, close-up, turning head', section: 'Organic motion' },
   { words: 'fish, shark, eel, whale, dolphin, swim, swimming, sea creature', section: 'Organic motion' },
   { words: 'spider, crab, beetle, scorpion, ant', section: 'Characters' },
   { words: 'archer, bow, bowman, crossbow, aiming', section: 'Characters', presets: ['courier'] },
