@@ -261,3 +261,21 @@ test('MCP pixel_compile returns an autotile set with its test map', async t => {
   const help = JSON.parse((await request('tools/call', { name: 'pixel_help', arguments: { topic: 'autotile', name: 'all' } })).result.content[0].text);
   assert.ok(help.properties.terrain && help.properties.ops);
 });
+
+test('a broken template is mended by the pixels its warnings end with, all at once', async () => {
+  const { random } = await import('../src/craft.js'), source = JSON.parse(await readFile(new URL('../examples/meadow.autotile.json', import.meta.url), 'utf8'));
+  const { terrain, variants, collision, ...plain } = source, whole = compileAutotile(source).recipe.symbols.template, q = source.tile / 2;
+  const said = rows => (compileAutotile({ ...plain, template: rows }).warnings ?? []).filter(text => text.startsWith('Seam'));
+  let most = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    // Pixels cleared or filled along the borders of quarters, where joins are.
+    const rows = whole.map((row, y) => [...row].map((key, x) => (x % q === 0 || x % q === q - 1 || y % q === 0 || y % q === q - 1) && random(seed, x, y) < 0.02 * (1 + seed % 3) ? key === '.' ? whole[24][16] : '.' : key).join(''));
+    const before = said(rows), mend = before.find(text => /mends? (it|every break)/.test(text));
+    most = Math.max(most, before.length);
+    if (!before.length) continue;
+    assert.ok(mend, before.join('\n'));
+    for (const [, x, y, , key] of mend.matchAll(/\[(\d+), (\d+)\] to (clear|"(.)")/g)) rows[y] = rows[y].slice(0, x) + (key ?? '.') + rows[y].slice(Number(x) + 1);
+    assert.deepEqual(said(rows), [], `seed ${seed}`);
+  }
+  assert.ok(most > 6, `${most} warnings at most`);
+});

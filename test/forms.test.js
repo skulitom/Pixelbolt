@@ -718,3 +718,22 @@ test('the thin shadow under an edge at an angle is one band, with no speck and n
   }
   assert.deepEqual(faults, []);
 });
+
+test('a typed mark keeps its pixels as the shape under it moves and leans, is clipped to it and takes its light', () => {
+  const crest = ['.d.', 'ded', '.d.'], shield = (x, y) => ({ name: 'shield', ellipse: [x, y, 8, 8], color: 'c', form: 'flat' });
+  const typed = (x, y, more = {}) => rows({ shapes: [shield(11, 11), { on: 'shield', at: [x, y], rows: crest, glow: true, ...more }] });
+  const found = grid => { const cells = grid.flatMap((row, y) => [...row].flatMap((key, x) => key === 'd' || key === 'e' ? [[x, y, key]] : [])), x0 = Math.min(...cells.map(c => c[0])), y0 = Math.min(...cells.map(c => c[1])); return cells.map(([x, y, key]) => `${x - x0},${y - y0}${key}`).join(' '); };
+  const still = found(typed(11, 11));
+  assert.equal(still.split(' ').length, 5);
+  for (const [x, y, turn] of [[11.3, 10.8, 0], [10.6, 11.4, 9], [12, 11, -10]]) assert.equal(found(typed(x, y, { turn })), still);
+  // An uneven mark turns past that, and mirrors.
+  const flag = turn => found(rows({ shapes: [shield(11, 11), { on: 'shield', at: [11, 11], rows: ['ded', 'd..'], glow: true, turn }] }));
+  assert.notEqual(flag(90), flag(0));
+  const pair = rows({ shapes: [shield(11, 11), { on: 'shield', at: [8, 11], rows: ['de'], glow: true, mirror: 11 }] });
+  assert.equal([...pair[11]].filter(key => key === 'e').length, 2);
+  // Off the shape's edge it is cut; in its shade it goes a step down.
+  assert.ok([...typed(19, 11).join('')].filter(key => key === 'd' || key === 'e').length < 5);
+  for (const [shape, where, says] of [[{ on: 'shield', at: [1, 1], rows: [] }, 'rows', /1 to 64 rows/], [{ on: 'shield', at: [1, 1], rows: ['d', 'dd'] }, 'rows', /one width/], [{ on: 'shield', at: [1, 1], rows: ['..'] }, 'rows', /palette key/],
+    [{ on: 'shield', rows: ['d'] }, 'at', /middle/], [{ at: [1, 1], rows: ['d'] }, 'on', /earlier shape/], [{ on: 'shield', at: [1, 1], rows: ['d'], color: 'd' }, 'color', /typed mark takes/]]) refused({ shapes: [shield(11, 11), shape] }, `.shapes[1].${where}`, says);
+  refused({ shapes: [{ ...shield(11, 11), at: [1, 1] }] }, '.shapes[0].at', /goes with rows/);
+});

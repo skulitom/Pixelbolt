@@ -240,11 +240,11 @@ A fin can be drawn with `{"op":"polygon","points":[[0,0],[7,2],[3,3],[1,6]],"col
 
 ### Painted shapes
 
-`forms` paints up to 256 `shapes`, back to front, each one of `points` (3–128 `[x, y]`, a closed outline), `limb` (2–64 `[x, y, radius]`), `ellipse` (`[cx, cy, rx, ry]`) or `puffs` (1–64 `[x, y, radius]`, one soft mass), in canvas pixels with fractions allowed. The result is palette keys only, the same on every engine. How to compose with it is in `help craft "Painted forms"`, and characters whose parts are painted this way in `help craft "Painted characters"`.
+`forms` paints up to 256 `shapes`, back to front, each one of `points` (3–128 `[x, y]`, a closed outline), `limb` (2–64 `[x, y, radius]`), `ellipse` (`[cx, cy, rx, ry]`), `puffs` (1–64 `[x, y, radius]`, one soft mass) or typed `rows` on another shape, in canvas pixels with fractions allowed. The result is palette keys only, the same on every engine. How to compose with it is in `help craft "Painted forms"`, and characters whose parts are painted this way in `help craft "Painted characters"`.
 
 | Field of a shape | Default | What it does |
 |---|---|---|
-| `color` | required | The palette key in plain light. The ramp that holds it supplies the other tones; a colour on no ramp is flat |
+| `color` | required, but not with `rows` | The palette key in plain light. The ramp that holds it supplies the other tones; a colour on no ramp is flat |
 | `tone` | 0 | Whole steps along the ramp for the whole shape (−8 to 8) |
 | `curve` | limb `true`, points `false` | A smooth line through the points; a point given twice stays a corner |
 | `turn` | 0 | An ellipse's degrees, clockwise |
@@ -254,6 +254,7 @@ A fin can be drawn with `{"op":"polygon","points":[[0,0],[7,2],[3,3],[1,6]],"col
 | `bevel`, `facing` | 0, `[0, 0]` | Flat forms: the rim rounded by that many pixels, and the way the face leans, `[0, -1]` up |
 | `bulge` | 1 | How strongly a surface curves, 0 to 3; in `puffs`, how deep the light and the shade go in |
 | `name`, `on` | none | A mark `on` an earlier named shape is clipped to it and takes its light |
+| `rows`, `at` | none | A mark typed in palette keys, dots where the shape shows: a crest, a number, an eye. `{"on": "shield", "at": [24, 22], "rows": [".y.", "yyy", ".y."]}`; `at` is its middle. It has no `color`, stays the same picture on whole pixels as the shape moves, stands upright while the part or its `turn` leans up to 10 degrees, and past that turns in steps of 15. `mirror`, `tone` and `glow` go with it |
 | `lift` | 1–3 by size | How far its shadow falls on what is behind it, in pixels; 0 also leaves out the dark line between it and a shape of the same tone. Not for a mark `on` a shape, which lies flush |
 | `shine` | 0 | Highlight, 0 to 1 |
 | `glow` | false | Keeps the plain colour whatever the light: an eye, a lit window, a screen |

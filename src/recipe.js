@@ -1418,7 +1418,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         // Shapes in their local colours, painted as volumes under one light (src/forms.js).
         const look = key => color(key, `${p}.shapes`), dim = new Map();
         const brightness = key => { if (!dim.has(key)) { const c = look(key); dim.set(key, (c[0] * 3 + c[1] * 6 + c[2]) / 2550); } return dim.get(key); };
-        (Array.isArray(op.shapes) ? op.shapes : []).forEach((shape, i) => { if (isObject(shape) && shape.color !== undefined) color(shape.color, `${p}.shapes[${i}].color`); });
+        (Array.isArray(op.shapes) ? op.shapes : []).forEach((shape, i) => { if (isObject(shape) && shape.color !== undefined) color(shape.color, `${p}.shapes[${i}].color`); else if (isObject(shape) && Array.isArray(shape.rows)) for (const key of new Set(shape.rows.join(''))) if (key !== '.' && key !== ' ') color(key, `${p}.shapes[${i}].rows`); });
         const line = op.outline === undefined || op.outline === 'self' || op.outline === false ? null : color(op.outline, `${p}.outline`);
         const { cells, empty, lost } = paintForms(op, { path: p, width, height, ramps, brightness, fail, object, spend, settled: settledFor(op) });
         if (checkGrids) return;

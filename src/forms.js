@@ -8,14 +8,16 @@
 // What must stay true: the result is palette keys only (never a new colour); the same input gives the same cells on
 // every engine (+ - * / and sqrt, craft's trigonometry and hashing, fixed iterations); a colour on no ramp is drawn
 // flat; a later shape covers an earlier one. Coordinates are canvas pixels, a whole number being a pixel's centre.
-import { cosDeg, sinDeg, atan2Deg, random } from './craft.js';
+import { cosDeg, sinDeg, atan2Deg, random, turnRows } from './craft.js';
 
 export const FORM_KINDS = ['round', 'flat', 'column', 'roll'];
 export const FORM_TEXTURES = ['grain', 'hair', 'leaves', 'stone', 'planks', 'bricks', 'tiles'];
 // Those laid in courses, which go round a turned shape, and those `bend` curves round one.
 const COURSES = ['planks', 'bricks', 'tiles'], BENT = [...COURSES, 'stone'];
 export const FORM_LIMIT = 256;
-const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'puffs', 'holes', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow'];
+const SHAPE_FIELDS = ['name', 'points', 'limb', 'ellipse', 'puffs', 'rows', 'at', 'holes', 'curve', 'turn', 'mirror', 'color', 'tone', 'form', 'bevel', 'facing', 'bulge', 'on', 'lift', 'shine', 'texture', 'glow'];
+// What a typed mark (`rows`) takes: it is flat, and its characters are its colours.
+const TYPED_FIELDS = ['name', 'rows', 'at', 'turn', 'mirror', 'tone', 'on', 'glow'];
 const LIGHT = [-0.5, -0.62, 0.8];
 // Where the tone steps, by how squarely a surface faces the light. A surface facing the viewer sits in the middle of
 // `color` itself.
@@ -42,10 +44,30 @@ export function readLamps(lamps, path, { fail, object }) {
     return { x: num(lamp.x, `${p}.x`, -4096, 4096, fail), y: num(lamp.y, `${p}.y`, -4096, 4096, fail), radius: num(lamp.radius, `${p}.radius`, 1, 1024, fail), steps: num(lamp.steps ?? 1, `${p}.steps`, 0, 4, fail) };
   });
 }
+// A mark typed as rows of palette keys (a crest, a number, an eye, a mouth) about its middle, `at`. As polygons those few
+// pixels came out different in every frame of a body that moves, and two artists built tables of rectangles to stop it.
+function readTyped(shape, path, names, { fail, ramps }) {
+  const { rows, at } = shape, extra = SHAPE_FIELDS.find(key => shape[key] !== undefined && !TYPED_FIELDS.includes(key));
+  if (extra) fail(`${path}.${extra}`, `a typed mark takes ${TYPED_FIELDS.join(', ')}; its rows give its colours and its outline`);
+  if (!Array.isArray(rows) || !rows.length || rows.length > 64 || rows.some(row => typeof row !== 'string' || !row.length || row.length > 64 || row.length !== rows[0].length)) fail(`${path}.rows`, 'expected 1 to 64 rows of one width, up to 64 palette keys each, with a dot where the shape shows');
+  const keys = [...new Set(rows.join(''))].filter(key => key !== '.' && key !== ' ');
+  if (!keys.length) fail(`${path}.rows`, 'expected at least one palette key');
+  if (!names.has(shape.on)) fail(`${path}.on`, `a typed mark lies on an earlier shape: expected its name${names.size ? `, one of ${[...names.keys()].join(', ')}` : ', and none has a name yet'}. A drawing of its own is a grid operation after forms`);
+  if (shape.glow !== undefined && typeof shape.glow !== 'boolean') fail(`${path}.glow`, 'expected a boolean');
+  const tone = num(shape.tone ?? 0, `${path}.tone`, -8, 8, fail);
+  if (!Number.isInteger(tone)) fail(`${path}.tone`, 'expected whole steps along the ramp');
+  return { path, kind: 'rows', rows, points: [tuple(at, `${path}.at`, 2, -4096, 4096, fail, '[x, y], the middle of the mark')], turn: num(shape.turn ?? 0, `${path}.turn`, -360, 360, fail), flip: false,
+    ...(shape.mirror !== undefined && { mirror: num(shape.mirror, `${path}.mirror`, -4096, 4096, fail) }), on: names.get(shape.on), glow: shape.glow === true, tone, form: 'flat', facing: [0, 0], bevel: 0, bulge: 1, shine: 0, curve: false,
+    inks: keys.map(key => { const ramp = ramps.find(list => list.includes(key)) ?? [key]; return { only: key, color: key, ramp, base: ramp.indexOf(key) }; }) };
+}
+// The points a shape is given by, as [x, y, ...radii], whatever its kind.
+export const spotsOf = shape => shape?.ellipse ? [shape.ellipse] : shape?.points ?? shape?.limb ?? shape?.puffs ?? (shape?.rows ? [shape.at] : undefined);
 function readShape(shape, path, names, { fail, object, ramps }) {
   object(shape, path, SHAPE_FIELDS);
+  if (shape.rows !== undefined) return readTyped(shape, path, names, { fail, ramps });
+  if (shape.at !== undefined) fail(`${path}.at`, 'at is the middle of a typed mark; it goes with rows');
   const given = ['points', 'limb', 'ellipse', 'puffs'].filter(key => shape[key] !== undefined);
-  if (given.length !== 1) fail(path, `expected one of points (a closed outline), limb ([x, y, radius] along a line), ellipse ([cx, cy, rx, ry]) or puffs ([x, y, radius] each, one cloud)${given.length ? `, not ${given.join(' and ')}` : ''}`);
+  if (given.length !== 1) fail(path, `expected one of points (a closed outline), limb ([x, y, radius] along a line), ellipse ([cx, cy, rx, ry]) puffs ([x, y, radius] each, one cloud) or rows (a mark typed in palette keys, on a shape)${given.length ? `, not ${given.join(' and ')}` : ''}`);
   const out = { path, kind: given[0] };
   if (shape.points !== undefined) {
     if (!Array.isArray(shape.points) || shape.points.length < 3 || shape.points.length > 128) fail(`${path}.points`, 'expected 3 to 128 [x, y] points');
@@ -139,7 +161,7 @@ function smooth(points, closed) {
   return out;
 }
 
-const reflect = (shape, axis) => ({ ...shape, turn: -shape.turn, axis, facing: [-shape.facing[0], shape.facing[1]],
+const reflect = (shape, axis) => ({ ...shape, turn: -shape.turn, axis, flip: !shape.flip, facing: [-shape.facing[0], shape.facing[1]],
   points: shape.points.map(p => [2 * axis - p[0], ...p.slice(1)]), ...(shape.holes && { holes: shape.holes.map(hole => reflect(hole, axis)) }) });
 
 // Where a spot of a part lies on the canvas, given how the part stands there; `faced` is its direction alone.
@@ -160,7 +182,7 @@ function settle(shape, frame) {
   const { at: [ax, ay], angle = 0, flipX = false, stretch: [sx, sy] = [1, 1], group, socket } = frame;
   const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1;
   const face = ([x, y]) => faced(frame, x, y), place = ([x, y]) => settled(frame, x, y);
-  return { ...shape, ...(shape.holes && { holes: shape.holes.map(hole => settle(hole, { ...frame, group: undefined, socket: undefined })) }), group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
+  return { ...shape, flip: shape.flip !== flipX, ...(shape.holes && { holes: shape.holes.map(hole => settle(hole, { ...frame, group: undefined, socket: undefined })) }), group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
     points: shape.points.map(p => shape.kind === 'ellipse' ? [...place(p), p[2] * sx, p[3] * sy * swollen(frame, p[0])] : [...place(p), ...p.slice(2)]),
     // Texture is read in the part's own frame, so it turns with the part and does not crawl over it.
     local: { cell: (x, y) => { const u = x - ax, v = y - ay; const along = side * (u * c + v * s) / sx; return [along, (v * c - u * s) / sy / swollen(frame, along)]; }, run: a => flipX ? 180 - (a - angle) : a - angle, out: face } };
@@ -169,6 +191,7 @@ function settle(shape, frame) {
 // The cells a shape covers and the surface normal at each. `along` is the direction its texture runs, in degrees,
 // where the shape has one of its own (a limb).
 function surface(shape, width, height, light) {
+  if (shape.kind === 'rows') return typed(shape);
   let line = shape.points;
   if (shape.curve) line = smooth(line, shape.kind === 'points');
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -242,6 +265,21 @@ function surface(shape, width, height, light) {
   if (shape.form === 'flat') flat(mask, w, h, shape, nx, ny);
   if (shape.form !== 'flat' && shape.bulge !== 1) for (let i = 0; i < mask.length; i++) { nx[i] *= shape.bulge; ny[i] *= shape.bulge; }
   return { x0, y0, w, h, mask, nx, ny, run, area, even };
+}
+
+// A typed mark's cells in one of its colours. It stands on whole pixels and is the same picture wherever it moves. A
+// body's sway leaves it upright (within 10 degrees); further round it turns by whole pixels, 15 degrees at a time.
+const pictures = new WeakMap();
+function typed({ rows, points: [[cx, cy]], turn, flip, only }) {
+  const angle = ((turn % 360) + 360) % 360, quarter = Math.round(angle / 90) * 90, step = (Math.abs(angle - quarter) <= 10 ? quarter : Math.round(angle / 15) * 15) % 360, id = `${step}${flip}`;
+  if (!pictures.has(rows)) pictures.set(rows, new Map());
+  const known = pictures.get(rows);
+  if (!known.has(id)) known.set(id, turnRows(flip ? rows.map(row => [...row].reverse().join('')) : rows, step));
+  const { rows: drawn, origin } = known.get(id), place = (middle, size, off) => Math.floor(Math.floor(middle - (size - 1) / 2 + 0.5) + off + 0.5) - 1;
+  const x0 = place(cx, rows[0].length, origin[0]), y0 = place(cy, rows.length, origin[1]), w = drawn[0].length + 2, h = drawn.length + 2, mask = new Uint8Array(w * h);
+  let area = 0;
+  drawn.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === only) { mask[(y + 1) * w + x + 1] = 1; area++; } });
+  return { x0, y0, w, h, mask, nx: new Float64Array(w * h), ny: new Float64Array(w * h), run: null, area };
 }
 
 // What holes take out of a shape: the counter of a letter, a ring, a handle, a window. Returns how many cells went.
@@ -611,18 +649,18 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     if (!names.has(scope)) names.set(scope, new Map());
     const known = names.get(scope), shape = readShape(source, at, known, { fail, object, ramps });
     // What a warning calls it: counting to shapes[22] in a list of forty is slow.
-    shape.says = `${at} (${source.name ? `"${source.name}", ` : ''}${shape.kind} at ${shape.points[0].slice(0, 2).join(', ')} in ${JSON.stringify(source.color)}${source.on ? `, on "${source.on}"` : ''})`;
+    shape.says = `${at} (${source.name ? `"${source.name}", ` : ''}${shape.kind} at ${shape.points[0].slice(0, 2).join(', ')} ${source.rows ? '' : `in ${JSON.stringify(source.color)}`}${source.on ? `, on "${source.on}"` : ''})`;
     // A part's own `tone` (a far limb's) moves its shapes from the colours they were given (`own`, `sunk` below).
     if (frame?.tone) { shape.own = shape.base + shape.tone; shape.tone += frame.tone; }
     for (const each of [shape, ...shape.holes ?? []]) each.points = each.points.map(([x, y, ...rest]) => [x + ox, y + oy, ...rest]);
     if (shape.mirror !== undefined) shape.mirror += ox;
     const index = read.length, both = shape.mirror === undefined ? [shape] : [shape, reflect(shape, shape.mirror)];
     // The name a shape keeps from frame to frame: which part it is of and which shape of that part.
-    both.forEach((one, k) => read.push({ ...(frame ? settle(one, frame) : one), index: read.length, from: i, scope, key: `${scope || i}${frame ? `:${at}` : ''}${k ? ':mirror' : ''}` }));
+    both.forEach((one, k) => { const set = frame ? settle(one, frame) : one; for (const ink of one.inks ?? [{}]) read.push({ ...set, ...ink, ...(one.inks && frame?.tone && { own: ink.base + set.tone - frame.tone }), index: read.length, from: i, scope, key: `${scope || i}${frame ? `:${at}` : ''}${k ? ':mirror' : ''}${ink.only ?? ''}` }); });
     if (source.name !== undefined) {
       if (typeof source.name !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(source.name)) fail(`${at}.name`, 'use 1-64 letters, digits, underscores or hyphens, starting with a letter');
       if (known.has(source.name)) fail(`${at}.name`, `"${source.name}" is taken; name each shape once`);
-      known.set(source.name, new Set(both.map((_, k) => index + k)));
+      known.set(source.name, new Set(Array.from({ length: read.length - index }, (_, k) => index + k)));
     }
   });
   const light = op.light === undefined ? LIGHT : tuple(op.light, `${path}.light`, 3, -100, 100, fail, '[x, y, z]: x right, y down, z toward the viewer');
@@ -631,6 +669,8 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
   const [lx, ly, lz] = light.map(n => n / long), across = Math.sqrt(lx * lx + ly * ly);
   const lamps = readLamps(op.lamps, `${path}.lamps`, { fail, object }).map(lamp => ({ ...lamp, x: lamp.x + ox, y: lamp.y + oy }));
 
+  // Marks typed in several colours of which one, at least, is seen: a colour that is hidden is no mistake.
+  const seen = new Set();
   const lost = new Map();
   const size = width * height, owner = new Int32Array(size).fill(-1), body = new Int32Array(size).fill(-1), tone = new Int8Array(size), facing = new Float64Array(size), leanX = new Float64Array(lamps.length ? size : 0), leanY = new Float64Array(leanX.length), hot = new Uint8Array(size), cut = new Uint8Array(size), empty = [];
   // Tones relative to a shape's own colour: 1 lit, 0 plain, -1 half shade, -2 dark. `body` is the shape whose surface a
@@ -677,6 +717,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
       if (bump?.step) tone[at] += tone[at] > 0 ? -1 : 1;
       hot[at] = shape.shine && 2 * squarely * n - lz > 1 - 0.16 * shape.shine ? 1 : 0;
     }
+    if (drawn && shape.only) seen.add(shape.says);
     if (!drawn && !empty.includes(shape.says)) empty.push(shape.says);
   }
   tidy(tone, body, width, height);
@@ -728,7 +769,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
 
   const joined = seams({ cells, body, read, owner, width, height, brightness, same, cellAt, at });
   outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
-  return { cells: joined, empty, lost, from: i => body[i] < 0 ? -1 : read[body[i]].from };
+  return { cells: joined, empty: empty.filter(says => !seen.has(says)), lost, from: i => body[i] < 0 ? -1 : read[body[i]].from };
 }
 
 // Light that falls at a slant passes some cells under a stepped edge and strikes the next, so a thin shadow there came out

@@ -108,6 +108,9 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 ### New effects built from the shipped ones
 
 - `puffs` in `forms` look like cloud and smoke, not stone. The mass stays flat within and the light follows its lobes on the side it comes from; lobes that stand clear have a lit edge of their own, and chinks between puffs close. Leaves and other textured masses are drawn as before.
+- Shapes in `forms` and in painted parts can carry a typed mark, `rows` with `at` and `on`: a crest, a number, an eye. It keeps the same whole pixels as the body under it moves and takes that body's light.
+- An autotile's seam warnings end with the pixels that mend every broken edge at once. Fixing them join by join took several compiles and could go round in a circle at an inner corner.
+- Craft advice for riders and for framed spell icons.
 - `village-yard`, a new still to start a top-down village from: a house, trees, a cliff, a path and a pond, in pieces and laid out. `help craft "Tiles and scenes"` says how that view is drawn.
 - The preview in a render reply lays a set of stills out in the recipe's own `sheet.columns`.
 - The craft guide has a section on skies, water and landscapes, and advice for feathers, for crops and for putting a shipped effect on a character through a scene.
