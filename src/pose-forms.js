@@ -129,6 +129,13 @@ export function paintFigure(source, frames, poses, symbols, turns) {
     return pictures.get(key);
   };
   const flipped = (stamp, origin) => ({ op: 'stamp', symbol: stamp.symbol, x: 2 * origin - stamp.x - symbols[stamp.symbol][0].length, y: stamp.y, ...(!stamp.flipX && { flipX: true }) });
+  // How a placed part stands, and how it does in the rest pose, or in the first pose that has it.
+  const reachOf = at => at.joints.end.map((v, axis) => v - at.joints.start[axis]), longOf = at => { const [dx, dy] = reachOf(at); return Math.sqrt(dx * dx + dy * dy); };
+  const angleOf = (at, part) => { if (!part.bone || !longOf(at)) return at.rotate ?? 0; const [dx, dy] = reachOf(at); return atan2Deg(dy, dx) + (at.flipX === true ? 180 : 0); };
+  const resting = new Map(), stood = (name, part) => {
+    if (!resting.has(name)) { const at = [poses[source.rig?.rest], ...Object.values(poses)].find(pose => pose?.placed?.[name])?.placed[name]; resting.set(name, at ? { angle: angleOf(at, part), flipX: at.flipX === true } : {}); }
+    return resting.get(name);
+  };
   frames.forEach((frame, index) => {
     const pose = source.poses[index], overlays = frame.layers.filter(layer => source.parts[poses[frame.name].placed[layer.name].definition].shapes === undefined && source.parts[poses[frame.name].placed[layer.name].definition].rows);
     const from = pose.mirror !== undefined && !pose.relight ? stamps.get(pose.mirror) : undefined;
@@ -147,10 +154,11 @@ export function paintFigure(source, frames, poses, symbols, turns) {
         const group = continues ? root(attached, parent.part, source, poses[frame.name].placed) : layer.name;
         groups.set(layer.name, group);
         let where = { at: at.anchor, angle: at.rotate ?? 0, flipX: at.flipX === true, stretch: [1, 1], ...(at.curl && { curl: at.curl, far: farOf(part.shapes ?? plainShapes(part, ramps)) }) };
+        if (part.shapes?.some(shape => shape.rows)) where.stood = stood(layer.name, part);
         if (part.bone) {
           // From joint to joint as they were placed, so neighbours always meet.
-          const [dx, dy] = at.joints.end.map((v, axis) => v - at.joints.start[axis]), long = Math.sqrt(dx * dx + dy * dy);
-          if (long) where = { ...where, at: at.joints.start, angle: atan2Deg(dy, dx) + (where.flipX ? 180 : 0), stretch: [long / part.bone.length, 1] };
+          const long = longOf(at);
+          if (long) where = { ...where, at: at.joints.start, angle: angleOf(at, part), stretch: [long / part.bone.length, 1] };
           if (at.swell) where.swell = { by: at.swell / acrossOf(part.shapes), full: part.bone.length / 2 };
         } else if (part.mass) where.stretch = [1 / (at.squash ?? 1), at.squash ?? 1];
         shine(part, where);

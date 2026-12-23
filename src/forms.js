@@ -182,7 +182,10 @@ function settle(shape, frame) {
   const { at: [ax, ay], angle = 0, flipX = false, stretch: [sx, sy] = [1, 1], group, socket } = frame;
   const c = cosDeg(angle), s = sinDeg(angle), side = flipX ? -1 : 1;
   const face = ([x, y]) => faced(frame, x, y), place = ([x, y]) => settled(frame, x, y);
-  return { ...shape, flip: shape.flip !== flipX, ...(shape.holes && { holes: shape.holes.map(hole => settle(hole, { ...frame, group: undefined, socket: undefined })) }), group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
+  // A typed mark is written as it is seen on the figure at rest (`stood`), whichever way its bone lies there: a number on a
+  // chest whose bone points up is typed upright.
+  if (shape.kind === 'rows') { const rest = frame.stood ?? {}, turned = flipX !== (rest.flipX ?? false); return { ...shape, group, socket: false, flip: shape.flip !== turned, turn: (turned ? -shape.turn : shape.turn) + angle + (turned ? 1 : -1) * (rest.angle ?? 0), points: shape.points.map(place) }; }
+  return { ...shape, ...(shape.holes && { holes: shape.holes.map(hole => settle(hole, { ...frame, group: undefined, socket: undefined })) }), group, socket: socket && shape.kind === 'limb' && shape.points[0][0] === 0, facing: face(shape.facing), turn: side * shape.turn + angle + (shape.kind === 'ellipse' ? curled(frame, ...shape.points[0]) : 0),
     points: shape.points.map(p => shape.kind === 'ellipse' ? [...place(p), p[2] * sx, p[3] * sy * swollen(frame, p[0])] : [...place(p), ...p.slice(2)]),
     // Texture is read in the part's own frame, so it turns with the part and does not crawl over it.
     local: { cell: (x, y) => { const u = x - ax, v = y - ay; const along = side * (u * c + v * s) / sx; return [along, (v * c - u * s) / sy / swollen(frame, along)]; }, run: a => flipX ? 180 - (a - angle) : a - angle, out: face } };
@@ -669,7 +672,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
   const [lx, ly, lz] = light.map(n => n / long), across = Math.sqrt(lx * lx + ly * ly);
   const lamps = readLamps(op.lamps, `${path}.lamps`, { fail, object }).map(lamp => ({ ...lamp, x: lamp.x + ox, y: lamp.y + oy }));
 
-  // Marks typed in several colours of which one, at least, is seen: a colour that is hidden is no mistake.
+  // What is seen of the shapes in the end. A typed mark is seen when any of its colours is.
   const seen = new Set();
   const lost = new Map();
   const size = width * height, owner = new Int32Array(size).fill(-1), body = new Int32Array(size).fill(-1), tone = new Int8Array(size), facing = new Float64Array(size), leanX = new Float64Array(lamps.length ? size : 0), leanY = new Float64Array(leanX.length), hot = new Uint8Array(size), cut = new Uint8Array(size), empty = [];
@@ -717,9 +720,14 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
       if (bump?.step) tone[at] += tone[at] > 0 ? -1 : 1;
       hot[at] = shape.shine && 2 * squarely * n - lz > 1 - 0.16 * shape.shine ? 1 : 0;
     }
-    if (drawn && shape.only) seen.add(shape.says);
+    shape.drawn = drawn;
     if (!drawn && !empty.includes(shape.says)) empty.push(shape.says);
   }
+  // A mark that a later shape covers whole is as lost as one that missed its shape: a nose under the muzzle. Told
+  // by its colour, which nothing in sight has: feathers, scales and the stripes of a lance are laid over each other too.
+  for (const i of new Set(owner)) if (i >= 0) seen.add(read[i].says);
+  const inks = new Set(read.filter(shape => seen.has(shape.says)).map(shape => shape.color));
+  for (const shape of read) if (shape.on && shape.drawn && !seen.has(shape.says) && !empty.includes(shape.says) && !inks.has(shape.color)) empty.push(shape.says);
   tidy(tone, body, width, height);
   // A small form goes one step dark and no further, or its shade is a black speck; it keeps its lights, which are what
   // make a buckle gold and a boot round at its own size.
@@ -764,12 +772,13 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
     step[i] = clamp(n, -3, 3);
   }
   contact({ body, owner, read, step, width, height, brightness, same, cellAt, ux, uy, settled });
+  const typedSeen = new Set(read.filter(shape => shape.only && seen.has(shape.says)).map(shape => shape.says));
   const cells = new Array(size).fill(null);
   for (let i = 0; i < size; i++) if (owner[i] >= 0) cells[i] = read[owner[i]].ramp[cellAt(i)];
 
   const joined = seams({ cells, body, read, owner, width, height, brightness, same, cellAt, at });
   outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
-  return { cells: joined, empty: empty.filter(says => !seen.has(says)), lost, from: i => body[i] < 0 ? -1 : read[body[i]].from };
+  return { cells: joined, empty: empty.filter(says => !typedSeen.has(says)), lost, from: i => body[i] < 0 ? -1 : read[body[i]].from };
 }
 
 // Light that falls at a slant passes some cells under a stepped edge and strikes the next, so a thin shadow there came out

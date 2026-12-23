@@ -737,3 +737,29 @@ test('a typed mark keeps its pixels as the shape under it moves and leans, is cl
     [{ on: 'shield', rows: ['d'] }, 'at', /middle/], [{ at: [1, 1], rows: ['d'] }, 'on', /earlier shape/], [{ on: 'shield', at: [1, 1], rows: ['d'], color: 'd' }, 'color', /typed mark takes/]]) refused({ shapes: [shield(11, 11), shape] }, `.shapes[1].${where}`, says);
   refused({ shapes: [{ ...shield(11, 11), at: [1, 1] }] }, '.shapes[0].at', /goes with rows/);
 });
+
+test('a mark covered whole by a later shape is named when its colour is lost with it', () => {
+  const says = shapes => renderProject(recipe({ shapes })).warnings.join(' '), muzzle = { ellipse: [11, 14, 5, 4], color: 'q' }, nose = { on: 'head', ellipse: [11, 14, 1.5, 1], color: 'x' }, head = { name: 'head', ...ball };
+  assert.match(says([head, nose, muzzle]), /A shape drew nothing: .*shapes\[1\] .*a later shape covers that place/);
+  assert.equal(says([head, { ...nose, ellipse: [11, 8, 1.5, 1] }, muzzle]), '');
+  // One stripe of several under a hand is no loss.
+  assert.equal(says([head, nose, { ...nose, ellipse: [11, 7, 1.5, 1] }, muzzle]), '');
+});
+
+test('a mark typed on a bone reads as written when the figure stands at rest, whichever way the bone points', () => {
+  const nine = ['zzz', 'z.z', 'zzz', '..z', 'zz.'];
+  const seen = stands => {
+    const { recipe } = compilePoses({ format: 'pixelforge-poses', version: 1, name: 'shirt', width: 40, height: 40, palette: { k: '#101018', c: '#905040', z: '#ffff40' }, ramps: [['k', 'c']], outline: false,
+      parts: { chest: { bone: { length: 16, width: [14, 14], ramp: 0, base: 1 }, shapes: [{ name: 'coat', points: [[0, -7], [0, 7], [16, 7], [16, -7]], color: 'c', form: 'flat' }, { on: 'coat', at: [9, 0], rows: nine, glow: true }] } },
+      poses: stands.map(({ angle, flipX }, i) => ({ name: `p${i}`, origin: [20, 20], parts: [{ name: 'chest', part: 'chest', angle, ...(flipX && { flipX }) }] })) });
+    return renderProject(recipe).frames.map(({ data }) => {
+      const cells = Array.from({ length: 1600 }, (_, i) => i).filter(i => data[i * 4] === 255 && data[i * 4 + 1] === 255).map(i => [i % 40, Math.floor(i / 40)]), left = Math.min(...cells.map(c => c[0])), top = Math.min(...cells.map(c => c[1]));
+      const grid = Array.from({ length: Math.max(...cells.map(c => c[1])) - top + 1 }, () => Array(Math.max(...cells.map(c => c[0])) - left + 1).fill('.'));
+      for (const [x, y] of cells) grid[y - top][x - left] = 'z';
+      return grid.map(row => row.join(''));
+    });
+  };
+  for (const up of [270, 90, 8]) assert.deepEqual(seen([{ angle: up }, { angle: up + 6 }, { angle: up - 8 }]), [nine, nine, nine], `${up}`);
+  // Turned about, the figure is mirrored and so is its number.
+  assert.deepEqual(seen([{ angle: 270 }, { angle: 90, flipX: true }])[1], nine.map(row => [...row].reverse().join('')));
+});

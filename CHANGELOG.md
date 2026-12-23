@@ -108,6 +108,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 ### New effects built from the shipped ones
 
 - `puffs` in `forms` look like cloud and smoke, not stone. The mass stays flat within and the light follows its lobes on the side it comes from; lobes that stand clear have a lit edge of their own, and chinks between puffs close. Leaves and other textured masses are drawn as before.
+- The craft guide says what a large animated scene may hold and how to stay within it.
+- A mark that a later shape covers whole (a nose under a muzzle) is named in the warnings when its colour is lost with it.
 - Shapes in `forms` and in painted parts can carry a typed mark, `rows` with `at` and `on`: a crest, a number, an eye. It keeps the same whole pixels as the body under it moves and takes that body's light.
 - An autotile's seam warnings end with the pixels that mend every broken edge at once. Fixing them join by join took several compiles and could go round in a circle at an inner corner.
 - Craft advice for riders and for framed spell icons.
