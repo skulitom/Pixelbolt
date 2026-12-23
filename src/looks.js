@@ -59,6 +59,10 @@ export async function looksIn(folders) {
 // It is said once a picture is rendered, and not sooner: said from the look at a fourth draft on, the rounds were
 // finished by seven artists of eight, but in place of drafts (the same requests got 10 versions where they had
 // 16, and 14 where they had 26), and those pictures lost 18 blind votes of 24.
+// The round on movement gives a breath's size and shape because artists given only the other faults mended jaws, drool
+// and smoke and left a "heavily breathing" rat 115 pixels tall bobbing 3 as one block. On seven animations (rats,
+// herons, portraits) these words won 18 votes of 21 against those and 19 against no round. Only birds and beasts are
+// told to shift as they walk: a person's rocking chest lost 23 votes of 30.
 export const moves = project => !project.stills && Object.values(project.animations ?? {}).some(animation => animation.frames.length > 1);
 const roundsOf = moving => moving ? ['draw', 'move', 'draw'] : ['draw', 'draw'];
 export const roundsNext = (done, version, compare, moving = false) => {
@@ -66,7 +70,7 @@ export const roundsNext = (done, version, compare, moving = false) => {
   if (left <= 0) return undefined;
   const head = done ? `Not finished: ${left === 1 ? 'one round is' : 'two rounds are'} left.` : `Not finished: ${left === 2 ? 'two' : 'three'} rounds are left before it is handed over (on finished pictures the first won 30 blind votes of 30).`;
   const work = rounds[done] === 'move'
-    ? `This one is for how it moves alone: look at its frames enlarged in the order they play, name the worst two or three things in the movement (a part that jumps with nothing between, a gesture the body takes no part in, a loose thing that stops dead) and mend those in a new version (${version}): draw the frames between, let the body start and what is loose (never a walker's head) follow a frame late and settle, leaving the drawing as it is and the calm parts calm.`
+    ? `This one is for how it moves alone: look at its frames enlarged in the order they play, name the worst two or three things in the movement and mend those in a new version (${version}), leaving the drawing as it is. The commonest is a body that stays still while smoke, sparkles or eyes move: count how many pixels its outline moves. A breath is seen from about 3 in every 100 pixels of the figure's height, a heavy one from 6, and it is a swell, not a bob of the whole: chest and back grow outward and up, the shoulders ride on them, the head follows a frame or two late, the belly gives the other way, the feet stay. A bird or beast that walks works its neck and shifts its weight with each step, smoothly. Then a part that jumps with nothing between, a gesture the body takes no part in, a loose thing that stops dead: draw the frames between, let the body start and what is loose (never a walker's head) follow late and settle.`
     : `Look at it enlarged and at its own size, name the worst two or three things in it and draw those again in a new version (${version}), not a pixel here and there, adding nothing new and leaving the rest as it is.`;
   return `${head} ${work} Then ${compare}, and put back whatever got worse${done ? '' : ' or was better in the older draft'}. ${left === 1 ? 'After that, render it and hand it over.' : 'The reply gives the next round.'}`;
 };

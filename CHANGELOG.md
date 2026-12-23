@@ -25,6 +25,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - A scene that fills its canvas is asked for the same rounds. One that moved was taken for an effect and sent to be compared with a vortex.
 - `hand-props` can be asked for by name, as the guide says: `pixelbolt presets hand-props`, or `pixel_help` with topic `preset`.
 - After those two rounds, a painted picture that moves is asked for a last one about its movement alone: draw the frames between two that jump, start a gesture in the body, let loose things follow and settle. Judged blind against the same characters without it, it won 20 votes of 21 on seven standing characters and 11 of 18 on six walks, with 3 ties.
+- That round now says what stillness looks like: a body that holds still while its smoke, sparkles or eyes move. It gives the size of a breath for the figure's height, and says how the chest, shoulders, head and belly take part. Rats, herons and portraits redrawn by it won 18 blind votes of 21 against the wording before.
 - `pixel_compile` with `metadata: true` also returns `motionPoses`, the poses a source's motion templates made, to change one by one. The CLI has them in `compile --expand`.
 - A walk's body rises over the poses from its lowest to its highest. With long steps it popped up two pixels in one frame, which lost 11 blind votes of 12.
 - A typed `rows` part of a painted figure lies in its place in the list of parts: an arm listed after it passes in front, where it used to be covered.

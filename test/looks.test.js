@@ -387,7 +387,7 @@ test('a picture is asked for its finishing rounds once it is rendered, until eac
   await mkdir(path.join(dir, 'moving'));
   const moving = size => { const project = JSON.parse(picture(size)); return JSON.stringify({ ...project, frames: [project.frames[0], { ...project.frames[0], name: 'g' }], animations: { sway: { frames: ['f', 'g'] } } }); };
   for (const n of [1, 2]) await writeFile(path.join(dir, `moving/v-${n}.json`), moving(4 + n));
-  assert.match(cli('inspect', 'moving/v-2.json', '--beside', 'moving/v-1.json', '--native', '--out', 'moving/r2.png').next, /^Not finished: two rounds are left\. This one is for how it moves alone: .* inspect moving\/v-3\.json --beside moving\/v-2\.json --native /);
+  assert.match(cli('inspect', 'moving/v-2.json', '--beside', 'moving/v-1.json', '--native', '--out', 'moving/r2.png').next, /^Not finished: two rounds are left\. This one is for how it moves alone: .* it is a swell, not a bob .* inspect moving\/v-3\.json --beside moving\/v-2\.json --native /);
   for (const [n, says] of [[3, /^Not finished: one round is left\. Look at it enlarged/], [4, /^undefined$/]]) {
     await writeFile(path.join(dir, `moving/v-${n}.json`), moving(4 + n));
     assert.match(String(cli('inspect', `moving/v-${n}.json`, '--beside', `moving/v-${n - 1}.json`, '--native', '--out', `moving/r${n}.png`).next), says);
