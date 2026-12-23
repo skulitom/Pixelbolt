@@ -403,3 +403,23 @@ test('an idle acts once after its breathing, each pose its own time, on the same
   for (const [beat, message] of [[{ turn: { nobody: 4 } }, /act\[0\]\.turn\.nobody: unknown/], [{ turn: { nearThigh: 4 } }, /planted foot; dip/], [{ turn: { rod: 4 } }, /rig\.tail/], [{ move: { farFore: [1, 0] } }, /turn it instead/],
     [{ move: { head: [1] } }, /\[x, y\]/], [{ swap: { head: 'none' } }, /one of poses\.parts/], [{ dip: 9 }, /dip/], [{ hold: 3 }, /unknown field/], [{ duration: 0 }, /duration/]]) assert.throws(() => compiled({ act: [beat] }), message);
 });
+
+test('a far part darkened to the last colour of its ramp keeps two of them, and a dark sole stays dark', () => {
+  const boot = (color, tone, sole) => {
+    const source = { format: 'pixelforge-poses', version: 1, name: 'boot', width: 24, height: 24, palette: { a: '#15111d', b: '#342e38', c: '#554d59', d: '#7d737c', e: '#aaa0a0' }, ramps: [['a', 'b', 'c', 'd', 'e']],
+      parts: { boot: { shapes: [{ points: [[-6, -6], [5, -6], [9, 5], [-6, 5]], color }, ...(sole ? [{ points: [[-6, 5], [9, 5], [9, 7], [-6, 7]], color: sole }] : [])] }, far: { like: 'boot', ...(tone && { tone }) } },
+      poses: [{ name: 'stand', origin: [11, 11], parts: [{ name: 'far', part: 'far' }] }], animations: { still: { frames: ['stand'] } } };
+    const { data } = renderProject(compilePoses(source).recipe).frames[0], counts = {};
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { const hex = `#${[0, 1, 2].map(k => data[i + k].toString(16).padStart(2, '0')).join('')}`; counts[hex] = (counts[hex] ?? 0) + 1; }
+    return counts;
+  };
+  // Both steps down land on the darkest colour, which the outline has too: more than half of what shows is the next one.
+  for (const [color, tone] of [['b', -1], ['c', -2]]) {
+    const far = boot(color, tone);
+    assert.deepEqual(Object.keys(far).sort(), ['#15111d', '#342e38'], `${color} ${tone}`);
+    assert.ok(far['#342e38'] > 70, JSON.stringify(far));
+  }
+  // The upper only goes to the second colour, so nothing holds the sole up: it goes to the first.
+  assert.ok(boot('c', -1, 'b')['#15111d'] > boot('c', -1, 'c')['#15111d'], 'a dark sole stays a dark sole');
+  assert.ok(boot('b')['#342e38'] > 0);
+});
