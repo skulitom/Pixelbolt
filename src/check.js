@@ -401,7 +401,7 @@ function reviewMotion(project, names, boxes, drawn, recipe, cli) {
     const uneven = whole.uneven && body.uneven && inner.some(item => item.step === most && stands(item)), joins = whole.joins && body.joins && stands(wrap);
     if (uneven) {
       const top = once(inner.filter(item => item.step === most)).map(item => `from ${label(item.from)} to ${label(item.to)}`);
-      own.push(`"${key}" moves unevenly: ${series(top, 3)} the silhouette moves ${most} px, while the median step is ${typical} px. Space the frames so each step changes the silhouette by a similar amount, or add in-between frames.${hint}`);
+      own.push(`"${key}" moves unevenly: ${series(top, 3)} the silhouette moves ${most} px, while the median step is ${typical} px. Space the frames so each step changes the silhouette by a similar amount, or add in-between frames. Where only breath, a spark or a weapon reaches out for a moment, leave it.${hint}`);
       hint = '';
     }
     if (joins) own.push(`"${key}" jumps when it loops: from ${label(wrap.from)} back to ${label(wrap.to)} the silhouette moves ${wrap.step} px, while the median step is ${within} px. Make the last frame lead into the first.${hint}`);

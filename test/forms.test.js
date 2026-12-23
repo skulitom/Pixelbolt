@@ -683,3 +683,20 @@ test('a scene that fills its canvas and a frame kept to copy from may run off it
   for (const project of [scene, layer]) { assert.doesNotMatch(project.warnings.join(' '), /clipped/); assert.ok(project.clipping.length); }
   assert.match(sprite.warnings.join(' '), /clipped: project\.frames\[0\]/);
 });
+
+test('the thin shadow under an edge at an angle is one band, with no speck and no gap', () => {
+  // A boot under its cuff, turned a few degrees at a time. A cell is in shadow where the cuff changes the boot under it.
+  const boot = [[-2.4, -1.6], [1.8, -1.6], [2.4, -0.2], [5, 0.8], [5, 3], [-2.4, 3]], cuff = [[-2.6, -1.6], [2, -1.6]], faults = [];
+  for (const [cos, sin] of [[0.96, 0.28], [0.8, 0.6], [12 / 13, 5 / 13], [15 / 17, 8 / 17]]) {
+    const turn = ([x, y]) => [12 + (x * cos - y * sin) * 1.6, 12 + (x * sin + y * cos) * 1.6];
+    const under = { points: boot.map(turn), color: 'c' }, over = { limb: cuff.map(p => [...turn(p), 1]), color: 'd', lift: 1 };
+    const plain = rows({ shapes: [under], outline: false }), both = rows({ shapes: [under, over], outline: false }), front = rows({ shapes: [over], outline: false });
+    const dark = (x, y) => front[y]?.[x] === '.' && both[y][x] !== '.' && both[y][x] < plain[y][x];
+    const around = (x, y) => { let n = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if ((a || b) && dark(x + a, y + b)) n++; return n; };
+    for (let y = 1; y < 23; y++) for (let x = 1; x < 23; x++) if (front[y][x] === '.' && both[y][x] !== '.') {
+      if (dark(x, y) && !around(x, y)) faults.push(`${cos}: speck at ${x},${y}`);
+      if (!dark(x, y) && front[y - 1][x] !== '.' && plain[y][x] > 'b' && around(x, y) > 1) faults.push(`${cos}: gap at ${x},${y}`);
+    }
+  }
+  assert.deepEqual(faults, []);
+});

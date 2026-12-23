@@ -152,6 +152,10 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
     const again = added.length && all[last]?.draft === id && !seen.some(each => each.draft === id && each.kind === 'round') ? seen.findLast(each => each.kind === 'round' && each.base === all[last].base) : undefined;
     if (again) return roundUncounted(done, compare(`revision "${id}"`, [again.draft], ', "native": true'), moving);
     if (done && all.findIndex(each => each.draft === id) > last) return roundUncounted(done, compare(`revision "${id}"`, [all[last].draft], ', "native": true'), moving);
+    // Asked for the first round at an earlier draft, an artist who renders the version made for it is told what counts
+    // it, not to do it: two of two read "three rounds are left" once more after a round's work.
+    const before = done ? undefined : seen.findLast(each => each.kind === 'asked' && earlier.includes(each.draft))?.draft;
+    if (before) return roundUncounted(done, compare(`revision "${id}"`, [...new Set([before, earlier[Math.floor((earlier.indexOf(before) - 1) / 2)] ?? before])], ', "native": true'), moving);
     return roundsNext(done, 'pixel_patch this revision, or change the source and compile it again', compare('its revision', done ? [id] : [id, earlier[Math.floor((earlier.length - 1) / 2)]], ', "native": true'), moving);
   };
   const relativeToRoot = files => files.map(file => path.relative(root, file).split(path.sep).join('/'));

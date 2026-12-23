@@ -40,7 +40,7 @@ test('a hopping slime gets lift, uneven-step and nearly-the-same notes', () => {
   assert.deepEqual(steps(result.motion.idle.box), [4, 8, 6, 3, 5, 9, 2, 1]);
   assert.deepEqual(kinds(result.notes), ['lift', 'uneven', 'nearly']);
   assert.equal(result.notes[0], '"idle" loops, but its lowest visible row leaves row 27 (where 5 of its 8 frames stand) for row 18 ("slime-4"): a body that stands on the ground should keep its lowest row on one row in every frame (squash it onto that row rather than lifting or sinking it). A hop, a jump, a run\'s flight frames or something that floats may leave the ground on purpose. pixel_inspect with view: "motion" and animation: "idle" shows its frames in play order.');
-  assert.equal(result.notes[1], '"idle" moves unevenly: from "slime-5" to "slime-6" the silhouette moves 9 px, while the median step is 4.5 px. Space the frames so each step changes the silhouette by a similar amount, or add in-between frames.');
+  assert.equal(result.notes[1], '"idle" moves unevenly: from "slime-5" to "slime-6" the silhouette moves 9 px, while the median step is 4.5 px. Space the frames so each step changes the silhouette by a similar amount, or add in-between frames. Where only breath, a spark or a weapon reaches out for a moment, leave it.');
   assert.equal(result.notes[2], 'In "idle", "slime-6" → "slime-7" and "slime-7" → "slime-0" are nearly the same (the silhouette moves at most 2 px) while another step moves 9 px: the motion holds, then jumps.');
   // The motion field sits right after delivered, with or without expect.
   assert.deepEqual(Object.keys(result), ['delivered', 'motion', 'notes', 'hint']);
@@ -209,7 +209,7 @@ test('a loop that only loops by default is told how to make it play once', () =>
   // The coin and the slide without a loop field: their uneven and join notes end with the change that makes a one-shot.
   const byDefault = recipe => ({ ...recipe, animations: { idle: { frames: recipe.animations.idle.frames } } });
   const coinNotes = check(byDefault(coin)).notes;
-  assert.match(coinNotes[0], /add in-between frames\. If it should play once, set animations\.idle\.loop to false\. pixel_inspect/);
+  assert.match(coinNotes[0], /add in-between frames\. Where only .*, leave it\. If it should play once, set animations\.idle\.loop to false\. pixel_inspect/);
   assert.ok(!coinNotes[1].includes('play once'));
   const slide = ellipses('slide', 16, [2, 3, 4, 5, 6, 7].map(x => [x, 6, x + 4, 10]));
   assert.match(check(byDefault(slide)).notes[0], /Make the last frame lead into the first\. If it should play once, set animations\.idle\.loop to false\. pixel_inspect/);

@@ -464,6 +464,11 @@ test('over MCP a picture is asked for the same rounds', async t => {
   assert.match(next, new RegExp(`^Not finished: two rounds are left before .* pixel_inspect with its revision and "beside": \\["${final.revision}","${drafts[1]}"\\], "native": true, and put back`));
   // Another picture beside it is a reference, and leaves the rounds to be made.
   assert.match((await tool('pixel_inspect', { revision: final.revision, beside: [pear] })).next, /^Not finished: two rounds are left/);
+  // Rendered before it is compared, the version made for the first round is told what counts that round.
+  const figs = [await looked(4, 'medlar'), await looked(5, 'medlar'), (await tool('pixel_render', { project: picture(6, 'medlar') })).revision];
+  const early = await tool('pixel_render', { project: picture(7, 'medlar') });
+  assert.match(early.next, new RegExp(`^Not finished: this version is not compared .* pixel_inspect with revision "${early.revision}" and "beside": \\["${figs[2]}","${figs[0]}"\\], "native": true, .* The reply gives the next round\\.$`));
+  assert.match((await tool('pixel_inspect', { revision: early.revision, beside: [figs[2], figs[0]], native: true })).next, /^Not finished: one round is left\. /);
   // Several versions beside the same one are one round, and the second is told which one it comes after.
   const ninth = await tool('pixel_inspect', { project: picture(9), beside: [final.revision], native: true });
   assert.match(ninth.next, /^Not finished: one round is left\. /);

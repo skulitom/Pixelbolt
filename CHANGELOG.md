@@ -39,6 +39,9 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - A set of stills no longer warns of a shape that runs off the canvas, as a single picture never did.
 - New still `timber-cottage`: a cottage for an isometric game, found by "isometric building" and "city builder".
 - `shade` rounds the points of its region, which `forms` always took with fractions.
+- Over MCP, a version rendered before it is compared with the last one is told that the comparison counts its round, from the first round on.
+- The note on uneven movement says that breath, a spark or a weapon reaching out for a moment may stay as it is.
+- A thin shadow under a stepped edge is one unbroken band. Falling at a slant it passed some pixels and struck the next, which left dark specks under cuffs, belts and collars that lie at an angle.
 - `puffs` take most of their light from where they lie across the plume about them, so smoke that winds is one column and not a string of balls.
 - A scene that fills its canvas, and a frame no animation plays, no longer warn of shapes cut by the edge. `clipping` still lists them.
 - `reflect` takes `streaks` for a wet street at night: each light comes down as its own stack of dashes, with dark road between.

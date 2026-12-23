@@ -650,6 +650,7 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
       if (over > body[i] && read[over].lift >= d && !same(over, body[i])) { shaded[i] = 1; break; }
     }
   }
+  evenShadow({ shaded, body, read, same, width, height, ux, uy });
   // The first key of a ramp of four or more that begins in the dark is kept for lines and cuts: shade that reached it ran
   // into the outline, and limbs, undersides and overlaps sank into one black mass. A colour chosen that dark stays so.
   // A part whose largest shape a `tone` takes down to that first key would be one flat black patch, as far boots and
@@ -681,6 +682,29 @@ export function paintForms(op, { path, width, height, ramps, brightness, fail, o
   const joined = seams({ cells, body, read, owner, width, height, brightness, same, cellAt, at });
   outline(op.outline ?? 'self', { cells: joined, body, read, width, height, ux, uy, brightness });
   return { cells: joined, empty, lost, from: i => body[i] < 0 ? -1 : read[body[i]].from };
+}
+
+// Light that falls at a slant passes some cells under a stepped edge and strikes the next, so a thin shadow there came out
+// dotted: the cuff of a boot turned by 15 to 30 degrees left dark specks on it. A cell just under the edge between two
+// that are in shadow is in it as well, and one in shadow all alone is not.
+function evenShadow({ shaded, body, read, same, width, height, ux, uy }) {
+  const beside = i => {
+    const x = i % width, y = (i - x) / width; let count = 0;
+    for (let py = Math.max(0, y - 1); py <= Math.min(height - 1, y + 1); py++) for (let px = Math.max(0, x - 1); px <= Math.min(width - 1, x + 1); px++) {
+      const j = py * width + px;
+      if (j !== i && shaded[j] && body[j] === body[i]) count++;
+    }
+    return count;
+  };
+  const under = (i, j) => body[j] > body[i] && read[body[j]].lift > 0 && !same(body[j], body[i]), sx = Math.sign(ux), sy = Math.sign(uy), fill = [], clear = [];
+  for (let y = 0, i = 0; y < height; y++) for (let x = 0; x < width; x++, i++) {
+    if (body[i] < 0) continue;
+    if (shaded[i]) { if (!beside(i)) clear.push(i); continue; }
+    const px = x + sx, py = y + sy;
+    if ((sx && px >= 0 && px < width && under(i, i + sx) || sy && py >= 0 && py < height && under(i, i + sy * width)) && beside(i) > 1) fill.push(i);
+  }
+  for (const i of fill) shaded[i] = 1;
+  for (const i of clear) shaded[i] = 0;
 }
 
 // Where a form lies over one of much the same lightness, the one behind goes a step darker for a pixel or two beside the
