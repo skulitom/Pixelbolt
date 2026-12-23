@@ -1427,8 +1427,8 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           const at = `${p}.shapes[${i}]`, missing = empty.find(says => says.startsWith(`${at} `)), place = placeOf(at, shape);
           if (missing) hidden.set(missing, place); else shown.add(place);
         });
-        // A still may run off its canvas on purpose (a portrait's shoulders, a backdrop); a wing cut in one frame of eight is a slip.
-        if (spec.frames.length > 1) for (const [shape, pixels] of lost) clip(shape, pixels);
+        // A picture may run off its canvas on purpose (a portrait's shoulders, a backdrop), and so may each of a set of them; a wing cut in one frame of eight is a slip.
+        if (plays) for (const [shape, pixels] of lost) clip(shape, pixels);
         cells.forEach((key, i) => { if (key !== null) put(i % width, Math.floor(i / width), line && key === op.outline ? line : look(key)); });
       } else if (op.op === 'tilemap') {
         // A character map drawn from this recipe's symbols and autotile templates, with the legend, variants and rules of

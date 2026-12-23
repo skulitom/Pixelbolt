@@ -72,7 +72,7 @@ test('a ball is lit from up and left, dark down and right, and never leaves its 
   assert.ok('ab'.includes(turned[16][6]));
 });
 
-test('a mark that glows keeps its colour in the shade, and only a drawing of several frames warns of what the canvas cuts', () => {
+test('a mark that glows keeps its colour in the shade, and only a drawing that plays warns of what the canvas cuts', () => {
   const ball = { name: 'ball', ellipse: [12, 12, 9, 9], color: 'c' }, eye = extra => ({ on: 'ball', ellipse: [17, 17, 1, 1], color: 'd', ...extra });
   const seen = extra => { const p = renderProject(recipe({ shapes: [ball, eye(extra)] })), i = (17 * p.width + 17) * 4; return [...p.frames[0].data.slice(i, i + 3)].join(); };
   const plain = renderProject(recipe({ shapes: [{ ellipse: [12, 12, 9, 9], color: 'd', glow: true }] }));
@@ -81,7 +81,7 @@ test('a mark that glows keeps its colour in the shade, and only a drawing of sev
   assert.throws(() => renderProject(recipe({ shapes: [{ ...ball, glow: 1 }] })), /shapes\[0\]\.glow: expected a boolean/);
   const off = recipe({ shapes: [{ ...ball, ellipse: [2, 12, 9, 9] }] });
   assert.equal(renderProject(off).clipping, undefined);
-  assert.match(renderProject({ ...off, frames: [off.frames[0], { ...off.frames[0], name: 'second' }] }).warnings.join(' '), /falls outside the canvas and is clipped: project\.frames\[0\]\.ops\[0\]/);
+  assert.match(renderProject({ ...off, frames: [off.frames[0], { ...off.frames[0], name: 'second' }], animations: { idle: { frames: [off.frames[0].name, 'second'] } } }).warnings.join(' '), /falls outside the canvas and is clipped: project\.frames\[0\]\.ops\[0\]/);
 });
 
 test('a colour on no ramp is flat, and tone moves a whole shape', () => {
@@ -237,6 +237,10 @@ test('mistakes are refused at their path', () => {
   refused({ shapes: [{ ...ball, name: 'b' }, { ...ball, name: 'b' }] }, '.shapes[1].name', /taken/);
   refused({ shapes: [{ ...ball, texture: 'wood' }] }, '.shapes[0].texture', /planks/);
   refused({ shapes: [{ ...ball, texture: { type: 'hair', bend: 0.3 } }] }, '.shapes[0].texture.bend', /planks, bricks, tiles, stone/);
+  refused({ shapes: [{ ...ball, texture: { type: 'hair', plane: [[2, 1], [0, 1]] } }] }, '.shapes[0].texture.plane', /planks, bricks, tiles, stone/);
+  refused({ shapes: [{ ...ball, texture: { type: 'bricks', plane: [[2, 1], [0, 1]], along: 20 } }] }, '.shapes[0].texture.plane', /leave out along/);
+  refused({ shapes: [{ ...ball, texture: { type: 'bricks', plane: [[2, 1], [4, 2]] } }] }, '.shapes[0].texture.plane', /nearly the same/);
+  refused({ shapes: [{ ...ball, texture: { type: 'bricks', plane: [[2, 1], [0, 0]] } }] }, '.shapes[0].texture.plane[1]', /direction/);
   refused({ shapes: [{ ...ball, texture: { type: 'stone', seed: 0.5 } }] }, '.shapes[0].texture.seed', /whole/);
   refused({ shapes: [{ ...ball, shade: 1 }] }, '.shapes[0].shade', /./);
   refused({ shapes: [ball], light: [0, 0, 0] }, '.light', /direction/);
@@ -641,4 +645,33 @@ test('courses go round a turned shape: lowest in the middle seen from above, and
   // On a large canvas the rows are found without a search through every one above.
   const start = renderProject({ version: 1, name: 'big', width: 1024, height: 1024, palette, ramps, frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ points: [[0, 0], [1023, 0], [1023, 1023], [0, 1023]], color: 'c', form: 'column', texture: { type: 'tiles', size: 4, bend: 0.5 } }] }] }] });
   assert.equal(start.frames.length, 1);
+});
+
+test('courses lie on a slanting face: two across for one down, with upright joints', () => {
+  for (const type of ['bricks', 'planks', 'tiles']) {
+    const wall = (plane, slope) => rows({ outline: false, shapes: [{ points: [[2, 12 - 5 * slope], [42, 12 + 15 * slope], [42, 52 + 5 * slope], [2, 52 - 15 * slope]].map(([x, y]) => [x, y]), color: 'c', form: 'flat', texture: { type, size: 5, depth: 1, plane } }] }, 72);
+    // Sheared back by the slope, a course is level: more rows' worth of it is alike than when it is read straight across.
+    const same = (drawn, slope) => { let n = 0; for (let y = 24; y < 40; y++) for (let x = 8; x < 36; x += 2) if (drawn[y][x] === drawn[y + slope][x + 2]) n++; return n; };
+    const left = wall([[2, 1], [0, 1]], 1), right = wall([[2, -1], [0, 1]], -1);
+    assert.ok(same(left, 1) > same(left, -1), `${type} left`);
+    assert.ok(same(right, -1) > same(right, 1), `${type} right`);
+    // Which way a direction points does not matter.
+    if (type !== 'tiles') assert.deepEqual(wall([[2, 1], [0, -1]], 1), left);
+  }
+});
+
+test('a set of stills may run off the canvas as one picture may; a frame that plays is warned of', () => {
+  const frames = ['a', 'b'].map(name => ({ name, ops: [{ op: 'forms', shapes: [{ ellipse: [20, 44, 14, 14], color: 'c' }] }] }));
+  const warned = animations => renderProject({ version: 1, name: 'bust', width: 48, height: 48, palette, ramps, frames, animations }).warnings.join(' ');
+  assert.doesNotMatch(warned({}), /clipped/);
+  assert.match(warned({ idle: { frames: ['a', 'b'] } }), /clipped/);
+});
+
+test('few pieces of a slanting face are a tone of their own, whichever way it leans', () => {
+  for (const type of ['bricks', 'tiles', 'stone']) for (const facing of [[0.6, -0.05], [0.35, -0.3], [0.05, -0.05], [-0.4, -0.3], [0.2, -0.4]]) {
+    const drawn = rows({ outline: false, shapes: [{ points: [[2, 30], [60, 1], [68, 30], [10, 59]], color: 'c', form: 'flat', facing, texture: { type, size: 6, depth: 0.5, plane: [[2, -1], [0, 1]] } }] }, 72).flatMap(row => [...row]).filter(key => key !== '.');
+    const count = {}; for (const key of drawn) count[key] = (count[key] ?? 0) + 1;
+    const [main, seams, odd = 0] = Object.values(count).sort((a, b) => b - a);
+    assert.ok(main > drawn.length * 0.5 && odd < drawn.length * 0.25, `${type} ${facing}: ${main}, ${seams}, ${odd} of ${drawn.length}`);
+  }
 });
