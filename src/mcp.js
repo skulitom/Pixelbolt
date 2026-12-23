@@ -23,7 +23,7 @@ import { PNG_BYTES } from './import.js';
 import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, shippedShapes, COMPILERS } from './presets.js';
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
-import { moves, roundsNext } from './looks.js';
+import { moves, roundsNext, roundUncounted } from './looks.js';
 import { validateAction, compileAction, patchAction, inspectCommand, prepareRender, renderAction, checkEditableExport, sceneViewAction, importAction, pictured, sequenceAction } from './actions.js';
 import { tools, sequenceInput, pictureTools, textContent, exportFolder } from './mcp-stdio.js';
 export { MAX_ARGUMENT_DEPTH, parseTextArguments, startMCP, TOOL_TIME_LIMIT, TOOL_MEMORY_LIMIT } from './mcp-stdio.js';
@@ -143,6 +143,8 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
     const compare = (version, revisions, more = '') => `pixel_inspect with ${version} and "beside": ${JSON.stringify(revisions)}${more}`;
     const done = new Set(all.filter(each => each.kind === 'round').map(each => each.base)).size, drafts = [...new Set(all.map(each => each.draft))], earlier = drafts.slice(0, drafts.indexOf(id));
     if (!done && earlier.length < 2) return undefined;
+    const last = all.findLastIndex(each => each.kind === 'round');
+    if (done && all.findIndex(each => each.draft === id) > last) return roundUncounted(done, compare(`revision "${id}"`, [all[last].draft], ', "native": true'), moving);
     return roundsNext(done, 'pixel_patch this revision, or change the source and compile it again', compare('its revision', done ? [id] : [id, earlier[Math.floor((earlier.length - 1) / 2)]], ', "native": true'), moving);
   };
   const relativeToRoot = files => files.map(file => path.relative(root, file).split(path.sep).join('/'));

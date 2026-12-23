@@ -13,7 +13,8 @@ import { createInterface } from 'node:readline';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodePNG } from '../src/index.js';
+import { decodePNG, renderProject } from '../src/index.js';
+import { pictured } from '../src/actions.js';
 import { encodePNG } from '../src/png.js';
 import { embedLook, lookOf, looksIn } from '../src/looks.js';
 import { startMCP } from '../src/mcp.js';
@@ -393,6 +394,24 @@ test('a picture is asked for its finishing rounds once it is rendered, until eac
     assert.match(String(cli('inspect', `moving/v-${n}.json`, '--beside', `moving/v-${n - 1}.json`, '--native', '--out', `moving/r${n}.png`).next), says);
   }
   assert.equal(cli('render', 'moving/v-4.json', '--out', 'eleven').next, undefined);
+  // Rendered before it is compared, a version is asked for its comparison and not for the round again.
+  await mkdir(path.join(dir, 'early'));
+  for (const n of [1, 2, 3]) await writeFile(path.join(dir, `early/v-${n}.json`), picture(4 + n));
+  cli('inspect', 'early/v-2.json', '--beside', 'early/v-1.json', '--native', '--out', 'early/r2.png');
+  assert.match(cli('render', 'early/v-3.json', '--out', 'twelve').next, /^Not finished: this version is not compared .* Now pixelbolt inspect early\/v-3\.json --beside early\/v-2\.json --native .* After that, hand it over\.$/);
+  cli('inspect', 'early/v-3.json', '--beside', 'early/v-2.json', '--native', '--out', 'early/r3.png');
+  assert.equal(cli('render', 'early/v-3.json', '--out', 'thirteen').next, undefined);
+});
+
+test('a drawing that mostly keeps still is a picture, and an effect in a still vessel is not', () => {
+  const drawing = (colours, still) => {
+    const palette = Object.fromEntries([...Array(colours)].map((_, i) => [String.fromCharCode(97 + i), `#${(0x204060 + i * 0x050301).toString(16)}`]));
+    const ops = Object.keys(palette).map((color, i) => ({ op: 'rect', x: i, y: 4, w: 1, h: still, color }));
+    return renderProject({ version: 1, name: 'house', width: 40, height: 40, palette, frames: [0, 1, 2, 3].map(k => ({ name: `f${k}`, ops: [...ops, { op: 'rect', x: 30, y: 20 - k * 5, w: 6, h: 5, color: 'a' }] })), animations: { smoke: { frames: ['f0', 'f1', 'f2', 'f3'] } } });
+  };
+  assert.equal(pictured(drawing(24, 20)), true);
+  assert.equal(pictured(drawing(16, 30)), false, 'few colours: a tank, a rock');
+  assert.equal(pictured(drawing(24, 2)), false, 'more of it moves');
 });
 
 test('a scene that fills its canvas is finished in rounds and not held beside effects', async t => {
@@ -433,6 +452,9 @@ test('over MCP a picture is asked for the same rounds', async t => {
   // Several versions beside the same one are one round.
   for (const size of [9, 10]) assert.match((await tool('pixel_inspect', { project: picture(size), beside: [final.revision], native: true })).next, /^Not finished: one round is left\. /);
   const second = await looked(10);
+  // Rendered before it is compared, a version is asked for its comparison and not for the round again.
+  const third = await looked(12);
+  assert.match((await tool('pixel_render', { revision: third })).next, new RegExp(`^Not finished: this version is not compared .* Now pixel_inspect with revision "${third}" and "beside": \\["${second}"\\], "native": true, `));
   assert.equal((await tool('pixel_inspect', { project: picture(11), beside: [second], native: true })).next, undefined);
   assert.equal((await tool('pixel_render', { project: picture(11) })).next, undefined);
   assert.equal((await tool('pixel_render', { project: picture(6, 'pear') })).next, undefined, 'a picture is counted by its own name');

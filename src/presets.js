@@ -537,6 +537,13 @@ const SCULPT_SHOW = {
 // Shipped stills painted with the `forms` operation: no preset (nothing plays), but the examples a picture starts from,
 // so their names find them and a search that finds no preset says so.
 export const PAINTED = { ranger: 'a character standing', captain: 'a portrait', windmill: 'a building', supplies: 'icons', 'hand-props': 'things a hand holds' };
+// What a still picture is asked for by, each with the painted example nearest it. A search by one names that example
+// beside whatever preset it finds: "icon" found the plus signs of a healing aura and nothing else.
+const PICTURE_WORDS = { ranger: '', captain: 'portrait face bust', windmill: 'building house shop cottage hut tower workshop', supplies: 'icon item inventory food ingredient', 'hand-props': 'prop tool' };
+const pictureNote = words => {
+  const names = Object.keys(PICTURE_WORDS).filter(name => words.some(word => PICTURE_WORDS[name].split(' ').some(each => each && (word === each || word === `${each}s`))));
+  return names.length ? { picture: `A picture of one is painted with the forms operation, or typed as a grid: pixel_help {"topic": "craft", "name": "Painted forms"} (pixelbolt help craft "Painted forms"), then ${names.map(name => `pixel_help {"topic": "preset", "name": "${name}"} (${PAINTED[name]})`).join(' and ')}, a finished one to start from.` } : undefined;
+};
 const NOT_A_CHARACTER = /,? not a character/g;
 // What each kind of preset is called, for a search word that names a kind rather than a preset.
 const KIND_WORDS = { powder: 'sand powder sandbox grains falling', bodies: 'bodies body rigid physics ball balls box boxes crate crates rope ropes chain chains joint joints hinge hinges pendulum swinging hanging cloth', wave: 'wave waves ripple ripples portal', autotile: 'tile tiles tileset tilesets terrain terrains autotile ground floor platform', crystal: 'crystal crystals gem gems', fluid: 'fluid liquid gas smoke', fx: 'particles particle spell spells', poses: 'character rig', sculpt: 'creature monster figure sculpted sculpt shaded' };
@@ -714,16 +721,21 @@ export function tintOf(palette) {
 // not beside rain because both are wide, and a gold one with one gold effect to go beside takes a fiery second.
 // (Divisions only, so every engine agrees.)
 const TINT_NEAR = { warm: ['gold', 'earth'], gold: ['warm'], earth: ['warm', 'grey'], grey: ['earth'], blue: ['purple'], purple: ['blue'], green: [] };
-export function yardsticks(loop, width, height, palette) {
-  const tint = tintOf(palette), far = ([, w, h]) => { const ratio = (width * h) / (height * w); return ratio < 1 ? 1 / ratio : ratio; };
-  const apart = each => each[3] === tint ? 0 : TINT_NEAR[tint]?.includes(each[3]) ? 1 : 2;
-  return YARDSTICKS[loop ? 'loop' : 'once'].map((each, order) => [apart(each), far(each), order, each[0]]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 2).map(each => each[3]);
+// One that is named as they are goes beside its namesake first, and that one's family: a healing burst round a hero
+// was put beside two fires, since most of its colours are the hero's.
+const NAMELESS = new Set(['spells', 'up', 'in', 'hit', 'puff', 'spell']);
+export function yardsticks(loop, width, height, palette, name = '') {
+  const said = new Set(String(name).toLowerCase().split(/[^a-z]+/)), alike = ([each]) => each.split(':')[0].split('-').some(word => said.has(word) && !NAMELESS.has(word));
+  const all = YARDSTICKS[loop ? 'loop' : 'once'], namesake = all.find(alike);
+  const tint = namesake?.[3] ?? tintOf(palette), far = ([, w, h]) => { const ratio = (width * h) / (height * w); return ratio < 1 ? 1 / ratio : ratio; };
+  const apart = each => namesake && alike(each) ? -1 : each[3] === tint ? 0 : TINT_NEAR[tint]?.includes(each[3]) ? 1 : 2;
+  return all.map((each, order) => [apart(each), far(each), order, each[0]]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 2).map(each => each[3]);
 }
 // What a recipe is put beside where the shipped effects are asked for and not named: those of what it plays (the
 // animation asked for, or its first: a recipe's animation loops unless it says not), its canvas and its colours.
 export function yardsticksOf(recipe, animation) {
   const animations = isObject(recipe?.animations) ? recipe.animations : {}, played = animations[animation] ?? Object.values(animations)[0];
-  return yardsticks(played?.loop !== false, recipe?.width, recipe?.height, recipe?.palette);
+  return yardsticks(played?.loop !== false, recipe?.width, recipe?.height, recipe?.palette, recipe?.name);
 }
 export const PARTS_NOTE = 'parts are pieces of shipped effects that draw this, to build an effect no preset covers: pixel_help {"topic": "preset", "name": "<name>:<effect>"} (pixelbolt presets <name>:<effect> --out <new source.json>) gives that one effect as a source; copy the piece into yours whole, then move it, time it and recolour it. pixel_help {"topic": "craft", "name": "New effects"} (pixelbolt help craft "New effects") has the steps, and "Effect parts" every piece.';
 // Every piece by what it shows, with the preset it is in: what a search that finds nothing hands over, so that the
@@ -743,7 +755,7 @@ export const namedLike = (entries, words) => { const { found, settled } = search
 // `all` is every preset by name and kind, where the listing holds only those measured for this search.
 export function findListing(listing, query, where = 'find', all = listing.presets) {
   const words = presetWords(query, where), lines = briefListing(listing).presets, pieces = findParts(words);
-  const parts = pieces.length ? { parts: Object.fromEntries(pieces.map(part => [part.shows, `${part.from}: ${part.take}`])), partsNote: PARTS_NOTE } : undefined;
+  const picture = pictureNote(words), parts = pieces.length || picture ? { ...picture, ...(pieces.length && { parts: Object.fromEntries(pieces.map(part => [part.shows, `${part.from}: ${part.take}`])), partsNote: PARTS_NOTE }) } : undefined;
   // A liquid's line says it is not a character, which is no reason to list it for "character"; an animation is found
   // by its name as a preset is by its line.
   const texts = new Map(listing.presets.map(entry => [entry.name, `${lines[entry.name].replace(NOT_A_CHARACTER, '')} ${Object.keys(entry.animations ?? {}).join(' ')}`]));
@@ -769,7 +781,7 @@ export function findListing(listing, query, where = 'find', all = listing.preset
   // A colour alone, which no preset is named for or described by: any effect is compiled in it.
   if (!found.length && recolor) return { guide: `No preset is named or described by "${query}", a colour to compile an effect in. Find the effect by what it shows (pixel_help {"topic": "presets", "find": "explosion"}, pixelbolt presets --find explosion), or list them all (pixel_help {"topic": "presets"}, pixelbolt presets).`, recolor, ...parts };
   // No preset, but pieces of shipped effects draw it: those are what to build it from.
-  if (!found.length && parts) return { guide: `No preset is named or described by "${query}", but parts of shipped effects draw it.`, ...parts };
+  if (!found.length && parts) return { guide: `No preset is named or described by "${query}"${pieces.length ? ', but parts of shipped effects draw it' : ''}.`, ...parts };
   if (!found.length) {
     // Nothing ships for most characters, and the way to one is a rig redrawn, so the reply names the rigs.
     const rigs = listing.presets.filter(entry => entry.kind === 'poses' && /rig whose/.test(entry.for ?? '')).map(entry => entry.name);

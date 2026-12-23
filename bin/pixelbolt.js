@@ -9,7 +9,7 @@ import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectP
 import { PNG_PIXELS } from '../src/recipe.js';
 import { embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
-import { embedLook, looksIn, earlierDrafts, moves, roundsNext } from '../src/looks.js';
+import { embedLook, looksIn, earlierDrafts, moves, roundsNext, roundUncounted } from '../src/looks.js';
 import { encodePNG, pngFrameEncoder } from '../src/png.js';
 import { briefCheck } from '../src/check.js';
 import { projectSummary, validateAction } from '../src/validate.js';
@@ -552,6 +552,7 @@ const besideLook = (file, force) => { const at = file === '-' ? '<recipe.json>' 
 // What a picture or character is told once it is rendered or compared, or looked at under a name with no number: the rounds that draw its worst spots again and mend its movement (looks.js),
 // each until its own comparison is in the folder. The next version takes the next number, as its maker's drafts do,
 // and once that file is there the line stops. The guide says all this too, at its end, where one agent of twelve did it.
+const numberOf = name => Number(/(\d*)(?:\.[a-z]+)*\.json$/i.exec(name ?? '')?.[1] || 0);
 const draftsNext = async (file, project, force) => {
   if (file === '-') return undefined;
   const at = path.resolve(file), looks = (await looksIn([path.dirname(at)])).filter(look => look.name === project.name);
@@ -562,6 +563,8 @@ const draftsNext = async (file, project, force) => {
     if (stem === undefined) return undefined;
     const later = path.join(path.dirname(at), number ? `${stem}${Number(number) + 1}${ending}` : `${stem}-2${ending}`);
     if (await stat(later).then(() => true, () => false)) return undefined;
+    const rounds = looks.filter(look => look.round), newest = rounds.map(look => look.of).sort((a, b) => numberOf(a) - numberOf(b)).at(-1);
+    if (done && rounds.every(look => look.of) && numberOf(path.basename(at)) > numberOf(newest)) return roundUncounted(done, compare(at, [path.join(path.dirname(at), newest)]), moves(project));
     return roundsNext(done, shown(later), compare(later, drafts ? [at, drafts[1]] : [at]), moves(project));
   }
   return undefined;
@@ -963,7 +966,7 @@ try {
       const { image: referenceImage, ...comparisonReport } = comparison ?? {};
       const { data, ...sheet } = drawn.sheet;
       if (options.out && !/\.png$/i.test(options.out)) throw new Error('inspect --out must name a .png file');
-      const look = inspected.look ?? (besideFiles.length && pictured(project) ? { name: project.name, drafts: [], ...(options.native && { round: path.basename(besideFiles[0]) }) } : undefined);
+      const look = inspected.look ?? (besideFiles.length && pictured(project) ? { name: project.name, drafts: [], ...(options.native && { round: path.basename(besideFiles[0]), of: path.basename(positional[0]) }) } : undefined);
       const review = {};
       if (options.out && inspected.playback) {
         const { reviewFiles } = await import('../src/review-files.js');

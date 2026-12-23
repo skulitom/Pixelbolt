@@ -142,16 +142,38 @@ function besideInspection(item, other, inspection) {
   return animation === undefined || own === undefined ? rest : { ...rest, animation: own, ...(every !== undefined && { every }) };
 }
 
-// Beside other recipes an effect shows what plays: its whole animations, not the halves an effect round a character is
-// also compiled to (<name>-back and <name>-front), which would make its sheet three times as long and draw it smaller
-// than the ones it is compared with. Asking for an animation, frames or a stack still shows those.
+// Whether two thirds of what an animation draws are pixels that never change, in 20 colours or more: a building whose
+// chimney smokes was held beside a fire and a torch. No shipped effect is both: what an effect stands in (an
+// aquarium, a waterfall's rocks) is as still but has 16 colours at most, and the stone portal's 31 cover less.
+const STILL_COLOURS = 20, stillDrawings = new WeakMap();
+const stillDrawing = project => {
+  if (stillDrawings.has(project)) return stillDrawings.get(project);
+  const { frames } = project, colours = new Set();
+  let still = 0, drawn = 0;
+  if (!project.stills && frames.length > 1) for (let i = 0; i < project.width * project.height * 4; i += 4) {
+    const { data } = frames[0], [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+    let same = a === 255;
+    for (const { data: other } of frames) {
+      if (other[i + 3]) drawn++;
+      same &&= other[i] === r && other[i + 1] === g && other[i + 2] === b && other[i + 3] === a;
+    }
+    if (same) { still += frames.length; colours.add(r << 16 | g << 8 | b); }
+  }
+  const is = colours.size >= STILL_COLOURS && still * 3 >= drawn * 2;
+  stillDrawings.set(project, is);
+  return is;
+};
 // A picture or a character, which is finished in rounds (looks.js) and not held beside effects: what is painted from
-// shapes, and a scene, whose every frame leaves less than a fiftieth of its canvas empty.
+// shapes, a scene, whose every frame leaves less than a fiftieth of its canvas empty, and a drawing that mostly keeps
+// still (stillDrawing).
 export const pictured = project => {
-  if (project.painted) return true;
+  if (project.painted || stillDrawing(project)) return true;
   const area = project.width * project.height, empty = area / 50;
   return project.frames.length > 0 && project.frames.every(({ data }) => { let clear = 0; for (let i = 3; i < data.length && clear < empty; i += 4) if (!data[i]) clear++; return clear < empty; });
 };
+// Beside other recipes an effect shows what plays: its whole animations, not the halves an effect round a character is
+// also compiled to (<name>-back and <name>-front), which would make its sheet three times as long and draw it smaller
+// than the ones it is compared with. Asking for an animation, frames or a stack still shows those.
 const wholeAnimations = project => { const names = Object.keys(project.animations ?? {}); return names.filter(name => !(/-(?:back|front)$/.test(name) && names.includes(name.replace(/-(?:back|front)$/, '')))); };
 function wholes(project, inspection) {
   if (inspection.animation !== undefined || inspection.frames !== undefined || inspection.stack !== undefined) return inspection;

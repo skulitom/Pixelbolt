@@ -234,6 +234,9 @@ test('compiling an effect written by hand gives the command that draws it above 
   const fire = { a: '#a3200c', b: '#e8590c', c: '#ffa94d' }, ice = { a: '#1d2f6b', b: '#4aa8e8', c: '#d8f6ff' }, plain = { a: '#ffffff', b: '#f4f4f4', c: '#101010' };
   assert.deepEqual([fire, ice, plain, { a: '#7a5a3c', b: '#a8825a' }, { a: '#ffc93c', b: '#c98a00' }, { a: '#3fa34d' }, { a: '#8a4fd8' }, { a: '#8a8a92' }, { a: '#e8590c20', b: 'transparent' }, undefined].map(tintOf),
     ['warm', 'blue', undefined, 'earth', 'gold', 'green', 'purple', 'grey', undefined, undefined]);
+  // A hero's colours don't put the healing spell round the hero beside fire.
+  const hero = { a: '#c94a3f', b: '#ee7a50', c: '#c9805c', d: '#efb184', e: '#55d465' };
+  assert.deepEqual([yardsticks(false, 64, 64, hero)[0], yardsticks(false, 64, 64, hero, 'healing-burst')[0]], ['fire-spells:impact', 'healing-circle']);
   // An effect is put beside those of its colours first, and among them the ones whose canvas is nearest its own in
   // shape: fire beside fire, a wide one beside the low one, a tall one beside the column. A family with one effect
   // to go beside takes its second from the family next to it (gold from fire), and with no colour to go by, shape
