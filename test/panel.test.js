@@ -77,6 +77,13 @@ test('a render of stills keeps the columns asked for in its preview, and solid t
   // Tiles in a set of sprites are solid by nature: said, and no failure.
   assert.equal(check.ok, true);
   assert.match(check.notes.join(' '), /sprites are transparent, as asked; .*as a tile has none/);
+  // So are the tiles beside something animated, but a frame that an animation plays is a sprite.
+  const set = fills => ({ version: 1, name: 'set', width: 8, height: 8, palette: { a: '#805020', b: '#ffb040' }, animations: { flame: { frames: ['flame-0', 'flame-1'] } },
+    frames: [{ name: 'wall', ops: [{ op: 'fill', color: 'a' }] }, { name: 'flame-0', ops: [{ op: 'rect', x: 2, y: 2, w: 3, h: 5, color: 'b' }] }, { name: 'flame-1', ops: [fills ? { op: 'fill', color: 'b' } : { op: 'rect', x: 3, y: 1, w: 3, h: 6, color: 'b' }] }] });
+  const beside = await renderAction(set(false), { expect: { transparent: true } }), filled = await renderAction(set(true), { expect: { transparent: true } });
+  assert.match(beside.check.notes.join(' '), /"wall" has no transparent pixel, as a tile has none/);
+  assert.equal(beside.check.ok, true);
+  assert.match(filled.check.problems.map(problem => problem.got).join(), /"wall".*"flame-1"/);
 });
 
 test('the isometric example is the file shipped, warns of nothing and is turned to the light by its faces', async () => {
