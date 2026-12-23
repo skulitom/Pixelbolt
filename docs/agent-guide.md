@@ -256,7 +256,7 @@ A fin can be drawn with `{"op":"polygon","points":[[0,0],[7,2],[3,3],[1,6]],"col
 | `glow` | false | Keeps the plain colour whatever the light: an eye, a lit window, a screen |
 | `texture` | none | `grain`, `hair`, `leaves`, `stone`, `planks`, `bricks`, or `{type, size, depth, along, seed}` |
 
-`light` points toward the light, `[x right, y down, z toward the viewer]`, by default `[-0.5, -0.62, 0.8]`. Each of up to 32 `lamps` (`{x, y, radius, steps?}`) lifts what is near it by `steps` along its ramp (1 at its centre by default). `outline` is `"self"` (each ramp's first key, or the darkest first key where a ramp starts light), a palette key, or `false`. A shape that draws nothing is named in a warning.
+`light` points toward the light, `[x right, y down, z toward the viewer]`, by default `[-0.5, -0.62, 0.8]`. Each of up to 32 `lamps` (`{x, y, radius, steps?}`) lifts what is near it by `steps` along its ramp (1 by default), fading to its `radius`. A surface turned toward the lamp takes a step more, and is lit up to half the radius beyond; one turned away gets only the first part. `outline` is `"self"` (each ramp's first key, or the darkest first key where a ramp starts light), a palette key, or `false`. A shape that draws nothing is named in a warning.
 
 ### Edges and shading: autotile, outline, dither, shade
 

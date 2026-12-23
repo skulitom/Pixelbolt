@@ -423,3 +423,17 @@ test('a far part darkened to the last colour of its ramp keeps two of them, and 
   assert.ok(boot('c', -1, 'b')['#15111d'] > boot('c', -1, 'c')['#15111d'], 'a dark sole stays a dark sole');
   assert.ok(boot('b')['#342e38'] > 0);
 });
+
+test('a lamp lights what is turned toward it more, a little beyond its radius, and never dims anything', () => {
+  // A ball beside a lamp: the side toward it gains more than the side away from it, whichever side that is.
+  const ball = lamps => { const { data } = renderProject({ version: 1, name: 'ball', width: 48, height: 32, palette: { a: '#101018', b: '#303048', c: '#505078', d: '#7070a8', e: '#9090d8', f: '#b0b0ff' }, ramps: [['a', 'b', 'c', 'd', 'e', 'f']],
+    frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ ellipse: [24, 16, 9, 9], color: 'c', shine: 0 }], ...(lamps && { lamps }) }] }] }).frames[0]; return data; };
+  const plain = ball(), gain = (lamp, from, to) => { const lit = ball([lamp]); let sum = 0; for (let y = 8; y < 25; y++) for (let x = from; x < to; x++) { const at = (y * 48 + x) * 4 + 2, more = lit[at] - plain[at]; assert.ok(more >= 0, `${x},${y} is dimmer`); sum += more; } return sum; };
+  for (const [x, near, far] of [[38, [24, 33], [15, 24]], [10, [15, 24], [24, 33]]]) {
+    const lamp = { x, y: 16, radius: 26, steps: 2 };
+    assert.ok(gain(lamp, ...near) > 1.5 * gain(lamp, ...far), `lamp at ${x}`);
+  }
+  assert.ok(gain({ x: 42, y: 16, radius: 8, steps: 2 }, 24, 33) > 0, 'nine pixels off, it still reaches the edge turned to it');
+  assert.equal(gain({ x: 47, y: 16, radius: 8, steps: 2 }, 15, 33), 0, 'and no farther than half as far again');
+  assert.equal(gain({ x: 38, y: 16, radius: 26, steps: 0 }, 15, 33), 0);
+});

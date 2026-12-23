@@ -2484,7 +2484,7 @@
             "type": "number",
             "minimum": 0,
             "maximum": 4,
-            "description": "Ramp steps at its centre; default 1."
+            "description": "Ramp steps beside it, one more on what faces it; default 1."
           }
         },
         "required": [

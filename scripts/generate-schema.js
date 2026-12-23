@@ -65,7 +65,7 @@ const formsFields = {
     texture: { oneOf: [{ enum: FORM_TEXTURES }, object({ type: { enum: FORM_TEXTURES }, size: num(1, 64, 'Pixels a strand, leaf, stone or row takes.'), depth: num(0, 1, 'How strongly it shows; default 0.5.'), along: num(-360, 360, 'Direction in degrees.'), seed: int(0, 2147483647) }, ['type'])] }
   }, ['color']), oneOf: [{ required: ['points'] }, { required: ['limb'] }, { required: ['ellipse'] }] }, FORM_LIMIT), minItems: 1, description: 'Back to front.' },
   light: spot(3, 'Toward the light: x right, y down, z toward the viewer. Default [-0.5, -0.62, 0.8].'),
-  lamps: array(object({ x: num(-4096, 4096), y: num(-4096, 4096), radius: num(1, 1024), steps: num(0, 4, 'Ramp steps at its centre; default 1.') }, ['x', 'y', 'radius']), 32),
+  lamps: array(object({ x: num(-4096, 4096), y: num(-4096, 4096), radius: num(1, 1024), steps: num(0, 4, 'Ramp steps beside it, one more on what faces it; default 1.') }, ['x', 'y', 'radius']), 32),
   outline: { oneOf: [{ const: false }, color], description: 'self (default): each material\'s own dark. A colour, or false for none.' }
 };
 const partLamps = { ...formsFields.lamps, description: 'Lights the part carries, counted as its shapes are: each lifts what is near it along its ramp, in every frame.' };
