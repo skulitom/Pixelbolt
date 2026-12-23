@@ -7,6 +7,7 @@ import { PixelError, inspectProject, renderProject } from '../src/core.js';
 import { renderAction } from '../src/actions.js';
 import { rpgInterface } from '../scripts/interface-example.mjs';
 import { tinyDungeon } from '../scripts/small-example.mjs';
+import { timberCottage } from '../scripts/iso-example.mjs';
 
 const palette = { a: '#102030', b: '#405060', c: '#708090', d: '#a0b0c0', e: '#d0e0f0' }, symbols = { box: ['abcd', 'b.ec', 'cdeb', 'dcba'] };
 const recipe = (more, size = 16) => ({ version: 1, name: 'p', width: size, height: size, palette, symbols, frames: [{ name: 'f', ops: [{ op: 'panel', symbol: 'box', slice: 1, ...more }] }] });
@@ -70,4 +71,15 @@ test('a render of stills keeps the columns asked for in its preview, and solid t
   assert.ok(two.view.sheet.height > two.view.sheet.width);
   const { check } = await made({ expect: { transparent: true } });
   assert.match(JSON.stringify(check), /tiles in a set with sprites\), render again without expect\.transparent/);
+});
+
+test('the isometric example is the file shipped, warns of nothing and is turned to the light by its faces', async () => {
+  assert.deepEqual(JSON.parse(await readFile(new URL('../examples/timber-cottage.json', import.meta.url), 'utf8')), timberCottage);
+  const project = renderProject(timberCottage), { data } = project.frames[0], bright = (x0, y0, x1, y1) => {
+    let sum = 0, n = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const at = (y * 128 + x) * 4; if (data[at + 3]) { sum += data[at] + data[at + 1] + data[at + 2]; n++; } }
+    return sum / n;
+  };
+  assert.deepEqual(project.warnings, []);
+  assert.ok(bright(45, 86, 47, 92) > bright(80, 95, 84, 101), 'the wall facing the light is the brighter');
 });

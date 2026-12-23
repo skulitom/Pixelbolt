@@ -33,6 +33,8 @@ test('shade lays coloured light in any outline, and reaches the layers under it'
   assert.equal(hue([], lit({ below: true }))[0], 'yykcbk');
   const moved = lit({ below: true }); moved.layers[1].x = 3;
   assert.equal(hue([], moved)[0], 'cbkyyk');
+  // A painted shape's corners, given again to lay light on it, need not be whole.
+  assert.deepEqual(hue([{ op: 'rect', w: 6, h: 4, color: 'c' }, { op: 'shade', points: [[0.2, -0.3], [0, 3.4], [3.1, 2.8]], x: 1 }]), ['cbcccc', 'cbbccc', 'cbbbcc', 'cbbbbc']);
   for (const [op, where] of [[{ onto: 'k' }, '.onto'], [{ steps: 0 }, '.steps'], [{ below: true }, '.below'], [{ points: [[0, 0], [1, 1], [0, 1]], w: 2 }, '.w'], [{ points: [[0, 0]] }, '.points']])
     assert.throws(() => hue([wall, { op: 'shade', ...op }]), error => error.path === `project.frames[0].ops[1]${where}`, where);
 });

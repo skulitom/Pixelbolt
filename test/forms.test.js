@@ -675,3 +675,11 @@ test('few pieces of a slanting face are a tone of their own, whichever way it le
     assert.ok(main > drawn.length * 0.5 && odd < drawn.length * 0.25, `${type} ${facing}: ${main}, ${seams}, ${odd} of ${drawn.length}`);
   }
 });
+
+test('a scene that fills its canvas and a frame kept to copy from may run off it without a warning; clipping lists them', () => {
+  const ball = { op: 'forms', shapes: [{ ellipse: [20, 44, 14, 14], color: 'c' }] }, sky = { op: 'rect', x: 0, y: 0, w: 48, h: 48, color: 'a' };
+  const made = (frames, played) => renderProject({ version: 1, name: 'scene', width: 48, height: 48, palette, ramps, animations: { idle: { frames: played } }, frames: frames.map((ops, i) => ({ name: `f${i}`, ops })) });
+  const scene = made([[sky, ball], [sky, ball]], ['f0', 'f1']), layer = made([[ball], [{ op: 'copy', from: 'f0' }], [{ op: 'copy', from: 'f0' }]], ['f1', 'f2']), sprite = made([[ball], [ball]], ['f0', 'f1']);
+  for (const project of [scene, layer]) { assert.doesNotMatch(project.warnings.join(' '), /clipped/); assert.ok(project.clipping.length); }
+  assert.match(sprite.warnings.join(' '), /clipped: project\.frames\[0\]/);
+});

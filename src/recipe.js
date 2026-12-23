@@ -1,6 +1,6 @@
 // Browser-compatible, deterministic recipe validation, rasterization, guide overlays and atlas packing.
 // No I/O and no dependencies. Shared primitives here are imported by src/inspect.js and re-exported by src/core.js.
-import { reflection } from './reflect.js';
+import { reflection, streaks } from './reflect.js';
 import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf, idsOf, ruleVariants, rewriteIds, ease } from './craft.js';
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
@@ -1097,7 +1097,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         outline: ['color', 'diagonal', 'position', 'width', 'directions'],
         dither: ['x', 'y', 'w', 'h', 'color', 'erase', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
         shade: ['x', 'y', 'w', 'h', 'points', 'steps', 'onto', 'below', 'shape', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
-        reflect: ['x', 'y', 'w', 'h', 'line', 'own', 'color', 'reach', 'strength', 'wave', 'gap', 'smear', 'phase', 'seed', 'over', 'skip'],
+        reflect: ['x', 'y', 'w', 'h', 'line', 'own', 'color', 'reach', 'strength', 'wave', 'gap', 'smear', 'streaks', 'phase', 'seed', 'over', 'skip'],
         rewrite: ['x', 'y', 'w', 'h', 'rules', 'empty', 'steps', 'chance', 'limit', 'seed', 'rotate', 'mirror']
       };
       if (typeof op.op !== 'string' || !own(fields, op.op)) fail(`${p}.op`, typeof op.op === 'string' ? unknownName('operation', op.op, Object.keys(fields), OP_ALIASES) : `unknown operation ${JSON.stringify(op.op)}; operations: ${Object.keys(fields).join(', ')}`);
@@ -1532,7 +1532,9 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         let inside = shape === 'ellipse' ? (i, j, w, h) => ((i + .5 - w / 2) / (w / 2)) ** 2 + ((j + .5 - h / 2) / (h / 2)) ** 2 <= 1 : null, region = null;
         if (op.points !== undefined) {
           for (const key of ['w', 'h', 'shape']) if (op[key] !== undefined) fail(`${p}.${key}`, 'points give the region itself');
-          const corners = polygonPoints(op, p), xs = corners.map(at => at[0]), ys = corners.map(at => at[1]);
+          // The same corners as a painted shape's, which are not whole numbers.
+          const whole = at => Array.isArray(at) ? at.map(n => Number.isFinite(n) ? Math.round(n) : n) : at;
+          const corners = polygonPoints({ ...op, points: Array.isArray(op.points) ? op.points.map(whole) : op.points }, p), xs = corners.map(at => at[0]), ys = corners.map(at => at[1]);
           const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left + 1, h = Math.max(...ys) - top + 1;
           if (w > boxWidth || h > boxHeight) fail(`${p}.points`, `expected a region of at most ${boxWidth} by ${boxHeight} pixels`);
           const cells = new Uint8Array(w * h);
@@ -1587,11 +1589,11 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           const bx = px + beneath.lx, by = py + beneath.ly;
           return bx < 0 || by < 0 || bx >= width || by >= height ? [data, at] : [beneath.data, (by * width + bx) * 4];
         };
-        const smear = integer(op.smear ?? 0, `${p}.smear`, 0, 32);
+        const wet = boolean(op.streaks ?? false, `${p}.streaks`), smear = integer(op.smear ?? (wet ? Math.min(32, Math.round(reach / 6)) : 0), `${p}.smear`, 0, 32);
         spend(rw * rh * (smear ? 6 * smear + 5 : 2));
         // On a slant a column may be read after the one beside it was painted, so what is painted waits for the end.
         const strokes = [];
-        reflection({ w: rw, h: rh, reach, smear, water, candidates: candidates.length ? candidates : [water], spend, seed: integer(op.seed ?? 0, `${p}.seed`, 0, 2147483647), phase: number(op.phase ?? 0, `${p}.phase`, 0, 1),
+        (wet ? streaks : reflection)({ w: rw, h: rh, reach, smear, water, candidates: candidates.length ? candidates : [water], spend, seed: integer(op.seed ?? 0, `${p}.seed`, 0, 2147483647), phase: number(op.phase ?? 0, `${p}.phase`, 0, 1),
           strength: number(op.strength ?? 0.35, `${p}.strength`, 0, 1), wave: number(op.wave ?? 2, `${p}.wave`, 0, 16), gap: number(op.gap ?? 0.3, `${p}.gap`, 0, 1),
           read: (i, up) => {
             const px = Math.max(0, Math.min(width - 1, rx + i)), py = shore[Math.max(0, Math.min(rw - 1, i))] - 1 - up;
@@ -1599,7 +1601,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
             const [from, at] = seen(px, py, !own);
             return from[at + 3] < 128 || skip?.has(pixelId(from, at)) ? null : from.subarray(at, at + 4);
           }
-        }, (i, j, c) => { const py = shore[i] + j; if (py < height && (!over || over.has(pixelId(...seen(rx + i, py))))) strokes.push(rx + i, py, c); });
+        }, (i, j, c, from = i) => { const py = shore[Math.max(0, Math.min(rw - 1, from))] + j; if (py >= shore[i] && py < height && (!over || over.has(pixelId(...seen(rx + i, py))))) strokes.push(rx + i, py, c); });
         for (let k = 0; k < strokes.length; k += 3) put(strokes[k], strokes[k + 1], strokes[k + 2]);
       } else if (op.op === 'rewrite') {
         // Markov-style rules: small palette grids matched against exact RGBA and replaced in place (see craft.js).
@@ -2070,7 +2072,16 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   const sheet = checked(() => readSheet(spec, frames, width, height));
   if (noted.length) throw together();
   if (checkGrids) return;
-  const warnings = [], clipping = [...clipped].map(([path, pixels]) => ({ path, pixels }));
+  // What a whole picture (every pixel of it opaque: a scene, a backdrop) or a frame that no animation plays (a layer kept
+  // to copy from) loses past its canvas was cut on purpose; what a sprite loses in a frame that plays was not.
+  const played = new Set(plays ? Object.values(animations).flatMap(item => item.frames) : []), pictures = new Map();
+  const picture = path => {
+    const n = /^project\.frames\[(\d+)\]/.exec(path)?.[1];
+    if (n === undefined || !frames[n]) return false;
+    if (!pictures.has(n)) pictures.set(n, played.size > 0 && !played.has(Number(n)) || frames[n].data.every((value, i) => i % 4 !== 3 || value === 255));
+    return pictures.get(n);
+  };
+  const warnings = [], clipping = [...clipped].map(([path, pixels]) => ({ path, pixels })), slips = clipping.filter(({ path }) => !picture(path));
   if (visibility.length) warnings.push(visibilityWarning(visibility));
   if (physics) warnings.push(...physics.warnings);
   // An outline surrounds what its own buffer holds: a frame's ops and each of its layers are buffers apart, so an
@@ -2087,7 +2098,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     const [frameName, from] = idlePalettes[0], more = idlePalettes.length > 1 ? ` (and ${idlePalettes.length - 1} more frame${idlePalettes.length > 2 ? 's' : ''})` : '';
     warnings.push(`Frame "${frameName}"${more} sets a palette but draws nothing of its own, so the palette changes nothing${from ? `: it continues "${from}" in that frame's exact colours` : ''}. A frame palette recolours the frame's own drawing: stamp the symbol again in this frame${from ? `, or copy from "${from}" with remap` : ''}.`);
   }
-  if (clipping.length) warnings.push(`Some drawing falls outside the canvas and is clipped: ${clipping[0].path} (${clipping[0].pixels} px)${clipping.length > 1 ? ` and ${clipping.length - 1} more location${clipping.length > 2 ? 's' : ''}` : ''}.`);
+  if (slips.length) warnings.push(`Some drawing falls outside the canvas and is clipped: ${slips[0].path} (${slips[0].pixels} px)${slips.length > 1 ? ` and ${slips.length - 1} more location${slips.length > 2 ? 's' : ''}` : ''}.`);
   return {
     name: projectName, width, height, frames, animations, palette, ramps,
     ...(headings && { headings }),

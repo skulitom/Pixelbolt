@@ -85,3 +85,27 @@ test('its options are checked, and it is refused where layers sort by ground', (
   refused({ phase: 2 }, '.phase', /./); refused({ skip: 'nope' }, '.skip', /./); refused({ ripple: 1 }, '.ripple', /./); refused({ h: 17 }, '.h', /16/);
   assert.throws(() => renderProject(recipe(undefined, [{ sort: 'ground', ops: [reflect()] }])), PixelError);
 });
+
+test('streaks draw each light as dashes under itself, in its own colour, and nothing of what is dark', () => {
+  const street = more => rows(recipe([{ op: 'rect', x: 0, y: 0, w: 32, h: 16, color: 's' }, { op: 'rect', x: 4, y: 4, w: 6, h: 8, color: 'y' }, { op: 'rect', x: 22, y: 4, w: 6, h: 8, color: 'g' }, { op: 'rect', x: 0, y: 16, w: 32, h: 16, color: 's' }, { op: 'reflect', y: 16, color: 's', streaks: true, strength: 0, wave: 0, reach: 16, ...more }])).slice(16);
+  const road = street({}), at = key => road.flatMap(row => [...row].flatMap((cell, x) => cell === key ? [x] : []));
+  assert.ok(at('y').length > 12 && at('g').length > 12, road.join('\n'));
+  // Under its own light, give or take the length of a dash; the road between them stays road.
+  assert.ok(at('y').every(x => x < 16) && at('g').every(x => x > 15), road.join('\n'));
+  assert.ok(road.every(row => row.slice(15, 17) === 'ss') && road.some(row => /^s+$/.test(row.slice(0, 16))));
+  // The dim end of a yellow dash is this palette's red; the road keeps its own dark, whatever else is in the palette.
+  assert.ok(road.every(row => !/w/.test(row) && !/r/.test(row.slice(16))));
+  assert.deepEqual(street({ phase: 0 }), street({ phase: 1 }));
+  assert.notDeepEqual(street({ phase: 0 }), street({ phase: 0.5 }));
+  // Nothing that shines, nothing drawn.
+  assert.ok(rows(recipe([{ op: 'rect', x: 0, y: 0, w: 32, h: 32, color: 's' }, reflect({ streaks: true })])).slice(16).every(row => row === 's'.repeat(32)));
+  assert.throws(() => street({ streaks: 1 }), error => error instanceof PixelError && error.path.endsWith('.streaks'));
+});
+
+test('under a wall seen at an angle each dash is level and hangs from the waterline at its own middle', () => {
+  const ops = [{ op: 'rect', x: 0, y: 0, w: 32, h: 32, color: 's' }, { op: 'rect', x: 12, y: 2, w: 9, h: 6, color: 'y' }, { op: 'reflect', line: [[0, 8], [31, 23]], color: 's', streaks: true, strength: 0, wave: 0, reach: 8, gap: 0 }];
+  const drawn = rows(recipe(ops));
+  let level = 0, slanted = 0;
+  for (let y = 9; y < 31; y++) for (let x = 4; x < 29; x++) if (/[yr]/.test(drawn[y][x])) { if (drawn[y][x + 1] === drawn[y][x]) level++; else if (drawn[y + 1][x + 1] === drawn[y][x]) slanted++; }
+  assert.ok(level > 20 && level > slanted * 3, `${level} level, ${slanted} slanted\n${drawn.join('\n')}`);
+});

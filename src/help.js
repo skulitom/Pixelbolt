@@ -56,7 +56,7 @@ const ASK = {
 // error or a paragraph on something else, where the advice was in the craft notes under a name they did not know.
 export const SUBJECTS = [
   { words: 'portrait, face, bust', section: 'Painted forms', still: 'captain' },
-  { words: 'isometric building, isometric house, isometric', section: 'Building it' },
+  { words: 'isometric building, isometric house, isometric, city builder', section: 'Building it', still: 'timber-cottage' },
   { words: 'expression, emotion, mood, visual novel, dialogue portrait', section: 'Building it', still: 'captain' },
   { words: 'building, house, shop, cottage, hut, tower, workshop, castle', section: 'Painted forms', still: 'windmill', presets: ['iso-cottage', 'iso-tower'] },
   { words: 'icon, item, inventory, food, ingredient, weapon', section: 'Painted forms', still: 'supplies' },

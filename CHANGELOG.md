@@ -37,6 +37,11 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - `pixel_inspect` takes `columns` (CLI `inspect --columns`), so each walk of a sheet can stand on a row of its own.
 - A texture's `plane` lays bricks, boards, tiles and stone on a slanting face, so an isometric wall, roof or pavement is painted as one shape. A few whole pieces are a step lighter, whatever way the face leans.
 - A set of stills no longer warns of a shape that runs off the canvas, as a single picture never did.
+- New still `timber-cottage`: a cottage for an isometric game, found by "isometric building" and "city builder".
+- `shade` rounds the points of its region, which `forms` always took with fractions.
+- `puffs` take most of their light from where they lie across the plume about them, so smoke that winds is one column and not a string of balls.
+- A scene that fills its canvas, and a frame no animation plays, no longer warn of shapes cut by the edge. `clipping` still lists them.
+- `reflect` takes `streaks` for a wet street at night: each light comes down as its own stack of dashes, with dark road between.
 - Advice for one face in several moods, found by "expression" and "emotion", and for a big-headed figure's run.
 - New still `tiny-dungeon`: heroes, monsters, things and tiles at 16×16, found by "16x16", "roguelike" and "dungeon", with advice for drawing that small. The preview of a render keeps the `columns` asked for, and a set of sprites and solid tiles is told how to pass `expect.transparent`.
 - `shade` takes any outline (`points`), lays coloured light (`onto`, a key on the light's ramp) without greying what it falls on, and in a layer reaches the layers under it (`below`).

@@ -67,3 +67,62 @@ export function reflection({ w, h, reach, water, strength, wave, gap, phase, see
     }
   }
 }
+
+// A wet street at night does not mirror: what shines above it comes down as a stack of level dashes, each light its own,
+// with dark road between them and nothing of what does not shine. The picture is read as sources, columns side by side
+// whose light is alike; each ripple draws a source once, a wide dim dash and a shorter bright one in it, in the colour
+// the source has at the height that ripple shows. A dash is level even where the waterline slants (a wall seen at an
+// angle), so each hangs from the waterline at its own middle, which paint() is told last.
+export function streaks({ w, h, reach, water, strength, wave, gap, phase, seed, smear, candidates, read, spend }, paint) {
+  const bright = c => (c[0] * 3 + c[1] * 6 + c[2]) / 2550, size = w * reach, shine = new Float64Array(size), cells = new Array(size);
+  let sum = 0, count = 0;
+  for (let up = 0; up < reach; up++) for (let i = 0; i < w; i++) { const c = cells[up * w + i] = read(i, up); if (c) { sum += shine[up * w + i] = bright(c); count++; } }
+  if (!count) return;
+  // What shines is what stands out from the rest of the picture, a colour sooner than a grey as light as it.
+  const cut = sum / count + 0.14;
+  for (let k = 0; k < size; k++) if (cells[k]) { const c = cells[k], vivid = (Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2])) / 255, over = Math.max(0, shine[k] + 0.15 * vivid - cut); shine[k] = over * over * (.15 + vivid); }
+  // The light of some columns between two heights: its colour, and how strong it is a cell.
+  const light = (x0, x1, low, high) => {
+    let r = 0, g = 0, b = 0, all = 0;
+    for (let up = Math.max(0, low); up <= Math.min(reach - 1, high); up++) for (let i = x0; i <= x1; i++) { const at = up * w + i, s = shine[at]; if (s) { const c = cells[at]; r += c[0] * s; g += c[1] * s; b += c[2] * s; all += s; } }
+    return all ? { rgb: [r / all, g / all, b / all], all: all / (x1 - x0 + 1) } : null;
+  };
+  spend(size * 2);
+  const columns = Array.from({ length: w }, (_, i) => light(Math.max(0, i - 2), Math.min(w - 1, i + 2), 0, reach - 1)), most = columns.reduce((top, c) => Math.max(top, c?.all ?? 0), 0), sources = [];
+  const apart = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  for (let i = 0; i < w; i++) {
+    const c = columns[i], last = sources.at(-1);
+    if (!c || c.all < most * 0.05) continue;
+    if (last && last.to === i - 1 && i - last.from < 40 && apart(c.rgb, last.rgb) < 5000) { last.to = i; const n = last.to - last.from; last.rgb = last.rgb.map((v, k) => v + (c.rgb[k] - v) / (n + 1)); } else sources.push({ from: i, to: i, rgb: c.rgb });
+  }
+  // A sliver beside a broader light is part of it.
+  for (let k = 0; k < sources.length; k++) {
+    const each = sources[k], before = sources[k - 1], after = sources[k + 1];
+    if (each.to - each.from >= 3) continue;
+    if (before && before.to === each.from - 1) before.to = each.to; else if (after && after.from === each.to + 1) after.from = each.from; else continue;
+    sources.splice(k--, 1);
+  }
+  // Dimmed sooner than mixed: half a cyan sign and half a dark blue road is grey, and light on a road is not.
+  const mix = (rgb, share) => { spend(candidates.length); const keep = 1 - Math.min(1, share); return nearestColor([0, 1, 2].map(k => rgb[k] * keep + water[k] * (1 - keep) * .5), candidates); };
+  const ripples = rippleRows(h), dashes = [[], []];
+  for (let top = 0, end; top < h; top = end) {
+    const ripple = ripples[top];
+    for (end = top + 1; end < h && ripples[end] === ripple;) end++;
+    const near = (top + end) / 2 / h, up = Math.min(reach - 1, Math.floor(near * reach)), open = gap * (.5 + near);
+    sources.forEach((each, k) => {
+      const chance = n => random(seed, ripple, k, n), swing = n => sinDeg(360 * (phase + chance(n)));
+      if (chance(1) + .12 * swing(2) < open) return;
+      const wide = each.to - each.from + 1, seen = light(each.from, each.to, up - smear, up + smear), rgb = seen?.rgb ?? each.rgb;
+      // Where the source has little light at this height the dash is short and dim.
+      const full = seen ? Math.min(1, Math.sqrt(seen.all / (columns[(each.from + each.to) >> 1]?.all || seen.all))) : 0, half = wide / 2 * (.5 + .5 * full);
+      const middle = (each.from + each.to) / 2 + (chance(3) - .5) * wide * .35 + wave * near * swing(4);
+      dashes[0].push([top, end, middle, half * (.8 + .7 * chance(5)) + 1 + swing(6), mix(rgb, strength + .35)]);
+      if (full > .2 && chance(7) > .25) dashes[1].push([top, end, middle + (chance(8) - .5) * half * .4, half * (.3 + .6 * chance(9)), mix(rgb, strength * (1.2 - .6 * full))]);
+    });
+  }
+  for (const layer of dashes) for (const [top, end, middle, half, tone] of layer) for (let j = top; j < end; j++) {
+    // Under its first row a dash draws in, so it is a lens and not a block.
+    const reachOut = half - (j - top) * 1.5;
+    for (let i = Math.max(0, Math.ceil(middle - reachOut)); i <= Math.min(w - 1, Math.floor(middle + reachOut)); i++) paint(i, j, tone, Math.round(middle));
+  }
+}

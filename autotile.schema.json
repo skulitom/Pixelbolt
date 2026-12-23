@@ -2144,17 +2144,16 @@
               "items": {
                 "type": "array",
                 "items": {
-                  "type": "integer",
+                  "type": "number",
                   "minimum": -4096,
                   "maximum": 4096
                 },
-                "maxItems": 2,
                 "minItems": 2,
-                "description": "[x, y] in unscaled canvas pixels; the top-left corner of that pixel."
+                "maxItems": 2
               },
               "maxItems": 256,
               "minItems": 3,
-              "description": "Any other region, by its corners from x/y, instead of w, h and shape: light from a window, a beam."
+              "description": "Any other region, by its corners from x/y, instead of w, h and shape: light from a window, a beam. Rounded to whole pixels."
             },
             "onto": {
               "type": "string",
@@ -3055,11 +3054,15 @@
               "maximum": 1,
               "description": "How much water shows between the strokes, more towards the bottom; default 0.3."
             },
+            "streaks": {
+              "type": "boolean",
+              "description": "A wet street at night: only what shines shows, each light a stack of dashes in its own colour."
+            },
             "smear": {
               "type": "integer",
               "minimum": 0,
               "maximum": 32,
-              "description": "Rows a light is drawn out up and down, as on a wet street; about 6. Default 0, open water."
+              "description": "Rows a light is drawn out up and down. Default 0, open water; with streaks a sixth of reach."
             },
             "phase": {
               "type": "number",

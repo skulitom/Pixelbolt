@@ -255,23 +255,28 @@ function pierce(holes, x0, y0, w, h, mask, width, height) {
 }
 
 // Smoke, dust, steam, spray and cloud: puffs that are one mass. Each cell shows the puff that stands highest there, and
-// two fifths of its light come from where it lies in the whole, so the mass is lit above and dim below and its lobes are
-// folds in it. Drawn as balls of their own they were a heap of stones.
-const MASS = 0.4;
+// most of its light comes from where it lies across the mass about it, so a plume is lit along one side and dim along the
+// other however it winds, and its lobes are folds in it. Drawn as balls of their own they were a heap of stones, and
+// measured against the whole mass a long plume's still were.
+const MASS = 0.65, NEAR = 2.2;
 function billow(list, x0, y0, w, h, mask, nx, ny) {
-  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity, area = 0;
   // One that has shrunk to nothing is gone, so an animation keeps its list and moves the numbers.
-  const puffs = list.filter(p => p[2] > 0);
-  for (const [x, y, r] of puffs) { left = Math.min(left, x - r); right = Math.max(right, x + r); top = Math.min(top, y - r); bottom = Math.max(bottom, y + r); }
-  const cx = (left + right) / 2, cy = (top + bottom) / 2, rx = (right - left) / 2 + 0.25, ry = (bottom - top) / 2 + 0.25;
+  const puffs = list.filter(p => p[2] > 0); let area = 0;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    let high = -1, u = 0, v = 0;
+    let high = -1, u = 0, v = 0, cx = 0, cy = 0, broad = 0, all = 0;
     for (const [px, py, pr] of puffs) {
-      const r = pr + 0.25, dx = x + x0 - px, dy = y + y0 - py, z = r * r - dx * dx - dy * dy;
+      const r = pr + 0.25, dx = x + x0 - px, dy = y + y0 - py, d = dx * dx + dy * dy, z = r * r - d;
       if (z >= 0 && z > high) { high = z; u = dx / r; v = dy / r; }
+      // The mass about a cell: the puffs within a little more than twice their size, the near and the large most.
+      const near = 1 - d / (NEAR * NEAR * r * r), weight = near > 0 ? near * near * r : 0;
+      cx += px * weight; cy += py * weight; broad += r * weight; all += weight;
     }
     if (high < 0) continue;
-    mask[i] = 1; area++; nx[i] = u * (1 - MASS) + (x + x0 - cx) / rx * MASS; ny[i] = v * (1 - MASS) + (y + y0 - cy) / ry * MASS;
+    const reach = broad / all * 1.35;
+    let a = (x + x0 - cx / all) / reach, b = (y + y0 - cy / all) / reach;
+    const l = Math.sqrt(a * a + b * b);
+    if (l > 0.95) { a *= 0.95 / l; b *= 0.95 / l; }
+    mask[i] = 1; area++; nx[i] = u * (1 - MASS) + a * MASS; ny[i] = v * (1 - MASS) + b * MASS;
   }
   return area;
 }
