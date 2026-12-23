@@ -248,25 +248,25 @@ test('a beside stack is measured whole: within 8,000 pixels it is drawn as each 
   // The pixels of one stacked sheet, `width` wide from the left: the whole image by default.
   const bytes = (s, entry = { y: 0, height: s.sheet.height }, width = s.sheet.width) => Buffer.concat(Array.from({ length: entry.height }, (_, row) =>
     Buffer.from(s.sheet.data.subarray((entry.y + row) * s.sheet.width * 4, ((entry.y + row) * s.sheet.width + width) * 4))));
-  // The shipped presets a reviewer stacked: 6506 pixels tall, with hermit-chest 4x6 at scale 5 (825x995).
+  // The shipped presets a reviewer stacked: 5916 pixels tall, with hermit-chest 4x6 at scale 5 (825x995).
   const shipped = ['hero.poses', 'fox.poses', 'knight.poses', 'slime-idle.poses', 'hermit-chest.poses', 'hero-sword.poses', 'coin-sparkle.fx', 'drip.fluid'].map(name => {
     const source = JSON.parse(readFileSync(path.join(root, 'examples', `${name}.json`), 'utf8'));
     return COMPILERS[source.format](source).recipe;
   });
   const before = alone(shipped), now = stacked(shipped);
-  assert.deepEqual([now.sheet.width, now.sheet.height, now.stack[4].height], [before.sheet.width, 6506, 995]);
+  assert.deepEqual([now.sheet.width, now.sheet.height, now.stack[4].height], [before.sheet.width, 5916, 995]);
   assert.ok(bytes(now).equals(bytes(before)));
   // Nine of hermit-chest pass 8,000 (9171 tall): each takes a lower scale.
   const chests = stacked(Array(9).fill(shipped[4]));
   assert.equal(alone(Array(9).fill(shipped[4])).sheet.height, 9171);
   assert.ok(chests.sheet.height <= 8000 && chests.stack.every(entry => entry.height < 995), `${chests.sheet.height}`);
-  // Four big sheets beside three small ones pass 8,000 (9072 tall): the four are refitted, while the small three
+  // Four big sheets beside three small ones pass 8,000 (8808 tall): the four are refitted, while the small three
   // keep their sheets byte for byte.
   const big = screen(256, 256, 48), mix = [big, big, screen(32, 32, 8), screen(64, 48, 6), big, big, screen(16, 16, 4)];
   const was = alone(mix), mixed = stacked(mix);
-  assert.equal(was.sheet.height, 9072);
+  assert.equal(was.sheet.height, 8808);
   assert.ok(mixed.sheet.height <= 8000, `${mixed.sheet.height}`);
-  mixed.stack.forEach((entry, i) => assert.equal(entry.height, mix[i] === big ? 1292 : was.stack[i].height, `sheet ${i}`));
+  mixed.stack.forEach((entry, i) => assert.equal(entry.height, mix[i] === big ? 1550 : was.stack[i].height, `sheet ${i}`));
   for (const i of [2, 3, 6]) {
     const { width } = inspectProject(renderProject(mix[i])).sheet;
     assert.ok(bytes(mixed, mixed.stack[i], width).equals(bytes(was, was.stack[i], width)), `sheet ${i} is drawn as alone`);

@@ -61,11 +61,25 @@ test('automatic layout picks the largest readable scale and enforces size limits
   const spirit = renderProject(JSON.parse(readFileSync(new URL('../examples/forest-spirit.json', import.meta.url), 'utf8')));
   const { columns, rows, scale, width, height } = inspectProject(spirit).sheet;
   assert.deepEqual({ columns, rows, scale, width, height }, { columns: 3, rows: 2, scale: 10, width: 760, height: 510 });
-  assert.equal(inspectProject(spirit, { animation: 'idle', region: { x: 7, y: 8, w: 10, h: 6 } }).sheet.scale, 16);
+  assert.equal(inspectProject(spirit, { region: { x: 7, y: 8, w: 10, h: 6 } }).sheet.scale, 16);
   const big = renderProject({ version: 1, name: 'big', width: 256, height: 256, frames: [{ name: 'a' }] });
   assert.throws(() => inspectProject(big, { scale: 16 }), /4096-pixel limit/);
   assert.throws(() => inspectProject(big, { grid: true }), /inspect\.grid: grids are limited/);
   assert.equal(inspectProject(big, { grid: true, region: { x: 0, y: 0, w: 128, h: 128 } }).grids[0].rows.length, 128);
+});
+test('a sheet keeps an animation whole in its rows, or in even parts, where that costs little of the scale', () => {
+  const project = (side, ...lengths) => {
+    const names = lengths.map((n, a) => Array.from({ length: n }, (_, i) => `a${a}-${i}`));
+    return renderProject({ version: 1, name: 'walks', width: side, height: side, frames: names.flat().map(name => ({ name, ops: [{ op: 'pixel', x: 1, y: 1, color: '#fff' }] })), animations: Object.fromEntries(names.map((frames, a) => [`a${a}`, { frames }])) });
+  };
+  const layout = (view, options) => { const { columns, rows, scale } = inspectProject(view, options).sheet; return [columns, rows, scale]; };
+  const four = project(32, 8, 8, 8, 8);
+  assert.deepEqual(layout(four), [8, 4, 4], 'a walk to a row, where six to a row were drawn');
+  assert.deepEqual(layout(four, { animation: 'a1' }), [4, 2, 8], 'half a walk to a row');
+  // Frames picked by name, animations of unlike lengths and a length no row can hold keep the largest scale.
+  assert.deepEqual(layout(four, { frames: ['a1-*'] }), [3, 3, 8]);
+  assert.deepEqual(layout(project(32, 8, 6)), layout(project(32, 14), { frames: ['*'] }));
+  assert.deepEqual(layout(project(64, 13)), layout(project(64, 13), { frames: ['*'] }));
 });
 test('every draws a cell per stretch of playback and timing counts the pixels each step changes', () => {
   const frames = [{ name: 'rest', duration: 300, ops: [{ op: 'pixel', color: '#000' }] }, { name: 'flash', duration: 100, ops: [{ op: 'rect', w: 2, h: 2, color: '#fff' }] }, { name: 'held', from: 'rest', duration: 200 }];

@@ -229,6 +229,16 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
     // A fore leg's lifted foot folds back at the wrist, which comes forward; a hind leg folds at the hock, which goes back.
     return { last: last.name, point, marker, x, y, hip: restData.parts[chain[0]].joints.start, role, side, bend: role === 'hind' ? 'back' : 'forward' };
   });
+  // A two-legged figure drawn with its knees clearly bent keeps bending them that way: a bird's, a faun's or a mech's
+  // legs go back where a person's go forward. Clearly is a knee a tenth of its leg, and two pixels, off the line from
+  // hip to ankle. Legs drawn bent to both sides are a front view and say nothing.
+  const kneeSides = new Set(legChains.filter(leg => leg.role === 'leg' && leg.chain.length > 1).map(({ chain }, j) => {
+    const [hx, hy] = restData.parts[chain.at(-2)].joints.start, [kx, ky] = restData.parts[chain.at(-1)].joints.start, { x, y } = legs[j];
+    const long = Math.sqrt((x - hx) * (x - hx) + (y - hy) * (y - hy)), off = long ? ((kx - hx) * (y - hy) - (ky - hy) * (x - hx)) / long : 0;
+    return Math.abs(off) < Math.max(2, long / 10) ? 0 : Math.sign(off);
+  }));
+  kneeSides.delete(0);
+  const drawnBend = kneeSides.size === 1 ? kneeSides.has(1) ? 'forward' : 'back' : undefined;
   // A foot is a grid part on a leg's end point. One drawn with views, and holding its own angle at rest, rolls: the
   // templates turn it to the view that lifts its toe as it lands on its heel, and to the view that points its toe down
   // as it leaves the ground. A planted ankle stays on rig.ground, so a foot never rolls onto its toe while it is
@@ -727,7 +737,7 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
         // A planted fore leg gives at the elbow, which points back; a lifted one folds at the wrist, which comes forward.
         // A bend is a side of the canvas, so a figure facing left (negative speed) bends the other way.
         const bend = leg.role === 'fore' && planted ? 'back' : leg.bend;
-        last.reach = [Math.round(x), Math.round(y)]; last.bend ??= direction < 0 ? bend === 'forward' ? 'back' : 'forward' : bend;
+        last.reach = [Math.round(x), Math.round(y)]; last.bend ??= drawnBend ?? (direction < 0 ? bend === 'forward' ? 'back' : 'forward' : bend);
         if (!pose.markers.some(m => m.name === leg.marker)) pose.markers.push({ name: leg.marker, part: leg.last, point: leg.point });
         if (planted) pose.contacts.push(leg.marker);
       }

@@ -541,3 +541,27 @@ test('planks are boards: their seams run on, and a board and the next differ in 
   const tones = [2, 7, 12, 17, 22, 27, 32, 37].map(y => { const seen = new Map(); for (const cell of row(wall, y)) seen.set(cell, (seen.get(cell) ?? 0) + 1); return [...seen].sort((a, b) => b[1] - a[1])[0][0]; });
   assert.ok(new Set(tones).size >= 2, 'boards of one tone read as one slab');
 });
+
+test('legs drawn with their knees back walk on them so, and legs bent to both sides or hardly at all as a person does', () => {
+  const walker = (near, far = near, speed) => compilePoses({
+    format: 'pixelforge-poses', version: 1, name: 'walker', width: 80, height: 72, palette: { a: '#1c1626', b: '#4a3040', c: '#8a5a4a' }, ramps: [['a', 'b', 'c']],
+    parts: {
+      body: { mass: { size: [20, 12], ramp: 0, base: 1, outline: null }, shapes: [{ ellipse: [0, 0, 10, 6], color: 'b' }], points: { near: [1, 3], far: [-1, 3] } },
+      thigh: { bone: { length: 13, width: [6, 4], ramp: 0, base: 1, outline: null }, points: { end: 'end' } },
+      shin: { bone: { length: 15, width: [4, 3], ramp: 0, base: 1, outline: null }, points: { end: 'end' } },
+    },
+    poses: [{ name: 'stand', duration: 200, origin: [40, 66], parts: [['far', far], ['near', near]].flatMap(([side, [thigh, shin]]) => [
+      ...(side === 'near' ? [{ name: 'body', part: 'body', at: [0, -28] }] : []),
+      { name: `${side}Thigh`, part: 'thigh', attach: { part: 'body', point: side }, angle: thigh }, { name: `${side}Shin`, part: 'shin', attach: { part: `${side}Thigh`, point: 'end' }, angle: shin }]) }],
+    rig: { body: 'body', ground: 64, rest: 'stand', legs: [['nearThigh', 'nearShin'], ['farThigh', 'farShin']] }, motions: { walk: { template: 'walk', ...(speed && { speed }) } },
+  });
+  // How far the near knee stands from the line between its hip and its ankle over the walk: + right of it, - left.
+  const knees = ({ metadata }) => Object.entries(metadata.poses).filter(([name]) => name.startsWith('walk')).map(([, { parts }]) => {
+    const [hx, hy] = parts.nearThigh.joints.start, [kx, ky] = parts.nearShin.joints.start, [ax, ay] = parts.nearShin.joints.end;
+    return ((kx - hx) * (ay - hy) - (ky - hy) * (ax - hx)) / Math.hypot(ax - hx, ay - hy);
+  });
+  const back = knees(walker([130, -70])), person = knees(walker([90, 0])), front = knees(walker([130, -70], [50, 70])), left = knees(walker([50, 70], [50, 70], -24));
+  assert.ok(back.length >= 6 && back.every(off => off < .5) && Math.min(...back) < -3, `${back}`);
+  for (const forward of [person, front]) assert.ok(forward.every(off => off > -.5) && Math.max(...forward) > 2, `${forward}`);
+  assert.ok(left.every(off => off > -.5) && Math.max(...left) > 3, `drawn facing left, back is to the right: ${left}`);
+});
