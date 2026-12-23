@@ -145,6 +145,13 @@ function besideInspection(item, other, inspection) {
 // Beside other recipes an effect shows what plays: its whole animations, not the halves an effect round a character is
 // also compiled to (<name>-back and <name>-front), which would make its sheet three times as long and draw it smaller
 // than the ones it is compared with. Asking for an animation, frames or a stack still shows those.
+// A picture or a character, which is finished in rounds (looks.js) and not held beside effects: what is painted from
+// shapes, and a scene, whose every frame leaves less than a fiftieth of its canvas empty.
+export const pictured = project => {
+  if (project.painted) return true;
+  const area = project.width * project.height, empty = area / 50;
+  return project.frames.length > 0 && project.frames.every(({ data }) => { let clear = 0; for (let i = 3; i < data.length && clear < empty; i += 4) if (!data[i]) clear++; return clear < empty; });
+};
 const wholeAnimations = project => { const names = Object.keys(project.animations ?? {}); return names.filter(name => !(/-(?:back|front)$/.test(name) && names.includes(name.replace(/-(?:back|front)$/, '')))); };
 function wholes(project, inspection) {
   if (inspection.animation !== undefined || inspection.frames !== undefined || inspection.stack !== undefined) return inspection;
@@ -187,7 +194,7 @@ const STRIP_WIDTH = 1568, STRIP_HEIGHT = 512, STRIP_PIXELS = 1400000, STRIP_BAND
 const hex = color => `#${color.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
 function besideStrip(projects, asked) {
   // A character painted from shapes is no effect: beside others it is drawn like any recipe, and not measured as one.
-  if (projects[0].painted) return null;
+  if (pictured(projects[0])) return null;
   if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
   // What each plays: the animation asked for, or the only one it has.
   const plays = projects.map((project, index) => {
@@ -384,10 +391,11 @@ function stripWeak([first, ...others], call, { piece: [across, down], lit }) {
 // What an effect lacks alone (stripWeak with nothing beside it): of a recipe that plays one animation of four frames
 // to EFFECT_FRAMES (effectPlays: that animation). Longer, it is a simulation to watch (a hoop that turns for 240
 // frames round three balls), which is not held to what an effect fills, and neither is a picture or a character painted
-// from shapes: agents drawing a ship and a goblin were sent to compare them with a fire spell and a torch. `look` is the call that draws it beside the
+// from shapes or one that fills its canvas (pictured): agents drawing a ship and a goblin were sent to compare them
+// with a fire spell and a torch, and one with a bridge at dusk to compare it with a vortex. `look` is the call that draws it beside the
 // shipped effects, which the line ends by naming.
 const effectPlays = project => {
-  const whole = project.stills || project.painted ? [] : wholeAnimations(project), frames = whole.length === 1 ? project.animations[whole[0]].frames.length : 0;
+  const whole = project.stills || pictured(project) ? [] : wholeAnimations(project), frames = whole.length === 1 ? project.animations[whole[0]].frames.length : 0;
   return frames >= 4 && frames <= EFFECT_FRAMES ? whole[0] : undefined;
 };
 export function effectWeak(project, call = 'mcp', look) {

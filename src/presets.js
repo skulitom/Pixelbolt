@@ -536,7 +536,7 @@ const SCULPT_SHOW = {
 };
 // Shipped stills painted with the `forms` operation: no preset (nothing plays), but the examples a picture starts from,
 // so their names find them and a search that finds no preset says so.
-export const PAINTED = { ranger: 'a character standing', captain: 'a portrait', windmill: 'a building', supplies: 'icons' };
+export const PAINTED = { ranger: 'a character standing', captain: 'a portrait', windmill: 'a building', supplies: 'icons', 'hand-props': 'things a hand holds' };
 const NOT_A_CHARACTER = /,? not a character/g;
 // What each kind of preset is called, for a search word that names a kind rather than a preset.
 const KIND_WORDS = { powder: 'sand powder sandbox grains falling', bodies: 'bodies body rigid physics ball balls box boxes crate crates rope ropes chain chains joint joints hinge hinges pendulum swinging hanging cloth', wave: 'wave waves ripple ripples portal', autotile: 'tile tiles tileset tilesets terrain terrains autotile ground floor platform', crystal: 'crystal crystals gem gems', fluid: 'fluid liquid gas smoke', fx: 'particles particle spell spells', poses: 'character rig', sculpt: 'creature monster figure sculpted sculpt shaded' };

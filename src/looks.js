@@ -52,13 +52,24 @@ export async function looksIn(folders) {
   return found;
 }
 
-// What a painted picture or character is told before it is handed over, given the calls as the interface makes them:
-// first to look at it beside two earlier drafts, then to draw its worst spots again, in ROUNDS rounds, and where it
-// moves (`moves`), a last round on its movement alone.
-export const ROUNDS = 2;
-export const compareNext = compare => `Before you hand it over, look at it beside two of its earlier drafts, since a late fix often loses something else: ${compare}. Go area by area and copy back the shapes or rows that were better.`;
+// What a picture or character is told before it is handed over, given the calls as the interface makes them: rounds
+// that each draw its worst spots again, and where it moves (`moves`) one on its movement alone, between the two. Each
+// ends in a comparison at its own size, by which the round is counted, and the first is held against a draft from
+// halfway back as well, since a late fix often loses something else.
+// It is said once a picture is rendered, and not sooner: said from the look at a fourth draft on, the rounds were
+// finished by seven artists of eight, but in place of drafts (the same requests got 10 versions where they had
+// 16, and 14 where they had 26), and those pictures lost 18 blind votes of 24.
 export const moves = project => !project.stills && Object.values(project.animations ?? {}).some(animation => animation.frames.length > 1);
-export const roundsNext = (done, version, compare, moving = false) => done >= ROUNDS ? moving && done === ROUNDS ? `One last round, for how it moves alone: look at its frames enlarged in the order they play, name the worst two or three things in the movement (a part that jumps with nothing between, a gesture the body takes no part in, a loose thing that stops dead) and mend those in a new version (${version}): draw the frames between, let the body start and what is loose (never a walker's head) follow a frame late and settle, leaving the drawing as it is and the calm parts calm. Then ${compare}, and put back whatever got worse. After that, hand it over.` : undefined : `${done ? 'One round more, the same way.' : 'Before you hand it over, two rounds more.'} Look at it enlarged and at its own size, name the worst two or three things in it and draw those again in a new version (${version}), not a pixel here and there, adding nothing new and leaving the rest as it is. Then ${compare}, and put back whatever got worse.${done ? moving ? '' : ' After that, hand it over.' : ' Then once more from there. On finished pictures each round won 25 blind votes of 30 or more.'}`;
+const roundsOf = moving => moving ? ['draw', 'move', 'draw'] : ['draw', 'draw'];
+export const roundsNext = (done, version, compare, moving = false) => {
+  const rounds = roundsOf(moving), left = rounds.length - done;
+  if (left <= 0) return undefined;
+  const head = done ? `Not finished: ${left === 1 ? 'one round is' : 'two rounds are'} left.` : `Not finished: ${left === 2 ? 'two' : 'three'} rounds are left before it is handed over (on finished pictures the first won 30 blind votes of 30).`;
+  const work = rounds[done] === 'move'
+    ? `This one is for how it moves alone: look at its frames enlarged in the order they play, name the worst two or three things in the movement (a part that jumps with nothing between, a gesture the body takes no part in, a loose thing that stops dead) and mend those in a new version (${version}): draw the frames between, let the body start and what is loose (never a walker's head) follow a frame late and settle, leaving the drawing as it is and the calm parts calm.`
+    : `Look at it enlarged and at its own size, name the worst two or three things in it and draw those again in a new version (${version}), not a pixel here and there, adding nothing new and leaving the rest as it is.`;
+  return `${head} ${work} Then ${compare}, and put back whatever got worse${done ? '' : ' or was better in the older draft'}. ${left === 1 ? 'After that, render it and hand it over.' : 'The reply gives the next round.'}`;
+};
 
 // Two earlier drafts of a recipe or source, by its file's name: beside `dragon-7.json` or `final.json`, the last
 // numbered file before it that says something else, and the one halfway back. A draft carries the name the recipe has

@@ -23,8 +23,8 @@ import { PNG_BYTES } from './import.js';
 import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, shippedShapes, COMPILERS } from './presets.js';
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
-import { compareNext, moves, roundsNext } from './looks.js';
-import { validateAction, compileAction, patchAction, inspectCommand, prepareRender, renderAction, checkEditableExport, sceneViewAction, importAction, sequenceAction } from './actions.js';
+import { moves, roundsNext } from './looks.js';
+import { validateAction, compileAction, patchAction, inspectCommand, prepareRender, renderAction, checkEditableExport, sceneViewAction, importAction, pictured, sequenceAction } from './actions.js';
 import { tools, sequenceInput, pictureTools, textContent, exportFolder } from './mcp-stdio.js';
 export { MAX_ARGUMENT_DEPTH, parseTextArguments, startMCP, TOOL_TIME_LIMIT, TOOL_MEMORY_LIMIT } from './mcp-stdio.js';
 
@@ -126,8 +126,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
   };
   // The drafts of painted pictures and characters shown so far, as another such file: a draft's revision and name, and
   // of a comparison with a draft of the same name, that one's revision, marked "round" where it is one version beside
-  // the one before at its own size too (`round` in looks.js). By it a painted recipe's reply asks for the comparison
-  // with two earlier drafts and then the rounds, as the CLI does by the files in a folder. `others` are the
+  // the one before (the first named) at its own size too. By it a picture's reply asks for the rounds (roundsNext), as the CLI does by the files in a folder. `others` are the
   // recipes it is shown beside, of a preset's name too ("knight" is one); `ask` is false where a draft is only being looked at.
   const paintingsFile = path.join(output, '.revisions', 'paintings'), PAINTING_LINE = /^([a-f0-9]{12}) ([A-Za-z][A-Za-z0-9_-]{0,127})(?: (beside|round) ([a-f0-9]{12}))?$/;
   const paintingNext = async (id, recipe, { others = [], native = false, ask = true, moving = false } = {}) => {
@@ -136,15 +135,15 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
     try { text = await readFile(paintingsFile, 'utf8'); } catch (error) { if (error.code !== 'ENOENT') storageFailure(error); }
     const seen = text.split('\n').slice(-8192).map(line => PAINTING_LINE.exec(line)).filter(line => line?.[2] === recipe.name).map(([line, draft, , kind, base]) => ({ line, draft, kind, base }));
     const own = others.filter(other => other.recipe.name === recipe.name && other.id !== id && /^[a-f0-9]{12}$/.test(other.id));
-    const lines = own.length ? own.map(other => `${id} ${recipe.name} ${native && others.length === 1 ? 'round' : 'beside'} ${other.id}`) : seen.some(each => each.draft === id) ? [] : [`${id} ${recipe.name}`];
+    const lines = own.length ? own.map((other, i) => `${id} ${recipe.name} ${native && !i ? 'round' : 'beside'} ${other.id}`) : seen.some(each => each.draft === id) ? [] : [`${id} ${recipe.name}`];
     const added = lines.filter(line => !seen.some(each => each.line === line));
     if (added.length) await appendFile(paintingsFile, `\n${added.join('\n')}\n`).catch(storageFailure);
     if (!ask) return undefined;
     const all = [...seen, ...added.map(line => PAINTING_LINE.exec(line)).map(([line, draft, , kind, base]) => ({ line, draft, kind, base }))];
     const compare = (version, revisions, more = '') => `pixel_inspect with ${version} and "beside": ${JSON.stringify(revisions)}${more}`;
-    if (all.some(each => each.kind)) return roundsNext(new Set(all.filter(each => each.kind === 'round').map(each => each.base)).size, 'pixel_patch this revision, or change the source and compile it again', compare('its revision', [id], ', "native": true'), moving);
-    const drafts = [...new Set(all.map(each => each.draft))], earlier = drafts.slice(0, drafts.indexOf(id));
-    return earlier.length < 2 ? undefined : compareNext(compare('this revision', [earlier.at(-1), earlier[Math.floor((earlier.length - 1) / 2)]]));
+    const done = new Set(all.filter(each => each.kind === 'round').map(each => each.base)).size, drafts = [...new Set(all.map(each => each.draft))], earlier = drafts.slice(0, drafts.indexOf(id));
+    if (!done && earlier.length < 2) return undefined;
+    return roundsNext(done, 'pixel_patch this revision, or change the source and compile it again', compare('its revision', done ? [id] : [id, earlier[Math.floor((earlier.length - 1) / 2)]], ', "native": true'), moving);
   };
   const relativeToRoot = files => files.map(file => path.relative(root, file).split(path.sep).join('/'));
   // Import and recovery share the same file boundary, including symlink and size checks.
@@ -532,7 +531,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           formatBesideError: (item, other, error) => new PixelError(error.path ?? 'beside', `${item.animation === undefined ? `revision ${item.id} (${other.name})` : `the shipped effect ${item.id}`}: ${error.message}`)
         });
         const { project, drawn: view, comparison } = inspected;
-        const id = await keep(recipe, sources), next = view.next ?? (project.painted && poseSheet === undefined && rotate === undefined ? await paintingNext(id, recipe, { others: besideItems, native: inspection.native === true, ask: besideItems.length > 0, moving: moves(project) }) : undefined);
+        const id = await keep(recipe, sources), next = view.next ?? (pictured(project) && poseSheet === undefined && rotate === undefined ? await paintingNext(id, recipe, { others: besideItems, native: inspection.native === true, ask: besideItems.length > 0, moving: moves(project) }) : undefined);
         const content = [textContent(withResolved({ ok: true, revision: id, ...(inspectionSource && { sourceRevision: revision ?? await keep(inspectionSource, sources) }), name: project.name, width: project.width, height: project.height, frames: project.frames.length, ...describeAnimations(project, recipe), ...(view.weak && { weak: view.weak }), ...(next && { next }), ...viewSummary(view), ...(inspected.palette && { palette: inspected.palette }), warnings: [...poseWarnings, ...project.warnings] }, resolved)), imageContent(view.sheet)];
         // A look beside others is counted once the recipe is kept, so the store is there to hold it.
         if (inspected.look && LOOK_LINE.test(`${inspected.look.key} ${inspected.look.name}`) && !looks.some(each => each.name === inspected.look.name && each.drafts.includes(inspected.look.key))) await appendFile(looksFile, `\n${inspected.look.key} ${inspected.look.name}\n`).catch(storageFailure);
@@ -639,7 +638,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
           await writeFile(file, item.data, { flag: 'wx' });
           if (listFiles === true) files.push(file);
         }
-        const savedRevision = await keep(recipe, sources), painting = next ?? (bundle.project.painted ? await paintingNext(savedRevision, recipe, { moving: moves(bundle.project) }) : undefined);
+        const savedRevision = await keep(recipe, sources), painting = next ?? (pictured(bundle.project) ? await paintingNext(savedRevision, recipe, { moving: moves(bundle.project) }) : undefined);
         // A copy that can't be written undoes the copies, not the export: the folder and the revision are whole, and
         // the error carries both under the names a finished render gives them.
         try {
@@ -712,7 +711,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         // look, as the CLI's does (its compile hint), with the two effects it draws under this one.
         const judged = args.preset === undefined && RECOLOR_FORMATS.includes(format) && yardsticksOf(recipe);
         const id = await keep(recipe, inputs);
-        if (project.painted && args.preset === undefined) await paintingNext(id, recipe, { ask: false });
+        if (args.preset === undefined && pictured(project)) await paintingNext(id, recipe, { ask: false });
         return { content: [textContent({ ok: true, revision: id, ...(((format === 'pixelforge-stack' && (document.sockets || document.paths || document.poses)) || (format === 'pixelforge-poses' && (document.walkCycles || document.walkReview))) && { sourceRevision: await keep(document, inputs) }), ...made, preview: viewSummary(view), ...(map && { testMap: 'the second image: every tile of the set over a test map', ...(tilemap && { tilemap }) }), ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), warnings: [...compiledWarnings, ...projectWarnings], ...(judged && { hint: `Look at it with pixel_inspect: this revision and "beside": ["shipped"] draw its frames in lines above a row each of ${judged.join(' and ')}, shipped effects in its colours that it is held to for size, weight and finish whatever their subject, at one scale, with what each draws in numbers. That is the look for anything built or changed by hand, after every draft (eight drafts or more of what no preset covers, two of a preset tuned to a request it covers): its reply says what to do with it, and pixel_help with topic "craft" and name "New effects" (step 7) what to look for.` }), ...(args.metadata === true && { metadata, ...(document.motions && { motionPoses: motionPoses(document) }) }) }), imageContent(view.sheet), ...(map ? [imageContent(map.sheet)] : [])], ...(preview && preview(project)) };
       } else if (name === 'pixel_scene') {
         const { document, files: sources, warnings: sourceWarnings, plan } = await resolveReferences(args.scene, { baseDir: root, root, revisions: read, compilers: COMPILERS });
