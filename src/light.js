@@ -13,7 +13,7 @@
 // what is solid, each format says for itself.
 import { fail, parseColor } from './core.js';
 import { fields, number } from './authoring.js';
-import { patternProblem, ditherThreshold, feathersOf } from './craft.js';
+import { patternProblem, ditherThreshold, feathersOf, hash } from './craft.js';
 
 const DIAGONAL = 1.41421356, KNIGHT = 2.23606798, CLEAR = 1 / 1024;
 // The sixteen steps from a cell: [across, down, length, then the two cells the step passes between, as offsets]. With
@@ -63,6 +63,60 @@ export function spreadLight(memory, power, solid, reach, depth) {
     }
   }
   return light;
+}
+
+// The light on a floor, over what the flood left on the pixels `ground` marks. The flood takes the picture for one wall;
+// a floor goes away from the viewer, so what glows above it lights a pool under itself, wide and shallow, and the higher
+// it is the fainter: `row` is the canvas row it stands over (where the figures' feet are), a row of floor counts FLAT
+// times its height as distance, and light is lost at 1 / reach a pixel. With no `row` the floor is seen from above, and
+// a light lies round where it is drawn, a little flattened. What shines is gathered in blocks of BLOCK pixels.
+// Each floor pixel takes the level of its dash, DASH pixels of one row a little brighter or darker than the next, so a
+// pool ends in broken strokes along the ground and never in the line of an ellipse.
+const BLOCK = 8, DASH = 5, FLAT = 2.6, ABOVE = 1.4;
+export function floorLight(light, power, ground, width, height, { row, reach }) {
+  const across = Math.ceil(width / BLOCK), best = new Map();
+  for (let c = 0; c < power.length; c++) if (power[c] > 0) {
+    const x = c % width, y = (c - x) / width, at = Math.floor(y / BLOCK) * across + Math.floor(x / BLOCK), known = best.get(at);
+    if (!known || power[c] > known.power) best.set(at, { x, y, power: power[c] });
+  }
+  const sources = [...best.values()].map(({ x, y, power }) => { const up = row === null ? 0 : Math.max(0, row - y); return { x, y, up: up * up, power }; });
+  for (let y = 0; y < height; y++) {
+    const away = row === null ? 0 : (y - row) * FLAT, flat = away * away, shift = hash(y, 71) % DASH;
+    for (let x0 = -shift; x0 < width; x0 += DASH) {
+      let level = -1;
+      for (let x = Math.max(0, x0); x < Math.min(width, x0 + DASH); x++) {
+        const c = y * width + x;
+        if (!ground[c]) continue;
+        if (level < 0) {
+          const middle = x0 + DASH / 2;
+          level = 0;
+          for (const s of sources) { const dx = middle - s.x, dy = row === null ? (y - s.y) * ABOVE : 0, now = s.power - Math.sqrt(dx * dx + dy * dy + s.up + flat) / reach; if (now > level) level = now; }
+          if (level > 0) level = Math.max(0, level + (hash(x0, y, 72) / 4294967296 - 0.5) * 0.09);
+        }
+        light[c] = level;
+      }
+    }
+  }
+}
+
+// The ground takes the light in more and finer steps than a figure does, and more of its hue: a pool of one flat tone is
+// a spotlight's disc, and grey stone by a fire is brown. A step's colour is null where it would not show.
+const POOL = [0.08, 0.2, 0.34, 0.5, 0.68];
+export function floorColour(colour, light, band) {
+  const share = (band + 1) / POOL.length, luma = lumaOf(colour), to = luma * (1 + 0.95 * share) + 10 * share * Math.min(1, luma / 40), glow = Math.max(1, lumaOf(light)), mix = 0.2 + 0.42 * share;
+  const lit = [0, 1, 2].map(i => colour[i] * to / Math.max(1, luma) * (1 - mix) + light[i] * to / glow * mix), top = Math.max(255, ...lit);
+  return lit.map(v => Math.min(255, Math.round(v * 255 / top / 4) * 4));
+}
+// The codes of a lit floor, one for each pixel `ground` marks that light reaches; `own(cell, band)` gives them.
+export function floorCodes(lit, ground, own) {
+  let codes = null;
+  for (let c = 0; c < ground.length; c++) if (ground[c] && lit[c] >= POOL[0]) {
+    let band = 0;
+    while (band + 1 < POOL.length && lit[c] >= POOL[band + 1]) band++;
+    const code = own(c, band);
+    if (code) (codes ??= new Uint16Array(ground.length))[c] = code;
+  }
+  return codes;
 }
 
 // ---- A format's `shine` --------------------------------------------------------------------------------------------
@@ -154,9 +208,9 @@ export function litColour(colour, light, share) {
 // A frame's light as palette codes (0 where none shows), or null if none shows anywhere: `lit` is each pixel's light
 // and `kinds` what each pixel is (EMPTY, DRAWN, SURFACE or SHINING). `shine` is what readLight returned, and
 // `own(cell, band)` the code of a surface's own colour under that band of light, where it is lit so.
-export function lightCodes(shine, lit, kinds, width, height, own = null) {
+export function lightCodes(shine, lit, kinds, width, height, own = null, laid = null) {
   const { colors, smoke, wall, thresholds, gaps, dark } = shine, N = width * height, n = thresholds.length, lists = [wall, smoke, colors], feathers = feathersOf(shine, width, height);
-  let codes = null;
+  let codes = laid;
   for (let c = 0; c < N; c++) {
     const kind = kinds[c];
     if (kind === SHINING) continue;

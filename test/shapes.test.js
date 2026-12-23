@@ -463,6 +463,9 @@ test('a blast swells white, cools through its colours to smoke lit from above, a
     const late = drawn[Math.floor(frames * 0.75)];
     assert.ok(count(late, 'ks') > count(late, 'yW'), `${label}: it ends as smoke`);
   }
+  // Its puffs cool at rates of their own: some are smoke while others still burn, over a good part of the whole.
+  const mixed = blast({ radius: 22 }).frames.filter(rows => count(rows, 'ks') > visible(rows) * 0.15 && count(rows, 'boyW') > visible(rows) * 0.15).length;
+  assert.ok(mixed >= 4, `${mixed} frames are both fire and smoke`);
   // cool: 1 burns out without smoke, and 0 is dust from the start, lighter above than below.
   assert.equal(blast({ cool: 1 }).frames.slice(0, 12).reduce((sum, rows) => sum + count(rows, 'ks'), 0), 0);
   const dust = blast({ cool: 0 }).frames;

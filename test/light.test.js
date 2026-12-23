@@ -351,6 +351,30 @@ test('a sprite is lit in its own colours by a light of the colour `light` names,
   fails({}, 'light', /draws none/, { emitters: [flare(0, 2)] });
 });
 
+test('a sky takes no light, and a floor takes a pool under what shines, wider than tall and fainter the higher the light', () => {
+  const W = 96, H = 64, key = (from, to) => Array.from({ length: H }, (_, y) => (y >= from && y < to ? 'g' : '.').repeat(W));
+  const scene = (lampY, floor = { sprite: 'ground', row: 50 }, more = {}) => ({ format: 'pixelforge-fx', version: 1, name: 'stage', width: W, height: H, palette: { W: '#ffffff', o: '#ff8a2b', g: '#4d5a70', s: '#4d5a71' }, symbols: { sky: key(0, 40).map(row => row.replaceAll('g', 's')), ground: key(40, H), lamp: Array(7).fill('WWWWWWW') },
+    effects: { glow: { frames: 4, duration: 100, loop: false, residue: true, edges: ['left', 'right', 'top', 'bottom'], emitters: [['sky', 0, 0], ['ground', 0, 0], ['lamp', 44, lampY]].map(([name, x, y]) => ({ name, at: [x, y], sprite: { symbol: name, draw: true } })),
+      shine: { keys: { W: 1 }, reach: 30, light: 'o', ease: 1, far: ['sky'], ...(floor && { floor }), ...more } } } });
+  const lit = source => { const project = renderProject(compileEffects(source).recipe), { data } = project.frames[3]; return (x, y) => data[(y * W + x) * 4] - (y < 40 ? 0x4d : 0x4d); };
+  const low = lit(scene(34)), high = lit(scene(10));
+  for (let y = 0; y < 33; y += 4) for (let x = 0; x < W; x += 5) assert.equal(low(x, y), 0, `the sky at ${x},${y}`);
+  const wide = at => { let n = 0; for (let x = 0; x < W; x++) if (at(x, 50) > 0) n++; return n; }, tall = at => { let n = 0; for (let y = 41; y < H; y++) if (at(47, y) > 0) n++; return n; };
+  assert.ok(wide(low) > 40 && wide(low) > wide(high) && low(47, 50) > high(47, 50) && high(47, 50) > 0, `${wide(low)} ${wide(high)}`);
+  assert.ok(low(47, 50) > low(20, 50), 'brightest under the lamp');
+  assert.ok(tall(low) < wide(low) / 2);
+  // From above, the pool lies round the light itself.
+  const above = lit(scene(48, { sprite: 'ground' }));
+  assert.ok(above(47, 58) > 0 && above(30, 51) > 0 && above(47, 58) > above(4, 58));
+  assert.deepEqual(compileEffects(scene(34)), compileEffects(scene(34)));
+  const fails = (source, where, message) => assert.throws(() => compileEffects(source), error => error instanceof PixelError && error.path === `fx.effects.glow.shine.${where}` && message.test(error.message), where);
+  fails(scene(34, { sprite: 'nobody' }), 'floor.sprite', /no emitter/);
+  fails(scene(34, { sprite: 'sky' }), 'far', /one of solid, far and floor/);
+  fails(scene(34, undefined, { solid: ['ground'] }), 'floor', /one of solid, far and floor/);
+  fails(scene(34, undefined, { light: undefined, colors: ['o'], thresholds: [0.3] }), 'floor', /needs light/);
+  fails(scene(34, 3), 'floor', /expected \{ sprite, row \}/);
+});
+
 test('a particle effect\'s light follows what shines a little late and is gone after it', () => {
   // A flare in frames 2 and 3 of eight: the wall takes half the light in its first frame, and the light outlasts it.
   const burst = (ease, more) => spell({ ...WALL, ease }, { frames: 8, emitters: [flare(2, 2)], ...more });

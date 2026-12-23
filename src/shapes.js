@@ -12,7 +12,7 @@ import { patternProblem, ditherThreshold, cleanupIdsWithScratch, traceLine, hash
 export { atan2Deg };
 
 export const SHAPE_KINDS = ['ring', 'slash', 'beam', 'bolt', 'glyph', 'star', 'burst', 'stream', 'aura', 'trail', 'sector', 'blast'];
-const LIMITS = { layers: 16, looks: 8, colors: 8 };
+const LIMITS = { layers: 32, looks: 8, colors: 8 };
 // A look's default hold (a share of the gap between thresholds; see readLook), and the band a pixel holds where the
 // look's field didn't reach it the frame before, so it has nothing to hold.
 export const HOLD = 0.3;
@@ -451,8 +451,8 @@ export function readShapes(effect, path, context) {
 // is how far a puff stands toward the viewer, which decides which of two that overlap is seen. Few puffs are larger, so
 // a small blast is still one mass, and many are smaller, so they are still told apart.
 function blastPuffs(count, seed) {
-  const list = [{ x: 0, y: 0, far: 0, size: 0.44, start: 0, life: 0.8, lift: 0.04 }], draw = (i, k) => random(seed, i, k), share = Math.max(0.75, Math.min(1.4, Math.sqrt(14 / count)));
-  const add = (angle, far, size, start, life, i) => list.push({ x: cosDeg(angle), y: sinDeg(angle), far: far / Math.max(1, share), size: size * share, start, life, lift: draw(i, 5) * 0.26 });
+  const list = [{ x: 0, y: 0, far: 0, size: 0.44, start: 0, life: 0.95, lift: 0.04, burn: 1.1 }], draw = (i, k) => random(seed, i, k), share = Math.max(0.75, Math.min(1.4, Math.sqrt(14 / count)));
+  const add = (angle, far, size, start, life, i) => list.push({ x: cosDeg(angle), y: sinDeg(angle), far: far / Math.max(1, share), size: size * share, start, life, lift: draw(i, 5) * 0.26, burn: 0.62 + draw(i, 6) * 0.68 });
   const first = draw(0, 0) * 360, pair = Math.min(2, count - 1), rest = count - 1 - pair, inner = Math.ceil(rest * 0.6), outer = rest - inner;
   for (let i = 0; i < pair; i++) add(first + 180 * i + draw(i + 1, 1) * 60, 0.2 + draw(i + 1, 2) * 0.08, 0.3 + draw(i + 1, 3) * 0.08, 0.05, 0.9, i + 1);
   for (let i = 0; i < inner; i++) add(first + (i + draw(i + 9, 1) * 0.6) * 360 / inner, 0.4 + draw(i + 9, 2) * 0.17, 0.23 + draw(i + 9, 3) * 0.12, 0.06 + draw(i + 9, 4) * 0.07, 0.82, i + 9);
@@ -700,34 +700,36 @@ const PAINTERS = {
     });
   },
   // An explosion as a boil of puffs. Each swells, is thrown outward, cools from white through its look's colours to
-  // smoke at its own time and is eaten away by noise, and where two overlap the nearer one is seen whole, so there are
+  // smoke at its own rate (`burn`), so some are smoke while others still glow, unless nothing is to be smoke (cool 1).
+  // One noise over the whole then eats it away with the puffs at their size, so it thins as one cloud: puffs that shrank
+  // where they were ended as separate stones, and where two overlap the nearer one is seen whole, so there are
   // folds between them. As one disc (a burst) an explosion was a flat blob that turned grey. The field is heat: from
   // 0.2 up the puff burns, and below that it is smoke, lighter toward the light from above and to the left.
   blast(layer, s, put, W, H) {
-    const R = sample(layer.radius, s.q), n = s.noise, N = layer.t1 - layer.t0, now = (s.k + 0.9) / N, live = [];
+    const R = sample(layer.radius, s.q), n = s.noise, N = layer.t1 - layer.t0, now = (s.k + 0.9) / N, cooling = layer.cool ? 1.05 / layer.cool : 0, uneven = Math.min(1, (1 - layer.cool) * 2.25), live = [];
     if (R <= 0) return;
     for (const puff of layer.balls) {
       const age = (now - puff.start) / puff.life;
       if (age <= 0 || age >= 1) continue;
-      const flung = Math.min(1, age * 1.6), left = 1 - flung, grown = 1 - Math.min(1, age * 2), shrunk = Math.max(0, age - 0.5) * 2, swell = age < 0.5 ? 1 - 0.5 * grown * grown * grown : 1 - 0.6 * shrunk * shrunk;
+      const flung = Math.min(1, age * 1.6), left = 1 - flung, grown = 1 - Math.min(1, age * 2), shrunk = Math.max(0, age - 0.5) * 2, swell = age < 0.5 ? 1 - 0.5 * grown * grown * grown : 1 + 0.12 * shrunk - 0.3 * shrunk * shrunk;
       const far = (puff.far * (1 - left * left * left) + age * 0.08) * R, r = puff.size * swell * R;
-      if (r >= 0.8) live.push({ age, r, u: puff.x * far, v: puff.y * far, lift: puff.lift * R, slip: age * layer.boil, salt: puff });
+      if (r >= 0.8) live.push({ age, r, u: puff.x * far, v: puff.y * far, lift: puff.lift * R, slip: age * layer.boil, chill: age * cooling / (1 + (puff.burn - 1) * uneven) });
     }
     // How much of it is burning yet: the middle of the whole is hottest while it is young.
-    const young = Math.max(0, 1 - now * 2), cooling = layer.cool ? 1.05 / layer.cool : 0;
+    const young = Math.max(0, 1 - now * 2);
     paintArea(put, W, H, s.cx, s.cy, R * 1.2 * s.frame.reach + 2, s.frame, (u, v) => {
       let high = -Infinity, heat = 0, light = 0;
       for (let i = 0; i < live.length; i++) {
-        const { age, r, u: pu, v: pv, lift, slip } = live[i], du = u - pu, dv = v - pv, d2 = du * du + dv * dv;
+        const { age, r, u: pu, v: pv, lift, slip, chill } = live[i], du = u - pu, dv = v - pv, d2 = du * du + dv * dv;
         if (d2 >= r * r * 1.7) continue;
         // Its own patch of noise, which rises through it as it burns.
         const nu = 512 + du + i * 61, nv = 512 + dv + i * 37 + slip, grain = layer.noiseAt(nu, nv) * 0.75 + layer.detail(nu, nv) * 0.25;
         const rough = n * Math.min(1, r / 6), reach = r * (1 + rough * (grain - 0.5) * 0.85), d = d2 / (reach * reach);
-        if (d >= 1 || n > 0 && age > 0.6 && grain < (age - 0.6) * 1.9) continue;
+        if (d >= 1 || n > 0 && age > 0.55 && grain * 0.55 + layer.noiseAt(700 + (u * 0.8 + v * 0.6) * 0.7, 700 + (v * 0.8 - u * 0.6) * 0.7) * 0.45 < (age - 0.55) * 1.7 + (d - 0.5) * 0.3) continue;
         const face = Math.sqrt(1 - d), top = lift + face * r;
         if (top <= high) continue;
         const core = Math.max(0, 1 - Math.sqrt(u * u + v * v) / (0.55 * R));
-        high = top; heat = 1.05 - age * cooling + (face * 0.9 - 0.22) * (1 - age * 0.4) + (grain - 0.5) * n * 0.9 + core * young * 0.6;
+        high = top; heat = 1.05 - chill + (face * 0.9 - 0.22) * (1 - age * 0.4) + (grain - 0.5) * n * 0.9 + core * young * 0.6;
         light = (-du * 0.55 - dv * 0.85) / r + face * 0.9 - 0.45 + (grain - 0.5) * n * 0.8;
       }
       if (high === -Infinity) return 0;

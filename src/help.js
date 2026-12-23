@@ -66,7 +66,7 @@ export const SUBJECTS = [
   { words: 'sea, ocean, wave, sky', section: 'Skies, water and landscapes' },
   { words: 'prop, tool', section: 'Painted forms', still: 'hand-props' },
   { words: 'overworld, village, town, cliff, top-down map, top-down house, top-down building, interior, room, furniture, kitchen, bedroom, shop interior', section: 'Tiles and scenes', still: 'village-yard' },
-  { words: 'effect on a character, blow up, blows up, blowing up', section: 'Effects' },
+  { words: 'effect on a character, blow up, blows up, blowing up, cast a spell, spell in a scene, staged', section: 'Effects' },
   { words: 'rider, riding, mounted, horseback, cavalry, mount', section: 'Characters', presets: ['pony'] },
   { words: 'crop, crops, farm, growth, sprout', section: 'Drawing by hand' },
   { words: 'tree, plant, bush', section: 'Painted forms', still: 'village-yard', presets: ['iso-pine'] },

@@ -3363,7 +3363,7 @@
                 }
               ]
             },
-            "maxItems": 16,
+            "maxItems": 32,
             "minItems": 1,
             "description": "Shape layers: ring, slash, beam, bolt, glyph, star, burst, stream, aura, trail, sector, blast. Needs looks."
           },
@@ -3437,6 +3437,45 @@
                 "minItems": 1,
                 "uniqueItems": true,
                 "description": "Names of sprite emitters whose drawn sprite the light can't pass: lit on the side the light comes from, dark further in, and shadowing what is behind. With light, every drawn sprite unless named here. Any other sprite is a flat thing the light lies on by how far it is."
+              },
+              "far": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                  "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                },
+                "maxItems": 16,
+                "minItems": 1,
+                "uniqueItems": true,
+                "description": "Names of sprite emitters too far away for the light to reach: a sky, a skyline."
+              },
+              "floor": {
+                "type": "object",
+                "properties": {
+                  "sprite": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$",
+                    "description": "Identifier of 1–64 letters, digits, underscores or hyphens, starting with a letter."
+                  },
+                  "row": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1024,
+                    "description": "Seen from the side: the canvas row the figures' feet stand on. Leave it out for ground seen from above."
+                  },
+                  "reach": {
+                    "type": "number",
+                    "minimum": 2,
+                    "maximum": 256,
+                    "description": "Pixels a full light carries along the ground. Default 1.5 times the reach of the shine, at most 128."
+                  }
+                },
+                "required": [
+                  "sprite"
+                ],
+                "additionalProperties": false,
+                "description": "With light: the sprite emitter that draws the ground. A pool of light lies on it under what shines, in the ground's own colours leant toward the light; the higher the light, the fainter its pool."
               },
               "reach": {
                 "type": "number",
