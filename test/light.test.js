@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createLight, spreadLight } from '../src/light.js';
+import { createLight, spreadLight, litColour } from '../src/light.js';
 import { compileFluid, createLiveFluid } from '../src/fluid.js';
 import { compileEffects } from '../src/fx.js';
 import { renderProject, parseColor, PixelError } from '../src/core.js';
@@ -319,6 +319,38 @@ test('what a particle effect draws in its bright colours lights a solid sprite\'
   assert.deepEqual(compileEffects(spell()), compileEffects(spell()));
 });
 
+test('a sprite is lit in its own colours by a light of the colour `light` names, on the side it comes from', () => {
+  const lit = (shine = {}, effect) => spell({ ...WALL, wall: undefined, thresholds: undefined, depth: undefined, dither: undefined, light: 'd', ...shine }, effect), source = lit();
+  source.palette.d = '#ff5500';
+  const { recipe, warnings } = compileEffects(source), at = (x, y) => lightAt(recipe, 3, x, y), rgb = key => parseColor(recipe.palette[key], recipe.palette);
+  assert.equal(warnings, undefined);
+  const near = at(30, 16), far = at(35, 16);
+  assert.ok(near.charCodeAt(0) >= 0x100, 'a key of its own past those a source is written in');
+  assert.notEqual(near, far, 'the face toward the lamp takes more');
+  // #667788 under an orange light: brighter, warmer, and opaque.
+  const [r, g, b, a] = rgb(near);
+  assert.equal(a, 255);
+  assert.ok(r > 0x66 && r - 0x66 > g - 0x77 && g - 0x77 > b - 0x88, [r, g, b].join());
+  assert.equal(at(21, 23), '.', 'the puff is no sprite');
+  assert.equal(at(20, 16), '.', 'nothing lies on the empty pixels');
+  assert.deepEqual(compileEffects(source), compileEffects(source));
+  assert.doesNotThrow(() => renderProject(recipe));
+  // An outline stays an outline, pale skin keeps its order, and a colour is never darkened.
+  const orange = [255, 85, 0, 255], bright = c => (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000;
+  assert.equal(litColour([32, 16, 32, 255], orange, 1), null);
+  const skin = [[184, 105, 76], [227, 157, 110], [248, 207, 160]].map(c => bright(litColour([...c, 255], [181, 236, 255, 255], 1) ?? c));
+  assert.ok(skin[0] < skin[1] && skin[1] < skin[2], skin.join());
+  for (let v = 0; v < 256; v += 5) for (const c of [[v, v, v], [v, 40, 200], [255, v, 0]]) { const out = litColour([...c, 255], orange, 1); if (out) assert.ok(bright(out) > bright(c) && out.every(x => Number.isInteger(x) && x >= 0 && x <= 255)); }
+  // Gold under violet stays gold (opposed hues mix to grey), and grey steel under it turns violet.
+  const violet = [200, 140, 255, 255], gold = litColour([232, 181, 48, 255], violet, 1), steel = litColour([120, 124, 130, 255], violet, 1);
+  assert.ok(gold[0] > gold[2] * 1.7, gold.join());
+  assert.ok(steel[2] > steel[0] && steel[0] > steel[1], steel.join());
+  const fails = (shine, where, message, effect) => assert.throws(() => compileEffects(lit(shine, effect)), error => error instanceof PixelError && error.path === `fx.effects.glow.shine.${where}` && message.test(error.message));
+  fails({ colors: ['u', 'H'], thresholds: [0.2, 0.5] }, 'light', /not both/);
+  fails({ light: 'Q' }, 'light', /palette/);
+  fails({}, 'light', /draws none/, { emitters: [flare(0, 2)] });
+});
+
 test('a particle effect\'s light follows what shines a little late and is gone after it', () => {
   // A flare in frames 2 and 3 of eight: the wall takes half the light in its first frame, and the light outlasts it.
   const burst = (ease, more) => spell({ ...WALL, ease }, { frames: 8, emitters: [flare(2, 2)], ...more });
@@ -431,7 +463,8 @@ test('the shine fields of a particle effect in the schema match the compiler, an
   const unknown = key => { try { compileEffects(spell({ [key]: 0 })); return false; } catch (error) { return /unknown or null field/.test(error.message) && error.path === `fx.effects.glow.shine.${key}`; } };
   for (const key of Object.keys(shine.properties)) assert.equal(unknown(key), false, `${key} is in the schema but the compiler rejects it`);
   assert.equal(unknown('notAField'), true);
-  assert.deepEqual(shine.required, ['keys', 'reach', 'thresholds']);
+  assert.deepEqual(shine.required, ['keys', 'reach']);
+  assert.deepEqual(shine.anyOf, [{ required: ['light'] }, { required: ['thresholds'] }]);
   // The portal: its arch is solid to the light, lit beside the opening and dark at its outer side, in every frame.
   const portal = await read('examples/stone-portal.fx.json'), { recipe, warnings, metadata } = compileEffects(portal);
   assert.equal(warnings, undefined);

@@ -22,7 +22,7 @@ import { visitEffectFrames } from './recipe.js';
 import { fields, point, compilePoses, number, integer, range, pair, pick, pickWhole } from './authoring.js';
 import { patternProblem, ditherThreshold, traceLine, random, hash, sinDeg, cosDeg, ease, EASINGS, rotateRows, frameBody, bodyScratch, LOOSE_PIECE } from './craft.js';
 import { LAYER_DEPTHS, readShapes, renderShapes, holdBands, settleHolds, tween, sample, sequenceFrame, atan2Deg, pathWalker, paletteKey } from './shapes.js';
-import { createLight, spreadLight, readLight, meanOfFive, lightCodes, codeGrid, DRAWN, SURFACE, SHINING } from './light.js';
+import { createLight, spreadLight, readLight, meanOfFive, lightCodes, litColour, codeGrid, DRAWN, SURFACE, SHINING } from './light.js';
 import { compileFluid } from './fluid.js';
 import { compileWaves } from './wave.js';
 
@@ -1110,11 +1110,12 @@ function routeText(route, frames, keep, name) {
 // light reaches: then a sprite is drawn as it looks fully lit, and the light is seen by what it leaves dark), on
 // whatever else it draws that does not shine (`smoke`) and on the empty pixels (`wall`). `solid` names the sprite
 // emitters whose sprite the light can't pass: it is lit on the side the light comes from and dark further in, and
-// shadows what is behind it; any other sprite is a flat thing the light lies on by how far it is. `emitters` is the
+// shadows what is behind it; any other sprite is a flat thing the light lies on by how far it is. `light` in place of
+// `colors` lights the sprites in colours of their own (litColours), for a figure, every one of them solid if none is named. `emitters` is the
 // effect's emitters as read, or null while they have errors of their own.
 function readShine(value, path, context, emitters) {
   if (!isObject(value)) fail(path, 'expected { keys, reach, thresholds } and colors, smoke or wall: the light of what the effect draws in the palette keys of keys');
-  const { palette, seed } = context, light = readLight(value, path, { palette, seed, key: paletteKey }, ['keys', 'solid'], { colors: 'the sprites the effect draws', smoke: 'what else it draws' });
+  const { palette, seed } = context, light = readLight(value, path, { palette, seed, key: paletteKey }, ['keys', 'solid', 'light'], { light: 'light (sprites lit in their own colours by a light of this one), ', colors: 'the sprites the effect draws', smoke: 'what else it draws' });
   if (!isObject(value.keys) || !Object.keys(value.keys).length || Object.keys(value.keys).length > 16) fail(`${path}.keys`, 'expected 1–16 palette keys that shine, each with how strongly it does (1 is a full light; 0 for a colour of the fire that gives none and takes none): { "W": 1, "y": 0.6, "r": 0 }');
   // Kept by colour, so a remap or a tint to one of these colours shines as its key does.
   const levels = new Map();
@@ -1137,13 +1138,45 @@ function readShine(value, path, context, emitters) {
       solid.add(matches[0]);
     });
   }
-  return { ...light, levels, solid };
+  if (value.light === undefined) return { ...light, levels, solid, light: null };
+  // A figure is lit on the side the light comes from unless `solid` says which sprites are.
+  if (emitters && value.solid === undefined) emitters.forEach((e, k) => { if (e.sprite?.draw) solid.add(k); });
+  if (emitters && !solid.size) fail(`${path}.light`, 'the light of light falls on the sprites the effect draws, and this one draws none: give a sprite emitter (sprite: { symbol, draw: true }), or smoke or wall for the light on the rest');
+  return { ...light, levels, solid, light: parseColor(paletteKey(value.light, `${path}.light`, palette), palette) };
 }
 
 // Whether an effect draws anything behind a character, read from the depths written (its emitters' and layers'), so
 // it is known before they are read: such an effect also makes <name>-back and <name>-front.
 const drawsBehind = effect => (Array.isArray(effect.emitters) && effect.emitters.some(e => isObject(e) && e.depth !== 'front' && EMITTER_DEPTHS.includes(e.depth)))
   || (Array.isArray(effect.layers) && effect.layers.some(l => isObject(l) && l.depth !== 'front' && LAYER_DEPTHS.includes(l.depth)));
+
+// The codes of sprite colours under each band of a `shine` with `light` (litColour), added to the effect's palette as
+// they are met. Their keys are letters past the ones a source is written in, so a source's own are left free.
+const LIT_KEYS = 0x100, PALETTE = 256;
+function litColours(shine, palette, path) {
+  const keyOf = new Map(), known = new Map(), bands = shine.thresholds.length;
+  for (const key of Object.keys(palette)) if (key.length === 1) { const id = parseColor(key, palette).join(); if (!keyOf.has(id)) keyOf.set(id, key); }
+  const add = rgb => {
+    const id = [...rgb, 255].join();
+    if (!keyOf.has(id)) {
+      if (Object.keys(palette).length >= PALETTE) fail(`${path}.light`, `the lit colours take the palette past ${PALETTE}: give fewer thresholds, or sprites in fewer colours`);
+      let code = LIT_KEYS;
+      while (Object.hasOwn(palette, String.fromCharCode(code))) code++;
+      const key = String.fromCharCode(code);
+      palette[key] = hexOf([...rgb, 255]);
+      keyOf.set(id, key);
+    }
+    return keyOf.get(id).charCodeAt(0);
+  };
+  return (color, band) => {
+    const at = `${color} ${band}`;
+    if (!known.has(at)) {
+      const rgba = parseColor(color, palette), lit = rgba[3] === 255 ? litColour(rgba, shine.light, (band + 1) / bands) : null;
+      known.set(at, lit ? add(lit) : 0);
+    }
+    return known.get(at);
+  };
+}
 
 // The light of an effect's frames (readShine; the flood is light.js), as grid operations to draw last. Each frame is
 // taken as it is drawn: its operations are laid down in order, and the last thing on a pixel says what the pixel is to
@@ -1158,7 +1191,7 @@ const drawsBehind = effect => (Array.isArray(effect.emitters) && effect.emitters
 // light and the light on what the back draws go behind a character, the light on what the front draws before it, and
 // the light on a stand-in is in the whole effect only, since a game lights its own character.
 function lightFrames(shine, made, after, run, context) {
-  const { width, height, palette, symbols, spun, loop } = context, N = width * height, memory = createLight(width, height);
+  const { width, height, palette, symbols, spun, loop } = context, N = width * height, memory = createLight(width, height), own = shine.light && litColours(shine, palette, context.path);
   const level = new Float64Array(N), across = new Float64Array(N), power = new Float64Array(N), open = new Uint8Array(N);
   // What a colour is to the light: its key's power if it is one of those that shine, −1 if it only shows, −2 if it is
   // fully clear.
@@ -1172,7 +1205,7 @@ function lightFrames(shine, made, after, run, context) {
   // One frame as the light meets it: what each pixel is, the side that drew it (1 the back, 2 a stand-in, 3 the
   // front; 0 nothing) when the effect has parts, and the light that reaches each pixel, or null when nothing shines.
   const read = ({ ops, back, between, front }, solid) => {
-    const lists = back ? [back, between, front] : [ops], kinds = new Uint8Array(N), sides = back ? new Uint8Array(N) : null;
+    const lists = back ? [back, between, front] : [ops], kinds = new Uint8Array(N), colours = own && Array(N), sides = back ? new Uint8Array(N) : null;
     level.fill(0);
     lists.forEach((list, k) => {
       const put = (x, y, color, surface) => {
@@ -1181,6 +1214,7 @@ function lightFrames(shine, made, after, run, context) {
         if (strength === -2) return;
         const c = y * width + x;
         level[c] = strength > 0 ? strength : 0; kinds[c] = strength >= 0 ? SHINING : surface ? SURFACE : DRAWN;
+        if (own) colours[c] = color;
         if (sides) sides[c] = k + 1;
       };
       for (const op of list) {
@@ -1194,11 +1228,11 @@ function lightFrames(shine, made, after, run, context) {
     });
     let any = false;
     for (let c = 0; c < N && !any; c++) any = level[c] > 0;
-    if (!any) return { kinds, sides, light: null };
+    if (!any) return { kinds, sides, colours, light: null };
     shining = true;
     meanOfFive(level, across, power, width, height);
     for (let c = 0; c < N; c++) if (power[c] > 1) power[c] = 1;
-    return { kinds, sides, light: Float32Array.from(spreadLight(memory, power, solid ?? open, shine.reach, shine.depth)) };
+    return { kinds, sides, colours, light: Float32Array.from(spreadLight(memory, power, solid ?? open, shine.reach, shine.depth)) };
   };
   const reading = i => read(made[i], run.solids?.[i]), lit = new Float64Array(N), { ease: share } = shine;
   // A loop can reuse the readings from its settling pass. Cap the saved planes even when --frames thins
@@ -1211,15 +1245,15 @@ function lightFrames(shine, made, after, run, context) {
     // (1 − ease) to the power of the frame count of the light it began with.
     let left = 1;
     for (let i = 0; i < made.length; i++) {
-      const frame = reading(i), bytes = frame.kinds.byteLength + (frame.sides?.byteLength ?? 0) + (frame.light?.byteLength ?? 0);
+      const frame = reading(i), bytes = frame.kinds.byteLength + (frame.colours ? 8 * N : 0) + (frame.sides?.byteLength ?? 0) + (frame.light?.byteLength ?? 0);
       step(frame.light);
       left *= 1 - share;
       if (cacheBytes + bytes <= limit) { cached[i] = frame; cacheBytes += bytes; }
     }
     for (let c = 0; c < N; c++) lit[c] /= 1 - left;
   }
-  const grids = ({ kinds, sides }, light) => {
-    const codes = lightCodes(shine, light, kinds, width, height), whole = codeGrid(codes, width, height);
+  const grids = ({ kinds, sides, colours }, light) => {
+    const codes = lightCodes(shine, light, kinds, width, height, own && ((c, band) => own(colours[c], band))), whole = codeGrid(codes, width, height);
     return whole && sides ? { whole, back: codeGrid(codes, width, height, c => sides[c] < 2), front: codeGrid(codes, width, height, c => sides[c] === 3) } : { whole };
   };
   let first = null;
@@ -1912,7 +1946,7 @@ export function compileEffects(source, { stats = false, frames: keep, animation,
       let after = null;
       if (loop) { const own = { spent: 0 }; after = opsAt(count, run.next, own); probed.spent += own.spent; }
       // The effect's light is drawn last, over everything it falls on (lightFrames).
-      const lights = shine ? lightFrames(shine, made, after, run, { ...context, loop }) : null, lit = (ops, grid) => (grid ? [...ops, grid] : ops);
+      const lights = shine ? lightFrames(shine, made, after, run, { ...context, loop, path: `${path}.shine` }) : null, lit = (ops, grid) => (grid ? [...ops, grid] : ops);
       if (lights) lightCacheBytes = Math.max(lightCacheBytes, lights.cacheBytes);
       if (lights && !lights.shining && first) loopNotes.push(`${path}.shine.keys: nothing the effect draws is in ${Object.keys(effect.shine.keys).length === 1 ? 'this colour' : 'these colours'}, so nothing shines: name the palette keys of its brightest pixels`);
       const names = made.map(({ ops, back, front }, i) => {

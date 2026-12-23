@@ -14,6 +14,7 @@ import { renderProject, parseColor, PixelError } from '../src/core.js';
 import { compileAction } from '../src/actions.js';
 import { findPreset, loadPreset, compilePreset, presetEntries } from '../src/presets.js';
 import { build } from '../src/build.js';
+import { compileEffects } from '../src/fx.js';
 import { startMCP } from '../src/mcp.js';
 import { goldens } from '../scripts/goldens.mjs';
 
@@ -152,6 +153,27 @@ test('a colour given by value follows the theme, in an operation and in a remap'
 
 // Asked for an arcane comet, an agent compiled the meteor in arcane and then set its four smoke greys by hand: a
 // theme leaves greys grey, and nothing said so or took a word to change it.
+test('a figure lit by an effect\'s light keeps its own colours under the light of the theme', () => {
+  const source = {
+    format: 'pixelforge-fx', version: 1, name: 'lit', width: 48, height: 32,
+    palette: { W: '#fff0b0', V: '#ff9a3c', o: '#201020', g: '#e8b530', s: '#6a7890' },
+    symbols: { lamp: Array(5).fill('WWWWW'), figure: ['oooooo', ...Array(6).fill('ossggo'), 'oooooo'] },
+    effects: { glow: {
+      frames: 4, edges: ['left', 'right', 'top', 'bottom'], residue: true,
+      emitters: [{ name: 'figure', at: [30, 12], burst: 1, start: 0, sprite: { symbol: 'figure', draw: true } }, { at: [22, 14], burst: 1, life: 4, shapes: ['lamp'] }],
+      shine: { keys: { W: 1 }, reach: 34, light: 'V' }
+    } }
+  };
+  const { recipe } = compileEffects(source), { recipe: frost, recolored } = recolorRecipe(recipe, source, 'frost');
+  const lit = Object.keys(recipe.palette).filter(key => !Object.hasOwn(source.palette, key));
+  assert.ok(lit.length > 1, lit.join(' '));
+  assert.equal(frost.palette.g, source.palette.g, 'the figure is kept as drawn');
+  assert.deepEqual([...recolored.changed.split(' ')].filter(key => lit.includes(key)), [], 'a made colour is not named as the source\'s');
+  // The recoloured recipe is what the source gives with the theme's light written in by hand.
+  const byHand = compileEffects({ ...source, palette: Object.fromEntries(Object.keys(source.palette).map(key => [key, frost.palette[key]])) }).recipe;
+  assert.deepEqual(renderProject(frost).frames.map(frame => [...frame.data]), renderProject(byHand).frames.map(frame => [...frame.data]));
+});
+
 test('greys stay grey, the reply names them, and "greys" or +key gives them the cast of the theme', async () => {
   const { source, recipe } = await preset('meteor'), rgb = value => parseColor(value).slice(0, 3), reply = request => recolorRecipe(recipe, source, request);
   const plain = reply('arcane'), tinted = reply('arcane greys'), one = reply('arcane +l');
