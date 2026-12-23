@@ -435,6 +435,36 @@ test('a staff that stands on the ground stays there while an idle breathes, and 
   assert.ok(lowest(gesture[1]) < lowest(stands[0]), 'a raised arm lifts it');
 });
 
+test('a walk plants a staff that stands on the ground, back with the ground while it is down and lifted forward again', () => {
+  const still = { ...structuredClone(fisher), animations: { still: { frames: [fisher.poses[0].name] } } }; delete still.motions; delete still.rig;
+  const [, hand] = compilePoses(still).metadata.poses[fisher.poses[0].name].parts.nearFore.joints.end;
+  const walk = (bottom, rig = {}) => {
+    const source = structuredClone(fisher);
+    source.palette['!'] = '#ff00ff'; source.parts.staff = { rows: Array(bottom - hand + 11).fill('!'), anchor: [0, 10] };
+    source.poses[0].parts.push({ name: 'staff', part: 'staff', attach: { part: 'nearFore', point: 'end' }, at: [14, 0] });
+    Object.assign(source.rig, rig);
+    const { recipe, metadata, warnings } = compilePoses({ ...source, animations: undefined, motions: { walk: { template: 'walk' } } }), project = renderProject(recipe);
+    assert.ok(!(warnings ?? []).some(w => /out of reach/.test(w.message ?? w)), 'the arm is never aimed further than it reaches');
+    const tips = project.animations.walk.frames.map(index => {
+      const { data } = project.frames[index]; let y = -1, xs = [];
+      for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 1] === 0 && data[i + 2] === 255) { const row = Math.floor(i / 4 / 48); if (row > y) { y = row; xs = []; } if (row === y) xs.push(i / 4 % 48); }
+      return [xs.reduce((sum, x) => sum + x, 0) / xs.length, y];
+    });
+    return { tips, step: metadata.animations.walk.speed * recipe.frames[0].duration / 1000 };
+  };
+  const { tips, step } = walk(44), floor = Math.max(...tips.map(tip => tip[1])), down = tips.map(tip => tip[1] === floor), first = down.findIndex((on, i) => on && !down.at(i - 1));
+  const planted = down.filter(Boolean).length;
+  assert.ok(planted >= 4 && planted < 8, `down in ${planted} of 8`);
+  for (let k = 1; k < planted; k++) {
+    const from = tips[(first + k - 1) % 8], to = tips[(first + k) % 8];
+    assert.equal(to[1], floor, 'it stays down in one piece');
+    assert.ok(Math.abs(from[0] - to[0] - step) <= 1.6, `back with the ground: ${from[0] - to[0]} of ${step}`);
+  }
+  // One that ends above the ground is carried, and so is one in an arm that swings.
+  const spread = ({ tips }) => Math.max(...tips.map(tip => tip[0])) - Math.min(...tips.map(tip => tip[0]));
+  assert.ok(spread({ tips }) > spread(walk(35)) + 2);
+});
+
 test('an idle acts once after its breathing, each pose its own time, on the same planted feet', () => {
   const compiled = (motion, source = fisher) => compilePoses({ ...structuredClone(source), animations: undefined, motions: { idle: { template: 'idle', frames: 8, duration: 100, dip: 1, sway: 5, ...motion } } });
   const act = [{ dip: 1, turn: { nearUpper: 12 } }, { turn: { nearUpper: -20 }, move: { head: [1, 0] }, swap: { head: 'shut' }, duration: 400 }, { dip: -1, turn: { chest: -4 }, duration: 90 }];

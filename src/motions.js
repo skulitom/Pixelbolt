@@ -1,6 +1,6 @@
 // Motion templates lower to editable poses. Kept separate from rasterization and file I/O.
 import { PixelError, fail, paletteOverride, sourceVersion } from './core.js';
-import { sinDeg, cosDeg, rasterizeMass } from './craft.js';
+import { sinDeg, cosDeg, atan2Deg, rasterizeMass } from './craft.js';
 
 const id = (value, path) => { if (typeof value !== 'string' || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value)) fail(path, 'expected a name of at most 64 characters'); return value; };
 const object = (value, keys, path) => {
@@ -407,9 +407,11 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
     const bottoms = new Map(), hung = new Set([rig.body, rig.chest, rig.neck, rig.head, ...used, ...(rig.tail ?? [])]);
     drawing(rest, (at, name) => bottoms.set(name, Math.max(bottoms.get(name) ?? -Infinity, Number(at.split(',')[1]))));
     const ground = Math.max(...rest.parts.filter(p => used.has(p.name) || used.has(p.attach?.part) && !rig.tail?.includes(p.name)).map(p => bottoms.get(p.name) ?? -Infinity));
+    floor = ground;
     return rest.parts.filter(p => p.attach && !hung.has(p.name) && !hung.has(p.attach.part) && instances.get(p.attach.part)?.attach && Math.abs(bottoms.get(p.name) - ground) <= 2).map(p => p.name);
   };
-  let standing;
+  // floor is the lowest row of the feet at rest.
+  let standing, floor;
   const plant = (poses, breaths) => {
     for (const [i, pose] of poses.entries()) for (const name of standing) {
       const now = probeParts(pose, [name])[name], was = restData.parts[name], part = pose.parts.find(p => p.name === name), at = part.at ?? [0, 0];
@@ -417,6 +419,39 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
       if (i < breaths && turned) part.angle = (part.angle ?? 0) + turned;
       const by = i < breaths ? [x0 - x, y0 - y] : [0, Math.min(0, y0 - y)];
       if (by[0] || by[1]) part.at = [at[0] + by[0], at[1] + by[1]];
+    }
+  };
+  // A walk plants what stands on the ground in a hand as it plants a foot: a cane or a staff lands with the foot of the
+  // other side, stays where it landed while the body passes over it, and is lifted forward for the next step. The hand
+  // goes with it, so the elbow opens and closes, and the stick leans from ahead of the hand to behind it.
+  const walkSticks = (poses, direction, foot) => {
+    const bone = name => source.parts[instances.get(name)?.part]?.bone, order = new Map(rest.parts.map((p, i) => [p.name, i]));
+    // The middle of a part's lowest row, and that row.
+    const low = (pose, name) => {
+      const xs = []; let y = -Infinity;
+      drawing(pose, (key, part) => { if (part !== name) return; const [x, row] = key.split(',').map(Number); if (row > y) { y = row; xs.length = 0; } if (row === y) xs.push(x); });
+      return [xs.reduce((sum, x) => sum + x, 0) / xs.length, y];
+    };
+    for (const name of standing) {
+      const fore = instances.get(name).attach.part, upper = instances.get(fore)?.attach?.part;
+      if (!bone(fore) || !bone(upper) || rig.arms?.some(chain => chain.includes(fore))) continue;
+      const far = order.get(upper) < order.get(rig.body) ? 1 : 0, was = restData.parts[name], grip = was.anchor, tip = low(rest, name), long = Math.sqrt((tip[0] - grip[0]) ** 2 + (tip[1] - grip[1]) ** 2);
+      if (long < 6 || tip[1] <= grip[1]) continue;
+      const lean0 = atan2Deg(tip[1] - grip[1], tip[0] - grip[0]), [s0, e0, h0] = [restData.parts[upper].joints.start ?? restData.parts[upper].anchor, restData.parts[fore].anchor, restData.parts[fore].joints.end];
+      const side = (h0[0] - s0[0]) * (e0[1] - s0[1]) - (h0[1] - s0[1]) * (e0[0] - s0[0]);
+      poses.forEach((pose, i) => {
+        const { by, up } = foot(far ^ 1, i), target = [(direction * (tip[0] - grip[0]) < 0 ? grip[0] : tip[0]) + by, floor - Math.min(up, 3)], hand = grip[0] + by * .4, across = target[0] - hand;
+        const byName = new Map(pose.parts.map(p => [p.name, p])), arm = byName.get(fore), stick = byName.get(name);
+        delete arm.angle; delete arm.rotate;
+        arm.reach = [Math.round(hand + h0[0] - grip[0]), Math.round(target[1] - Math.sqrt(Math.max(1, long * long - across * across)) + h0[1] - grip[1])]; arm.bend = side > 0 ? 'back' : 'forward';
+        const placed = probeParts(pose, [name]), now = placed[name];
+        // An arm too short for it is straight, and aims at where that brings the hand.
+        if (placed[fore].reach?.unreachable) arm.reach = [...placed[fore].joints.end];
+        const lean = atan2Deg(target[1] - now.anchor[1], target[0] - now.anchor[0]);
+        delete stick.angle; stick.rotate = ((Math.round((was.rotate ?? 0) + lean - lean0)) % 360 + 360) % 360;
+        const at = stick.at ?? [0, 0], down = target[1] - low(pose, name)[1];
+        if (down) stick.at = [at[0], at[1] + down];
+      });
     }
   };
   // How much of the tail's drawing lies on the rest of the figure, over or under it: a share of the tail's pixels.
@@ -782,6 +817,7 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
     if (tails) followTails(tails, motionPoses, { playback: act.length ? timed : playback, loop, duration, speed, template, follow, swing: { by: swing, beats: quad && template === 'run' ? 1 : 2 }, lowered, probeParts });
     if (locomotion || template === 'jump') for (const pose of motionPoses) attachHands(pose, direction);
     if (template === 'idle' && !quad && !grounded && (standing ??= plantedThings()).length) plant(motionPoses, count);
+    if (template === 'walk' && !quad && !swapDepth && legs.length === 2 && (standing ??= plantedThings()).length) walkSticks(motionPoses, direction, (j, i) => { const { x, y } = step(legs[j], j, i); return { by: x - centre[j], up: rig.ground - y }; });
     // Last, since a carried shield that sinks a pixel would have attachHands bend the other arm out from behind it.
     if (template === 'walk' && (carrying ??= carriers()).length) giveArms(motionPoses, direction);
     if (Object.hasOwn(animations, name)) fail(`${path}`, 'the generated animation name is already authored; choose another motion name');
