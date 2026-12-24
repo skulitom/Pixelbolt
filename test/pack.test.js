@@ -68,6 +68,7 @@ test('pack takes a scene longer than a recipe holds, with every pixel and time i
     for (let v = 0; v < h; v++) cell.set(sheet.data.subarray(((y + v) * sheet.width + x) * 4, ((y + v) * sheet.width + x + w) * 4), v * w * 4);
     assert.ok(Buffer.from(cell.buffer).equals(Buffer.from(frames[i].data.buffer)), `frame ${i}`);
   }
+  for (const file of ['README.txt', 'preview.html']) assert.doesNotMatch(await readFile(path.join(dir, 'long', file), 'utf8'), /pixel\.json/);
   const gif = await readFile(path.join(dir, 'long', 'gifs', 'sail.gif'));
   assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1440, 1440]);
   assert.throws(() => packRecipe('x', { a: { frames: Array(257).fill(picture(0)) } }), /257 frames; one sheet holds at most 256/);
