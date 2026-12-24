@@ -1,6 +1,6 @@
 # 0.27.0
 
-**`pixelbolt pack` turns finished PNG frames into game files.** Draw the frames with any script or editor, then run `npx -y pixelbolt@0.27.0 pack <folder> --out <new folder>`: you get a sprite sheet, an atlas, single frames, Godot files and a GIF of each animation. The sheet and the frames keep every visible pixel as you drew it; a GIF has no half-transparent pixels, and shows close colours when an animation has more than 256. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds.
+**`pixelbolt pack` turns finished PNG frames into game files.** Draw the frames with any script or editor, then run `npx -y pixelbolt@0.27.0 pack <folder> --out <new folder>`: you get a sprite sheet, an atlas, single frames, Godot files and a GIF of each animation. The sheet and the frames keep every visible pixel as you drew it; a GIF has no half-transparent pixels, and shows close colours when a frame has more than 256. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds.
 
 Run `npx -y pixelbolt@0.27.0 --help` with Node.js 20 or newer to see an example. The full command reference is available through `pixelbolt help`.
 
