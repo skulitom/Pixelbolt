@@ -1,6 +1,6 @@
-// What a solid baked at several headings shares, whichever format it comes from (stack.js, sculpt.js): names for the
+// What a solid baked at several headings shares, a stack so far (stack.js): names for the
 // headings, an animation's frames, times and headings, and the name each animation has at each heading. `path` is where
-// the source starts ("stack", "sculpt"), so an error names the field as the author wrote it.
+// the source starts ("stack"), so an error names the field as the author wrote it.
 import { fail, isObject, portableName } from './core.js';
 import { fields, integer, boolean } from './authoring.js';
 

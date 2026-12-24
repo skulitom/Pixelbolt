@@ -61,8 +61,7 @@ const sources = [
   ['tiles', 'ground.autotile.json', 84],
   ['normals', 'forest-spirit.normals.json', 256],
   ['wave', 'interference.wave.json', 128],
-  ['crystal', 'snowflakes.crystal.json', 256],
-  ['sculpt', 'moss-golem.sculpt.json', 256]
+  ['crystal', 'snowflakes.crystal.json', 256]
 ];
 
 export const sourceFile = area => sources.find(([id]) => id === area)[1];
@@ -91,11 +90,6 @@ export async function sourceAt(area, size, { live = false, read = resolvedExampl
   if (area === 'powder' && !live) {
     for (const clip of Object.values(source.clips)) clip.frames = Math.min(clip.frames, capacity);
   }
-  // A sculpted figure grows with its canvas, or most of the larger one would be empty.
-  if (area === 'sculpt') {
-    const by = canvas.width / 88;
-    source.scale = by; source.origin = source.origin.map(v => v * by);
-  }
   if (area === 'wave') {
     for (const effect of Object.values(source.effects)) effect.overlay = grid(effect.overlay, canvas.width, canvas.height);
   }
@@ -118,7 +112,7 @@ export function compilerCases(read = resolvedExample) {
   // Keep individual profiles for costly shipped jobs hidden by the serial total. This set includes the
   // contact-heavy broad phase, burning powder, joints, moving voxel parts and layered glass at every heading.
   for (const [area, file] of [
-    ['sculpt', 'perched-dragon.sculpt.json'], ['bodies', 'blade-bloom.bodies.json'], ['bodies', 'crate-smash.bodies.json'], ['bodies', 'rope-bridge.bodies.json'],
+    ['bodies', 'blade-bloom.bodies.json'], ['bodies', 'crate-smash.bodies.json'], ['bodies', 'rope-bridge.bodies.json'],
     ['powder', 'stilt-hut.powder.json'], ['powder', 'quarry-blast.powder.json'],
     ['stack', 'copper-rally.stack.json'], ['stack', 'lodekeeper-faceted.stack.json'], ['fx', 'fire-spells.fx.json']
   ]) cases.push({

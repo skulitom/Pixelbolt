@@ -189,7 +189,7 @@ test('a failed group restores the earlier replacement and keeps a file created d
 
 test('every source that can link a shared palette compiles to a recipe that keeps the link', async t => {
   const dir = await temp(t, 'palette-link'), at = name => path.join(dir, name);
-  const examples = { stack: 'copper-rally.stack.json', poses: 'slime-idle.poses.json', autotile: 'ground.autotile.json', fx: 'slash-hit.fx.json', fluid: 'smoke-puff.fluid.json', wave: 'portal.wave.json', crystal: 'pyrite.crystal.json', sculpt: 'moss-golem.sculpt.json', bodies: 'bouncing-pixel.bodies.json', powder: 'rain-on-fire.powder.json' };
+  const examples = { stack: 'copper-rally.stack.json', poses: 'slime-idle.poses.json', autotile: 'ground.autotile.json', fx: 'slash-hit.fx.json', fluid: 'smoke-puff.fluid.json', wave: 'portal.wave.json', crystal: 'pyrite.crystal.json', bodies: 'bouncing-pixel.bodies.json', powder: 'rain-on-fire.powder.json' };
   // The kinds src/resolve.js resolves a palette for: a kind added there has to be added here.
   const { SIDECARS } = await import('../src/resolve.js');
   assert.deepEqual(Object.values(SIDECARS).sort(), Object.keys(examples).sort());

@@ -35,7 +35,7 @@ import { recolorRecipe } from './recolor.js';
 // so the scale named fits every animation of the export.
 export const RENDER_GIF_PIXELS = 67108864;
 
-const FORMAT_LIST = 'pixelforge-poses, pixelforge-autotile, pixelforge-fx, pixelforge-fluid, pixelforge-wave, pixelforge-crystal, pixelforge-powder, pixelforge-bodies, pixelforge-sculpt, pixelforge-stack or pixelforge-normals';
+const FORMAT_LIST = 'pixelforge-poses, pixelforge-autotile, pixelforge-fx, pixelforge-fluid, pixelforge-wave, pixelforge-crystal, pixelforge-powder, pixelforge-bodies, pixelforge-stack or pixelforge-normals';
 // Option name in an error message for CLI (`--size`) vs MCP (`size`).
 const optionName = (call, key) => (call === 'cli' ? `--${key}` : key);
 const refuse = (call, key, message) => { throw call === 'cli' ? new Error(message) : new PixelError(key, message); };
@@ -169,14 +169,14 @@ const stillDrawing = project => {
   stillDrawings.set(project, is);
   return is;
 };
-// A picture or a character, which is finished in rounds (looks.js) and not held beside effects: what is painted from
-// shapes, a drawing with shading ramps (sculpted, posed and stacked figures have them and no effect does: a breathing
-// dragon, all of whose pixels move, was sent to compare itself with a torch), a figure typed in rows, by what it does
+// A picture or a character, which is not held beside effects: a drawing with shading ramps (posed and stacked figures
+// have them and no effect does: a breathing dragon, all of whose pixels move, was sent to compare itself with a torch),
+// a figure typed in rows, by what it does
 // (FIGURE_PLAYS, words no shipped effect starts an animation's name with), a scene, whose every frame leaves less
 // than a fiftieth of its canvas empty, and a drawing that mostly keeps still (stillDrawing).
 const FIGURE_PLAYS = /^(?:idle|walk|run|jump|attack|hurt|stand|sit|sleep|fly|swim)(?![a-z])/i;
 export const pictured = project => {
-  if (project.painted || project.ramps?.length || Object.keys(project.animations ?? {}).some(name => FIGURE_PLAYS.test(name)) || stillDrawing(project)) return true;
+  if (project.ramps?.length || Object.keys(project.animations ?? {}).some(name => FIGURE_PLAYS.test(name)) || stillDrawing(project)) return true;
   const area = project.width * project.height, empty = area / 50;
   return project.frames.length > 0 && project.frames.every(({ data }) => { let clear = 0; for (let i = 3; i < data.length && clear < empty; i += 4) if (!data[i]) clear++; return clear < empty; });
 };
@@ -224,7 +224,7 @@ function wholes(project, inspection) {
 const STRIP_WIDTH = 1568, STRIP_HEIGHT = 512, STRIP_PIXELS = 1400000, STRIP_BAND = 16, STRIP_VIEWS = ['color', 'silhouette', 'grayscale'], STRIP_GROUND = [35, 37, 46];
 const hex = color => `#${color.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
 function besideStrip(projects, asked) {
-  // A character painted from shapes is no effect: beside others it is drawn like any recipe, and not measured as one.
+  // A picture or a character is no effect: beside others it is drawn like any recipe, and not measured as one.
   if (pictured(projects[0])) return null;
   if (asked.some(view => ['frames', 'stack', 'region', 'scale', 'maxCells', 'columns', 'step', 'offset', 'every', 'under'].some(key => view[key] !== undefined) || !STRIP_VIEWS.includes(view.view ?? 'color'))) return null;
   // What each plays: the animation asked for, or the only one it has.
@@ -421,8 +421,8 @@ function stripWeak([first, ...others], call, { piece: [across, down], lit }) {
 }
 // What an effect lacks alone (stripWeak with nothing beside it): of a recipe that plays one animation of four frames
 // to EFFECT_FRAMES (effectPlays: that animation). Longer, it is a simulation to watch (a hoop that turns for 240
-// frames round three balls), which is not held to what an effect fills, and neither is a picture or a character painted
-// from shapes or one that fills its canvas (pictured): agents drawing a ship and a goblin were sent to compare them
+// frames round three balls), which is not held to what an effect fills, and neither is a picture or a character
+// (pictured): agents drawing a ship and a goblin were sent to compare them
 // with a fire spell and a torch, and one with a bridge at dusk to compare it with a vortex. `look` is the call that draws it beside the
 // shipped effects, which the line ends by naming.
 const effectPlays = project => {

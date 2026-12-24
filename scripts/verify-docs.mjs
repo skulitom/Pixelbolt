@@ -302,7 +302,7 @@ function frameEditTools(text, line) {
 const compileExamples = {
   scene: 'cloudship',
   poses: 'hero', autotile: 'meadow', fx: 'healing-circle', fluid: 'smoke-puff', wave: 'portal',
-  crystal: 'quartz-cluster', powder: 'stilt-hut', bodies: 'bouncing-pixel', stack: 'iso-barrel', sculpt: 'moss-golem', normals: 'forest-spirit'
+  crystal: 'quartz-cluster', powder: 'stilt-hut', bodies: 'bouncing-pixel', stack: 'iso-barrel', normals: 'forest-spirit'
 };
 function compileToolExamples(page, line, text) {
   const calls = [];
@@ -456,7 +456,7 @@ function indexToolExamples(line) {
   if (line.includes('pixel_compile') && !line.startsWith('MCP:')) {
     const kind = /^(?:Rigid bodies|Sculpted figures|Crystal growth|Falling sand|Looping interference|[-] \[Fluid effects)/.exec(line);
     if (kind) {
-      const format = { 'Rigid bodies': 'bodies', 'Sculpted figures': 'sculpt', 'Crystal growth': 'crystal', 'Falling sand': 'powder',
+      const format = { 'Rigid bodies': 'bodies', 'Crystal growth': 'crystal', 'Falling sand': 'powder',
         'Looping interference': 'wave', '- [Fluid effects': 'fluid' }[kind[0]];
       add({ tool: 'pixel_compile', kind: format, compileExample: true, command: 'pixel_compile ' + format });
       if (line.includes('pixel_compile with sequence')) add({ tool: 'pixel_compile', kind: format, suppliedFile: 'clip.' + format + '.json',
@@ -1062,7 +1062,7 @@ async function userInputs(page, text, dir) {
     for (const index of ['0001', '0002']) await copyFile(path.join(root, 'examples/sprite-walk.png'), path.join(dir, 'shots/prism/prism_' + index + '.png'));
     // The boss that blows up, its body and its explosion compiled from shipped sources.
     saved.set('boss.scene.json', text.match(/\*\*An effect on a character\*\*[^\n]*?\x60(\{[^\x60]+\})\x60/)[1]);
-    writeCompiled('owl.poses.json', 'boss.json');
+    writeCompiled('hermit-chest.poses.json', 'boss.json');
     writeCompiled('fireball-explosion.fluid.json', 'boom.json');
     const camera = JSON.parse(text.match(/`"camera": (\[[^`]+\])`/)[1]);
     saved.set('room.scene.json', JSON.stringify({ format: 'pixelforge-scene', version: 1, name: 'hills',
@@ -1742,7 +1742,7 @@ async function runReviewExample(item, cwd, supplied) {
     for (const [src, dest] of [['forest-spirit.json', 'spirit.json'], ['forest-spirit-normal.json', 'spirit-normal.json']])
       await copyFile(path.join(root, 'examples', src), inside(cwd, dest));
   } else if (item.timed) {
-    for (const [source, dest] of [['owl.poses.json', 'boss.json'], ['fireball-explosion.fluid.json', 'boom.json']])
+    for (const [source, dest] of [['hermit-chest.poses.json', 'boss.json'], ['fireball-explosion.fluid.json', 'boom.json']])
       execFileSync(process.execPath, [cli, 'compile', path.join(root, 'examples', source), '--out', dest], { cwd });
   } else if (item.material) {
     const [recipe, normal] = item.material;

@@ -9,7 +9,7 @@ import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectP
 import { PNG_PIXELS } from '../src/recipe.js';
 import { embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
-import { embedLook, looksIn, earlierDrafts, moves, roundsNext, roundUncounted } from '../src/looks.js';
+import { embedLook, looksIn } from '../src/looks.js';
 import { encodePNG, pngFrameEncoder } from '../src/png.js';
 import { briefCheck } from '../src/check.js';
 import { projectSummary, validateAction } from '../src/validate.js';
@@ -31,7 +31,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
   pixelbolt build --init [folder]          Write a first manifest from the folder's recipes and sources
   pixelbolt help [topic] [section]         One reference, as MCP pixel_help gives it: quickstart, guide, workflow,
                                            craft, schema, example, presets, preset <name>, stack, poses, scenes, autotile,
-                                           fx, fluid, wave, crystal, powder, bodies, sculpt or normals. guide, workflow and craft list
+                                           fx, fluid, wave, crystal, powder, bodies or normals. guide, workflow and craft list
                                            their sections; name one to print it (help craft "Characters"), or give a
                                            word to print the paragraphs that mention it (help guide text). A schema
                                            prints its outline; a path prints one part (help bodies effects.bodies)
@@ -83,8 +83,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            Build a recipe from authored poses, an autotile template, particle effects,
                                            a wave source (looping interference and portals), a fluid source (smoke, fire,
                                            explosions, magic and water), a crystal source (crystals, geodes and
-                                           snowflakes that grow and rest), a powder source (falling-sand sandboxes), a
-                                           sculpt source (figures and creatures built from posed masses) or a
+                                           snowflakes that grow and rest), a powder source (falling-sand sandboxes) or a
                                            normals source (a lighting normal pass derived from a colour recipe)
   pixelbolt compile <source.json> --expand [--out expanded.poses.json]
                                            Print editable poses with motion templates expanded
@@ -557,26 +556,6 @@ const shown = file => { const from = path.relative(process.cwd(), file); return 
 // The command that draws a recipe beside the two shipped effects nearest it, as the replies of compile, render and
 // inspect give it: the look an effect made by hand is judged by.
 const besideLook = (file, force) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --beside shipped --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.look.png${force ? ' --force' : ''}`; };
-// What a picture or character is told once it is rendered or compared, or looked at under a name with no number: the rounds that draw its worst spots again and mend its movement (looks.js),
-// each until its own comparison is in the folder. The next version takes the next number, as its maker's drafts do,
-// and once that file is there the line stops. The guide says all this too, at its end, where one agent of twelve did it.
-const numberOf = name => Number(/(\d*)(?:\.[a-z]+)*\.json$/i.exec(name ?? '')?.[1] || 0);
-const draftsNext = async (file, project, force) => {
-  if (file === '-') return undefined;
-  const at = path.resolve(file), looks = (await looksIn([path.dirname(at)])).filter(look => look.name === project.name);
-  const compare = (version, others) => `pixelbolt inspect ${shown(version)} --beside ${others.map(shown).join(',')} --native --out ${shown(version).replace(/\.json$/i, '')}.compare.png${force ? ' --force' : ''}`;
-  const done = new Set(looks.flatMap(look => look.round ?? [])).size, drafts = done ? null : await earlierDrafts(at);
-  if (looks.length || drafts) {
-    const [, stem, number, ending] = /^(.*?)(\d*)((?:\.poses)?\.json)$/i.exec(path.basename(at)) ?? [];
-    if (stem === undefined) return undefined;
-    const later = path.join(path.dirname(at), number ? `${stem}${Number(number) + 1}${ending}` : `${stem}-2${ending}`);
-    if (await stat(later).then(() => true, () => false)) return undefined;
-    const rounds = looks.filter(look => look.round), newest = rounds.map(look => look.of).sort((a, b) => numberOf(a) - numberOf(b)).at(-1);
-    if (done && rounds.every(look => look.of) && numberOf(path.basename(at)) > numberOf(newest)) return roundUncounted(done, compare(at, [path.join(path.dirname(at), newest)]), moves(project));
-    return roundsNext(done, shown(later), compare(later, drafts ? [at, drafts[1]] : [at]), moves(project));
-  }
-  return undefined;
-};
 // And the call that shows some of its frames enlarged, which the reply of that look gives with frames to start from.
 const closeLook = (file, force) => ({ frames, scale }) => { const at = file === '-' ? '<recipe.json>' : shown(path.resolve(file)); return `pixelbolt inspect ${at} --frames ${frames.join(',')} --scale ${scale} --out ${file === '-' ? 'recipe' : at.replace(/\.json$/i, '')}.zoom.png${force ? ' --force' : ''}`; };
 // --frames 8: how many frames each animation keeps.
@@ -948,7 +927,7 @@ try {
         ...(options.background !== undefined && { background: options.background })
       } : undefined;
       if (reference && motion && motion.track?.chain === undefined) throw new Error('--reference needs a point chain in --track for motion');
-      const { inspectCommand, pictured } = await import('../src/actions.js');
+      const { inspectCommand } = await import('../src/actions.js');
       const inspected = await inspectCommand(recipe, {
         layers: layerOptions.layers,
         walks,
@@ -974,19 +953,16 @@ try {
       const { image: referenceImage, ...comparisonReport } = comparison ?? {};
       const { data, ...sheet } = drawn.sheet;
       if (options.out && !/\.png$/i.test(options.out)) throw new Error('inspect --out must name a .png file');
-      const look = inspected.look ?? (besideFiles.length && pictured(project) ? { name: project.name, drafts: [], ...(options.native && { round: path.basename(besideFiles[0]), of: path.basename(positional[0]) }) } : undefined);
       const review = {};
       if (options.out && inspected.playback) {
         const { reviewFiles } = await import('../src/review-files.js');
         for (const [name, data] of reviewFiles(inspected.playback)) review[name.split('.')[0]] = [options.out.replace(/\.png$/i, '.' + name), data, 'The motion preview beside --out'];
       }
-      const written = await writeOutputs(options.out ? { ...review, image: [options.out, look ? embedLook(encodePNG(data, sheet.width, sheet.height), look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
-      // After the files: a comparison written just now is one made, so its reply goes on to the rounds.
-      const next = drawn.next ?? (pictured(project) && (look?.round || !/\d(?:\.[a-z]+)*\.json$/i.test(positional[0])) ? await draftsNext(positional[0], project, options.force) : undefined);
+      const written = await writeOutputs(options.out ? { ...review, image: [options.out, inspected.look ? embedLook(encodePNG(data, sheet.width, sheet.height), inspected.look) : encodePNG(data, sheet.width, sheet.height), '--out'], ...(view.nativeSheet && { nativeImage: [options.out.replace(/\.png$/i, '.native.png'), encodePNG(view.nativeSheet.data, view.nativeSheet.width, view.nativeSheet.height), 'The --native sheet beside --out'] }), ...(referenceImage && { referenceImage: [options.out.replace(/\.png$/i, '.reference.png'), encodePNG(referenceImage.sheet.data, referenceImage.sheet.width, referenceImage.sheet.height), 'The --reference comparison beside --out'] }) } : {}, options.force, [...inputsOf(input), ...filesRead(options.reference, options.metadata, ...besideFiles, options.under === undefined ? undefined : underOf(options.under).file, optionFile(options.guides), optionFile(options.track), optionFile(options['pose-sheet']))]);
       // Grid rows line up for reading; a short row of a table (a cell, a frame's counts, a box) stays on one line.
       // `weak` comes before what was drawn: under the list of --diagnostics, two agents of twelve never read as far as it.
       // `next`, what to do with the look, follows it for the same reason.
-      print({ ok: true, ...projectSummary(project, recipe), ...(drawn.weak && { weak: drawn.weak }), ...(next && { next }), ...drawn, cells: briefCells(drawn.cells), warnings: [...(compiled?.warnings ?? []), ...project.warnings], sheet, nativeSheet: view.nativeSheet ? { ...view.nativeSheet, data: undefined } : undefined, ...(inspected.palette && { palette: inspected.palette }), ...(comparison && { comparison: briefComparison(comparisonReport) }), ...written, ...referenced(input) });
+      print({ ok: true, ...projectSummary(project, recipe), ...(drawn.weak && { weak: drawn.weak }), ...(drawn.next && { next: drawn.next }), ...drawn, cells: briefCells(drawn.cells), warnings: [...(compiled?.warnings ?? []), ...project.warnings], sheet, nativeSheet: view.nativeSheet ? { ...view.nativeSheet, data: undefined } : undefined, ...(inspected.palette && { palette: inspected.palette }), ...(comparison && { comparison: briefComparison(comparisonReport) }), ...written, ...referenced(input) });
     } else if (command === 'patch') {
       if (!options.changes) throw new Error('patch requires --changes <file.json|->');
       if (options.out && !/\.json$/i.test(options.out)) throw new Error('patch --out must name a .json file');
@@ -1193,7 +1169,7 @@ try {
         if (options.metadata) motionTrack.metadata = await readProject(options.metadata, '--metadata');
         const gifScale = options['gif-scale'] === undefined ? undefined : Number(options['gif-scale']);
         const askedGif = options.gif || gifScale !== undefined;
-        const { pictured, renderAction } = await import('../src/actions.js');
+        const { renderAction } = await import('../src/actions.js');
         const { recipe, bundle, gifs, gifNotes: notes, check, weak, next } = await renderAction(input.document, {
           reportGrid: true,
           besideLook: besideLook(positional[0], options.force),
@@ -1228,8 +1204,7 @@ try {
         const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,
           ...trackFiles, ...(glow ? inputsOf(glow) : []), ...(options.metadata ? filesRead(options.metadata) : []), ...(lit ? inputsOf(lit) : [])] });
-        const comparing = pictured(bundle.project) ? await draftsNext(positional[0], bundle.project, options.force) : undefined;
-        print({ ok: true, ...revisionInfo, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...((next ?? comparing) && { next: next ?? comparing }), check: briefCheck(check), ...referenced(input) });
+        print({ ok: true, ...revisionInfo, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
       }
     }
   }

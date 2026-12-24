@@ -8,7 +8,7 @@ import { formatJSON } from './export.js';
 export const QUICK_START = '../docs/agent-quick-start.md';
 export const HELP_TOPICS = {
   guide: '../docs/agent-guide.md', workflow: '../docs/art-workflow.md', craft: '../docs/agent-craft.md', schema: '../schema.json', example: '../examples/forest-spirit.json',
-  stack: '../stack.schema.json', sculpt: '../sculpt.schema.json', poses: '../poses.schema.json', scenes: '../scene.schema.json', autotile: '../autotile.schema.json', fx: '../fx.schema.json', fluid: '../fluid.schema.json', wave: '../wave.schema.json', crystal: '../crystal.schema.json', powder: '../powder.schema.json', bodies: '../bodies.schema.json', normals: '../normals.schema.json'
+  stack: '../stack.schema.json', poses: '../poses.schema.json', scenes: '../scene.schema.json', autotile: '../autotile.schema.json', fx: '../fx.schema.json', fluid: '../fluid.schema.json', wave: '../wave.schema.json', crystal: '../crystal.schema.json', powder: '../powder.schema.json', bodies: '../bodies.schema.json', normals: '../normals.schema.json'
 };
 export const TOPICS = [...Object.keys(HELP_TOPICS), 'presets', 'preset'];
 // A topic that is none, with the topics. A shell's command name (`help inspect`) also says where the command's options
@@ -55,40 +55,27 @@ const ASK = {
 // A search of the guides opens with it. Agents searched the guide for "icon", "portrait", "bird" and "boss" and got an
 // error or a paragraph on something else, where the advice was in the craft notes under a name they did not know.
 export const SUBJECTS = [
-  { words: 'portrait, face, bust', section: 'Painted forms', still: 'captain' },
-  { words: 'isometric building, isometric house, isometric, city builder', section: 'Building it', still: 'timber-cottage' },
-  { words: 'expression, emotion, mood, visual novel, dialogue portrait', section: 'Building it', still: 'captain' },
-  { words: 'building, house, shop, cottage, hut, tower, workshop, castle', section: 'Painted forms', still: 'windmill', presets: ['iso-cottage', 'iso-tower'] },
-  { words: 'spell icon, skill icon, ability icon, spell icons, skill icons, ability icons', section: 'Building it', still: 'supplies' },
-  { words: 'icon, item, inventory, food, ingredient, weapon', section: 'Painted forms', still: 'supplies' },
-  { words: 'logo, title, title screen, lettering', section: 'Building it' },
-  { words: 'cloud, foliage, sail, sailing, feather, feathers, wing, wings, scales', section: 'Building it' },
-  { words: 'sea, ocean, wave, sky', section: 'Skies, water and landscapes' },
-  { words: 'prop, tool', section: 'Painted forms', still: 'hand-props' },
-  { words: 'overworld, village, town, cliff, top-down map, top-down house, top-down building, interior, room, furniture, kitchen, bedroom, shop interior', section: 'Tiles and scenes', still: 'village-yard' },
-  { words: 'effect on a character, blow up, blows up, blowing up, cast a spell, spell in a scene, staged', section: 'Effects' },
-  { words: 'rider, riding, mounted, horseback, cavalry, mount', section: 'Characters', presets: ['pony'] },
+  { words: 'portrait, face, bust, expression, emotion, mood, visual novel, dialogue portrait', section: 'Drawing by hand' },
+  { words: 'isometric building, isometric house, isometric, city builder', section: 'Isometric', presets: ['iso-cottage', 'iso-tower'] },
+  { words: 'building, house, shop, cottage, hut, tower, workshop, castle', section: 'Drawing by hand', presets: ['iso-cottage', 'iso-tower'] },
+  { words: 'icon, item, inventory, food, ingredient, weapon, prop, tool, spell icon, skill icon, ability icon', section: 'Drawing by hand', still: 'tiny-dungeon' },
+  { words: 'logo, title, title screen, lettering', section: 'Drawing by hand' },
+  { words: 'sea, ocean, wave, sky, cloud, landscape, backdrop, background, scenery, skyline, city, sunset, lake, water reflection', section: 'Drawing by hand' },
+  { words: 'overworld, village, town, cliff, top-down map, top-down house, top-down building, interior, room, furniture, kitchen, bedroom, shop interior', section: 'Tiles and scenes', still: 'tiny-dungeon' },
+  { words: 'effect on a character, blow up, blows up, blowing up, cast a spell, spell in a scene, staged, crumble, crumbling, disintegrate, turn to dust, vanish', section: 'Effects' },
   { words: 'crop, crops, farm, growth, sprout', section: 'Drawing by hand' },
-  { words: 'tree, plant, bush', section: 'Painted forms', still: 'village-yard', presets: ['iso-pine'] },
-  { words: 'vehicle, car, truck, ship, boat, train, racing car, race car, spaceship', section: 'Building it', presets: ['copper-rally'] },
-  { words: 'landscape, backdrop, background, scenery, skyline, city, sunset, lake, water reflection', section: 'Skies, water and landscapes', presets: ['lakeside'] },
-  { words: 'character, person, people, villager, enemy, enemies, npc', section: 'Painted characters', presets: ['courier', 'fisher', 'owl'] },
-  { words: 'boss, bosses, monster, creature, dragon, serpent, dinosaur, golem', section: 'Painted characters', presets: ['perched-dragon', 'moss-golem'] },
-  { words: 'animal, quadruped, horse, dog, cat, wolf, bear', section: 'Painted characters', presets: ['pony', 'fox', 'walking-bear'] },
-  { words: 'bird, bat, insect, butterfly, butterflies', section: 'Painted characters', presets: ['kingfisher'] },
-  { words: 'visual novel background, point and click, study, library, tavern, inn, crowd', section: 'Skies, water and landscapes' },
-  { words: 'cutscene, close-up, turning head', section: 'Organic motion' },
-  { words: 'crumble, crumbling, disintegrate, turn to dust, vanish', section: 'Effects' },
-  { words: 'fish, shark, eel, whale, dolphin, swim, swimming, sea creature', section: 'Organic motion' },
-  { words: 'spider, crab, beetle, scorpion, ant', section: 'Characters' },
-  { words: 'archer, bow, bowman, crossbow, aiming', section: 'Characters', presets: ['courier'] },
-  { words: 'walk cycle', section: 'Painted characters', presets: ['courier', 'pony'] },
-  { words: 'hand, finger', section: 'The weakest spot, last', still: 'hand-props' },
+  { words: 'tree, plant, bush, foliage', section: 'Drawing by hand', presets: ['iso-pine'] },
+  { words: 'vehicle, car, truck, ship, boat, train, racing car, race car, spaceship', section: 'Drawing by hand', presets: ['copper-rally'] },
+  { words: 'character, person, people, villager, enemy, enemies, npc, walk cycle', section: 'Characters', presets: ['hero', 'knight'] },
+  { words: 'boss, bosses, monster, creature, dragon, serpent, dinosaur, golem, spider, crab, beetle, scorpion, ant', section: 'Characters' },
+  { words: 'rider, riding, mounted, horseback, cavalry, mount, archer, bow, bowman, crossbow, aiming', section: 'Characters', presets: ['hero'] },
+  { words: 'animal, quadruped, horse, dog, cat, wolf, bear', section: 'Characters', presets: ['fox'] },
+  { words: 'bird, bat, insect, butterfly, butterflies, wing, wings, feather, feathers', section: 'Characters' },
+  { words: 'cutscene, close-up, turning head, fish, shark, eel, whale, dolphin, swim, swimming, sea creature', section: 'Organic motion' },
   { words: 'top-down, four-way, four direction, four-direction', section: 'Drawing by hand', presets: ['four-way-knight', 'iso-villager'] },
   { words: 'ui, interface, button, menu, hud, panel, health bar, dialogue box, inventory panel', section: 'Drawing by hand', still: 'rpg-interface' },
   { words: 'four-colour, four-color, 4-colour, 4-color, four colours, four colors, limited palette, handheld, game boy, gameboy, monster battle, battle, battle scene', section: 'Drawing by hand', still: 'rpg-interface' },
-  { words: '1-bit, one-bit, 1bit, monochrome, black and white, two colours, two colors', section: 'Drawing by hand', still: 'tiny-dungeon' },
-  { words: '16x16, 16×16, 8x8, small sprite, tiny, chibi, roguelike, dungeon, dungeon crawler', section: 'Drawing by hand', still: 'tiny-dungeon' }
+  { words: '1-bit, one-bit, 1bit, monochrome, black and white, two colours, two colors, 16x16, 16×16, 8x8, small sprite, tiny, chibi, roguelike, dungeon, dungeon crawler', section: 'Drawing by hand', still: 'tiny-dungeon' }
 ].map(({ words, section, still, presets = [] }) => ({ words: words.split(', '), section, still, presets: still ? [still, ...presets] : presets }));
 // Whether a word is one of a subject's, in either number.
 export const isSubject = (subject, word) => subject.words.some(each => word === each || word === `${each}s`);

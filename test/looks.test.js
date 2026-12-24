@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cp, mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
-import { createInterface } from 'node:readline';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -359,51 +358,6 @@ test('where the shipped frames are not known, every animation is told what each 
   assert.deepEqual(done('render', 'v3.json', '--out', 'out3', '--expect', JSON.stringify(asked)).check.problems, [short(3)]);
 });
 
-test('a picture is asked for its finishing rounds once it is rendered, until each has been compared', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-drafts-')); t.after(() => rm(dir, { recursive: true, force: true }));
-  const cli = (...args) => { const run = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { cwd: dir, encoding: 'utf8' }); assert.equal(run.status, 0, run.stderr); return JSON.parse(run.stdout); };
-  const picture = (color, name = 'plum') => JSON.stringify({ version: 1, name, width: 24, height: 24, palette: { a: '#201020', b: '#604080', c: '#a070c0' }, ramps: [['a', 'b', 'c']], frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ ellipse: [12, 12, color, 8], color: 'b' }] }] }] });
-  for (let n = 1; n <= 5; n++) await writeFile(path.join(dir, `draft-${n}.json`), picture(3 + n));
-  await writeFile(path.join(dir, 'final.json'), picture(8));
-  // Draft 5 is the final one, so 2 lies halfway back: the first round is held against it too.
-  const { next } = cli('render', 'final.json', '--out', 'one');
-  assert.match(next, /^Not finished: two rounds are left .* pixelbolt inspect final-2\.json --beside final\.json,draft-2\.json --native --out final-2\.compare\.png, .* The reply gives the next round\.$/);
-  assert.match(cli('inspect', 'final.json', '--out', 'a.png').next, /--beside final\.json,draft-2\.json/);
-  assert.equal(cli('inspect', 'draft-5.json', '--out', 'b.png').next, undefined, 'a numbered draft is only being looked at');
-  assert.match(cli('render', 'draft-3.json', '--out', 'two').next ?? 'begun', /^begun$/, 'the draft after it is there');
-  // Another picture's numbered files are not its drafts.
-  await writeFile(path.join(dir, 'pear.json'), picture(8, 'pear'));
-  assert.equal(cli('render', 'pear.json', '--out', 'three').next, undefined);
-  await writeFile(path.join(dir, 'final-2.json'), picture(7));
-  assert.equal(cli('render', 'final.json', '--out', 'six').next, undefined, 'its first round is begun');
-  cli('inspect', 'final-2.json', '--beside', 'final.json', '--out', 'final-2.compare.png');
-  assert.match(cli('render', 'final-2.json', '--out', 'seven').next, /^Not finished: two rounds .* inspect final-3\.json --beside final-2\.json /, 'not compared at its own size, it was no round');
-  // Each round's own comparison is counted once, however often it is made, and after two it stops.
-  assert.match(cli('inspect', 'final-2.json', '--beside', 'final.json,draft-2.json', '--native', '--out', 'r1.png').next, /^Not finished: one round is left\. .* inspect final-3\.json --beside final-2\.json --native .* After that, render it and hand it over\.$/, 'the reply of the comparison goes on to the next');
-  cli('inspect', 'final-2.json', '--beside', 'final.json', '--native', '--out', 'r1b.png');
-  assert.match(cli('render', 'final-2.json', '--out', 'eight').next, /^Not finished: one round is left\./);
-  await writeFile(path.join(dir, 'final-3.json'), picture(6));
-  cli('inspect', 'final-3.json', '--beside', 'final-2.json', '--native', '--out', 'r2.png');
-  assert.equal(cli('render', 'final-3.json', '--out', 'nine').next, undefined);
-  // One that moves has a round of its own for its movement, between the two.
-  await mkdir(path.join(dir, 'moving'));
-  const moving = size => { const project = JSON.parse(picture(size)); return JSON.stringify({ ...project, frames: [project.frames[0], { ...project.frames[0], name: 'g' }], animations: { sway: { frames: ['f', 'g'] } } }); };
-  for (const n of [1, 2]) await writeFile(path.join(dir, `moving/v-${n}.json`), moving(4 + n));
-  assert.match(cli('inspect', 'moving/v-2.json', '--beside', 'moving/v-1.json', '--native', '--out', 'moving/r2.png').next, /^Not finished: two rounds are left\. This one is for how it moves alone: .* it is a swell, not a bob .* inspect moving\/v-3\.json --beside moving\/v-2\.json --native /);
-  for (const [n, says] of [[3, /^Not finished: one round is left\. Look at it enlarged/], [4, /^undefined$/]]) {
-    await writeFile(path.join(dir, `moving/v-${n}.json`), moving(4 + n));
-    assert.match(String(cli('inspect', `moving/v-${n}.json`, '--beside', `moving/v-${n - 1}.json`, '--native', '--out', `moving/r${n}.png`).next), says);
-  }
-  assert.equal(cli('render', 'moving/v-4.json', '--out', 'eleven').next, undefined);
-  // Rendered before it is compared, a version is asked for its comparison and not for the round again.
-  await mkdir(path.join(dir, 'early'));
-  for (const n of [1, 2, 3]) await writeFile(path.join(dir, `early/v-${n}.json`), picture(4 + n));
-  cli('inspect', 'early/v-2.json', '--beside', 'early/v-1.json', '--native', '--out', 'early/r2.png');
-  assert.match(cli('render', 'early/v-3.json', '--out', 'twelve').next, /^Not finished: this version is not compared .* Now pixelbolt inspect early\/v-3\.json --beside early\/v-2\.json --native .* After that, hand it over\.$/);
-  cli('inspect', 'early/v-3.json', '--beside', 'early/v-2.json', '--native', '--out', 'early/r3.png');
-  assert.equal(cli('render', 'early/v-3.json', '--out', 'thirteen').next, undefined);
-});
-
 test('a drawing that mostly keeps still is a picture, and an effect in a still vessel is not', () => {
   const drawing = (colours, still) => {
     const palette = Object.fromEntries([...Array(colours)].map((_, i) => [String.fromCharCode(97 + i), `#${(0x204060 + i * 0x050301).toString(16)}`]));
@@ -429,70 +383,13 @@ test('a figure with shading ramps is a picture however much of it moves, and no 
   }
 });
 
-test('a scene that fills its canvas is finished in rounds and not held beside effects', async t => {
+test('a scene that fills its canvas is not held beside effects', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-scene-')); t.after(() => rm(dir, { recursive: true, force: true }));
   const cli = (...args) => { const run = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { cwd: dir, encoding: 'utf8' }); assert.equal(run.status, 0, run.stderr); return JSON.parse(run.stdout); };
   const scene = (at, gap = 0) => JSON.stringify({ version: 1, name: 'dusk', width: 24, height: 24, palette: { a: '#201020', b: '#604080' }, frames: [0, 1, 2, 3].map(k => ({ name: `f${k}`, ops: [{ op: 'rect', x: 0, y: 0, w: 24 - gap, h: 24, color: 'a' }, { op: 'rect', x: at + k, y: 6, w: 4, h: 4, color: 'b' }] })), animations: { flow: { frames: ['f0', 'f1', 'f2', 'f3'] } } });
   for (let n = 1; n <= 4; n++) await writeFile(path.join(dir, `v${n}.json`), scene(n));
   const seen = cli('render', 'v4.json', '--out', 'four');
-  assert.match(seen.next, /^Not finished: three rounds are left /);
-  assert.equal(seen.weak, undefined);
+  assert.deepEqual([seen.weak, seen.next], [undefined, undefined]);
   await writeFile(path.join(dir, 'open.json'), scene(3, 6));
   assert.match(cli('inspect', 'open.json', '--out', 'open.png').next, /beside shipped effects/, 'with empty canvas round it, it is an effect as before');
-});
-
-test('over MCP a picture is asked for the same rounds', async t => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-paintings-')); t.after(() => rm(dir, { recursive: true, force: true }));
-  const input = new PassThrough(), output = new PassThrough(), waiting = new Map(); let id = 0;
-  t.after(() => input.end());
-  createInterface({ input: output }).on('line', line => { const reply = JSON.parse(line); waiting.get(reply.id)?.(reply); });
-  startMCP({ input, output, root: dir, directory: path.join(dir, 'output') });
-  const call = (method, params) => new Promise(resolve => { waiting.set(++id, resolve); input.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
-  const tool = async (name, args) => { const text = (await call('tools/call', { name, arguments: args })).result.content[0].text, reply = JSON.parse(text); assert.equal(reply.ok, true, text); return reply; };
-  await call('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'paintings-test', version: '1' } });
-  const picture = (size, name = 'plum') => ({ version: 1, name, width: 24, height: 24, palette: { a: '#201020', b: '#604080', c: '#a070c0' }, ramps: [['a', 'b', 'c']], frames: [{ name: 'f', ops: [{ op: 'forms', shapes: [{ ellipse: [12, 12, size, 8], color: 'b' }] }] }] });
-  // A name a shipped preset has is a name like any other here.
-  for (const size of [4, 5]) await tool('pixel_inspect', { project: picture(size, 'knight') });
-  assert.match((await tool('pixel_render', { project: picture(6, 'knight') })).next, /^Not finished: two rounds are left before/);
-  const looked = async (...args) => (await tool('pixel_inspect', { project: picture(...args) })).revision;
-  const drafts = [await looked(4), await looked(5)], pear = await looked(5, 'pear');
-  assert.equal((await tool('pixel_render', { project: picture(5) })).next, undefined, 'one earlier draft is not two');
-  drafts.push(await looked(6), await looked(7));
-  const final = await tool('pixel_inspect', { project: picture(8) });
-  assert.equal(final.next, undefined, 'a draft that is only looked at is left to be drawn');
-  const { next } = await tool('pixel_render', { revision: final.revision });
-  assert.match(next, new RegExp(`^Not finished: two rounds are left before .* pixel_inspect with its revision and "beside": \\["${final.revision}","${drafts[1]}"\\], "native": true, and put back`));
-  // Another picture beside it is a reference, and leaves the rounds to be made.
-  assert.match((await tool('pixel_inspect', { revision: final.revision, beside: [pear] })).next, /^Not finished: two rounds are left/);
-  // Rendered before it is compared, the version made for the first round is told what counts that round.
-  const figs = [await looked(4, 'medlar'), await looked(5, 'medlar'), (await tool('pixel_render', { project: picture(6, 'medlar') })).revision];
-  const early = await tool('pixel_render', { project: picture(7, 'medlar') });
-  assert.match(early.next, new RegExp(`^Not finished: this version is not compared .* pixel_inspect with revision "${early.revision}" and "beside": \\["${figs[2]}","${figs[0]}"\\], "native": true, .* The reply gives the next round\\.$`));
-  assert.match((await tool('pixel_inspect', { revision: early.revision, beside: [figs[2], figs[0]], native: true })).next, /^Not finished: one round is left\. /);
-  // Several versions beside the same one are one round, and the second is told which one it comes after.
-  const ninth = await tool('pixel_inspect', { project: picture(9), beside: [final.revision], native: true });
-  assert.match(ninth.next, /^Not finished: one round is left\. /);
-  assert.match((await tool('pixel_inspect', { project: picture(10), beside: [final.revision], native: true })).next, new RegExp(`^Not finished: this version is not compared .* "beside": \\["${ninth.revision}"\\], "native": true, .* After that, hand it over\\.$`));
-  const second = await looked(10);
-  // Rendered before it is compared, a version is asked for its comparison and not for the round again.
-  const third = await looked(12);
-  assert.match((await tool('pixel_render', { revision: third })).next, new RegExp(`^Not finished: this version is not compared .* Now pixel_inspect with revision "${third}" and "beside": \\["${second}"\\], "native": true, `));
-  assert.equal((await tool('pixel_inspect', { project: picture(11), beside: [second], native: true })).next, undefined);
-  assert.equal((await tool('pixel_render', { project: picture(11) })).next, undefined);
-  assert.equal((await tool('pixel_render', { project: picture(6, 'pear') })).next, undefined, 'a picture is counted by its own name');
-  // One that moves goes on to a round for its movement.
-  const moving = size => { const project = picture(size, 'fig'); return { ...project, frames: [project.frames[0], { ...project.frames[0], name: 'g' }], animations: { sway: { frames: ['f', 'g'] } } }; };
-  let before = (await tool('pixel_inspect', { project: moving(4) })).revision; const asked = [];
-  for (const size of [5, 6, 7]) { const reply = await tool('pixel_inspect', { project: moving(size), beside: [before], native: true }); before = reply.revision; asked.push(/ (one|two) rounds? .* left\. (This one is for how it moves|Look at it)/.exec(reply.next)?.slice(1).join(': ')); }
-  assert.deepEqual(asked, ['two: This one is for how it moves', 'one: Look at it', undefined]);
-  // Without "native", a version beside the one before is a look like any other until a render has asked for rounds,
-  // and a round from then on.
-  const quince = size => picture(size, 'quince');
-  let last = (await tool('pixel_inspect', { project: quince(4) })).revision;
-  for (const size of [5, 6]) last = (await tool('pixel_inspect', { project: quince(size), beside: [last] })).revision;
-  assert.match((await tool('pixel_render', { revision: last })).next, /^Not finished: two rounds are left before/);
-  const mended = await tool('pixel_inspect', { project: quince(7), beside: [last] });
-  assert.match(mended.next, /^Not finished: one round is left\. /);
-  assert.equal((await tool('pixel_inspect', { project: quince(8), beside: [mended.revision] })).next, undefined);
-  assert.equal((await tool('pixel_render', { project: quince(8) })).next, undefined);
 });

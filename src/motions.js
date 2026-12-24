@@ -168,7 +168,7 @@ function expandWalkCycles(source) {
 
 // compileRest and probeJoints are supplied by authoring.js so this module has no circular compiler import. probeJoints
 // resolves one pose's joints without assembling or validating a recipe.
-export function expandMotions(input, compileRest, probeJoints, compilePainted) {
+export function expandMotions(input, compileRest, probeJoints) {
   sourceVersion(input, 'poses');
   const source = structuredClone(input);
   if (source.walkCycles !== undefined) expandWalkCycles(source);
@@ -243,29 +243,19 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
   // templates turn it to the view that lifts its toe as it lands on its heel, and to the view that points its toe down
   // as it leaves the ground. A planted ankle stays on rig.ground, so a foot never rolls onto its toe while it is
   // planted: lifting the heel there would bare the end of the shin. A view is the pixel artist's own drawing, so feet
-  // without views stay flat rather than turn a small grid into a smear. A foot painted from shapes is drawn afresh at
-  // any angle, so it rolls by ROLL.
-  const ROLL = 24;
+  // without views stay flat rather than turn a small grid into a smear.
   const feet = legs.map(leg => rest.parts.filter(p => p.attach?.part === leg.last && p.attach.point === leg.point && p.angle === undefined
-    && !p.rotate && source.parts[p.part]?.rows && (source.parts[p.part].views || source.parts[p.part].shapes)).map(p => p.name));
+    && !p.rotate && source.parts[p.part]?.rows && source.parts[p.part].views).map(p => p.name));
   // The view that lifts a foot's heel or toe as the figure moves toward forward (1 right, -1 left). A heel rises as a
   // right-pointing foot turns clockwise (views 1–89) and a toe as it turns back (271–359); a flipped foot points the
   // other way. The view nearest the flat foot is used.
   const rollView = (name, forward, side) => {
     const instance = instances.get(name), flip = instance.flipX === true;
     const clockwise = (forward * (flip ? -1 : 1) > 0) === (side === 'heel');
-    if (source.parts[instance.part].shapes) return clockwise ? ROLL : 360 - ROLL;
     const keys = Object.keys(source.parts[instance.part].views).map(Number).filter(k => clockwise ? k > 0 && k < 90 : k > 270);
     return keys.length ? clockwise ? Math.min(...keys) : Math.max(...keys) : null;
   };
   const lowest = (rows, anchor) => rows.findLastIndex(row => /[^. ]/.test(row)) - anchor[1];
-  // The same of rows turned about their anchor.
-  const turnedLowest = (rows, [ax, ay], angle) => {
-    const c = cosDeg(angle), s = sinDeg(angle);
-    let low = -Infinity;
-    rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.' && row[x] !== ' ') low = Math.max(low, Math.round((x - ax) * s + (y - ay) * c)); });
-    return low;
-  };
   // Rolls leg j's feet and returns how much further below the ankle the rolled drawings reach than the flat ones, so a
   // lifted foot can be held up clear of the ground.
   const roll = (parts, j, forward, side) => {
@@ -273,9 +263,9 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
     for (const name of side ? feet[j] : []) {
       const key = rollView(name, forward, side);
       if (key === null) continue;
-      const instance = instances.get(name), definition = source.parts[instance.part], view = definition.views?.[key], anchor = definition.anchor ?? [0, 0];
+      const instance = instances.get(name), definition = source.parts[instance.part], view = definition.views[key];
       parts.get(name).rotate = instance.flipX === true ? -key : key;
-      deeper = Math.max(deeper, (view ? lowest(view.rows, view.anchor) : turnedLowest(definition.rows, anchor, key)) - lowest(definition.rows, anchor));
+      deeper = Math.max(deeper, lowest(view.rows, view.anchor) - lowest(definition.rows, definition.anchor ?? [0, 0]));
     }
     return deeper;
   };
@@ -319,8 +309,8 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
   // Only generated poses have a motion owner. Rest poses and authored stand-ins keep their authored paths.
   const generatedBy = new WeakMap();
   // Every pixel each instance of a pose draws, in drawing order, as the compiler draws it.
-  const drawing = (pose, visit, compile = compileRest) => {
-    const { recipe } = compile({ ...checkSource, poses: [pose], animations: { check: { frames: [pose.name], loop: false } } }, generatedBy.get(pose));
+  const drawing = (pose, visit) => {
+    const { recipe } = compileRest({ ...checkSource, poses: [pose], animations: { check: { frames: [pose.name], loop: false } } }, generatedBy.get(pose));
     for (const layer of recipe.frames[0].layers) for (const op of layer.ops) recipe.symbols[op.symbol].forEach((row, y) => {
       for (let x = 0; x < row.length; x++) if (row[x] !== '.' && row[x] !== ' ') visit(`${op.flipX ? op.x + row.length - 1 - x : op.x + x},${op.y + y}`, layer.name);
     });
@@ -365,22 +355,6 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
       const b = spans.get(held[0]);
       return held.length > 1 || b && Math.max(b[2] - b[0], b[3] - b[1]) + 1 > 2 * bones(chain[1]).length;
     });
-  };
-  // The painted bone a two-legged figure breathes with, which its head or else its arms hang from, and how many pixels
-  // further than the body it sinks. The breath, `dip` included, comes to about a twenty-fifth of the figure's height and
-  // at least two pixels: one read as frozen and three on a figure 48 tall as squatting, so a deep `dip` gets nothing.
-  // Judged blind on twelve figures this won 36 votes to 0.
-  const breathOf = (dip, count) => {
-    const painted = instance => instance && source.parts[instance.part].bone && source.parts[instance.part].shapes;
-    const chest = [rig.chest, ...[rig.neck, rig.head, ...(rig.arms ?? []).map(chain => chain[0])].map(name => instances.get(name)?.attach?.part)].find(name => painted(instances.get(name)));
-    if (!chest) return undefined;
-    const covered = pose => { const cells = new Set(); drawing(pose, at => cells.add(at), compilePainted); return cells; };
-    const cells = covered(rest), rows = [...cells].map(at => Number(at.split(',')[1]));
-    const by = Math.max(2, Math.round((Math.max(...rows) - Math.min(...rows) + 1) / 25)), further = Math.min(by - dip, dip ? Math.round(by / 2) : count < 6 ? 1 : by);
-    // A chest that fills behind arms and straps only flickers between them, so it does where that moves the outline.
-    const full = structuredClone(rest); full.parts.find(p => p.name === chest).swell = by;
-    const filled = covered(full), moved = [...cells, ...filled].filter(at => !cells.has(at) || !filled.has(at)).length;
-    return { chest, by: dip + Math.max(0, further), swell: moved >= 3 ? by : 0 };
   };
   let carrying;
   // A carrying arm gives a little under each step of a walk: it sinks just after the body does, the forearm a little
@@ -497,14 +471,9 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
     const fixed = { jump: 7, attack: 4, hurt: 2 }, count = p('frames', fixed[template] ?? (template === 'idle' ? 4 : template === 'run' ? 10 : 8), template === 'idle' ? 2 : fixed[template] ?? (template === 'run' ? 6 : 4), fixed[template] ?? (template === 'idle' ? 16 : 64), true);
     if (locomotion && count % 2) fail(`${path}.frames`, `${template} needs an even frame count`);
     if (locomotion && legs.length < 2) fail('poses.rig.legs', 'walk and run need at least two leg chains');
-    // A figure painted from shapes that gives neither walks with steps one leg long, whatever its size, and runs with
-    // longer ones: the ground a foot covers while it is down, from which speed and stride follow (given one, the
-    // other suits it). Shorter steps leave the boots on top of each other. Other figures keep the fixed defaults.
-    const own = locomotion && !quad && Object.values(source.parts).some(part => part.shapes), leg = own ? Math.max(4, (legs[0].y - legs[0].hip[1] + legs[1].y - legs[1].hip[1]) / 2) : 0;
-    const down = (template === 'walk' ? Math.ceil(count * .625) - 1 : Math.max(1, Math.floor(count / 3) - 1)) * duration / 1000, [pace, longer] = template === 'walk' ? [1, 1.6] : [.7, 2];
-    const speed = locomotion ? p('speed', own ? Math.min(1024, Math.round((motion.stride === undefined ? leg * pace : number(motion.stride, 0, 1, 64, `${path}.stride`) / longer) / down)) : { walk: 24, trot: 36, run: 48 }[template], -1024, 1024) : 0;
-    const stride = locomotion ? p('stride', own ? Math.max(1, Math.min(64, Math.ceil(Math.abs(speed) * down * longer))) : 10, 1, 64) : 0;
-    const lift = locomotion ? p('lift', own ? Math.min(32, Math.round(leg / (template === 'walk' ? 4 : 3))) : { walk: 2, trot: 3, run: 4 }[template], 0, 32) : 0;
+    const speed = locomotion ? p('speed', { walk: 24, trot: 36, run: 48 }[template], -1024, 1024) : 0;
+    const stride = locomotion ? p('stride', 10, 1, 64) : 0;
+    const lift = locomotion ? p('lift', { walk: 2, trot: 3, run: 4 }[template], 0, 32) : 0;
     // A biped leans into its run; a four-legged body stays level and bends its spine instead.
     const bob = locomotion ? p('bob', 1, 0, 8) : 0, lean = locomotion ? p('lean', template === 'run' && !quad ? 8 : 0, -45, 45, true) : 0;
     const flex = template === 'run' && quad ? p('flex', 10, 0, 30, true) : 0;
@@ -633,7 +602,6 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
       if (chest) setAngleOf(parts.get(rig.chest), restAngle(rig.chest) + direction * bend);
       if (rig.neck !== undefined) setAngleOf(parts.get(rig.neck), restAngle(rig.neck) - direction * (pitch + (chest ? bend / 2 : 0)) / 2);
     };
-    const breathing = template === 'idle' && !quad && !grounded && breath ? breathOf(dip, count) : undefined;
     const names = [];
     for (let i = 0; i < count + act.length; i++) {
       const beat = act[i - count], pose = structuredClone(rest), label = beat ? `act-${i - count}` : locomotion ? labels.get(i) ?? `between-${i}` : fixedLabels[template][i];
@@ -700,13 +668,7 @@ export function expandMotions(input, compileRest, probeJoints, compilePainted) {
         torso.at = [...(torso.at ?? [0, 0])];
         torso.at[1] += rig.ground - (pose.origin[1] + torso.at[1] + raster.rows.findLastIndex(row => /[^.]/.test(row)) - raster.pivot[1]);
       }
-      // The body, the chest and the head sink on one wave, the chest further than the body and the head a beat late: with
-      // a time of its own the chest made the head tick for single frames.
-      const sink = breathing && !beat ? late(0, breathing.by) - late(0) : 0;
-      // Full at the top of the breath and empty at the bottom, twice the breath from one to the other.
-      if (breathing && !beat) parts.get(breathing.chest).swell = Math.round(8 * breathing.swell * (.5 - late(0, breathing.by) / breathing.by)) / 4;
-      if (sink) { const chest = parts.get(breathing.chest); chest.at = [...(chest.at ?? [0, 0])]; chest.at[1] += sink; }
-      if (rig.head && template === 'idle' && !beat) { const head = parts.get(rig.head); head.at = [...(head.at ?? [0, 0])]; head.at[1] += breathing ? late(50, breathing.by) - late(0, breathing.by) : dip ? late(50) - late(0) : -Math.round(sinDeg(angle)); }
+      if (rig.head && template === 'idle' && !beat) { const head = parts.get(rig.head); head.at = [...(head.at ?? [0, 0])]; head.at[1] += dip ? late(50) - late(0) : -Math.round(sinDeg(angle)); }
       // Arms swing against the legs: the arm on the leading leg's side is furthest back when the legs are furthest
       // apart, and the arms pass the body when the legs do. An elbow bends as its arm comes forward; a runner's stays
       // bent.
@@ -908,7 +870,7 @@ const wrapDegrees = v => ((v + 180) % 360 + 360) % 360 - 180;
 function tailRig(rig, { instances, restData, restAngle, source, owners, rest, tailCover }) {
   const names = [...new Set(rig.tail ?? [])];
   if (!names.length) return null;
-  const set = new Set(names), order = [], painted = Object.values(source.parts).some(part => part.shapes);
+  const set = new Set(names), order = [];
   while (order.length < names.length) for (const name of names) {
     const parent = instances.get(name).attach?.part;
     if (!order.includes(name) && (!set.has(parent) || order.includes(parent))) order.push(name);
@@ -933,7 +895,6 @@ function tailRig(rig, { instances, restData, restAngle, source, owners, rest, ta
   const links = order.map(name => {
     const instance = instances.get(name), placed = restData.parts[name], host = instance.attach?.part ?? null, parent = set.has(host) ? host : null;
     return { name, host, parent: parent ? order.indexOf(parent) : -1, rel: restAngle(name), world: placed.rotate ?? 0, length: Math.max(1, reach(source.parts[instance.part])),
-      curls: painted && (source.parts[instance.part].shapes !== undefined || source.parts[instance.part].rows === undefined) && !rest.parts.some(p => p.attach?.part === name),
       offset: parent && [placed.anchor[0] - restData.parts[parent].anchor[0], placed.anchor[1] - restData.parts[parent].anchor[1]],
       restAnchor: placed.anchor, restHost: host === null ? 0 : restData.parts[host]?.rotate ?? 0 };
   });
@@ -1070,18 +1031,14 @@ function followTails({ links, gravity, cover, restCover }, poses, { playback, lo
   }
   // A gait's sway: every step throws the loose part back from the body, furthest as the foot lands, and lets it fall in,
   // three times as far out as in. Its far end swings as far, a quarter of a step behind: the link beyond the first and
-  // all that hangs from it, or the `curl` of a painted part with none, so cloth bends rather than turning like a board.
+  // all that hangs from it, so cloth of two or more links bends rather than turning like a board.
   // At these two phases, and no others, the four frames of a step move it by even amounts, so none of them jumps.
   if (gaitSwing.by) for (const [name, angles] of drawn) {
-    const step = 360 * gaitSwing.beats * playback.indexOf(name) / playback.length, pose = byPose.get(name);
+    const step = 360 * gaitSwing.beats * playback.indexOf(name) / playback.length;
     drawn.set(name, angles.map((angle, i) => {
       let depth = 0, k = i;
       while (links[k].parent >= 0) { k = links[k].parent; depth++; }
       const out = -links[k].inward, by = follow * gaitSwing.by * (out || 1), late = cosDeg(step - 90) - cosDeg(step);
-      if (!depth && links[i].curls) {
-        const part = pose.parts.find(p => p.name === links[i].name), curl = Math.max(-180, Math.min(180, Math.round((part.curl ?? 0) + by * late)));
-        if (curl) part.curl = curl; else delete part.curl;
-      }
       return wrapDegrees(Math.round(angle + by * (depth > 1 ? 0 : depth ? late : cosDeg(step) + (out ? .5 : 0))));
     }));
   }

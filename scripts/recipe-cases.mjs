@@ -19,8 +19,7 @@ function sources(seed) {
     () => ({ op: 'line', x2: integer(0, width - 1), y2: integer(0, height - 1), color: 'b' }),
     () => ({ op: 'polygon', points: [[0, 0], [integer(1, 3), 0], [0, integer(1, 3)]], color: 'a' }),
     () => ({ op: 'grid', rows: ['ab', 'ba'], rotate: 90 * integer(0, 3) }),
-    () => ({ op: 'stamp', symbol: 'dot', flipX: Boolean(integer(0, 1)) }),
-    () => ({ op: 'forms', shapes: [{ name: 'ball', ellipse: [3, 3, integer(1, 3), 2], color: 'a', turn: integer(0, 90) }, { on: 'ball', limb: [[2, 2, 0.5], [4, 3, 0.5]], color: 'b' }], ...(integer(0, 1) && { outline: 'b' }) })
+    () => ({ op: 'stamp', symbol: 'dot', flipX: Boolean(integer(0, 1)) })
   ];
   const frames = Array.from({ length: count }, (_, i) => {
     const ops = [pixel(), { x: integer(0, 3), y: integer(0, 3), ...shapes[integer(0, shapes.length - 1)]() }];
@@ -37,8 +36,7 @@ function sources(seed) {
   // These expectations come from the format contracts, independent of either validator.
   return {
     recipe: [recipe, 'frames[0].ops[0]', 'frames[0].ops[0].x', 'width', ['width', 0]],
-    poses: [source('poses', { ramps: [['a', 'b']], parts: { hand: part, ...(seed % 2 && { head: { shapes: [{ ellipse: [0, 0, integer(1, 3), 2], color: 'b' }] }, far: { like: 'head', tone: -1 } }) },
-      poses: [{ name: 'stand', origin: point(), parts: [{ name: 'hand', part: 'hand', at: [1, 2] }, ...(seed % 2 ? [{ name: 'far', part: 'far', at: [2, 1] }, { name: 'head', part: 'head', at: [1, 1] }] : [])] }] }),
+    poses: [source('poses', { parts: { hand: part }, poses: [{ name: 'stand', origin: point(), parts: [{ name: 'hand', part: 'hand', at: [1, 2] }] }] }),
       'poses[0]', 'poses[0].origin[0]', 'poses', ['width', 0]],
     autotile: [{ format: 'pixelforge-autotile', version: 1, name, tile, palette, mode: 'cardinal', template: rows, frame: 'tile-{mask}', ops: [pixel()] },
       'ops[0]', 'ops[0].x', 'tile', ['tile', tile + 1]],
@@ -57,9 +55,6 @@ function sources(seed) {
     stack: [{ format: 'pixelforge-stack', version: 1, name, palette, slices: Array.from({ length: integer(1, 3) }, () => ['ab', 'ba']),
       headings: [direction, (direction + 90) % 360], sockets: { hinge: { at: [0, 0, 0] } } },
       'sockets.hinge', 'headings[0]', 'slices', ['headings[0]', 360]],
-    sculpt: [source('sculpt', { materials: { skin: { colors: ['a', 'b'] } }, pitch: integer(0, 30), headings: [direction], joints: { hip: { at: [0, 0, 1] } },
-      masses: { body: { points: [[0, 0, 2, integer(1, 3)]], on: 'hip' } } }),
-      'masses.body', 'pitch', 'masses', ['headings[0]', 360]],
     normals: [{ format: 'pixelforge-normals', version: 1, name, recipe, bevel: integer(1, 3), detail: { amount: integer(0, 4) / 4 } },
       'detail', 'detail.amount', 'recipe', ['bevel', 0]],
     scene: [source('scene', { assets: { actor: recipe }, instances: [{ asset: 'actor', at: point() }], duration: integer(4, 10) * 10 }),
@@ -88,7 +83,7 @@ const otherFaults = {
   recipe: ['animations.play.loop', 'false'], poses: ['poses[0].parts[0].flipX', 'false'],
   autotile: ['collision', 'false'], fx: ['effects.run.loop', 'false'], fluid: ['effects.run.loop', 'false'],
   wave: ['sheet.trim', 'false'], crystal: ['effects.run.crystals[0].double', 'false'], powder: ['base', 'unknown'],
-  bodies: ['effects.run.bodies[0].fixed', 'false'], stack: ['lightTurns', 'false'], sculpt: ['shadows', 'false'],
+  bodies: ['effects.run.bodies[0].fixed', 'false'], stack: ['lightTurns', 'false'],
   normals: ['axis', 'diagonal'], scene: ['instances[0].hidden', 'false']
 };
 
@@ -96,7 +91,7 @@ const otherFaults = {
 // the runtime resolves it. Change the declaration too for a positive control with the very same reference.
 const references = {
   recipe: ['animations.play.frames[0]', (doc, name) => { doc.frames[0].name = name; }],
-  poses: ['poses[0].parts[0].part', (doc, name) => { doc.parts = { ...doc.parts, [name]: doc.parts.hand }; }],
+  poses: ['poses[0].parts[0].part', (doc, name) => { doc.parts = { [name]: doc.parts.hand }; }],
   scene: ['instances[0].asset', (doc, name) => { doc.assets = { [name]: doc.assets.actor }; }]
 };
 

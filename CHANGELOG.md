@@ -5,85 +5,52 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 ## Unreleased
 
 - `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as it was. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds. A long or richly coloured scene packs too, up to 16,777,216 pixels of frames.
-- The skill, `help` and a preset search that finds nothing now send an agent that can run a script to draw characters, pictures, icons, tiles and scenes in its own code and pack the frames (`help craft "Drawing freely"`). In blind comparisons, drawings made this way were preferred to ones drawn as recipes. Recipes stay for the MCP tools alone and for editable art; effects still come from presets and simulations.
+- The skill, `help` and a preset search that finds nothing now send an agent that can run a script to draw characters, pictures, icons, tiles, scenes and new effects in its own code and pack the frames (`help craft "Drawing freely"`). In blind comparisons, art made this way was preferred to art made as recipes. Presets and simulations stay as quick, ready-made effects, and recipes for the MCP tools alone and for editable art.
 
-### Painted pictures and characters
+### Characters in motion
 
-- The new `forms` operation takes shapes in plain colours (outlines, tapering limbs, ellipses) and paints them as volumes under one light: shading along each colour's ramp, cast shadows between parts, a darker edge behind and a lit one in front where two parts of like lightness overlap, marks that take the light of what they lie on, wood, stone, brick, hair and leaves, lamps, highlights, marks that glow whatever the light, and an outline in each material's own dark. The result is ordinary palette pixels.
-- Parts of a `pixelforge-poses` source can have `shapes` too. The whole figure is then painted afresh in every frame, so light and shadow stay right as limbs turn, and it works with every motion template. `like` and `tone` make the far arm and leg from the near ones in a line each.
-- Ten examples to start from: `ranger` (a character standing), `captain` (a portrait), `windmill` (a building), `supplies` (icons), `hand-props` (a sword, a bow, a lantern and ten more things for a hand, drawn round the grip) and the presets `courier` (a character that walks and idles), `fisher` (a whole character in 48 x 48 pixels), `pony` (an animal that walks, runs and idles), `kingfisher` (a bird in flight) and `owl` (a creature that perches, in hand-set poses).
-- `help craft` has two new sections, "Painted forms" and "Painted characters": what to decide before the first draft, how to build it, six questions to ask of each look, a last pass that draws the weakest spot, the hands and the face again in pixels, and a comparison with the drafts before it, to put back what a late change lost. The skill sends pictures and characters there.
-- An animation drawn with `forms` reports what the canvas edge cuts off, as other drawing does; a still may run off its canvas on purpose.
-- An idle can live: `dip` sinks the body onto its knees with the head a beat behind, `sway` swings the arms late, and `blink` draws another part for one frame. `act` adds a gesture after the breathing: up to sixteen poses, each with its own time, that turn, move or swap parts of the rest pose. The `courier` hitches up its satchel.
-- A two-legged figure with a painted chest breathes in its `idle` without being asked: hips, chest and head sink about two pixels on one wave, the head a beat late, and the chest fills where that shows in the outline. Before, most idles moved one pixel or only the head. This won all 36 blind votes on twelve figures. `breath: 0` turns it off, and a pose can use the new `swell` on any painted bone.
-- In an idle, a staff, a broom or a halberd that stands on the ground stays there while the hand gives along it. It used to bob with the body and dip below the feet. An `act` may still lift it. This won 9 blind votes of 9 on three figures.
+- An idle can live: `dip` sinks the body onto its knees with the head a beat behind, `sway` swings the arms late, and `blink` draws another part for one frame. `act` adds a gesture after the breathing: up to sixteen poses, each with its own time, that turn, move or swap parts of the rest pose.
+- In an idle, a staff, a broom or a halberd that stands on the ground stays there while the hand gives along it. It used to bob with the body and dip below the feet. An `act` may still lift it.
+- A `walk` plants a cane, staff, broom or halberd that stands on the ground in the rest pose, in an arm left out of `rig.arms`: it lands with the opposite foot, stays put while the body passes over it and is lifted forward again, and the elbow follows. It used to bob with the hand and dip through the ground.
+- An arm that carries something (a lantern, a bow, a shield) gives a little under each step of a `walk`, and the wrist keeps the thing nearly level. It used to ride the body as if glued on. An arm that ends in a bare hand stays as posed.
 - `sway` on a walk, trot or run swings what is in `rig.tail` once a step, its far end trailing. Springs alone moved a cape by about three degrees in a steady walk.
 - Walks and runs of every two-legged rig seen from the side now take equal steps. A far leg drawn a few pixels beside the near one, or a rest pose with the feet apart, used to give one long step and one short, a limp, with a deeper dip on one of them. Recompiled walks of such figures change; front views, `swapDepth` and rigs with more than two legs do not.
-- A walk or run of a painted figure needs no numbers: `{"template": "walk"}` takes steps one leg long, whatever its size. In blind pairs this beat the shorter steps artists had set by hand on every figure.
-- `curl` on a painted part in a pose bends it, most at its far end: a cape, a tail, a tentacle.
-- A part of a painted figure can carry `lamps`: a lantern, a gem or a rune lights what is near it in every frame.
-- A dark far leg or boot keeps its form. A part whose `tone` took its main colour down to the darkest of its ramp was painted as one flat black patch; it now keeps two colours. This won 12 blind votes of 12 on the four figures it changed most.
-- An arm that carries something (a lantern, a bow, a shield) gives a little under each step of a `walk`, and the wrist keeps the thing nearly level. It used to ride the body as if glued on. This won 19 blind votes of 24 on eight walks. An arm that ends in a bare hand stays as posed.
-- A `walk` plants a cane, staff, broom or halberd that stands on the ground in the rest pose, in an arm left out of `rig.arms`: it lands with the opposite foot, stays put while the body passes over it and is lifted forward again, and the elbow follows. It used to bob with the hand and dip through the ground. This won 19 blind votes of 21 on seven walks.
-- `lamps` light what is turned toward them: a face beside a flame brightens on the flame's side, and the light carries half as far again as `radius`. They used to lift everything near them alike, and hardly showed. It won 33 blind votes of 39 on thirteen finished pictures.
-- The `planks` texture draws boards: seams run on where they used to break into short dashes that looked like brickwork, each board has a tone of its own, and the grain keeps to its board. It won 35 blind votes of 36 on twelve doors, chests, barrels and hulls, and a second version of it won 24 of 36 over the first.
-- A sculpted, posed or stacked figure sent as a compiled recipe is taken for a figure. A breathing dragon used to be taken for an effect, sent to be compared with a torch and never asked for its finishing rounds.
-- A preview sheet keeps an animation whole in its rows, or in even parts: four walks of eight frames are drawn a walk to a row, where they came out six to a row and no step stood under the same step of the next.
+- A walk's body rises over the poses from its lowest to its highest. With long steps it popped up two pixels in one frame.
 - Legs drawn with their knees pointing back keep them so in every motion template. A bird, a faun or a mech used to walk on knees that had flipped forward.
-- Over MCP, once a render has asked for the finishing rounds, a version shown beside the one before counts as its round without `"native": true`. Two artists of six left that out, and were told after every version that three rounds were left.
-- `beside` with `frames`: a version that names its frames differently shows the ones in the same places, where both have as many, instead of failing.
-- A figure typed in rows is asked for the same rounds, known by an animation named for what a creature does (`idle`, `walk`, `run`, `jump`, `attack`, `hurt` and the like).
-- New operation `reflect`: what stands above a waterline mirrored in the water below it, in palette colours, broken into strokes on ripples that grow towards the viewer; `phase` moves it in a loop without a seam, `line` follows a slanted hull `own` mirrors one layer alone and `smear` draws lights out as on a wet street. New preset `lakeside`, a cabin by a lake at dusk, to start a landscape from.
-- New operation `panel`: a symbol laid at any size as a 9-slice, so a frame, a button or a bar is drawn once, small. New still `rpg-interface` (panel, slots, buttons with their states, bars) to start an interface from.
-- A frame's `tile` takes a `mask` (and `mode`): tiles drawn by hand join a Godot terrain and a Tiled Wang set, which only tiles drawn with `autotile` did.
-- The point of a painted blade at 45 degrees no longer ends in a little cross of outline, and a clipping warning names the painted shape that leaves the canvas.
-- `pixel_inspect` takes `columns` (CLI `inspect --columns`), so each walk of a sheet can stand on a row of its own.
-- A texture's `plane` lays bricks, boards, tiles and stone on a slanting face, so an isometric wall, roof or pavement is painted as one shape. A few whole pieces are a step lighter, whatever way the face leans.
-- A set of stills no longer warns of a shape that runs off the canvas, as a single picture never did.
-- New still `timber-cottage`: a cottage for an isometric game, found by "isometric building" and "city builder".
-- `shade` rounds the points of its region, which `forms` always took with fractions.
-- Over MCP, a version rendered before it is compared with the last one is told that the comparison counts its round, from the first round on.
-- The note on uneven movement says that breath, a spark or a weapon reaching out for a moment may stay as it is.
-- `help` with a word that stands in one heading (`layers` in "Frames and layers") gives that section, and among paragraphs the one that explains the word comes first.
-- `help craft "Painted characters"` says how a combo and a death are posed and timed.
-- `validate` lists three of the places a scene is cut by its canvas, and a count of the rest, where that is no fault.
-- A thin shadow under a stepped edge is one unbroken band. Falling at a slant it passed some pixels and struck the next, which left dark specks under cuffs, belts and collars that lie at an angle.
-- `puffs` take most of their light from where they lie across the plume about them, so smoke that winds is one column and not a string of balls.
-- A scene that fills its canvas, and a frame no animation plays, no longer warn of shapes cut by the edge. `clipping` still lists them.
-- `reflect` takes `streaks` for a wet street at night: each light comes down as its own stack of dashes, with dark road between.
-- Advice for one face in several moods, found by "expression" and "emotion", and for a big-headed figure's run.
-- New still `tiny-dungeon`: heroes, monsters, things and tiles at 16×16, found by "16x16", "roguelike" and "dungeon", with advice for drawing that small. The preview of a render keeps the `columns` asked for, and a set of sprites and solid tiles is told how to pass `expect.transparent`.
-- `shade` takes any outline (`points`), lays coloured light (`onto`, a key on the light's ramp) without greying what it falls on, and in a layer reaches the layers under it (`below`).
-- A painted shape can have `holes`: the inside of a letter, a ring, a handle, a window.
-- A painted shape can be `puffs`: smoke, dust, steam, spray, clouds and foliage as one mass with folds in it, lit as a whole. Drawn as separate balls they read as stones.
-- Advice for a game's logo: drawn letters in what the name is about. The craft notes used to send every title to the built-in font.
-- The capital V of the built-in font comes to a point; in a word such as INVENTORY it read as a U.
-- A painted mark that turns out of sight in some frames of an animation no longer warns that it drew nothing.
-- `help guide`, `workflow` or `craft` with what is to be drawn (icon, portrait, bird, boss, building, vehicle, landscape and the like) opens with the section that says how and the presets to start from, where it gave an error or a paragraph on something else.
-- New `tiles` texture for painted shapes: round ends that overlap, for roofs and scales. Bricks and tiles are laid whole, each in one tone, so the edge of the shade steps from one to the next; bricks differ a little in length. `bend` curves the courses of bricks, planks, tiles and stone round a tower, a barrel or a cone roof, and on a `column` they narrow toward its sides.
-- A part of `rows` on a painted figure can turn to any angle. Angles off the quarter turns used to fail with an unrelated message.
-- A render of a picture or a character says in `next` that it is not finished: two rounds are left, or three where it moves. Each looks at it again, draws the worst two or three things anew in a new version (the second of three mends only the movement), compares that with the version before at its own size and puts back what got worse. The first is also held against a draft from halfway back. The CLI goes by numbered files (`draft-1.json`, `draft-2.json` …) and the comparisons beside them, the MCP server by `.revisions/paintings` in its output folder. Eight fresh artists who were asked this way all did the rounds, seven of them every one, and their drawings won 17 blind votes of 24 against themselves before the rounds.
-- A scene that fills its canvas is asked for the same rounds. One that moved was taken for an effect and sent to be compared with a vortex.
-- `hand-props` can be asked for by name, as the guide says: `pixelbolt presets hand-props`, or `pixel_help` with topic `preset`.
-- After those two rounds, a painted picture that moves is asked for a last one about its movement alone: draw the frames between two that jump, start a gesture in the body, let loose things follow and settle. Judged blind against the same characters without it, it won 20 votes of 21 on seven standing characters and 11 of 18 on six walks, with 3 ties.
-- That round now says what stillness looks like: a body that holds still while its smoke, sparkles or eyes move. It gives the size of a breath for the figure's height, and says how the chest, shoulders, head and belly take part. Rats, herons and portraits redrawn by it won 18 blind votes of 21 against the wording before.
-- A drawing that mostly keeps still, such as a building with a smoking chimney or a piece of UI that glints, is asked for the same rounds. It was sent to be compared with a fire and a torch.
-- The round about movement also says what to look for in a picture with no body in it, and a version rendered before it is compared is asked for that comparison and not for the same round again.
-- A search of the presets for an icon, a building, a portrait or a prop also names the painted example to start from. "icon" found only the plus signs of a healing aura.
-- `shine.light` in a particle effect lights a figure drawn in it by a spell's colour: `"shine": { "keys": { "W": 1 }, "reach": 34, "light": "L" }`. Each of the figure's own colours brightens and leans toward the light on the side it comes from, outlines stay dark, and wood, gold and skin keep their hue under a cold light. `colors`, which lays see-through tints over the figure, lost all 12 blind votes to the first version of this; the finished one won 37 votes of 48 against no light. `--recolor` keeps a lit figure in its own colours under the new light.
-- `--beside shipped` puts an effect beside the shipped one that shares a word of its name first. A healing burst round a hero was put beside two fires, for the hero's colours.
 - `pixel_compile` with `metadata: true` also returns `motionPoses`, the poses a source's motion templates made, to change one by one. The CLI has them in `compile --expand`.
-- A walk's body rises over the poses from its lowest to its highest. With long steps it popped up two pixels in one frame, which lost 11 blind votes of 12.
-- A typed `rows` part of a painted figure lies in its place in the list of parts: an arm listed after it passes in front, where it used to be covered.
-- The warning for shapes that drew nothing names every one of them, up to twelve, instead of the first.
+
+### Recipes and scenes
+
+- New operation `reflect`: what stands above a waterline mirrored in the water below it, in palette colours, broken into strokes on ripples that grow towards the viewer; `phase` moves it in a loop without a seam, `line` follows a slanted hull, `own` mirrors one layer alone, `smear` draws lights out as on a wet street, and `streaks` brings each light down as its own stack of dashes, with dark road between.
+- New operation `panel`: a symbol laid at any size as a 9-slice, so a frame, a button or a bar is drawn once, small. New still `rpg-interface` (panel, slots, buttons with their states, bars) to start an interface from.
+- New still `tiny-dungeon`: heroes, monsters, things and tiles at 16×16, found by "16x16", "roguelike" and "dungeon", with advice for drawing that small. The preview of a render keeps the `columns` asked for, and a set of sprites and solid tiles is told how to pass `expect.transparent`.
+- A frame's `tile` takes a `mask` (and `mode`): tiles drawn by hand join a Godot terrain and a Tiled Wang set, which only tiles drawn with `autotile` did.
+- `shade` takes any outline (`points`), lays coloured light (`onto`, a key on the light's ramp) without greying what it falls on, and in a layer reaches the layers under it (`below`).
+- An autotile's seam warnings end with the pixels that mend every broken edge at once. Fixing them join by join took several compiles and could go round in a circle at an inner corner.
+- A set of stills, a scene that fills its canvas and a frame no animation plays no longer warn of shapes cut by the edge. `clipping` still lists them, and `validate` names three of the places and counts the rest.
+- The error that stops a drawing over its work budget says where it stopped and which operations took the most.
+- The capital V of the built-in font comes to a point; in a word such as INVENTORY it read as a U.
+
+### Effects
+
+- The new effect shape `blast` draws a whole explosion in one layer: puffs that swell, fly outward, cool each at its own time from white through fire to smoke and are eaten away. Other colours make it magic or poison, and `cool: 0` a cloud of dust. `fire-explosion` is built on it; it was one flat ball that turned to a grey lump.
+- Its puffs each cool at a rate of their own, so smoke and fire mix, and the smoke thins as one cloud instead of ending as separate lumps.
+- An effect may have 32 shape layers (it was 16).
+- A spell can be shown in its scene: `shine` in a particle effect takes `floor`, the sprite that is the ground, which gets a warm pool of light under whatever shines, and `far`, sprites too distant to be lit, such as a sky. The craft guide says how to stage a spell with a caster and a target beside the bare file for the game.
+- `shine.light` in a particle effect lights a figure drawn in it by a spell's colour: `"shine": { "keys": { "W": 1 }, "reach": 34, "light": "L" }`. Each of the figure's own colours brightens and leans toward the light on the side it comes from, outlines stay dark, and wood, gold and skin keep their hue under a cold light. `--recolor` keeps a lit figure in its own colours under the new light.
+- `--beside shipped` puts an effect beside the shipped one that shares a word of its name first. A healing burst round a hero was put beside two fires, for the hero's colours.
+- A picture, a character, a scene that fills its canvas and a drawing that mostly keeps still are no longer sent to be compared with shipped effects. A breathing dragon used to be compared with a torch.
+
+### Replies and help
+
+- `pixel_inspect` takes `columns` (CLI `inspect --columns`), so each walk of a sheet can stand on a row of its own.
 - `inspect --frame NAME` works like `--frames NAME`.
-- A part with both `rows` and `shapes` is painted from its shapes; the compile now says that the rows are not drawn.
-- A picture or character painted from shapes is no longer sent to be compared with shipped effects.
-
-### Sculpted figures
-
-- `pixelforge-sculpt` is a new source format for creatures and figures. Limbs, balls and blocks placed in three dimensions blend into one body, skin stretches between ribs, and one light shades it all with the source's palette, with scales, plates, cells, fur or veins where a material asks for them. Faces and details are drawn on top in pixels. One figure gives every heading and every frame of its animations, as an ordinary recipe. See `pixelbolt help workflow "Sculpted figures"`.
-- Three presets: `perched-dragon`, `walking-bear` (eight directions) and `moss-golem`.
+- `help guide`, `workflow` or `craft` with what is to be drawn (icon, portrait, bird, boss, building, vehicle, landscape and the like) opens with the section that says how and the presets to start from, where it gave an error or a paragraph on something else.
+- `help` with a word that stands in one heading (`layers` in "Frames and layers") gives that section, and among paragraphs the one that explains the word comes first.
+- The preview in a render reply lays a set of stills out in the recipe's own `sheet.columns`.
+- `expect.loop` takes an answer per animation, `{"idle": true, "jump": false}`, as `expect.frames` does, and when one answer fits only some animations the fix shows how to ask for each.
+- `expect.transparent` passes a set of solid tiles and animated sprites, and a GIF with a `background` over transparent sprites; the reply names them.
+- The note on uneven movement says that breath, a spark or a weapon reaching out for a moment may stay as it is.
 
 ### Video frames
 
@@ -115,39 +82,6 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### New effects built from the shipped ones
 
-- `puffs` in `forms` look like cloud and smoke, not stone. The mass stays flat within and the light follows its lobes on the side it comes from; lobes that stand clear have a lit edge of their own, and chinks between puffs close. Leaves and other textured masses are drawn as before.
-- The guides give lamplight on dark ground a ramp of its own, since a flame's ramp turns it red, and an uneven outline.
-- The craft guide covers vehicles seen from above and whatever else a game turns on screen.
-- The craft guide says what a large animated scene may hold and how to stay within it.
-- A shape in `forms` or in a painted part takes `outline: false`, for a line one pixel wide (a bowstring, a wire, a whisker), which was all outline before.
-- `expect.transparent` passes a set of solid tiles and animated sprites: a tile is a frame that no animation plays.
-- Sculpted figures take `lamps`: lights that ride the figure and burn in the frames you name, such as a dragon's own fire.
-- A mark laid on another mark is drawn over what already lies on that one, so a pupil shows over the iris of the same eye.
-- The error that stops a drawing over its work budget says where it stopped and which operations took the most.
-- Craft advice for a room full of people.
-- Craft advice for a figure that crumbles or turns to dust, found by those words.
-- Craft advice for fish and whatever else swims, for creatures with many legs, for archers, and for rooms seen from the front.
-- A typed mark that tilts keeps its small pieces (an eye, a digit) as they were typed and carries them round, instead of turning them pixel by pixel.
-- A mark that a later shape covers whole (a nose under a muzzle) is named in the warnings when its colour is lost with it.
-- Shapes in `forms` and in painted parts can carry a typed mark, `rows` with `at` and `on`: a crest, a number, an eye. It keeps the same whole pixels as the body under it moves and takes that body's light.
-- An autotile's seam warnings end with the pixels that mend every broken edge at once. Fixing them join by join took several compiles and could go round in a circle at an inner corner.
-- Craft advice for riders and for framed spell icons.
-- `village-yard`, a new still to start a top-down village from: a house, trees, a cliff, a path and a pond, in pieces and laid out. `help craft "Tiles and scenes"` says how that view is drawn.
-- The preview in a render reply lays a set of stills out in the recipe's own `sheet.columns`.
-- The craft guide has a section on skies, water and landscapes, and advice for feathers, for crops and for putting a shipped effect on a character through a scene.
-- Shapes that wait off the canvas in an animated full picture (clouds yet to drift in) are no longer reported as drawing nothing.
-- Solid tiles in a set of stills no longer fail `expect.transparent` when the sprites beside them are transparent. The reply names them.
-- A GIF with a `background` no longer fails `expect.transparent` when the sprites are transparent. The reply notes it.
-- "Tiles and scenes" says how to draw a room seen from above.
-- "Building it" says how to draw a solid thing in perspective at several angles.
-- When one `expect.loop` answer fits only some animations, the fix shows how to ask for each.
-- `help craft "Drawing by hand"` says how to draw in four colours or fewer and in 1-bit, and how to use a figure in a larger scene without exporting it.
-- `expect.loop` takes an answer per animation, `{"idle": true, "jump": false}`, as `expect.frames` does. One answer for all flagged the one-shots of every mixed set.
-- `help craft` says how to draw and move a machine, from its joints.
-- The new effect shape `blast` draws a whole explosion in one layer: puffs that swell, fly outward, cool each at its own time from white through fire to smoke and are eaten away. Other colours make it magic or poison, and `cool: 0` a cloud of dust. `fire-explosion` is built on it; it was one flat ball that turned to a grey lump.
-- Its puffs each cool at a rate of their own, so smoke and fire mix, and the smoke thins as one cloud instead of ending as separate lumps.
-- An effect may have 32 shape layers (it was 16).
-- A spell can be shown in its scene: `shine` in a particle effect takes `floor`, the sprite that is the ground, which gets a warm pool of light under whatever shines, and `far`, sprites too distant to be lit, such as a sky. The craft guide says how to stage a spell with a caster and a target beside the bare file for the game.
 - Nine effects a game needs every day join the presets and the studio's Effects lab: `dust-puff` (two puffs kicked out along the ground as a jump lands; 64 × 24, 12 frames), `lava-bubble` (a dome that swells on a surface, pops and throws drops; 48 × 40, 16 frames), `ice-shatter` (a block that cracks and bursts into shards that land; 64 × 64, 16 frames), `toxic-pool` (a bubbling pool with rising vapour; 64 × 48, a loop of 16 frames), `level-up` (a column of light, a ring and rising stars, with back and front animations to draw round the hero; 64 × 96, 20 frames), `stun-stars` (three stars circling a ring over a head; 48 × 32, a loop of 12), `ground-slam` (cracks that open, rocks that fly and land, and dust rolling out from a blow; 96 × 56, 15 frames), `rain-splash` (drops landing in a puddle with crowns and ripples; 64 × 32, a loop of 20) and `regen-aura` (a pulsing glow on the ground and rising plus signs; 48 × 58, a loop of 16). Each compiles in another element's colours with `--recolor`.
 - `pixelbolt inspect <recipe.json> --beside shipped --out <look.png>` (MCP `beside: ["shipped"]`) draws a recipe above the two shipped effects nearest it in colour, canvas shape and how it plays, and `--beside dust-puff,ice-spells:impact` takes shipped presets by name, whole or one animation of a set: a new effect seen beside the shipped ones of its kind, in one image. Different animations compared this way are drawn at one scale: every frame of the first, in lines, above one row each of the others, spread evenly over what each plays, where a sheet of every frame at its own best scale drew a long effect on a large canvas far smaller than the short one it was put beside. The reply gives each one's `canvas`, `draws` (the pixels its fullest frame draws), `thickest` (the side of its largest filled square) and `loose` (the share of it that is bits of 6 pixels or fewer), says under `weak` when the first is plainly the small, thin or scattered one (half or less of what the least of the others draws, half or less as thick, or twice the loose bits), under `edges` where it draws along the canvas's top, left or right edge, and under `look` what to mark them for. Variants of one drawing are drawn whole, as before. An effect compiled for drawing round a character shows what plays, not its back and front halves as well, and `--native` no longer refuses `--beside`: it adds the first recipe's own cells at 1×.
 - That comparison is drawn on a dark ground unless a `--background` is asked for, where the grey checker of other looks showed a dark effect as well as a light one: clouds of dark ink that read well on grey were the rows judges marked lowest on a dark panel. Each row also has `holds` (the side of the largest square it fills in half of its frames or more: `thickest` may be one frame) and `stands` (how far its strongest colours are from the dark ground's, of 255), and `weak` also says when the first holds 4 pixels or less and half or less of what the others hold, or stands under 96 from the ground (the shipped effects it is put beside stand 149 or more). A canvas too wide for five frames at scale 1, an overlay 320 across, is compared in rows of four or three; it was drawn as before, with no numbers and no `weak`.

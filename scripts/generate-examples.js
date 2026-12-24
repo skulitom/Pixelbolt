@@ -10,12 +10,8 @@ import { sandPresets } from './sand-presets.mjs';
 import { bodiesPresets } from './bodies-presets.mjs';
 import { fluidBodyPresets } from './fluid-body-presets.mjs';
 import { crystalPresets } from './crystal-presets.mjs';
-import { sculptPresets } from './sculpt-presets.mjs';
 import { rpgInterface } from './interface-example.mjs';
 import { tinyDungeon } from './small-example.mjs';
-import { timberCottage } from './iso-example.mjs';
-import { villageYard } from './topdown-example.mjs';
-import { formsExamples, courier, fisher, pony, kingfisher, owl } from './forms-examples.mjs';
 import { powderPresets } from './powder-presets.mjs';
 import { spriteWalk } from './sprite-presets.mjs';
 const rows = source => source.map(row => row.padEnd(16, '.'));
@@ -1255,19 +1251,10 @@ for (const [name, source] of Object.entries(bodiesPresets)) authored[`${name}.bo
 for (const [name, source] of Object.entries(fluidBodyPresets)) authored[`${name}.fluid`] = source;
 // Crystal growth: a geode, a quartz cluster, pyrite cubes and snowflakes (scripts/crystal-presets.mjs).
 for (const [name, source] of Object.entries(crystalPresets)) authored[`${name}.crystal`] = source;
-// Figures sculpted from posed masses: a dragon, a bear and a golem (scripts/sculpt-presets.mjs).
-for (const [name, source] of Object.entries(sculptPresets)) authored[`${name}.sculpt`] = source;
-// Pictures painted with the forms operation: a character, a portrait, a building and icons (scripts/forms-examples.mjs).
-Object.assign(authored, formsExamples);
 // The pieces of a game's interface, each a still (scripts/interface-example.mjs).
 authored['rpg-interface'] = rpgInterface;
 // Sprites, things and tiles at 16 by 16 (scripts/small-example.mjs).
 authored['tiny-dungeon'] = tinyDungeon;
-// A building for an isometric game (scripts/iso-example.mjs).
-authored['timber-cottage'] = timberCottage;
-// A village corner seen from above and in front (scripts/topdown-example.mjs).
-authored['village-yard'] = villageYard;
-Object.assign(authored, { 'courier.poses': courier, 'fisher.poses': fisher, 'pony.poses': pony, 'kingfisher.poses': kingfisher, 'owl.poses': owl });
 // Falling sand: a hut that burns and falls into its pool, lava pouring into water, a quarry blast and rain on a campfire
 // (scripts/powder-presets.mjs).
 for (const [name, source] of Object.entries(powderPresets)) authored[`${name}.powder`] = source;

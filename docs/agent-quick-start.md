@@ -2,6 +2,8 @@
 
 Pixelbolt turns a small JSON recipe into exact pixels: sprites, sprite sheets, tiles, icons, effects and short animations, exported as PNG, atlas JSON, APNG, GIF or numbered frames for video. It is local and deterministic; no image model is involved. You write the recipe, look at what it draws, fix it with small patches, then export.
 
+With a shell, draw larger pictures, characters and new effects in a script of your own and pack the frames instead (topic `craft`, name "Drawing freely"): people preferred art made that way.
+
 ## A complete recipe
 
 ```json
@@ -32,14 +34,14 @@ Pixelbolt turns a small JSON recipe into exact pixels: sprites, sprite sheets, t
 - `palette` maps keys to `#RGB`, `#RGBA`, `#RRGGBB`, `#RRGGBBAA` or `transparent`. Single-character keys draw in grid rows, where `.` and space leave pixels alone, as `transparent` does in shapes and grids; `clear` erases, as do `fill` and `replace` to `transparent`. A shared palette file is `{"$ref": "palette.json"}` (MCP: inside its root).
 - `stamp` draws reusable grids. Polygon `parts` have local pivots. A layer can place a `part` at x/y, mirror it (`flipX`, `flipY`) and follow a named `scaleTracks` curve with `scale`. Frame `duration` defaults to 100 ms. `from` copies an earlier frame including corrections. Frame/layer `palette` recolours its drawing. Layer `group` adds its frame `groups` offset to x/y. `sort: "ground"` orders ops by standing row. Final `pixels` take `{x,y,color}`.
 - `animations` map names to `{frames, direction?: forward | reverse | pingpong, loop?}`. Without them, one plays every frame; `{}` makes stills.
-- `ramps` list palette keys dark to light, one list per material (`[["k", "g", "l"]]`; a key in one ramp only), for `forms`, `shade` and scene lighting.
+- `ramps` list palette keys dark to light, one list per material (`[["k", "g", "l"]]`; a key in one ramp only), for `shade` and scene lighting.
 - Unknown fields are errors; every error names its path, such as `project.frames[1].ops[0]`. Broken operations come together, up to ten, in `errors`: fix all, then validate.
 
 ## Operations
 
 Coordinates are whole pixels from the top-left, y down. Shapes are never anti-aliased.
 
-**`forms`** paints plain-coloured shapes as lit volumes with shadows and outlines, for pictures over 20 pixels (`craft` "Painted forms"; with a shell, "Drawing freely"). `pixel` (x, y, color) · `rect` and `ellipse` (x, y, w, h, color, filled?) · `polygon` (points, color, x?, y?, filled?) · `line` (x, y, x2, y2, color) · `clear` (x, y, w, h) · `fill` (flood at x, y) · `replace` (every `from` colour becomes `to`) · `grid` (x, y, rows, scale?, flipX?, flipY?, rotate?, remap?) · `stamp` (a symbol, same options) · `panel` (a symbol as a 9-slice: w, h, slice) · `copy` (a rectangle of a symbol or an earlier frame) · `text` (x, y, text, color, align?) · `outline` (around all drawn so far: color, position inside/outside/middle, width, directions for rim lights and drop shadows) · `dither` (`bayer2/4/8`, `noise` or `value` patterns with a density ramp; `over` limits it to listed colours) · `shade` (move pixels along their ramp: shadows and light that keep the palette) · `rewrite` (seeded match-and-replace rules: moss, cracks) · `autotile` and `tilemap` (terrain from templates and character maps; `layout: "iso"` for a 2:1 diamond grid) · `box` (an isometric box: x, y, w, d, h, top/left/right colours).
+`pixel` (x, y, color) · `rect` and `ellipse` (x, y, w, h, color, filled?) · `polygon` (points, color, x?, y?, filled?) · `line` (x, y, x2, y2, color) · `clear` (x, y, w, h) · `fill` (flood at x, y) · `replace` (every `from` colour becomes `to`) · `grid` (x, y, rows, scale?, flipX?, flipY?, rotate?, remap?) · `stamp` (a symbol, same options) · `panel` (a symbol as a 9-slice: w, h, slice) · `copy` (a rectangle of a symbol or an earlier frame) · `text` (x, y, text, color, align?) · `outline` (around all drawn so far: color, position inside/outside/middle, width, directions for rim lights and drop shadows) · `dither` (`bayer2/4/8`, `noise` or `value` patterns with a density ramp; `over` limits it to listed colours) · `shade` (move pixels along their ramp: shadows and light that keep the palette) · `rewrite` (seeded match-and-replace rules: moss, cracks) · `autotile` and `tilemap` (terrain from templates and character maps; `layout: "iso"` for a 2:1 diamond grid) · `box` (an isometric box: x, y, w, d, h, top/left/right colours).
 
 ## The tools
 
@@ -73,7 +75,7 @@ A patch's changes are a list, applied in order:
 - `{"set": "palette.c", "value": "#8a5a2c"}` recolours everything drawn with that key, in every frame, without redrawing; `{"set": "frames[*].layers[plume].palette", "value": {"s": "#6a2c91"}}` recolours one layer alone (`[*]` is every item of a list).
 - `recolor`, `move` and `cleanup` (proposed fixes for doubled corners and stray pixels) work on regions.
 
-A source is a document whose `format` names what compiles it: `pixelforge-fluid` (simulated fire, smoke, explosions, steam, magic, water, honey, slime), `pixelforge-wave` (looping interference and portals), `pixelforge-bodies` (balls and blocks that bounce, stack and topple, what hangs or swings on a rope or hinge, cloth that waves), `pixelforge-crystal` (crystals, geodes and snowflakes that grow and rest), `pixelforge-powder` (falling sand, lava, blasts), `pixelforge-fx` (particles such as sparks and debris, and spell shapes: slashes, shockwave rings, beams, lightning, magic circles, impact stars, fireballs, cel water streams and drops; reviewed sources in `examples/*.fx.json`), `pixelforge-sculpt` (large shaded creatures, any heading), `pixelforge-poses` (characters from parts and bones, with walk, run and attack templates), `pixelforge-autotile` (47- or 16-tile terrain sets, drawn from a `terrain` description, shown over a test map) or `pixelforge-normals` (a lighting normal pass). The matching help topic has each format.
+A source is a document whose `format` names what compiles it: `pixelforge-fluid` (simulated fire, smoke, explosions, steam, magic, water, honey, slime), `pixelforge-wave` (looping interference and portals), `pixelforge-bodies` (balls and blocks that bounce, stack and topple, what hangs or swings on a rope or hinge, cloth that waves), `pixelforge-crystal` (crystals, geodes and snowflakes that grow and rest), `pixelforge-powder` (falling sand, lava, blasts), `pixelforge-fx` (particles such as sparks and debris, and spell shapes: slashes, shockwave rings, beams, lightning, magic circles, impact stars, fireballs, cel water streams and drops; reviewed sources in `examples/*.fx.json`), `pixelforge-poses` (characters from parts and bones, with walk, run and attack templates), `pixelforge-autotile` (47- or 16-tile terrain sets, drawn from a `terrain` description, shown over a test map) or `pixelforge-normals` (a lighting normal pass). The matching help topic has each format.
 
 ## Working well
 
@@ -104,4 +106,4 @@ A source is a document whose `format` names what compiles it: `pixelforge-fluid`
 - `workflow`: the art workflow for advanced formats: poses and motion review, scenes and tilemaps, particle effects, fluids, lighting and normal passes, PNG import. With `name`, one section (`"Depth and perspective"`), a part of a long one (`"Whitewater"`), or the paragraphs that mention a word (`"apex"`).
 - `schema`: the recipe's JSON Schema, as an outline of its properties; `name` is a path for one part as JSON (`frames`), and `all` the whole schema.
 - `example`: a complete multi-frame recipe with layers.
-- `poses`, `scenes`, `autotile`, `fx`, `fluid`, `wave`, `crystal`, `powder`, `bodies`, `sculpt`, `stack`, `normals`: the JSON Schema of each source format, read the same way (`bodies` with `name: "effects.bodies"` is every field a body takes).
+- `poses`, `scenes`, `autotile`, `fx`, `fluid`, `wave`, `crystal`, `powder`, `bodies`, `stack`, `normals`: the JSON Schema of each source format, read the same way (`bodies` with `name: "effects.bodies"` is every field a body takes).

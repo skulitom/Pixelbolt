@@ -4,7 +4,6 @@ import { reflection, streaks } from './reflect.js';
 import { patternProblem, ditherThreshold, traceLine, paintLine, pixelId, colorOf, idsOf, ruleVariants, rewriteIds, ease } from './craft.js';
 import { AUTOTILE_MODES, tilePieces, templatePiece, expandTilemap, isoLayout, autotileFrames } from './autotile.js';
 import { layoutText } from './font.js';
-import { paintForms } from './forms.js';
 import { motionPlan, paintBands, sampleMotion, settlePaint } from './temporal.js';
 import { DISPLAY_SCALE, drawDetail, hasDrawing, rememberDrawing, localGrid, rigidMotion, texture, turnTexture } from './detail.js';
 export { DISPLAY_SCALE, hasDrawing };
@@ -347,7 +346,7 @@ export function largestScale(pixels, limit, scale) {
   return k;
 }
 // What may stand in a layer with sort "ground", and what works on an area instead.
-const STANDING = new Set(['pixel', 'rect', 'ellipse', 'line', 'polygon', 'grid', 'stamp', 'panel', 'text', 'copy', 'autotile', 'box', 'forms']);
+const STANDING = new Set(['pixel', 'rect', 'ellipse', 'line', 'polygon', 'grid', 'stamp', 'panel', 'text', 'copy', 'autotile', 'box']);
 const AREA = new Set(['clear', 'fill', 'replace', 'tilemap', 'outline', 'dither', 'shade', 'reflect', 'rewrite']);
 
 // `stills: false` keeps a document to the animation limit even with one frame, and `side` gives a source that keeps a
@@ -857,12 +856,6 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   const { projectName, width, height, palette, ramps, background, projectAnchor, symbols } = readProject(spec);
   const sourceRecipe=spec;
   const original = spec.frames, references = new Map(), turns = new WeakMap();
-  // Frames that paint the same list of shapes are one drawing in motion, and share what was settled between its shapes.
-  const drawings = new Map(), settledFor = op => {
-    const key = Array.isArray(op.shapes) ? op.shapes.map(shape => shape?.color).join(' ') : '';
-    if (!drawings.has(key)) drawings.set(key, new Map());
-    return drawings.get(key);
-  };
   const display = !learning && !checkGrids && !visit && !probe;
   let groups = learning?.groups;
   if (!learning && (spec.stableMotion || spec.stableRims || options.jitter)) {
@@ -971,11 +964,9 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     clipped.set(path, (clipped.get(path) ?? 0) + pixels);
   };
   // Outlines that found nothing in their buffer to surround, by the operation's path.
-  const hollow = [], unseen = [], away = new Set(), hidden = new Map(), shown = new Set();
-  // The shape at the same place in the frames of an animation, by its name where it has one: a buckle on a figure that
-  // turns goes out of sight and comes back, which is no mistake. Frames that never play are pictures of their own.
+  const hollow = [];
+  // Whether the frames are an animation's; frames that never play are pictures of their own.
   const plays = Array.isArray(spec.frames) && spec.frames.length > 1 && !(isObject(spec.animations) && !Object.keys(spec.animations).length);
-  const placeOf = (at, shape) => { const [, frame, rest] = /frames\[(\d+)\](.*)$/.exec(at); return `${plays ? '' : frame} ${shape.name === undefined ? rest : `${rest.replace(/\.shapes\[\d+\]$/, '')} ${shape.name}`}`; };
   // Frames that set a palette and draw nothing of their own, as [name, the frame continued or undefined]: a frame
   // palette recolours the frame's own drawing, so there it changes nothing.
   const idlePalettes = [];
@@ -999,7 +990,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
       return 0;
     }
     if (op.ground !== undefined) return integer(op.ground, `${p}.ground`);
-    if (op.op === 'text' || op.op === 'forms') fail(`${p}.ground`, `${op.op} in a layer with sort "ground" needs ground: the row it stands on`);
+    if (op.op === 'text') fail(`${p}.ground`, 'text in a layer with sort "ground" needs ground: the row it stands on');
     const y = whole(op.y, 0), turned = op.rotate === 90 || op.rotate === 270, scale = whole(op.scale, 1);
     const box = (w, h) => y + (turned ? w : h) * scale - 1;
     if (op.op === 'pixel') return y;
@@ -1107,7 +1098,6 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         copy: ['x', 'y', 'from', 'symbol', 'sx', 'sy', 'w', 'h', ...transform, 'remap', 'ground'],
         autotile: ['x', 'y', 'symbol', 'mask', 'mode', 'remap', 'ground'],
         box: ['x', 'y', 'w', 'd', 'h', 'top', 'left', 'right', 'edge', 'ground'],
-        forms: ['x', 'y', 'shapes', 'light', 'lamps', 'outline', 'ground'],
         tilemap: ['x', 'y', 'tile', 'rows', 'legend', 'outside', 'empty', 'classes', 'seed', 'layout'],
         outline: ['color', 'diagonal', 'position', 'width', 'directions'],
         dither: ['x', 'y', 'w', 'h', 'color', 'erase', 'density', 'direction', 'pattern', 'offset', 'seed', 'scale', 'over'],
@@ -1429,23 +1419,6 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
           const marked = edge && ((f === 0 && face(i, j + 1) > 0) || (f === 1 && face(i + 1, j) === 2));
           put(x + i, y + j, marked ? edge : faces[f]);
         }
-      } else if (op.op === 'forms') {
-        // Shapes in their local colours, painted as volumes under one light (src/forms.js).
-        const look = key => color(key, `${p}.shapes`), dim = new Map();
-        const brightness = key => { if (!dim.has(key)) { const c = look(key); dim.set(key, (c[0] * 3 + c[1] * 6 + c[2]) / 2550); } return dim.get(key); };
-        (Array.isArray(op.shapes) ? op.shapes : []).forEach((shape, i) => { if (isObject(shape) && shape.color !== undefined) color(shape.color, `${p}.shapes[${i}].color`); else if (isObject(shape) && Array.isArray(shape.rows)) for (const key of new Set(shape.rows.join(''))) if (key !== '.' && key !== ' ') color(key, `${p}.shapes[${i}].rows`); });
-        const line = op.outline === undefined || op.outline === 'self' || op.outline === false ? null : color(op.outline, `${p}.outline`);
-        const { cells, empty, lost } = paintForms(op, { path: p, width, height, ramps, brightness, fail, object, spend, settled: settledFor(op) });
-        if (checkGrids) return;
-        unseen.push(...empty);
-        op.shapes.forEach((shape, i) => {
-          const at = `${p}.shapes[${i}]`, missing = empty.find(says => says.startsWith(`${at} `)), place = placeOf(at, shape);
-          if (missing) hidden.set(missing, place); else shown.add(place);
-          if (missing && shape.on === undefined) away.add(missing);
-        });
-        // A picture may run off its canvas on purpose (a portrait's shoulders, a backdrop), and so may each of a set of them; a wing cut in one frame of eight is a slip.
-        if (plays) for (const [shape, pixels] of lost) clip(shape, pixels);
-        cells.forEach((key, i) => { if (key !== null) put(i % width, Math.floor(i / width), line && key === op.outline ? line : look(key)); });
       } else if (op.op === 'tilemap') {
         // A character map drawn from this recipe's symbols and autotile templates, with the legend, variants and rules of
         // scene tilemaps (see expandTilemap in autotile.js). Later operations see the composed result: dither over its
@@ -1548,7 +1521,7 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
         let inside = shape === 'ellipse' ? (i, j, w, h) => ((i + .5 - w / 2) / (w / 2)) ** 2 + ((j + .5 - h / 2) / (h / 2)) ** 2 <= 1 : null, region = null;
         if (op.points !== undefined) {
           for (const key of ['w', 'h', 'shape']) if (op[key] !== undefined) fail(`${p}.${key}`, 'points give the region itself');
-          // The same corners as a painted shape's, which are not whole numbers.
+          // Corners need not be whole numbers.
           const whole = at => Array.isArray(at) ? at.map(n => Number.isFinite(n) ? Math.round(n) : n) : at;
           const corners = polygonPoints({ ...op, points: Array.isArray(op.points) ? op.points.map(whole) : op.points }, p), xs = corners.map(at => at[0]), ys = corners.map(at => at[1]);
           const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left + 1, h = Math.max(...ys) - top + 1;
@@ -2104,10 +2077,6 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
   // outline among the ops of a frame drawn in layers has nothing to surround. In a frame that draws nothing at all
   // (an effect's empty frame) it is no mistake.
   const idle = hollow.filter(path => frames[Number(/frames\[(\d+)\]/.exec(path)?.[1])]?.data.some((value, i) => i % 4 === 3 && value));
-  // Off the canvas in a whole picture that plays, a shape is a cloud or a ship yet to come in: a balloon's sky named 525.
-  const waits = says => away.has(says) && played.has(Number(/^project\.frames\[(\d+)\]/.exec(says)?.[1])) && picture(says);
-  const never = unseen.filter(says => !shown.has(hidden.get(says)) && !waits(says));
-  if (never.length) warnings.push(`${never.length > 1 ? `${never.length} shapes` : 'A shape'} drew nothing: ${never.slice(0, 12).join('; ')}${never.length > 12 ? ` and ${never.length - 12} more` : ''} ${never.length > 1 ? 'lie' : 'lies'} outside the canvas or outside the shape it is on, or a later shape covers that place: a mark goes on the shape seen there.`);
   if (idle.length) warnings.push(`An outline drew nothing: ${idle[0]}${idle.length > 1 ? ` and ${idle.length - 1} more` : ''} surrounds what its own buffer holds, and a frame's ops and each of its layers are buffers apart. Put the outline at the end of the layer it should surround.`);
   // A frame continued with `from` keeps that frame's pixels as exact colours, and a frame palette recolours only what
   // the frame itself draws: with nothing drawn, the frame is the same picture again. (A lit fuse and a relic's glint
@@ -2121,8 +2090,6 @@ function renderFrames(spec, options, visit, checkGrids = false, Origins = BlendO
     name: projectName, width, height, frames, animations, palette, ramps,
     ...(headings && { headings }),
     ...(isStills(spec) && { stills: true }),
-    // A picture or character painted from shapes, which is judged as one and not as an effect (effectPlays in actions.js).
-    ...(isPainted(spec) && { painted: true }),
     ...(spec.animations === undefined && stillTileSet(spec, { name: projectName, frames }) && { stillTiles: true }),
     ...(options.stats && physics?.samples && { physics:physics.samples }),
     ...(options.stats && { work: { pixels: work, layerPixels, operations: operationCount } }),
@@ -2252,8 +2219,6 @@ export function describeStampRecipe(spec) {
 
 // Whether a recipe's frames are stills (its "animations" is an empty map), and whether it names animations of its own
 // (neither stills nor the field left out, which plays every frame in order).
-export const isPainted = spec => Array.isArray(spec?.frames) && spec.frames.some(frame => [frame?.ops, ...(Array.isArray(frame?.layers) ? frame.layers.map(layer => layer?.ops) : [])]
-  .some(ops => Array.isArray(ops) && ops.some(op => op?.op === 'forms' || op?.op === 'stamp' && typeof op.symbol === 'string' && op.symbol.startsWith('figure-'))));
 export const isStills = spec => isObject(spec?.animations) && !Object.keys(spec.animations).length;
 export const namesAnimations = spec => isObject(spec?.animations) && Object.keys(spec.animations).length > 0;
 // What a GIF, video frames or a check say of stills: there is no animation to play, and how to make one.
