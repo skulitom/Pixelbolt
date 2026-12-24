@@ -67,6 +67,11 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            and --sheet as for a recipe (a long scene's sheet is evenly sampled)
   pixelbolt gif-frames <folder> --fps 25 --out loop.gif [--loops 0] [--background color] [--prefix name_]
                                            A GIF from numbered PNG frames (name_0001.png ...); writes only --out
+  pixelbolt pack <folder> --out dir [--name hero] [--fps 12] [--timing times.json] [--gif-scale 3]
+                 [--background color] [--list-files] [--force]
+                                           PNG frames drawn by anything (walk_00.png, walk_01.png ..., jump_00.png)
+                                           as game files: sheet, atlas, single frames, Godot files and a GIF of each
+                                           animation, every pixel as it was
   pixelbolt still <recipe.json|-> --out <new.png> [--frame name] [--scale 1-16] [--force]
                                            One recipe frame as a PNG; writes only --out
   pixelbolt sequence <recipe|source|scene.json> --out folder --fps 30 [--size 1080p|WxH] [--scale n]
@@ -214,6 +219,8 @@ to blend onto a colour. The notes list what changed. Moving parts with finer pla
 or eight hex digits that are no palette name are read as the colour (--background 17191d).
 gif-frames reads the folder's numbered PNGs in number order, one GIF frame each, by the same rules; frames whose
 colours differ get colour tables of their own. --loops is the number of plays (0, the default, loops for ever).
+pack takes the frames of each animation in number order, from one folder or a folder for each, all of one size. --timing
+is a file or JSON of milliseconds: {"walk": 90, "attack": [80, 40, 120], "jump": {"ms": 80, "loop": false}}; --fps times the rest (10).
 still writes the first frame unless --frame names one exactly, with the bytes render writes to frames/<frame>.png.
 Default scale: the recipe's sheet.scale; --scale (1 to 16) sets that one frame's scale, within the 16,777,216 pixels
 one PNG holds. Without --frame the reply lists the recipe's first 12 frames and counts the rest.
@@ -267,6 +274,7 @@ const OPTIONS = {
   render: ['preset', 'size', 'from-png', 'changes', 'base', 'out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
   gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps'],
   'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
+  pack: ['out', 'name', 'fps', 'timing', 'gif-scale', 'background', 'list-files', 'force'],
   still: ['out', 'frame', 'scale', 'force'],
   sequence: ['events', 'motion-track', 'out', 'fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'force'],
   preview: ['port', 'open'],
@@ -304,7 +312,7 @@ function asksForHelp(args) {
 // The notes under the usage list, by the words each starts with, and the commands each is about (null: every one).
 const NOTES = [['Options:', null], ['--force allows', Object.keys(OPTIONS).filter(command => OPTIONS[command].includes('force'))],
 ['--embed-recipe on render', ['render', 'scene']], ['render and scene reply', ['render', 'scene']], ['compile, autotile and import save', ['compile', 'autotile', 'import']], ['import --pixelize takes', ['import']],
-['Palette references', null], ['Inspect:', ['inspect']], ['Patch accepts', ['patch']], ['GIF keeps', ['gif', 'render']], ['--background takes', Object.keys(OPTIONS).filter(command => OPTIONS[command].includes('background'))], ['gif-frames reads', ['gif-frames']], ['still writes', ['still']],
+['Palette references', null], ['Inspect:', ['inspect']], ['Patch accepts', ['patch']], ['GIF keeps', ['gif', 'render']], ['--background takes', Object.keys(OPTIONS).filter(command => OPTIONS[command].includes('background'))], ['gif-frames reads', ['gif-frames']], ['pack takes', ['pack']], ['still writes', ['still']],
 ['Sequence writes', ['sequence']], ['Command results', null], ['Patch: --changes', ['patch']], ['Build reads', ['build']]];
 function unknownCommand(command) {
   const guess = meant(command, Object.keys(OPTIONS));
@@ -1100,6 +1108,15 @@ try {
       const { data, ...gif } = folderGIF(positional[0], { fps: options.fps, ...(options.loops !== undefined && { loops: strictNumber(options.loops) }), ...(options.background !== undefined && { background: options.background }), ...(options.prefix !== undefined && { prefix: options.prefix }) });
       const written = await writeOutputs({ file: [options.out, data, '--out'] }, options.force);
       print({ ok: true, ...gif, bytes: data.length, ...written });
+    } else if (command === 'pack') {
+      if (!positional[0] || positional[0] === '-') throw new Error('pack requires a folder of PNG frames, named walk_00.png, walk_01.png and so on');
+      if (!options.out) throw new Error('pack requires --out <new folder>');
+      const { readFrames, timed, savePack } = await import('../src/pack.js'), { nameFromFile } = await import('../src/actions.js');
+      const { animations, files: read, notes } = readFrames(positional[0]), timing = options.timing === undefined ? undefined : await readJSONOption(options.timing, 'timing', '{"walk":90,"attack":[80,40,120]}');
+      const directory = path.resolve(options.out), { files, notes: missed = [], ...packed } = await savePack(directory, options.name ?? nameFromFile(path.resolve(positional[0])) ?? 'sprite', timed(animations, { timing, fps: options.fps }), {
+        ...(options['gif-scale'] !== undefined && { scale: strictNumber(options['gif-scale']) }), ...(options.background !== undefined && { background: options.background }), force: options.force === true, inputs: [...read, ...(options.timing && !options.timing.trimStart().startsWith('{') ? [options.timing] : [])]
+      });
+      print({ ok: true, ...packed, ...bundleFiles(directory, files, options), ...(notes.length + missed.length && { notes: [...notes, ...missed] }) });
     } else if (command === 'validate' && positional.length > 1) {
       if (positional.includes('-')) throw new Error('Stdin (-) cannot be combined with multiple files in validate');
       const results = [];

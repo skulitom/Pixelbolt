@@ -267,6 +267,7 @@ try {
     [['autotile', 'tiles.json', '--out'], 'tileset.json'],
     [['gif', 'sprite.json', '--out'], 'animation.gif'],
     [['gif-frames', 'pictures', '--fps', '10', '--out'], 'movie.gif'],
+    [['pack', 'pictures', '--name', 'dots', '--out'], 'packed', 'dots.png'],
     [['still', 'sprite.json', '--out'], 'icon.png'],
     [['import', 'pictures/one_0001.png', '--out'], 'imported.json'],
     [['scene', 'room.json', '--image'], 'view.png'],
@@ -441,6 +442,8 @@ try {
     [['skill', 'wrong'], /skill install/, /--dir/],
     [['build'], /pixelbolt\.build\.json/, /build --init/],
     [['gif-frames'], /requires a folder/, /numbered PNG/],
+    [['pack'], /requires a folder/, /walk_00\.png/],
+    [['pack', 'assets/empty', '--out', 'packed'], /no PNG frames/, /walk_00\.png/],
     [['gif-frames', 'assets/empty', '--fps', '10', '--out', 'movie.gif'], /numbered PNG/, /frame_0001\.png/]
   ];
   for (const [args, ...details] of cliMistakes) await check('usage for ' + args.join(' '), cwd => cliFailure(args, cwd, ...details));

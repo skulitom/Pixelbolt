@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as it was. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds.
+
 ### Painted pictures and characters
 
 - The new `forms` operation takes shapes in plain colours (outlines, tapering limbs, ellipses) and paints them as volumes under one light: shading along each colour's ramp, cast shadows between parts, a darker edge behind and a lit one in front where two parts of like lightness overlap, marks that take the light of what they lie on, wood, stone, brick, hair and leaves, lamps, highlights, marks that glow whatever the light, and an outline in each material's own dark. The result is ordinary palette pixels.

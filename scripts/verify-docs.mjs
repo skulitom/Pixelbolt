@@ -113,7 +113,7 @@ function readmeValidation(line) {
 // a reference. Complete option examples run on a suitable input; option names without a
 // value have their own exclusion. An unrecognised command with arguments fails the walk.
 function remainingCli(page, text, found) {
-  const commands = /^(?:autotile|build|compile|gif|gif-frames|help|import|init|inspect|mcp|overlay|patch|presets|preview|render|scene|schema|sequence|share|skill|still|validate)(?:\s|$)/;
+  const commands = /^(?:autotile|build|compile|gif|gif-frames|help|import|init|inspect|mcp|overlay|pack|patch|presets|preview|render|scene|schema|sequence|share|skill|still|validate)(?:\s|$)/;
   const attachments = [
     [/^sequence --events$/, 'examples/hero.poses.json', '--animation walk --fps 25 --out walk-frames'],
     [/^render --paper2d$/, 'examples/forest-spirit.json', '--out paper'],
@@ -821,7 +821,7 @@ function examples(page, text) {
         const workflowCall = page === 'docs/art-workflow.md' && /^(?:pixelbolt )?(?:compile|inspect|render|autotile|sequence|scene|presets|validate|import|preview) (?!--)/.test(span);
         const craftCall = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?(?:compile|inspect|gif|gif-frames|render|autotile|sequence|presets|validate|import|preview) (?!--)/.test(span);
         const craftPresetGIF = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?gif --preset /.test(span);
-        const guideCall = page === 'docs/agent-guide.md' && /^(?:(?:pixelbolt |node bin\/pixelbolt\.js )?(?:presets|inspect|patch|render|gif|gif-frames|still|compile|sequence|validate|preview)) (?!--)/.test(span);
+        const guideCall = page === 'docs/agent-guide.md' && /^(?:(?:pixelbolt |node bin\/pixelbolt\.js )?(?:presets|inspect|patch|render|gif|gif-frames|pack|still|compile|sequence|validate|preview)) (?!--)/.test(span);
         const presetCompile = /^(?:pixelbolt )?compile --preset /.test(span);
         const presetLookup = /^(?:pixelbolt )?presets --(?:find \S+|full$)/.test(span);
         if (/^(?:pixelbolt )?sequence <source>(?: |$)/.test(span)) {

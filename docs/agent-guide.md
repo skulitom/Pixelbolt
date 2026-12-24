@@ -765,6 +765,8 @@ For sharing where only GIF animates, `pixelbolt gif <recipe> --out <new.gif> [--
 
 `pixelbolt gif-frames <folder> --fps 25 --out <new.gif> [--loops 0] [--background color] [--prefix name_]` makes a GIF from a folder of numbered PNG frames (`name_0001.png` …, from `sequence`, a video tool or an editor) by the same rules, one GIF frame per file in number order. It never quantizes: a frame over 256 colours is refused by name, and frames whose colours differ across the loop each carry their own colour table, so thousands of colours over a loop stay exact. Frame k starts at k × 1000 / fps ms rounded to centiseconds, so 25 fps is 40 ms per frame, 30 fps alternates 30 and 40 ms and keeps the loop's length, and above 50 fps delays are raised to 20 ms (reported). `--loops` is the number of plays, 0 (default) for ever. Without transparency, frames after the first store only the rectangle that changed. The result reports the delays used, colours per frame and in all, gaps in the numbering, other PNGs left out and notes. The PNGs may be RGB, RGBA, greyscale or indexed with up to 8 bits per channel (not interlaced), all the same size and at most 4096 pixels a side, and 134,217,728 pixels (115 frames at 1080 × 1080) and 18,000 frames in all.
 
+`pixelbolt pack <folder> --out <new folder> [--name hero] [--fps 12] [--gif-scale 3]` turns finished PNG frames, drawn by a script, an editor or anything else, into game files: the sheet and atlas, single frames, Godot `SpriteFrames`, CSS, a preview page and a GIF of each animation. `walk_00.png`, `walk_01.png` … are the frames of `walk`, and `walk/00.png` … in a folder of its own are too; a PNG with no number is a still. Every frame has one size, and every visible pixel comes out as it went in. `--timing` holds milliseconds, `{"walk": 90, "attack": [80, 40, 120], "jump": {"ms": 80, "loop": false}}`, as a file or inline; `--fps` times the animations it leaves out, 10 a second by default. All frames together hold at most 4,194,304 pixels (72 frames at 320×180), and at most 256 frames. Past 256 colours in all, the bundle has no editable recipe.
+
 ## Video frames
 
 Before making frames for video, `pixelbolt validate <recipe> --fps 30` (MCP `pixel_validate` with `"fps": 30`) adds `frameGrid`: the frames whose durations are not whole video frames (with how many frames they are), and for each animation the positions a sequence would lengthen, shorten or never show, the pass length in video frames, whether a loop `closes` on the grid and `loopsThatFit` when it does not. It predicts exactly what `sequence` writes without writing anything.
@@ -1008,6 +1010,21 @@ Shell `gif`
 | `--recolor` | theme | — | — | Keep the effect's colours. |
 | `--sheet` | PNG path | — | — | No contact sheet. |
 | `--fps` | rate | — | — | `25` for a scene. |
+
+### Pack options
+
+Shell `pack`
+
+| CLI option | Shell value | MCP field | JSON value | When omitted |
+|---|---|---|---|---|
+| `--out` | folder | — | — | Required. |
+| `--name` | name | — | — | Use the folder's name. |
+| `--fps` | rate | — | — | 10 |
+| `--timing` | file or JSON | — | — | Time every frame by `--fps`. |
+| `--gif-scale` | 1–16 | — | — | 3 |
+| `--background` | color | — | — | Keep one-bit GIF transparency. |
+| `--list-files` | flag | — | — | Name each kind of file once. |
+| `--force` | flag | — | — | Stop at an existing file. |
 
 ### Frame folder GIF options
 
