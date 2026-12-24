@@ -168,8 +168,8 @@ test('CLI help topics print what pixel_help returns, and one section of a long g
   assert.match(JSON.parse(help('craft', 'zzzzqq').stderr).error, /and no paragraph that mentions it; its sections are [^.]+$/);
   // What is to be drawn opens with where the craft notes say how, whether the guide mentions the word or not; a
   // heading of that name is the heading.
-  assert.match(help('guide', 'portraits').stdout, /^# .*\n\n> To draw this \(portraits\), run pixelbolt help craft "Painted forms", and start from the preset "captain" where one is near\.\n$/);
-  assert.match(help('guide', 'icon').stdout, /^# .*\n\n> To draw this \(icon\), run .*\n>\n> No section of guide starts with "icon"\./);
+  assert.match(help('guide', 'portraits').stdout, /^# .*\n\n> To draw this \(portraits\) where you can run a script, draw it in your own code and pack the frames: run pixelbolt help craft "Drawing freely"\. As a recipe, run pixelbolt help craft "Painted forms", and start from the preset "captain" where one is near\.\n$/);
+  assert.match(help('guide', 'icon').stdout, /^# .*\n\n> To draw this \(icon\) where you can run a script, .*\n>\n> No section of guide starts with "icon"\./);
   assert.match(help('guide', 'Walk', 'cycle').stdout, /help craft "Painted characters"/);
   assert.doesNotMatch(help('craft', 'Characters').stdout, /To draw this/);
   assert.ok(help('workflow', 'all').stdout.length > 200000);

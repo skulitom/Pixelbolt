@@ -95,7 +95,8 @@ export const isSubject = (subject, word) => subject.words.some(each => word === 
 const subjectOf = name => SUBJECTS.find(subject => isSubject(subject, name.trim().toLowerCase()));
 const subjectLine = ({ section, presets }, name, via) => {
   const list = presets.map(preset => `"${preset}"`).join(', ').replace(/, ([^,]*)$/, ' or $1');
-  return `> To draw this (${name.trim()}), ${via === 'mcp' ? `call pixel_help with topic "craft" and name "${section}"` : `run pixelbolt help craft "${section}"`}${list ? `, and start from the preset ${list} where one is near` : ''}.`;
+  // Drawings made in an agent's own code were preferred in blind comparisons to ones drawn as recipes, so that comes first.
+  return `> To draw this (${name.trim()}) where you can run a script, draw it in your own code and pack the frames: ${via === 'mcp' ? 'call pixel_help with topic "craft" and name "Drawing freely"' : 'run pixelbolt help craft "Drawing freely"'}. As a recipe, ${via === 'mcp' ? `call pixel_help with topic "craft" and name "${section}"` : `run pixelbolt help craft "${section}"`}${list ? `, and start from the preset ${list} where one is near` : ''}.`;
 };
 // The size past which a section with parts lists them, what a search returns at most, and the length past which a
 // line gives only its sentences that mention the word.

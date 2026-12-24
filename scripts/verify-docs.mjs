@@ -822,6 +822,7 @@ function examples(page, text) {
         const craftCall = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?(?:compile|inspect|gif|gif-frames|render|autotile|sequence|presets|validate|import|preview) (?!--)/.test(span);
         const craftPresetGIF = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?gif --preset /.test(span);
         const guideCall = page === 'docs/agent-guide.md' && /^(?:(?:pixelbolt |node bin\/pixelbolt\.js )?(?:presets|inspect|patch|render|gif|gif-frames|pack|still|compile|sequence|validate|preview)) (?!--)/.test(span);
+        const packCall = /^(?:pixelbolt )?pack <folder> /.test(span);
         const presetCompile = /^(?:pixelbolt )?compile --preset /.test(span);
         const presetLookup = /^(?:pixelbolt )?presets --(?:find \S+|full$)/.test(span);
         if (/^(?:pixelbolt )?sequence <source>(?: |$)/.test(span)) {
@@ -896,7 +897,7 @@ function examples(page, text) {
           found.push({ line: i + 1, block: section, command: span });
         } else if (tool) found.push({ line: i + 1, tool: tool[1], command: span, args: JSON.parse(tool[2]),
           fullSchema: tool[1] === 'pixel_help' && line.includes('\x60' + span + '\x60 returns the complete recipe JSON Schema') });
-        else if (simple || quick || help || skillVideo || skillWalk || gameSlices || guideCall || workflowCall || craftCall || craftPresetGIF || presetCompile || presetLookup || craftScene || skillStart || skillLoop || publicIndex || patchGuide || sweep) {
+        else if (simple || quick || help || skillVideo || skillWalk || gameSlices || guideCall || packCall || workflowCall || craftCall || craftPresetGIF || presetCompile || presetLookup || craftScene || skillStart || skillLoop || publicIndex || patchGuide || sweep) {
           found.push({ line: i + 1, block: 'inline-' + found.length, inline: true, command: span,
             ...(patchGuide && { patchGuide: line.slice(line.indexOf(span) + span.length) }),
             ...(skillWalk && { walkPreset: line.match(/\x60presets ([\w-]+) --out actor\.poses\.json\x60/)[1] }) });

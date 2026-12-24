@@ -200,6 +200,10 @@ Joints, ropes and cloth: a rope bridge sags under a crate, a wrecking ball swing
 
 The fourteen presets are in [examples/](examples/) (`*.bodies.json`); agents compile them with MCP `pixel_compile` and read the format with `pixel_help` topic `bodies`. The [rigid bodies guide](docs/art-workflow.md#rigid-bodies) covers shapes, materials, sleeping, pivots, obstacles, joints, ropes, cloth, territories, power-ups and strikes, breaking, the score display, long matches, looks and the metadata. In a fluid source, a liquid takes the same `bodies`: they splash into water and float by their density, and land on sand and ride it when it slides ([above](#fluid-effects)).
 
+## Your own drawings, packed
+
+An agent that can run a script draws best in its own code: characters, creatures, icons, tiles and scenes, saved as true-size PNG frames (`walk_00.png`, `walk_01.png` … are the frames of `walk`). `pixelbolt pack <folder> --out <new folder>` turns the frames into a sprite sheet, an atlas, GIFs and Godot files without changing a visible pixel; `--timing` says how long each frame stays. The craft notes' section [Drawing freely](docs/agent-craft.md#drawing-freely) says how to work.
+
 ## Painted pictures and characters
 
 The `forms` operation takes shapes in plain colours and paints them as an artist would: one light, shading along each colour's ramp, shadows where one part covers another, wood, stone, hair and leaves, and an outline in each material's own dark. Parts of a posed character can be shapes too, painted afresh in every frame, so light stays put while the limbs swing.

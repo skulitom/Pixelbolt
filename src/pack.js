@@ -67,6 +67,8 @@ export async function savePack(directory, name, animations, { scale, background,
     rendered.frames.forEach((frame, i) => { frame.data = copyVisible(list[i].image); });
   }
   const bundle = await createBundle(recipe, { plain: !normals, rendered }), { project } = bundle, colors = Object.keys(recipe.palette ?? {}).length;
+  // The source of finished frames is whatever drew them; the recipe is a copy to edit.
+  if (whole) bundle.files.set('README.txt', Buffer.from(bundle.files.get('README.txt').toString('utf8').replace(`${name}.pixel.json: editable source`, `${name}.pixel.json: these frames as an editable recipe; their source is what drew them`)));
   // What is written is what came in: the sheet's own bytes, decoded, against every frame.
   const sheet = decodePNG(bundle.files.get(`${name}.png`)), cells = bundle.atlas.metadata.frames;
   let changed = 0;

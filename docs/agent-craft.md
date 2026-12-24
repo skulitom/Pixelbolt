@@ -4,7 +4,7 @@ Short checklists by subject, for the pixel art skill: read the one section the j
 
 ## Rules
 
-- The recipe is the source. Keep the JSON file. Don't paint PNGs with another library and don't hand-edit exported files.
+- Art made with a recipe is edited through the recipe: keep the JSON file, and don't hand-edit exported files. Art you [draw freely](#drawing-freely) is edited through your script.
 - An existing asset is edited through its recipe with patches. Rebuild from scratch only when the user asks.
 - Change one pixel with a patch, not by rewriting the recipe. A patch preview lists the frames it changes and, for small edits, each pixel; read that list.
 - Save edits to a new recipe (`--out`) rather than over the old one, and render each attempt into a new folder. Use `--force` only to replace output you made, and only when the user wants it replaced. A write to a file that exists is refused and leaves the old file as it was, so number your drafts (`sheet-1.png`, `sheet-2.png`) and read `ok` in the reply before opening an image: a sheet opened after a refused write is the earlier one.
@@ -15,6 +15,22 @@ Short checklists by subject, for the pixel art skill: read the one section the j
 - Fix the first structural error at its path and validate again. Broken operations are grouped, up to ten, with paths such as `project.frames[1].ops[0].rows[2]`. Don't guess field names; check `help guide <word>` or `help schema` (a source format's fields: `help fluid`, `help bodies effects.bodies`).
 - GIF keeps exact colours but drops partial transparency and rounds timing to 10 ms. Report the `notes` it returns.
 - If asked to match a named game's quality, make original art and report what the visible evidence supports.
+
+## Drawing freely
+
+How to draw a character, a creature, a portrait, icons, a prop, a building, tiles or a scene when you can run a script. You draw it in code of your own, and Pixelbolt turns the frames into game files. In blind comparisons, drawings made this way were preferred to ones drawn as recipes.
+
+1. **Write your own drawing code**, Python with Pillow or Node, in a work folder. Build whatever the picture needs: shapes, shading, fur, cloth, faces, effects. Nothing in the other sections limits it. Aim for professional game art.
+2. **Work at true pixel size**: no smoothing, no half-pixels, a chosen palette, clear pixels round a sprite.
+3. **Look at every draft**, enlarged and at true size, and redraw what looks weakest. For an animation, look at its frames in a row and at a GIF.
+4. **What people named when they said why they chose one**: clear outlines and definition, strong colour and contrast, a characterful build and face, shading that shows what a thing is made of, a full scene, and small movements such as plants in the wind.
+5. **Save the frames as PNG**: `walk_00.png`, `walk_01.png` … for the animation `walk`, and a name with no number for a still. All frames in a folder are one size, so give an arrow, icons, buildings and tiles of other sizes a folder each and pack each one.
+6. **Pack them**: `pixelbolt pack <folder> --out <new folder> --name hero` writes the sheet, atlas, single frames, Godot files, a preview page and a GIF of each animation, every visible pixel as you drew it. `--timing` takes milliseconds, `{"walk": 90, "attack": [80, 40, 120]}`, as a file or inline, and `--gif-scale 3` enlarges the GIFs.
+7. **Deliver** the packed folder and your scripts, which are the source for later changes. Say what a game needs to know: which way a character faces, where its feet are in the frame, the ground speed that fits its walk, and the frame and point where an arrow or a blow leaves.
+
+A drawing and a simulation go well together: draw the house, and lay a preset's smoke over its chimney or its fire in the hearth, in your own scene or as a second sprite.
+
+Take another route for fire, smoke, water, explosions and spells (a preset or a simulation, [Effects](#effects)), when you have only the MCP tools, or when the user wants an editable recipe or a change to one: then [Painted forms](#painted-forms) and [Painted characters](#painted-characters).
 
 ## Painted forms
 

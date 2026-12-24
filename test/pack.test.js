@@ -35,6 +35,8 @@ test('pack keeps every visible pixel, groups frames by name in number order and 
   assert.match(reply.notes.join(), /walk_sheet\.png was left out: it is 48×10, not 12×10/);
   for (const [i, image] of walk.entries()) assert.deepEqual(visible(decodePNG(await readFile(path.join(dir, 'out', 'frames', `walk-${i}.png`)))), visible(image), `walk ${i}`);
   assert.deepEqual((await readdir(path.join(dir, 'out', 'gifs'))).sort(), ['hit.gif', 'walk.gif']);
+  // The source of finished frames is whatever drew them, so the README does not call the recipe that.
+  assert.match(await readFile(path.join(dir, 'out', 'README.txt'), 'utf8'), /hero\.pixel\.json: these frames as an editable recipe; their source is what drew them/);
   assert.equal(cli('pack', path.join(dir, 'in'), '--out', path.join(dir, 'out'), '--name', 'hero').reply.ok, false);
 });
 
