@@ -1,6 +1,6 @@
 # 0.27.0
 
-**`pixelbolt pack` turns finished PNG frames into game files.** Draw the frames with any script or editor, then run `npx -y pixelbolt@0.27.0 pack <folder> --out <new folder>`: you get a sprite sheet, an atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as you drew it. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds.
+**`pixelbolt pack` turns finished PNG frames into game files.** Draw the frames with any script or editor, then run `npx -y pixelbolt@0.27.0 pack <folder> --out <new folder>`: you get a sprite sheet, an atlas, single frames, Godot files and a GIF of each animation. The sheet and the frames keep every visible pixel as you drew it; a GIF has no half-transparent pixels, and shows close colours when an animation has more than 256. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds.
 
 Run `npx -y pixelbolt@0.27.0 --help` with Node.js 20 or newer to see an example. The full command reference is available through `pixelbolt help`.
 
@@ -15,9 +15,9 @@ Run `npx -y pixelbolt@0.27.0 --help` with Node.js 20 or newer to see an example.
 
 These can change when you compile or export again:
 
-- Walks and runs of two-legged rigs seen from the side, where one step was longer than the other, and legs drawn with their knees pointing back.
+- Walks and runs of two-legged rigs seen from the side, where one step was longer than the other, or where the body rose by more than a pixel or so in one frame. Every motion of legs drawn with their knees pointing back.
 - Idles and walks of figures that hold a staff, cane, broom or halberd standing on the ground, or that carry something in an arm.
-- `fire-explosion`, and text with a capital V in the built-in font.
+- The `fire-explosion` preset (a source you saved from an earlier version stays as it is), and text with a capital V in the built-in font.
 - Video clips whose times fall between video frames, by up to a frame. At 25 and 50 fps nothing changes.
 
 Update the Pixelbolt pin on build manifests when upgrading.
