@@ -2,7 +2,7 @@
 
 Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skulitom/Pixelbolt/releases).
 
-## Unreleased
+## 0.27.0 (2026-12-25)
 
 - `pack` writes a GIF of frames with more than 256 colours too, in close colours shared by every frame, and says so. The sheet and frames keep every colour.
 - `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as it was. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds. A long or richly coloured scene packs too, up to 16,777,216 pixels of frames.
