@@ -4,7 +4,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
-- `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as it was. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds.
+- `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as it was. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds. A long or richly coloured scene packs too, up to 16,777,216 pixels of frames.
 
 ### Painted pictures and characters
 

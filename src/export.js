@@ -67,13 +67,14 @@ export function generateCSS(project, atlas) {
 // makes one). Its sheet is written beside the colour sheet on the same grid, as authored (+Y down) and with green
 // flipped as Godot and Unity read a normal map, with a Godot CanvasTexture pairing the two that the SpriteFrames then
 // draws through, so an AnimatedSprite2D with it takes light from Light2D nodes.
-export async function createBundle(spec, { normal, plain = false, origins, motionTrack, paper2d = false, emissive } = {}) {
+export async function createBundle(spec, { normal, plain = false, origins, motionTrack, paper2d = false, emissive, rendered } = {}) {
   if (typeof plain !== 'boolean') throw new PixelError('plain','expected true or false');
   if (plain && normal !== undefined) throw new PixelError('plain','choose plain export or a normal pass');
   if (typeof paper2d !== 'boolean') throw new PixelError('paper2d','expected true or false');
   if (emissive !== undefined && (!paper2d || plain))
     throw new PixelError('emissive','supply paper2d and a normal map before emission in slot 1');
-  const project = renderProject(spec, { normals: !plain && normal === undefined }, origins);
+  // `rendered` is the project already drawn (pack's finished frames); `spec` then only names its frames and animations.
+  const project = rendered ?? renderProject(spec, { normals: !plain && normal === undefined }, origins);
   const { width, height, sheet, frames, name } = project;
   const atlas = buildAtlas(project);
   const tiles = godotTiles(spec, project, atlas);

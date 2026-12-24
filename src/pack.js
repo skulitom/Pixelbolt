@@ -1,54 +1,93 @@
-// Finished frames, drawn by anything at all, into game files: `pixelbolt pack`. The frames go through the ordinary import, so the sheet, atlas, engine files and GIFs are those of any export, pixel for pixel.
+// Finished frames, drawn by anything at all, into game files: `pixelbolt pack`. The files are those of any export. Frames an editable
+// recipe can hold (256 colours, 4,194,304 pixels in all) go through the ordinary import; others go to the bundle as they are.
 // Node side. What must stay true: a frame's visible pixels come out exactly as they went in; nothing is overwritten.
 import path from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
-import { PixelError, renderProject } from './core.js';
+import { PixelError, renderProject, frameFits, frameTotalProblem, largestScale } from './core.js';
+import { PNG_PIXELS } from './recipe.js';
 import { decodePNG, importPNG } from './import.js';
 import { encodePNG } from './png.js';
 import { createBundle, writeBundle } from './export.js';
 import { animationGIF } from './gif.js';
 import { parseFrameRate } from './frame-rate.js';
 
+const GIF_PIXELS = 67108864, FRAMES = 256;
 const fail = (where, why) => { throw new PixelError(where, why); };
 
 // animations: { idle: { frames: [{ width, height, data }], ms: 100 or [ms, …], loop: true } }; one frame is a still.
-export function packRecipe(name, animations) {
-  const list = Object.entries(animations).flatMap(([key, a]) => a.frames.map((image, i) => ({ key, i, image, ms: Array.isArray(a.ms) ? a.ms[i] : a.ms ?? 100 })));
+function listed(name, animations) {
+  const list = Object.entries(animations).flatMap(([key, a]) => a.frames.map((image, i) => ({ key, i, image, called: `${key}-${i}`, ms: Array.isArray(a.ms) ? a.ms[i] : a.ms ?? 100 })));
   if (!list.length) fail('pack', 'no frames');
-  const { width, height } = list[0].image;
+  const { width, height } = list[0].image, shown = n => n.toLocaleString('en-US'), apart = Object.keys(animations).length > 1 ? 'pack some animations into a folder of their own' : 'use fewer frames or a smaller picture';
   for (const { key, i, image } of list) if (image.width !== width || image.height !== height) fail('pack', `${image.file ?? `${key} frame ${i}`} is ${image.width}×${image.height}, but the first frame is ${width}×${height}; every frame has one size, so the figure stays in place`);
   for (const { key, i, ms } of list) if (!Number.isInteger(ms) || ms < 1 || ms > 60000) fail('pack', `${key} frame ${i} has no time in whole milliseconds; ms is one number, or one for each of its ${animations[key].frames.length} frames`);
-  const columns = Math.max(1, Math.min(list.length, Math.floor(16384 / width), Math.ceil(Math.sqrt(list.length * height / width)))), rows = Math.ceil(list.length / columns), sheet = new Uint8ClampedArray(columns * width * rows * height * 4);
-  const frames = {}, played = {};
-  list.forEach(({ key, i, image, ms }, n) => {
-    const x = n % columns * width, y = Math.floor(n / columns) * height, called = `${key}-${i}`;
-    for (let v = 0; v < height; v++) for (let u = 0; u < width; u++) { const from = (v * width + u) * 4; if (image.data[from + 3]) sheet.set(image.data.subarray(from, from + 4), ((y + v) * columns * width + x + u) * 4); }
-    frames[called] = { frame: { x, y, w: width, h: height }, duration: ms }; (played[key] ??= []).push(called);
+  if (list.length > FRAMES) fail('pack', `${list.length} frames; one sheet holds at most ${FRAMES}, so ${apart}`);
+  const columns = Math.max(1, Math.min(list.length, Math.floor(16384 / width), Math.ceil(Math.sqrt(list.length * height / width)))), rows = Math.ceil(list.length / columns);
+  if (columns * width * rows * height > PNG_PIXELS) fail('pack', `${list.length} frames of ${width}×${height} make a sheet of ${shown(columns * width * rows * height)} pixels; one holds at most ${shown(PNG_PIXELS)}, so ${apart}`);
+  const played = {};
+  for (const { key, called } of list) (played[key] ??= []).push(called);
+  const moving = Object.fromEntries(Object.entries(played).filter(([key, f]) => f.length > 1 || animations[key].loop !== undefined).map(([key, f]) => [key, { frames: f, loop: animations[key].loop ?? true }]));
+  return { name, list, width, height, columns, rows, moving };
+}
+
+const copyVisible = ({ data }) => { const out = new Uint8ClampedArray(data.length); for (let i = 0; i < data.length; i += 4) if (data[i + 3]) out.set(data.subarray(i, i + 4), i); return out; };
+// An editable recipe needs a palette and room for its frames; other pictures are packed as they are.
+function editable({ list, width, height }) {
+  if (!frameFits(width, height) && list.length > 1 || frameTotalProblem(list.length, width, height)) return false;
+  const colors = new Set();
+  for (const { image: { data } } of list) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { colors.add(((data[i] << 24 | data[i + 1] << 16 | data[i + 2] << 8 | data[i + 3]) >>> 0)); if (colors.size > 256) return false; }
+  return true;
+}
+
+function recipeOf({ name, list, width, height, columns, rows, moving }) {
+  const sheet = new Uint8ClampedArray(columns * width * rows * height * 4), frames = {};
+  list.forEach(({ image, called, ms }, n) => {
+    const x = n % columns * width, y = Math.floor(n / columns) * height, data = copyVisible(image);
+    for (let v = 0; v < height; v++) sheet.set(data.subarray(v * width * 4, (v + 1) * width * 4), ((y + v) * columns * width + x) * 4);
+    frames[called] = { frame: { x, y, w: width, h: height }, duration: ms };
   });
-  const moving = Object.entries(played).filter(([key, f]) => f.length > 1 || animations[key].loop !== undefined);
-  const { recipe } = importPNG(encodePNG(sheet, columns * width, rows * height), { name, atlas: { frames, animations: Object.fromEntries(moving.map(([key, f]) => [key, { frames: f, loop: animations[key].loop ?? true }])) } });
-  if (!moving.length) recipe.animations = {};
+  const { recipe } = importPNG(encodePNG(sheet, columns * width, rows * height), { name, atlas: { frames, animations: moving } });
+  if (!Object.keys(moving).length) recipe.animations = {};
   return recipe;
 }
+export const packRecipe = (name, animations) => recipeOf(listed(name, animations));
 
 // Writes the bundle to `directory`, as `render` does, with a GIF of each animation at `scale`. An existing file stops it
 // unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over.
-export async function savePack(directory, name, animations, { scale = 3, background, normals = false, force = false, inputs = [] } = {}) {
-  const recipe = packRecipe(name, animations), project = renderProject(recipe), bundle = await createBundle(recipe, { plain: !normals });
-  // Past 256 colours a recipe is a list of single pixels, hundreds of megabytes for a scene, and no use to edit.
-  if (!recipe.palette) bundle.files.delete(`${name}.pixel.json`);
-  let changed = 0, at = 0;
-  for (const a of Object.values(animations)) for (const image of a.frames) {
-    const out = project.frames[at++].data;
-    for (let i = 0; i < out.length; i += 4) if ((image.data[i + 3] || out[i + 3]) && (image.data[i] !== out[i] || image.data[i + 1] !== out[i + 1] || image.data[i + 2] !== out[i + 2] || image.data[i + 3] !== out[i + 3])) changed++;
+export async function savePack(directory, name, animations, { scale, background, normals = false, force = false, inputs = [] } = {}) {
+  const plan = listed(name, animations), { list, width, height, columns, moving } = plan, whole = editable(plan);
+  if (normals && !whole) fail('normals', 'normal maps need frames an editable recipe holds: at most 256 colours and 4,194,304 pixels in all');
+  let recipe, rendered;
+  if (whole) recipe = recipeOf(plan);
+  else {
+    // A recipe of the same names and times on one empty pixel, drawn, then given the real pictures.
+    recipe = { version: 1, name, width: 1, height: 1, palette: {}, frames: list.map(({ called, ms }) => ({ name: called, duration: ms, ops: [] })), animations: moving };
+    rendered = renderProject(recipe, { normals: false });
+    Object.assign(rendered, { width, height, sheet: { ...rendered.sheet, columns } });
+    rendered.frames.forEach((frame, i) => { frame.data = copyVisible(list[i].image); });
+  }
+  const bundle = await createBundle(recipe, { plain: !normals, rendered }), { project } = bundle, colors = Object.keys(recipe.palette ?? {}).length;
+  if (!whole) bundle.files.delete(`${name}.pixel.json`);
+  // What is written is what came in: the sheet's own bytes, decoded, against every frame.
+  const sheet = decodePNG(bundle.files.get(`${name}.png`)), cells = bundle.atlas.metadata.frames;
+  let changed = 0;
+  for (const { image, called } of list) {
+    const { x, y } = cells[called].frame;
+    for (let v = 0; v < height; v++) for (let u = 0; u < width; u++) {
+      const a = (v * width + u) * 4, b = ((y + v) * sheet.width + x + u) * 4;
+      if ((image.data[a + 3] || sheet.data[b + 3]) && (image.data[a] !== sheet.data[b] || image.data[a + 1] !== sheet.data[b + 1] || image.data[a + 2] !== sheet.data[b + 2] || image.data[a + 3] !== sheet.data[b + 3])) changed++;
+    }
   }
   if (changed) fail('pack', `${changed} pixels came out differently; this is a fault in pack, not in the frames`);
   // A picture a GIF cannot hold (past 256 colours in a frame, or too large) still has its sheet, frames and player.
   const notes = [];
-  for (const key of Object.keys(recipe.animations ?? {})) try { bundle.files.set(`gifs/${key}.gif`, Buffer.from(animationGIF(project, key, { scale, background }).data)); }
-  catch (error) { if (!(error instanceof PixelError) || /scale|background/.test(error.path)) throw error; notes.push(`no GIF of ${key}: ${error.message.replace(/^gif: /, '')}`); }
+  for (const [key, { frames }] of Object.entries(moving)) try {
+    const fits = scale ?? Math.max(1, largestScale(frames.length * width * height, GIF_PIXELS, 4));
+    bundle.files.set(`gifs/${key}.gif`, Buffer.from(animationGIF(project, key, { scale: fits, background }).data));
+  } catch (error) { if (!(error instanceof PixelError) || /scale|background/.test(error.path)) throw error; notes.push(`no GIF of ${key}: ${error.message.replace(/^gif: /, '')}`); }
+  if (!whole) notes.push(`no ${name}.pixel.json: an editable recipe holds at most 256 colours and 4,194,304 pixels of frames`);
   const files = await writeBundle(bundle, directory, { force, inputs });
-  return { name, width: recipe.width, height: recipe.height, frames: recipe.frames.length, animations: Object.fromEntries(Object.entries(project.stills ? {} : project.animations).map(([key, a]) => [key, { frames: a.frames.length, duration: a.frames.reduce((n, k) => n + project.frames[k].duration, 0), loop: a.loop }])), colors: Object.keys(recipe.palette ?? {}).length || 'more than 256', files, ...(notes.length && { notes }) };
+  return { name, width, height, frames: list.length, animations: Object.fromEntries(Object.entries(project.stills ? {} : project.animations).map(([key, a]) => [key, { frames: a.frames.length, duration: a.frames.reduce((n, k) => n + project.frames[k].duration, 0), loop: a.loop }])), ...(whole && { colors }), files, ...(notes.length && { notes }) };
 }
 
 // The animations in a folder of PNGs. walk_00.png, walk_01.png … are the frames of "walk" in number order, and so are

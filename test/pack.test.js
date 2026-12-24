@@ -52,10 +52,26 @@ test('a still packs without animations, and a picture past 256 colours without a
   assert.deepEqual(still.animations, {});
   assert.ok(!still.files.some(file => file.endsWith('.gif')));
   const many = [picture(0, { width: 40, height: 40, colors: 900 }), picture(1, { width: 40, height: 40, colors: 900 })], rich = await savePack(path.join(dir, 'many'), 'scene', { play: { frames: many, ms: 80 } });
-  assert.equal(rich.colors, 'more than 256');
+  assert.match(rich.notes.join(), /no scene\.pixel\.json/);
   assert.match(rich.notes.join(), /no GIF of play: .*256/);
   assert.ok(rich.files.some(file => file.endsWith('scene.png')) && !rich.files.some(file => /\.pixel\.json$|\.gif$/.test(file)));
   assert.deepEqual(visible(decodePNG(await readFile(path.join(dir, 'many', 'frames', 'play-1.png')))), visible(many[1]));
+});
+
+test('pack takes a scene longer than a recipe holds, with every pixel and time in its atlas', async t => {
+  const dir = await folder(t, {}), frames = Array.from({ length: 20 }, (_, i) => picture(i, { width: 480, height: 480 }));
+  const packed = await savePack(path.join(dir, 'long'), 'storm', { sail: { frames, ms: 70, loop: true } });
+  assert.deepEqual([packed.frames, packed.animations], [20, { sail: { frames: 20, duration: 1400, loop: true } }]);
+  const sheet = decodePNG(await readFile(path.join(dir, 'long', 'storm.png'))), atlas = JSON.parse(await readFile(path.join(dir, 'long', 'storm.atlas.json'), 'utf8'));
+  for (const i of [0, 7, 19]) {
+    const { frame: { x, y, w, h } } = atlas.frames[`sail-${i}`], cell = new Uint8ClampedArray(w * h * 4);
+    for (let v = 0; v < h; v++) cell.set(sheet.data.subarray(((y + v) * sheet.width + x) * 4, ((y + v) * sheet.width + x + w) * 4), v * w * 4);
+    assert.ok(Buffer.from(cell.buffer).equals(Buffer.from(frames[i].data.buffer)), `frame ${i}`);
+  }
+  const gif = await readFile(path.join(dir, 'long', 'gifs', 'sail.gif'));
+  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1440, 1440]);
+  assert.throws(() => packRecipe('x', { a: { frames: Array(257).fill(picture(0)) } }), /257 frames; one sheet holds at most 256/);
+  await assert.rejects(savePack(path.join(dir, 'vast'), 'x', { a: { frames: Array(80).fill(frames[0]) } }), /make a sheet of .* pixels; one holds at most 16,777,216/);
 });
 
 test('pack says which frame or time is wrong, and writes nothing', async t => {
