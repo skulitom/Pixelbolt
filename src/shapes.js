@@ -460,6 +460,22 @@ function blastPuffs(count, seed) {
   return list;
 }
 
+// The lobes a puff of smoke is made of: how high the one at (du, dv) stands, which bends the puff's edge, and how much of
+// its own light side is there. A smooth ball with one light and one dark side is a stone, so smoke is lit as one cloud
+// and its puffs and lobes only lean the tone a little.
+function lobe(du, dv, r, index, seed) {
+  const step = Math.max(3, r * 0.75), cu = Math.floor(du / step), cv = Math.floor(dv / step);
+  let best = -1, lit = 0;
+  for (let j = cv - 1; j <= cv + 1; j++) for (let i = cu - 1; i <= cu + 1; i++) {
+    const key = (i + 40) * 97 + j + 40, a = random(seed, 700 + index, key), b = random(seed, 900 + index, key), size = step * (0.72 + random(seed, 1100 + index, key) * 0.36);
+    const x = du - (i + 0.2 + a * 0.6) * step, y = dv - (j + 0.2 + b * 0.6) * step, d = (x * x + y * y) / (size * size);
+    if (d >= 1) continue;
+    const stands = Math.sqrt(1 - d);
+    if (stands > best) { best = stands; lit = (-x * 0.55 - y * 0.85) / size; }
+  }
+  return { high: Math.max(0, best), lit };
+}
+
 // ---- Painting ------------------------------------------------------------------------------------------------------
 // The layer's own frame: local (u, v) undoes its tilt and squash around its centre, so a squashed ring lies on the
 // ground and a tilted slash cuts on a diagonal.
@@ -701,6 +717,7 @@ const PAINTERS = {
   },
   // An explosion as a boil of puffs. Each swells, is thrown outward, cools from white through its look's colours to
   // smoke at its own rate (`burn`), so some are smoke while others still glow, unless nothing is to be smoke (cool 1).
+  // Smoke swells and rises to its end, and is lit as one cloud (lobe).
   // One noise over the whole then eats it away with the puffs at their size, so it thins as one cloud: puffs that shrank
   // where they were ended as separate stones, and where two overlap the nearer one is seen whole, so there are
   // folds between them. As one disc (a burst) an explosion was a flat blob that turned grey. The field is heat: from
@@ -711,26 +728,30 @@ const PAINTERS = {
     for (const puff of layer.balls) {
       const age = (now - puff.start) / puff.life;
       if (age <= 0 || age >= 1) continue;
-      const flung = Math.min(1, age * 1.6), left = 1 - flung, grown = 1 - Math.min(1, age * 2), shrunk = Math.max(0, age - 0.5) * 2, swell = age < 0.5 ? 1 - 0.5 * grown * grown * grown : 1 + 0.12 * shrunk - 0.3 * shrunk * shrunk;
+      const flung = Math.min(1, age * 1.6), left = 1 - flung, grown = 1 - Math.min(1, age * 2), older = Math.max(0, age - 0.5) * 2, swell = age < 0.5 ? 1 - 0.5 * grown * grown * grown : 1 + (layer.cool < 1 && n > 0 ? 0.3 * older : 0.12 * older - 0.3 * older * older);
       const far = (puff.far * (1 - left * left * left) + age * 0.08) * R, r = puff.size * swell * R;
-      if (r >= 0.8) live.push({ age, r, u: puff.x * far, v: puff.y * far, lift: puff.lift * R, slip: age * layer.boil, chill: age * cooling / (1 + (puff.burn - 1) * uneven) });
+      // Smoke goes up, the more the older it is.
+      const rise = layer.cool < 1 ? Math.max(0, age - 0.45) * 0.3 : 0;
+      const chill = age * cooling / (1 + (puff.burn - 1) * uneven), smoky = layer.cool ? Math.max(0, Math.min(1, (chill - 0.55) * 3)) : 1;
+      if (r >= 0.8) live.push({ age, r, smoky, u: puff.x * far, v: puff.y * far - rise * R, lift: puff.lift * R, slip: age * layer.boil, chill });
     }
     // How much of it is burning yet: the middle of the whole is hottest while it is young.
     const young = Math.max(0, 1 - now * 2);
-    paintArea(put, W, H, s.cx, s.cy, R * 1.2 * s.frame.reach + 2, s.frame, (u, v) => {
+    paintArea(put, W, H, s.cx, s.cy, R * 1.45 * s.frame.reach + 2, s.frame, (u, v) => {
       let high = -Infinity, heat = 0, light = 0;
       for (let i = 0; i < live.length; i++) {
-        const { age, r, u: pu, v: pv, lift, slip, chill } = live[i], du = u - pu, dv = v - pv, d2 = du * du + dv * dv;
+        const { age, r, smoky, u: pu, v: pv, lift, slip, chill } = live[i], du = u - pu, dv = v - pv, d2 = du * du + dv * dv;
         if (d2 >= r * r * 1.7) continue;
         // Its own patch of noise, which rises through it as it burns.
         const nu = 512 + du + i * 61, nv = 512 + dv + i * 37 + slip, grain = layer.noiseAt(nu, nv) * 0.75 + layer.detail(nu, nv) * 0.25;
-        const rough = n * Math.min(1, r / 6), reach = r * (1 + rough * (grain - 0.5) * 0.85), d = d2 / (reach * reach);
+        const rough = n * Math.min(1, r / 6), lump = smoky && r > 4 ? lobe(du, dv, r, i, layer.seed) : null;
+        const reach = r * (1 + rough * (grain - 0.5) * 0.85) * (lump ? 1 + smoky * (lump.high - 0.62) * 0.5 : 1), d = d2 / (reach * reach);
         if (d >= 1 || n > 0 && age > 0.55 && grain * 0.55 + layer.noiseAt(700 + (u * 0.8 + v * 0.6) * 0.7, 700 + (v * 0.8 - u * 0.6) * 0.7) * 0.45 < (age - 0.55) * 1.7 + (d - 0.5) * 0.3) continue;
         const face = Math.sqrt(1 - d), top = lift + face * r;
         if (top <= high) continue;
         const core = Math.max(0, 1 - Math.sqrt(u * u + v * v) / (0.55 * R));
         high = top; heat = 1.05 - chill + (face * 0.9 - 0.22) * (1 - age * 0.4) + (grain - 0.5) * n * 0.9 + core * young * 0.6;
-        light = (-du * 0.55 - dv * 0.85) / r + face * 0.9 - 0.45 + (grain - 0.5) * n * 0.8;
+        light = lump ? (-u * 0.35 - v * 0.56) / R + (-du * 0.375 - dv * 0.57) / r + (face - 0.62) * 0.5 + lump.lit * 0.15 : (-du * 0.55 - dv * 0.85) / r + face * 0.9 - 0.45 + (grain - 0.5) * n * 0.8;
       }
       if (high === -Infinity) return 0;
       return layer.cool && heat > 0 ? 0.2 + Math.min(1, heat / 1.6) * 0.8 : 0.11 + Math.max(-1, Math.min(1, light)) * 0.08;

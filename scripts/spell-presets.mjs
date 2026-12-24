@@ -122,7 +122,7 @@ export const spellPresets = {
           {
             "kind": "ring",
             "look": "shock",
-            "at": [48, 58],
+            "at": [48, 62],
             "frames": [1, 9],
             "radius": [18, 45],
             "width": [10, 6, 4],
@@ -134,7 +134,7 @@ export const spellPresets = {
           {
             "kind": "star",
             "look": "fire",
-            "at": [48, 48],
+            "at": [48, 52],
             "frames": [0, 2],
             "radius": [38, 20],
             "points": 4,
@@ -147,14 +147,14 @@ export const spellPresets = {
           {
             "kind": "blast",
             "look": "fire",
-            "at": [48, 48],
-            "radius": [36, 40]
+            "at": [48, 52],
+            "radius": [36, 39]
           }
         ],
         "emitters": [
           {
             "name": "embers",
-            "at": [48, 48],
+            "at": [48, 52],
             "ring": { "radius": 16, "outward": true },
             "burst": 18,
             "start": 2,

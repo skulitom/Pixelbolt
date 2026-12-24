@@ -50,6 +50,49 @@ function recipeOf({ name, list, width, height, columns, rows, moving }) {
   if (!Object.keys(moving).length) recipe.animations = {};
   return recipe;
 }
+// One set of at most 255 colours for a GIF of frames with more, the same in every frame so nothing flickers: the colours
+// are split at the middle of their widest channel until there are enough groups, each group is its average, or the one colour that is most of
+// it, and every pixel shows the nearest.
+function fewerColors(project, sequence) {
+  const counts = new Map(), pictures = sequence.frames.map(index => project.frames[index]);
+  for (const { data } of pictures) for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) { const color = data[i] << 16 | data[i + 1] << 8 | data[i + 2]; counts.set(color, (counts.get(color) ?? 0) + 1); }
+  const group = colors => {
+    let widest = 0, shift = 0, pixels = 0;
+    for (const s of [8, 16, 0]) { let low = 255, high = 0; for (const color of colors) { const v = color >> s & 255; if (v < low) low = v; if (v > high) high = v; } if (high - low > widest) { widest = high - low; shift = s; } }
+    for (const color of colors) pixels += counts.get(color);
+    return { colors, shift, weight: widest * Math.sqrt(pixels) };
+  };
+  const groups = [group([...counts.keys()].sort((a, b) => a - b))];
+  while (groups.length < 255) {
+    let at = 0;
+    for (let i = 1; i < groups.length; i++) if (groups[i].weight > groups[at].weight) at = i;
+    const { colors, shift, weight } = groups[at];
+    if (!weight) break;
+    colors.sort((a, b) => (a >> shift & 255) - (b >> shift & 255) || a - b);
+    const total = colors.reduce((sum, color) => sum + counts.get(color), 0);
+    let cut = 0, seen = 0;
+    while (cut < colors.length - 1 && (seen < total / 2 || !cut)) seen += counts.get(colors[cut++]);
+    groups.splice(at, 1, group(colors.slice(0, cut)), group(colors.slice(cut)));
+  }
+  const table = groups.map(({ colors }) => {
+    let pixels = 0, r = 0, g = 0, b = 0, most = colors[0];
+    for (const color of colors) { const n = counts.get(color); pixels += n; r += (color >> 16) * n; g += (color >> 8 & 255) * n; b += (color & 255) * n; if (n > counts.get(most)) most = color; }
+    return counts.get(most) * 2 >= pixels ? most : Math.round(r / pixels) << 16 | Math.round(g / pixels) << 8 | Math.round(b / pixels);
+  });
+  const shown = new Map();
+  for (const color of counts.keys()) {
+    let best = Infinity, near = 0;
+    for (const entry of table) { const r = (entry >> 16) - (color >> 16), g = (entry >> 8 & 255) - (color >> 8 & 255), b = (entry & 255) - (color & 255), off = r * r + g * g + b * b; if (off < best) { best = off; near = entry; } }
+    shown.set(color, near);
+  }
+  const frames = [...project.frames];
+  for (const index of sequence.frames) {
+    const data = Uint8ClampedArray.from(frames[index].data);
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) { const color = shown.get(data[i] << 16 | data[i + 1] << 8 | data[i + 2]); data[i] = color >> 16; data[i + 1] = color >> 8 & 255; data[i + 2] = color & 255; }
+    frames[index] = { ...frames[index], data };
+  }
+  return { ...project, frames };
+}
 export const packRecipe = (name, animations) => recipeOf(listed(name, animations));
 
 // Writes the bundle to `directory`, as `render` does, with a GIF of each animation at `scale`. An existing file stops it
@@ -80,11 +123,18 @@ export async function savePack(directory, name, animations, { scale, background,
     }
   }
   if (changed) fail('pack', `${changed} pixels came out differently; this is a fault in pack, not in the frames`);
-  // A picture a GIF cannot hold (past 256 colours in a frame, or too large) still has its sheet, frames and player.
+  // A GIF frame holds 256 colours, so a richer picture's GIF is drawn in fewer. One too large for a GIF still has its
+  // sheet, frames and player.
   const notes = [];
   for (const [key, { frames }] of Object.entries(moving)) try {
     const fits = scale ?? Math.max(1, largestScale(frames.length * width * height, GIF_PIXELS, 4));
-    bundle.files.set(`gifs/${key}.gif`, Buffer.from(animationGIF(project, key, { scale: fits, background }).data));
+    let gif;
+    try { gif = animationGIF(project, key, { scale: fits, background }); } catch (error) {
+      if (!(error instanceof PixelError) || !/a GIF frame holds 256/.test(error.message)) throw error;
+      gif = animationGIF(fewerColors(project, project.animations[key]), key, { scale: fits, background });
+      notes.push(`gifs/${key}.gif shows close colours, at most 255, since a GIF holds no more; the sheet and frames keep every colour`);
+    }
+    bundle.files.set(`gifs/${key}.gif`, Buffer.from(gif.data));
   } catch (error) { if (!(error instanceof PixelError) || /scale|background/.test(error.path)) throw error; notes.push(`no GIF of ${key}: ${error.message.replace(/^gif: /, '')}`); }
   if (!whole) notes.push(`no ${name}.pixel.json: an editable recipe holds at most 256 colours and 4,194,304 pixels of frames`);
   const files = await writeBundle(bundle, directory, { force, inputs });

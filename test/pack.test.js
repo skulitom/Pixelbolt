@@ -55,8 +55,11 @@ test('a still packs without animations, and a picture past 256 colours without a
   assert.ok(!still.files.some(file => file.endsWith('.gif')));
   const many = [picture(0, { width: 40, height: 40, colors: 900 }), picture(1, { width: 40, height: 40, colors: 900 })], rich = await savePack(path.join(dir, 'many'), 'scene', { play: { frames: many, ms: 80 } });
   assert.match(rich.notes.join(), /no scene\.pixel\.json/);
-  assert.match(rich.notes.join(), /no GIF of play: .*256/);
-  assert.ok(rich.files.some(file => file.endsWith('scene.png')) && !rich.files.some(file => /\.pixel\.json$|\.gif$/.test(file)));
+  // Its GIF is drawn in close colours, 255 at most, and says so.
+  assert.match(rich.notes.join(), /gifs\/play\.gif shows close colours, at most 255/);
+  assert.ok(rich.files.some(file => file.endsWith('scene.png')) && !rich.files.some(file => /\.pixel\.json$/.test(file)));
+  const gif = await readFile(path.join(dir, 'many', 'gifs', 'play.gif'));
+  assert.equal(gif.subarray(0, 6).toString(), 'GIF89a');
   assert.deepEqual(visible(decodePNG(await readFile(path.join(dir, 'many', 'frames', 'play-1.png')))), visible(many[1]));
 });
 

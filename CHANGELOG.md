@@ -4,6 +4,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `pack` writes a GIF of frames with more than 256 colours too, in close colours shared by every frame, and says so. The sheet and frames keep every colour.
 - `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as it was. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds. A long or richly coloured scene packs too, up to 16,777,216 pixels of frames.
 - The skill, `help` and a preset search that finds nothing now send an agent that can run a script to draw characters, pictures, icons, tiles, scenes and new effects in its own code and pack the frames (`help craft "Drawing freely"`). In blind comparisons, art made this way was preferred to art made as recipes. Presets and simulations stay as quick, ready-made effects, and recipes for the MCP tools alone and for editable art.
 
@@ -33,7 +34,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ### Effects
 
-- The new effect shape `blast` draws a whole explosion in one layer: puffs that swell, fly outward, cool each at its own time from white through fire to smoke and are eaten away. Other colours make it magic or poison, and `cool: 0` a cloud of dust. `fire-explosion` is built on it; it was one flat ball that turned to a grey lump.
+- The new effect shape `blast` draws a whole explosion in one layer: puffs that swell, fly outward, cool each at its own time from white through fire to smoke and are eaten away. Other colours make it magic or poison, and `cool: 0` a cloud of dust. `fire-explosion` is built on it; it was one flat ball that turned to a grey lump. Its smoke swells, rises and is lit as one cloud.
 - Its puffs each cool at a rate of their own, so smoke and fire mix, and the smoke thins as one cloud instead of ending as separate lumps.
 - An effect may have 32 shape layers (it was 16).
 - A spell can be shown in its scene: `shine` in a particle effect takes `floor`, the sprite that is the ground, which gets a warm pool of light under whatever shines, and `far`, sprites too distant to be lit, such as a sky. The craft guide says how to stage a spell with a caster and a target beside the bare file for the game.
