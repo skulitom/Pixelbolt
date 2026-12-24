@@ -2,10 +2,10 @@
 
 Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skulitom/Pixelbolt/releases).
 
-## Unreleased
+## 0.27.0 (2026-12-25)
 
 - `pack` writes a GIF of frames with more than 256 colours too, in close colours shared by every frame, and says so. The sheet and frames keep every colour.
-- `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation, with every visible pixel as it was. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds. A long or richly coloured scene packs too, up to 16,777,216 pixels of frames.
+- `pixelbolt pack <folder>` turns finished PNG frames, drawn by any script or editor, into game files: sheet, atlas, single frames, Godot files and a GIF of each animation. The sheet and frames keep every visible pixel as it was; a GIF has no half-transparent pixels. Frames are grouped by name (`walk_00.png`, `walk_01.png`) or by folder, and `--timing` gives each its milliseconds. A long or richly coloured scene packs too, up to 16,777,216 pixels of frames.
 - The skill, `help` and a preset search that finds nothing now send an agent that can run a script to draw characters, pictures, icons, tiles, scenes and new effects in its own code and pack the frames (`help craft "Drawing freely"`). In blind comparisons, art made this way was preferred to art made as recipes. Presets and simulations stay as quick, ready-made effects, and recipes for the MCP tools alone and for editable art.
 
 ### Characters in motion
@@ -28,7 +28,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - A frame's `tile` takes a `mask` (and `mode`): tiles drawn by hand join a Godot terrain and a Tiled Wang set, which only tiles drawn with `autotile` did.
 - `shade` takes any outline (`points`), lays coloured light (`onto`, a key on the light's ramp) without greying what it falls on, and in a layer reaches the layers under it (`below`).
 - An autotile's seam warnings end with the pixels that mend every broken edge at once. Fixing them join by join took several compiles and could go round in a circle at an inner corner.
-- A set of stills, a scene that fills its canvas and a frame no animation plays no longer warn of shapes cut by the edge. `clipping` still lists them, and `validate` names three of the places and counts the rest.
+- A scene that fills its canvas, and a frame that none of the recipe's animations plays, no longer warn of shapes cut by the edge. `clipping` still lists them, and `validate` names three of the places and counts the rest.
 - The error that stops a drawing over its work budget says where it stopped and which operations took the most.
 - The capital V of the built-in font comes to a point; in a word such as INVENTORY it read as a U.
 
