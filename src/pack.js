@@ -14,9 +14,10 @@ import { parseFrameRate } from './frame-rate.js';
 const GIF_PIXELS = 67108864, FRAMES = 256;
 const fail = (where, why) => { throw new PixelError(where, why); };
 
+// Frame numbers are as wide as the last one, so a folder lists the frames in order.
 // animations: { idle: { frames: [{ width, height, data }], ms: 100 or [ms, …], loop: true } }; one frame is a still.
 function listed(name, animations) {
-  const list = Object.entries(animations).flatMap(([key, a]) => a.frames.map((image, i) => ({ key, i, image, called: `${key}-${i}`, ms: Array.isArray(a.ms) ? a.ms[i] : a.ms ?? 100 })));
+  const list = Object.entries(animations).flatMap(([key, a]) => a.frames.map((image, i) => ({ key, i, image, called: `${key}-${String(i).padStart(String(a.frames.length - 1).length, '0')}`, ms: Array.isArray(a.ms) ? a.ms[i] : a.ms ?? 100 })));
   if (!list.length) fail('pack', 'no frames');
   const { width, height } = list[0].image, shown = n => n.toLocaleString('en-US'), apart = Object.keys(animations).length > 1 ? 'pack some animations into a folder of their own' : 'use fewer frames or a smaller picture';
   for (const { key, i, image } of list) if (image.width !== width || image.height !== height) fail('pack', `${image.file ?? `${key} frame ${i}`} is ${image.width}×${image.height}, but the first frame is ${width}×${height}; every frame has one size, so the figure stays in place`);

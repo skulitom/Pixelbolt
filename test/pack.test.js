@@ -33,7 +33,7 @@ test('pack keeps every visible pixel, groups frames by name in number order and 
   assert.deepEqual(reply.animations.hit, { frames: 2, duration: 240, loop: false });
   assert.deepEqual(reply.animations.walk, { frames: 11, duration: 367, loop: true });
   assert.match(reply.notes.join(), /walk_sheet\.png was left out: it is 48×10, not 12×10/);
-  for (const [i, image] of walk.entries()) assert.deepEqual(visible(decodePNG(await readFile(path.join(dir, 'out', 'frames', `walk-${i}.png`)))), visible(image), `walk ${i}`);
+  for (const [i, image] of walk.entries()) assert.deepEqual(visible(decodePNG(await readFile(path.join(dir, 'out', 'frames', `walk-${String(i).padStart(2, '0')}.png`)))), visible(image), `walk ${i}`);
   assert.deepEqual((await readdir(path.join(dir, 'out', 'gifs'))).sort(), ['hit.gif', 'walk.gif']);
   // The source of finished frames is whatever drew them, so the README does not call the recipe that.
   assert.match(await readFile(path.join(dir, 'out', 'README.txt'), 'utf8'), /hero\.pixel\.json: these frames as an editable recipe; their source is what drew them/);
@@ -69,7 +69,7 @@ test('pack takes a scene longer than a recipe holds, with every pixel and time i
   assert.deepEqual([packed.frames, packed.animations], [20, { sail: { frames: 20, duration: 1400, loop: true } }]);
   const sheet = decodePNG(await readFile(path.join(dir, 'long', 'storm.png'))), atlas = JSON.parse(await readFile(path.join(dir, 'long', 'storm.atlas.json'), 'utf8'));
   for (const i of [0, 7, 19]) {
-    const { frame: { x, y, w, h } } = atlas.frames[`sail-${i}`], cell = new Uint8ClampedArray(w * h * 4);
+    const { frame: { x, y, w, h } } = atlas.frames[`sail-${String(i).padStart(2, '0')}`], cell = new Uint8ClampedArray(w * h * 4);
     for (let v = 0; v < h; v++) cell.set(sheet.data.subarray(((y + v) * sheet.width + x) * 4, ((y + v) * sheet.width + x + w) * 4), v * w * 4);
     assert.ok(Buffer.from(cell.buffer).equals(Buffer.from(frames[i].data.buffer)), `frame ${i}`);
   }
