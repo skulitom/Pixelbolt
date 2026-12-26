@@ -52,13 +52,14 @@ test('a name names the recipe, the animation that was named for it and its frame
 // pixel_compile's preset test does, those are compiled here for their kind, not for each preset: their compiles were
 // most of this test's time. KEPT are compiled too: two that draw what no other preset here does (sand-slide copy
 // operations, one scaled; plank-tip a scaled grid) and eight quick ones, so the count below still notices fluids losing
-// their own-name animation. Were one renamed, every preset is compiled again. Bodies are all compiled: bodies.js keeps
-// drawing caches for a worker's whole life, so a second compile in one process is a check of its own.
-// TWICE are the kinds compiled a second time for every preset, under the name: bodies, for those caches, and poses, whose
-// bones and masses craft.js keeps the same way. Any other kind is for its first preset; its others name what their plain
-// compile made, since a name is given to the compiled recipe (actions.js renameRecipe).
+// their own-name animation. Were one renamed, every preset is compiled again.
+// KEEPS finds the sources whose drawings outlive a compile: bodies.js keeps its pictures and discs for a worker's whole
+// life, and craft.js its bones and masses. That is every rigid body and pose, a fluid that holds bodies and an effect that
+// takes a figure from poses. A second compile of one in the same process is a check of its own, so they are compiled again
+// under the name, as is the first preset of any other kind. The rest name what their plain compile made, since a name is
+// given to the compiled recipe (actions.js renameRecipe).
 const PINNED = { fluid: 'smoke-puff', powder: 'quarry-blast' };
-const TWICE = ['bodies', 'poses'];
+const KEEPS = /"bodies":|"pixelforge-(?:bodies|poses)"/;
 const KEPT = ['sand-slide', 'plank-tip', 'torch', 'drip', 'dust-wave', 'campfire', 'steam-vent', 'explosion', 'magic-swirl', 'splash'];
 
 test('every preset compiles under another name to the same pixels', async () => {
@@ -71,7 +72,8 @@ test('every preset compiles under another name to the same pixels', async () => 
   let moved = 0;
   for (const entry of entries.filter(item => !pinned(item))) {
     // The plain recipe is drawn before it is named, so a rename that changed it in place would show.
-    const plain = await made(entry.name), drawn = pixels(plain.recipe), again = TWICE.includes(entry.kind) || !kinds.has(entry.kind);
+    const plain = await made(entry.name), drawn = pixels(plain.recipe);
+    const again = !kinds.has(entry.kind) || KEEPS.test(JSON.stringify((await loadPreset(await findPreset(entry.name))).source));
     kinds.add(entry.kind);
     const named = await compiled(entry.name, { name: 'renamed-thing', ...(!again && { compiler: () => plain }) });
     assert.deepEqual(pixels(named), drawn, entry.name);
