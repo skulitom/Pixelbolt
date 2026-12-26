@@ -30,8 +30,8 @@ test('every Effects lab preset still compiles with the controls at their extreme
     const source = await load(file), names = Object.keys(source.effects);
     for (const end of ['min', 'max']) {
       // Every effect of the file is at its extreme at once, as the lab compiles them when each was edited (effects-lab.js
-      // edited()). An effect draws the same whatever the others are set to, and all of them at their most ask more of the
-      // limits a compile's effects share than one does beside the rest as shipped.
+      // edited()). An effect draws the same whatever the others are set to, and all of them at their most ask at least as
+      // much of the limits a compile's effects share as one does beside the rest as shipped.
       const values = { strength: extreme('strength', end), speed: extreme('speed', end) };
       const { metadata } = compileEffects(names.reduce((edited, name) => editedEffects(edited, name, values, 7), source));
       // Another seed and more particles must not leave one on the last frame: an emitter's last spawn and longest life,
