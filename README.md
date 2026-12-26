@@ -1,5 +1,7 @@
 # Pixelbolt
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-skulitom-pixelbolt-d5f40b2b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-skulitom-pixelbolt-d5f40b2b)
+
 **The PNG is the editable project.** Send a game artist a sprite sheet.
 They can recover its palette, named frames and timing from that one file,
 change a frame and export the animation again. Keep the original simulation

@@ -1,5 +1,7 @@
 # Pixelbolt
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-skulitom-pixelbolt-d5f40b2b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-skulitom-pixelbolt-d5f40b2b)
+
 [English](https://github.com/skulitom/Pixelbolt/blob/main/README.md) · [简体中文](https://github.com/skulitom/Pixelbolt/blob/main/README.zh-CN.md) · [日本語](https://github.com/skulitom/Pixelbolt/blob/main/README.ja.md) · [한국어](https://github.com/skulitom/Pixelbolt/blob/main/README.ko.md) · [Español](https://github.com/skulitom/Pixelbolt/blob/main/README.es.md) · [Português](https://github.com/skulitom/Pixelbolt/blob/main/README.pt-BR.md) · Русский
 
 > Это краткое изложение английского README на русском языке. Подробности о каждой функции, ограничения и последние изменения смотрите в [README на английском](https://github.com/skulitom/Pixelbolt/blob/main/README.md). При расхождениях верным считается английский README.
