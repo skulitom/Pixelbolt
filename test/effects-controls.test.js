@@ -27,13 +27,16 @@ test('every Effects lab preset compiles on its own and comes back unchanged with
 
 test('every Effects lab preset still compiles with the controls at their extremes, and its one-shots still end empty', async () => {
   for (const { file } of EFFECT_PRESETS) {
-    const source = await load(file);
-    for (const name of Object.keys(source.effects)) for (const end of ['min', 'max']) {
+    const source = await load(file), names = Object.keys(source.effects);
+    for (const end of ['min', 'max']) {
+      // Every effect of the file is at its extreme at once, as the lab compiles them when each was edited (effects-lab.js
+      // edited()). An effect draws the same whatever the others are set to, and all of them at their most ask at least as
+      // much of the limits a compile's effects share as one does beside the rest as shipped.
       const values = { strength: extreme('strength', end), speed: extreme('speed', end) };
-      const { metadata } = compileEffects(editedEffects(source, name, values, 7));
+      const { metadata } = compileEffects(names.reduce((edited, name) => editedEffects(edited, name, values, 7), source));
       // Another seed and more particles must not leave one on the last frame: an emitter's last spawn and longest life,
       // and every layer's window, end before it.
-      if (endsEmpty(file, source.effects[name])) assert.equal(metadata.effects[name].residue, 0, `${file} ${name} at ${end} still draws on its last frame`);
+      for (const name of names) if (endsEmpty(file, source.effects[name])) assert.equal(metadata.effects[name].residue, 0, `${file} ${name} at ${end} still draws on its last frame`);
     }
   }
 });

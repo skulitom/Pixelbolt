@@ -16,7 +16,8 @@ import { build } from '../src/build.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cli = (cwd, ...args) => spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { cwd, encoding: 'utf8' });
 const temp = async t => { const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-name-')); t.after(() => rm(dir, { recursive: true, force: true })); return dir; };
-const compiled = async (preset, options = {}) => compileAction((await loadPreset(await findPreset(preset))).source, { preset, call: 'cli', ...options }).recipe;
+const made = async (preset, options = {}) => compileAction((await loadPreset(await findPreset(preset))).source, { preset, call: 'cli', ...options });
+const compiled = async (preset, options) => (await made(preset, options)).recipe;
 const pixels = recipe => renderProject(recipe).frames.map(frame => [frame.duration, Buffer.from(frame.data).toString('base64')]);
 
 test('a name names the recipe, the animation that was named for it and its frames, and draws the same', async () => {
@@ -51,9 +52,14 @@ test('a name names the recipe, the animation that was named for it and its frame
 // pixel_compile's preset test does, those are compiled here for their kind, not for each preset: their compiles were
 // most of this test's time. KEPT are compiled too: two that draw what no other preset here does (sand-slide copy
 // operations, one scaled; plank-tip a scaled grid) and eight quick ones, so the count below still notices fluids losing
-// their own-name animation. Were one renamed, every preset is compiled again. Bodies are all compiled: bodies.js keeps
-// drawing caches for a worker's whole life, so a second compile in one process is a check of its own.
+// their own-name animation. Were one renamed, every preset is compiled again.
+// KEEPS finds the sources whose drawings outlive a compile: bodies.js keeps its pictures and discs for a worker's whole
+// life, and craft.js its bones and masses. That is every rigid body and pose, a fluid that holds bodies and an effect that
+// takes a figure from poses. A second compile of one in the same process is a check of its own, so they are compiled again
+// under the name, as is the first preset of any other kind. The rest name what their plain compile made, since a name is
+// given to the compiled recipe (actions.js renameRecipe); a second compile of those is not checked here.
 const PINNED = { fluid: 'smoke-puff', powder: 'quarry-blast' };
+const KEEPS = /"bodies":|"pixelforge-(?:bodies|poses)"/;
 const KEPT = ['sand-slide', 'plank-tip', 'torch', 'drip', 'dust-wave', 'campfire', 'steam-vent', 'explosion', 'magic-swirl', 'splash'];
 
 test('every preset compiles under another name to the same pixels', async () => {
@@ -62,10 +68,15 @@ test('every preset compiles under another name to the same pixels', async () => 
   const kept = entries.filter(entry => KEPT.includes(entry.name));
   const picks = new Set([...Object.entries(PINNED).map(([kind, name]) => entries.find(entry => entry.kind === kind && entry.name === name) ?? entries.find(entry => entry.kind === kind)), ...kept]);
   const pinned = item => kept.length === KEPT.length && goldenCases.get(item.kind)?.includes(item.base) && !picks.has(item);
+  const kinds = new Set();
   let moved = 0;
   for (const entry of entries.filter(item => !pinned(item))) {
-    const plain = await compiled(entry.name), named = await compiled(entry.name, { name: 'renamed-thing' });
-    assert.deepEqual(pixels(named), pixels(plain), entry.name);
+    // The plain recipe is drawn before it is named, so a rename that changed its drawing in place would show.
+    const plain = await made(entry.name), drawn = pixels(plain.recipe);
+    const again = !kinds.has(entry.kind) || KEEPS.test(JSON.stringify((await loadPreset(await findPreset(entry.name))).source));
+    kinds.add(entry.kind);
+    const named = await compiled(entry.name, { name: 'renamed-thing', ...(!again && { compiler: () => plain }) });
+    assert.deepEqual(pixels(named), drawn, entry.name);
     assert.equal(named.name, 'renamed-thing');
     assert.ok(!named.frames.some(frame => frame.name === entry.name || frame.name.startsWith(`${entry.name}-`)) || Object.hasOwn(named, 'headings'), `${entry.name} keeps frames of the old name`);
     if (Object.hasOwn(named.animations ?? {}, 'renamed-thing')) moved++;
