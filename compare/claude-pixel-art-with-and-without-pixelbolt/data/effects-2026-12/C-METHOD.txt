@@ -1,0 +1,90 @@
+[Published copy. Internal names and local paths are replaced in [square brackets] or left out, and tests are called A, B, C and D as on the page; METHOD.txt and RESULT.txt mean the files of the same test here. The ten moves m01 to m10 come from an outside game's design notes: their names and notes are not published. Files named here that are not in this folder (METHOD-REVIEW.txt, RESULT-CHECK.txt, FREEZE.txt, kit/, runs/, renders/, transcripts) are not published.]
+
+Test C: IS IT THE SKILL'S TEXT OR THE EFFECT FORMAT? Method, written 22 Dec 2026, 19:34 UTC, BEFORE any maker ran.
+[internal note left out]
+
+QUESTION
+Test A and Test B showed no gain from Pixelbolt 0.26.0 over no art tool. The [planner]'s untested reading ([an internal note]) names two causes: the skill's
+text, and the effect format. Three arms on the same engine separate them.
+
+THE ARMS (claude-opus-5-6, headless Claude Code 2.1.348, isolated as in Test A: no memory, no CLAUDE.md, no MCP server, no web tools; a neutral folder of its own with a random name)
+  T  Pixelbolt's skill as `npx -y pixelbolt@latest skill install --project` leaves it (0.26.0, 170 files).
+  S  the same install, with one file changed: SKILL.md is today's front matter (name and description, byte for byte, so it is offered to the agent in the same words) and then the short skill.
+     docs/, examples/, the schemas, the command line tool and its help are the same as in T.
+  N  an empty folder, no art tool.
+T and S get the same message byte for byte; N's differs by the one clause " with Pixelbolt (its skill is installed in this project)".
+
+THE SHORT SKILL (written by a session that knows none of this)
+- Writer: one fresh isolated claude-opus-5-6 session. It had 0.26.0's own docs, schemas and examples (without today's SKILL.md), the command line tool, and the [planner]'s brief, word for word
+  (kit/writers.py SKILL). It was told of no test, no result, no effect to be made.
+- Checker: a second fresh isolated session (kit/checkers.py SK): any hint at a particular effect, every command run on 0.26.0, the brief kept. What it finds is fixed by the WRITER's own session kind (a fresh one
+  given the page and the finding), not by me; then the page is frozen with its SHA-256 (short-skill.txt; the hash stands in FREEZE.txt) and nothing changes after.
+- Known leak, left in on purpose: the tool itself still speaks T's language. `inspect` and `render` print "weak" lines that ask for eight drafts and a comparison with shipped effects, and `help craft "New effects"` says the
+  same. That is part of the engine as shipped. I log which S makers read it and whether they followed it; if most did, S is not a clean test of the text, and RESULT.txt says so.
+
+THE BRIEFS: 20 (briefs.json)
+- OLD TEN: the moves of Test A, notes and glossary word for word.
+- NEW TEN: notes in the same four lines, by two fresh isolated sessions that were told of no tool: one was asked for sixteen effects a stock list would not have, one for ten of the common kinds. A third fresh session
+  with the list of Pixelbolt's shipped effects labelled each: does a shipped effect, recoloured or slightly changed, draw it? The five labelled yes are taken (Glass Teardrop, Salt Pillar, Late Cut, Root Lightning, Soup's
+  Ready), and five labelled no, drawn by a seed so that battle and world come out five and five (Wolf Eclipse, Fallstreak Hole, Ammonite Split, Fairy Ring, Orrery Wakes). Nobody tuned to them.
+- ONE MESSAGE for all arms, now with one sentence more than this afternoon, to end the staging problem: "The sheet has a transparent background and holds the effect alone: one sequence of equal-sized frames, read left to
+  right, top to bottom." No size, palette, frame count.
+- ALL SIXTY MAKERS ARE FRESH, the old ten too, in all three arms. The order allowed this afternoon's T and N deliveries to be reused. I don't, for two reasons: they were made to a message without that sentence, so S would have met another
+  request than T and N; and a second, independent draw of T against N on the old ten is worth having. It costs about twenty minutes.
+- Order: the new ten first, arms mixed in every round; then the old ten. A brief whose three arms are not all in by 21:35 is left out, by name.
+
+WHICH FILES ARE JUDGED: frozen with a reason and SHA-256 before any judge runs (kit/cut3.py). The GIF by Test A's rule. The sheet: the main one, named first in the maker's last message. Voids, STOPPED, LIMIT and ERROR as in Test A; N is void if
+it touches Pixelbolt or another art tool. A maker with nothing to judge loses by default; defaults are printed beside the count, never in it.
+
+THE TWO READS (judge claude-opus-5-6, one fresh isolated session per packet, both orders, a brief goes to an arm only when both orders name its picture; "no real difference" or disagreeing orders = even)
+- PRIMARY, the common ground: frames cut from the transparent sheets, timed as in the GIF, on one mid-tone ground (#6f7f86), the same whole-number enlargement for both (3 or 2; own numbers where that would leave a thumbnail, by name). If a
+  sheet's cells are not the GIF's frames, the sheet's own cells are shown in order with even times, by name. A sheet that cannot be cut, or is not transparent, leaves its comparisons, by name.
+- SECOND: the GIFs as delivered.
+- Three comparisons a brief: S against T, S against N, T against N. Question: "which one fits the described effect better as an effect in a finished pixel art game: A, B, or no real difference?"
+- KNOWN ANSWERS: the four pairs of Test A, both orders, with each read. Two or more of 8 missed voids that read.
+- WRONG-MOVE CONTROL, on the primary read: each brief's notes with the right picture against another brief's by the same arm, both orders, all three arms (up to 120 sessions). Under 70% for an arm is said in the first lines.
+
+PASS LINES, as the plan has them, on the primary read of the 20 (or in the same proportion, 60% and 25%, of those that can be judged):
+  TEXT    S ahead of T on 12 or more and behind on 5 or fewer: the skill's text is a cause.
+  FORMAT  S behind N on 12 or more and ahead on 5 or fewer: the effect format is a cause.
+  Both can hold. Neither: "not separated", and nothing is claimed.
+The new ten and the old ten are also given apart. T against N has no pass line; it says whether this afternoon's result comes back.
+What each outcome would and would not mean is written here, before the run: FORMAT compares a tool arm that must draw in Pixelbolt's formats, with 600 words of help, against free code; a loss could also come from an agent meeting the
+format for the first time or from the short skill being poor. TEXT would show that a request-first page does better than today's on this job, not which of its sentences does it.
+
+ALSO REPORTED, per arm: minutes, turns, price, characters of text read, pictures looked at; for T and S the source formats and layer kinds used, and whether pictures drawn in other code were imported (against the short skill); canvas sizes; the
+grid check in code (kit/gridcheck.py) of sheets and GIFs.
+
+RESULT.txt: the answer in four lines, one table a comparison, what the losing pictures got wrong, what it does not show, the short skill in an appendix. A fresh agent checks it against the raw record.
+
+AMENDMENT A1 (22 Dec 2026, 22:00 UTC, BEFORE any maker ran). The session that wrote the above was cut at 19:35 by the app ending; nothing but preparation had run. Design and pass lines are unchanged. New:
+- THE CLOCK (it replaces every time above; from the [planner]'s message of 21:58). Makers: up to five at a time until 23:10, then two; none starts after 00:35. The new ten first, in all three arms, then the old ten. A brief whose three arms
+  are not all in by 00:45 is left out, by name. Judges: up to four at a time, never more than five sessions with the makers. Order of judging: the primary read, all three comparisons; then the known answers and the control; then
+  the GIFs. Stop at 02:00 with what is complete. If only the new ten are in, the pass lines are read in the same proportion (6 of 10 or more, and 2 of 10 or fewer) and RESULT.txt says that ten briefs decide less than twenty.
+- ORDER OF THE MAKERS: brief by brief, the three arms of a brief next to one another in a drawn order (instead of in rounds), so that a cut leaves whole briefs. The arms are still mixed at every moment.
+- A QUEUE THAT SURVIVES A CUT: kit/runner3.py, started detached, writes PROGRESS.txt and skips what is done. A maker cut in the middle is run again in a fresh folder, and its cut transcript is kept and named; that is not a void and not a choice
+  of mine: nobody has seen its picture.
+- The install is pinned to 0.26.0 (`npx -y pixelbolt@0.26.0 skill install --project`) instead of @latest, so that a release during the night cannot split the arms. npm's newest at 21:57 is still 0.26.0.
+- The skill's checker was cut too and is run again from the start, with the same page and the same words (its cut transcript: runs/checker-skill-cut.jsonl).
+
+AMENDMENT A2 (22 Dec 2026, 22:04 UTC, BEFORE any maker ran), after the fresh method review (METHOD-REVIEW.txt: 5 MUST, 10 SHOULD). Where a line above differs, these govern.
+M1. EMPTY FRAMES. The way Test A and Test B saved the cut sheets dropped a fully empty frame and let the frame before it hang. kit/cut3.py now writes the frames so that they come back one for one (checked on read-back: frame count of the
+    different pictures, whole time, last frame). The fault sits in the common-ground reads of Test A and Test B, not in their gates (those read the GIFs as delivered): an empty last frame was lost in 10 of 10 Pixelbolt and 8 of 10 no-tool pictures on Opus,
+    7 of 10 and 1 of 9 on Haiku, 5 of 7 and 4 of 5 on Sonnet. Those reads are judged again after this run's judges, and both RESULT.txt files get a dated correction whatever comes out.
+M2. A SHEET THAT IS NOT TRANSPARENT leaves the primary read, by name, by this rule in code: in more than half of its frames 90% or more of the outermost ring of pixels is not see-through; or no pixel of the sheet is see-through.
+M3. FORMAT is printed by the plan's letter. Beside it stands the reading: the line alone could also come from a poor short skill, so RESULT.txt calls the format a cause only if, on the same briefs, T too is behind N more often than ahead and S is not
+    behind T by the mirror of the TEXT line. Otherwise it says "by the letter, but the short skill itself may be the reason".
+M4. ONE SET FOR ALL THREE COMPARISONS: the briefs with all three pictures and two valid answers in each of the three comparisons. With n of them, "ahead" means at least 60% of n rounded up and "behind" at most 25% of n rounded down (20: 12 and 5; 10: 6 and 2).
+    Under 8 briefs no line is read. Wins by default stay beside the count, never in it.
+M5. If the sets are packed apart, each pack has its own seed, the known answers go into the first only, and kit/score3.py counts all packs together.
+S1, S2, S3. Both runners share one live count (never more than five sessions over both); sessions left over from a killed runner are ended at the next start; a usage limit is never written as a result and stops the queue.
+S4. The old ten are not neutral for S: the [planner]'s brief for the short skill came from reading how Pixelbolt lost on them (its writer never saw them). If a line is met on the twenty but not in proportion on the new ten, RESULT.txt says that it is carried by the old ten and
+    does not call it shown.
+S5. S against N is also given apart for briefs where S's canvas is smaller than N's and where it is not.
+S6. ENLARGEMENT: the same whole number for both, 3 or 2, as long as each picture then fits 20 pages (12 before); own numbers only beyond that; nothing is shrunk unless one frame alone is larger than a page. Counts with and without pairs shown at own numbers.
+S7. THE JUDGED FILES ARE CHOSEN BY A SCRIPT (kit/choose3.py), written before any maker ended. GIF: the only different animation in out/ (enlargement ignored; folders of drafts and single frames left out); of several, the one named first in the last message. Sheet: of
+    the PNGs in out/ (no normal maps, look sheets, previews, single frames, animated strips) those that divide into the GIF's frame size, or into the frame size a data file in out/ states; of several, the one named first in the last message, then the one that holds most
+    of the GIF's frames. Where the script is unsure I choose, and say so with the reason in frozen.json.
+S8. The cut prints how many sheet frames match the GIF's; sheets shown with even times are counted per arm in RESULT.txt.
+S9. A judge session that still has a fault (a page not opened, a file outside its folder, a wrong form) after three tries is void.
+S10. The 00:45 rule is applied by the script, from the time each maker ended; RESULT.txt names the late arm.

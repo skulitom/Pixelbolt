@@ -1,0 +1,58 @@
+[Published copy. Internal names and local paths are replaced in [square brackets] or left out, and tests are called A, B, C and D as on the page; METHOD.txt and RESULT.txt mean the files of the same test here. The ten moves m01 to m10 come from an outside game's design notes: their names and notes are not published. Files named here that are not in this folder (METHOD-REVIEW.txt, RESULT-CHECK.txt, FREEZE.txt, kit/, runs/, renders/, transcripts) are not published.]
+
+Test D: SHOULD THE AGENT DRAW FREELY AND PIXELBOLT ONLY PACK IT? Method, written Wed 23 Dec 2026, 21:58 UTC, BEFORE any maker ran.
+[internal note left out]
+Kit and raw record: [not published] (kit copied from test C's and changed where named here). Yesterday's test: C-METHOD.txt, C-RESULT.txt.
+
+QUESTION
+Yesterday both ways of drawing THROUGH Pixelbolt lost to no art tool (today's skill 4 to 14, a short skill 5 to 13). Two things are asked now:
+ 1. If the agent draws as it does with no tool, and Pixelbolt only imports the finished sheet and writes the game files, are the pictures as good as with no tool, and are the game files right?
+ 2. Was today's skill held back by its advice on size (its agents' canvas was smaller than no tool's on 19 of 20)?
+
+TWO NEW ARMS, 20 makers each (claude-opus-5-6, headless Claude Code 2.1.348, isolated as yesterday: no memory, no CLAUDE.md, no MCP server, no web tools, a neutral folder of its own)
+ P  Pixelbolt 0.26.0's skill as installed, with ONE file changed: SKILL.md is today's front matter byte for byte, then a page of about 380 words (import-skill.txt): draw with your own code as if no tool were here; import the sheet; set the
+    timing; render the game files. Written by the [planner]'s session, which knows yesterday's results and briefs: it holds no hint at any effect, only the order of work and the commands, each run once before the freeze.
+ C  today's skill, whole, from a copy of the 0.26.0 package with the size advice cut: step 6 of 'New effects' ('Size it for where it is seen ... Theirs are 48 to 96 pixels a side ... on a canvas of 64 ...') is replaced by its own last-but-few words, 'a size the
+    request names is the request's', and 'at 48 to 96 pixels' is cut from one line on water. The copy stands in a node_modules folder one level above the maker's folder, so `npx -y pixelbolt@0.26.0` runs it (checked). ALL 20 of yesterday's makers with today's skill had read that
+    step, through the tool's own help, not on the skill's page.
+    LEFT IN, and so not tested: the look `--beside shipped`, whose shipped effects are 48 to 96 pixels, and the replies that call a drawing small beside them. C asks about the words, not about the whole pull of the shipped set.
+ COMPARED WITH yesterday's pictures, unchanged, no new makers: N (no art tool) and T (today's skill), same model, same Claude Code version, same 20 briefs, made 22 Dec 22:07 to 22:54.
+ THE MESSAGE: P and C get T's message byte for byte (briefs.json, message_tool). It asks for a sheet and a GIF; it names no engine.
+
+WHAT IS JUDGED, AND HOW: as yesterday's PRIMARY read (METHOD.txt there, with A1 and A2): frames cut from the transparent sheets, on one ground (#6f7f86), equal enlargement, one fresh isolated claude-opus-5-6 judge a packet, both orders, a brief goes to an arm only when both
+ orders name its picture. Same question, same chooser, cutter and voids.
+ Three comparisons: P against N, C against T, P against T. Known answers (8 sessions) and the wrong-move control for P and C (80 sessions). 208 sessions. The GIFs as delivered are not judged this time.
+
+THE GAME FILES OF P (kit/engine4.py, in code, no judge). Right = all of: (a) out/ holds the sheet, the .atlas.json and the .tres; (b) cutting the sheet by the atlas gives, frame for frame and in order, the pixels of the maker's own drawing sheet; (c) the .tres names the same
+ rectangles in the same order; (d) the time of each frame in the atlas, the .tres and the GIF agrees within 10 ms; (e) no frame of the drawing is missing, an empty one included; (f) Godot itself, headless, loads the .tres and reports the same frame count and times, if a Godot is
+ on this PC. The maker's own drawing sheet is the file it gave to `import` (from its transcript). A maker that never imports, or delivers a sheet of its own instead, is not right.
+
+PASS LINES (set 22 Dec 23:50, before anything ran)
+ FIT      P is fit to build on if it is behind N on 10 or fewer of 20 AND its game files are right on 20 of 20.
+ CANVAS   the size advice is a cause if C is ahead of T on 12 or more of 20 and behind on 5 or fewer.
+ With fewer briefs judged: 50%, and 60% and 25%, rounded against the claim. Under 8 briefs no line is read.
+ WHAT THEY MEAN. FIT is a line for 'not shown to be worse', not for 'better': by design P should draw like N, so about even is the expected result, and a pass says that routing through Pixelbolt costs nothing in the picture. Whether the game files are worth having, against an agent that
+ writes a .tres or an atlas itself, is NOT tested. If FIT fails on the pictures, the reading or the packing costs something even when nothing is drawn through the tool. P against T has no line: it says what changing the skill would do for the picture today.
+ Two of the arms are a day older than the other two; the models and versions are the same, and one maker an arm and brief is one draw.
+ALSO REPORTED: minutes, turns, price, characters read, canvas sizes, whether P's makers read Pixelbolt's docs or drew in its formats against the page, whether C's canvases grew.
+
+BEFORE THE RUN (pre.py): yesterday's 20 no-tool sheets passed through import and render, pixel for pixel. Without `--frames` import drops empty cells (one sheet of the first eight lost five frames that way), so the page says to give the count.
+
+THE CLOCK: makers up to five at a time until 23:05, then two ([another job] starts at 23:13); none starts after 00:30. Judges up to four, never more than five sessions in all. The new ten first, then the old ten, both arms of a brief side by side in a drawn order.
+ A usage limit stops the queue and is no result. A brief whose two new arms are not in by 00:45 is left out, by name.
+
+AMENDMENT A1 (Wed 23 Dec 2026, 22:02 UTC, BEFORE any maker ran), after the fresh method review (METHOD-REVIEW.txt: 3 MUST, 7 SHOULD, 4 NIT; all taken). Where a line above differs, these govern. The header's 21:58 is wrong: the file was saved at 21:53.
+M1. WHAT FIT MEANS. A pass = "not shown to be worse than no tool, by a lenient line"; a fail = "not shown to be fit". Neither measures a cost. The three counts are printed with the chance beside them. (Both sentences above that speak of routing costing nothing or something are withdrawn.)
+M2. THE FILE CHECK as code (kit/engine4.py, kit/godot4.py): the GIF is compared step by step, 10 ms each (equal neighbouring frames are one step); empty cells dropped at the end count against the maker unless it gave that count; only the sheet it LAST gave to import counts, a match by another file is read by hand and named;
+    the sheet the judges see must be the one the atlas names; Godot 4.7.2, headless, loads every .tres and must report the atlas's frames, rectangles, times and loop.
+M3. TIMING. If every frame is still at import's 100 ms, I read the transcript: right only if the maker chose 100 ms itself. By name in RESULT.txt.
+S1. A FOURTH COMPARISON, R AGAINST N. R = 20 fresh makers with no art tool, N's message byte for byte, made tonight in the same queue. It gives the count that "exactly as good as no tool" really scores against yesterday's N, and P's count is read beside it. No pass line. 60 makers; judges: P-N, C-T, P-T, R-N
+    (160 sessions), known answers (8), control for P and C (80): 248.
+S2. C takes out step 6 as a whole (the canvas, how large the main thing is drawn, how full the frame is, how to read "small"). Left in besides what is named above: step 1's "the fullest frame fills a fifth of the canvas (step 6)", replies that send the maker to "steps 5 and 6", and `presets --find`'s "drawn large in its canvas".
+    The line is read as "step 6", and as the canvas only if C's canvases grew on most briefs. Not met is not "not a cause": a true 60 to 30 lead meets it 4 times in 10.
+S3. All C transcripts are searched for "48 to 96"; a brief whose C maker saw the cut sentence leaves C against T, by name.
+S4. FIT alone does not carry the advice "stop asking the agent to draw through Pixelbolt": P against T is printed beside it.
+S5. ADDED TODAY, not in the plan's lines: the rule for fewer briefs (for the files: all of those in), and what "right" means for a game file. A P maker with no sheet that can be judged leaves the picture count and counts as not right in the files.
+S6, S7, NIT 1, NIT 2. The page now says how to go round again after a change, how a name is written and what to do if the GIF is refused; the one craft sentence ("look at your frames and correct them ...") is cut, since N never had it.
+NIT 3. The check before the run covers the pixels of all 20 sheets, not GIFs, times or .tres.
+THE CUT OF 21:57: the app was quit and came back at 21:59; nothing but preparation had run. The queue is detached (kit/runner4.py) and skips what is done.

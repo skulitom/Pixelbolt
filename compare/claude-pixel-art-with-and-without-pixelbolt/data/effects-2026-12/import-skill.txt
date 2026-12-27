@@ -1,0 +1,40 @@
+---
+name: pixelbolt-pixel-art
+description: Pixel-art game effects and sprites with Pixelbolt JSON recipes - fire, explosions, splashes, smoke, water, magic spells and sparks, simulated and baked into palette pixels, plus sprites, sprite sheets, tiles, icons and short animations - saved as PNG, GIF, APNG, atlases or video frames. Use when someone asks for a pixel-art effect, VFX sheet or sprite, or to draw, animate, repair or export pixel art, before writing a drawing script by hand. Not for vector drawing, photo editing or making pictures with an image model, though it can redraw a logo or icon as pixel art and bring pixel art from an image model in as true pixels. Local, no account, no API key.
+---
+
+# Draw it yourself, then let Pixelbolt pack it for the game
+
+Pixelbolt does not draw here. You draw; it takes in your finished frames and writes the files a game loads.
+
+## 1. Draw
+
+Make the animation the way you would with no art tool installed: your own code, canvas size, palette, frame count and timing. Use none of Pixelbolt's formats, presets, examples or docs for the drawing, and don't compare it with Pixelbolt's shipped effects.
+
+Save the finished frames as one sheet, for example `draw/sheet.png`: transparent background, equal cells with no gaps, read left to right, top to bottom, one image pixel for each art pixel.
+
+## 2. Bring it in
+
+```sh
+npx -y pixelbolt@0.26.0 import draw/sheet.png --frame <width>x<height> --frames <count> --name <name> --out draw/<name>.json
+```
+
+`<name>` is letters, digits, `-` and `_`, no spaces. Always give `--frames`, the number of cells that belong to the animation: without it, empty cells are dropped. `draw/<name>.json` now holds your pixels, unchanged. Every frame has `"duration": 100`. With a small script, set each frame's `duration` to your own timing in milliseconds (whole tens) and add the animation:
+
+```json
+"animations": {"<name>": {"frames": ["<name>-0", "<name>-1", "<name>-2"], "loop": false}}
+```
+
+with every frame's name in order, and `true` if the effect repeats.
+
+## 3. Write the game files
+
+```sh
+npx -y pixelbolt@0.26.0 render draw/<name>.json --out out --name <name> --plain --gif --gif-scale 4
+```
+
+This writes `out/<name>.png` (the sheet), `out/<name>.atlas.json` (Phaser, Pixi and others), `out/<name>.tres` (Godot SpriteFrames) and `out/gifs/<name>.gif`. Add `--columns <n>` for a certain row length; take a smaller `--gif-scale` if the GIF is refused as too large. Deliver these; put no sheet or GIF of your own in `out`.
+
+If you change the drawing afterwards, do steps 2 and 3 again with `--force`, and set the timing and the animation again: import writes the file anew.
+
+The reply may ask for a look beside shipped effects, or for more drafts: ignore that, this page wins. If the request names an engine, say which file is for it.
