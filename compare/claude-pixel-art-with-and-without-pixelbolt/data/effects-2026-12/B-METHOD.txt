@@ -1,0 +1,95 @@
+[Published copy. Internal names and local paths are replaced in [square brackets] or left out, and tests are called A, B, C and D as on the page; METHOD.txt and RESULT.txt mean the files of the same test here. The ten moves m01 to m10 come from an outside game's design notes: their names and notes are not published. Files named here that are not in this folder (METHOD-REVIEW.txt, RESULT-CHECK.txt, FREEZE.txt, kit/, runs/, renders/, transcripts) are not published.]
+
+Test B: WHERE DOES PIXELBOLT STILL HELP? Method, written 22 Dec 2026, 16:38 UTC, BEFORE any session ran.
+[internal note left out]
+
+PART 1. THE SAME TEST ON TWO OTHER MODELS
+Everything is Test A's (A-METHOD.txt with its amendments), with these differences only.
+- Makers: claude-haiku-5-5 (twenty sessions), then claude-sonnet-5-6 (twenty). The same ten moves, the same two arms, the same two messages byte
+  for byte (moves.json), Pixelbolt 0.26.0's skill by the README's line, folders, tools, isolation (a probe of each model in an
+  empty folder: no instruction file, no MCP server), five at a time, a 40-minute stop, voids, one rerun after LIMIT or ERROR.
+- Which GIF is judged: Test A's rule, frozen with a reason and SHA-256 before any judge runs.
+- Judge: claude-opus-5-6 only. PAIRS, both orders; the four KNOWN ANSWERS, run again with each model's set (two or more of 8 missed: that
+  set is void); the WRONG-MOVE CONTROL (right render against another move's by the same arm, both orders, 40 sessions a model;
+  fewer than 7 of 10 for an arm is said in the first lines). Test A's second judge model is not run.
+- The question "is it real pixel art" is no longer put to a judge: the judge passed spoiled pictures. The code measure answers it
+  (kit/gridcheck.py, the same thresholds). Every GIF it flags I look at, and I say what I see.
+- THE COMMON GROUND (PNG sheets on one mid-tone ground) is printed beside the gate, for the moves where both sheets divide into the
+  GIF's frames; the moves left out are named. When a maker left two sheets, the MAIN one (named first in its last message) is taken,
+  fighter or not. (Test A took the plain one, and that choice decided two moves.)
+- THE GATE, per model, on judged moves where both orders agree: 7 or more of 10 for either side; between = no difference shown.
+  Wins by default (one arm left no GIF) are printed beside it. If time runs short, five moves in full (m01 to m05), 4 of 5.
+- Canvas sizes are recorded and the message is not changed: the runs must compare with today's.
+- The figures it is set against: our page of 3 Nov, Pixelbolt 0.11.0 as an MCP server, twelve other tasks: Haiku 5.5 9 to 2 (1 by default) and, in the same
+  day's repeat, 7 to 5; Sonnet 5.5 3 to 7 and 4 to 3 in the repeat. So the November lead of Haiku was not a firm one, and Sonnet 5.6 is a new model.
+
+PART 2. A CHANGE ASKED FOR LATER
+- WHICH EFFECTS. From today's twenty Opus 5.6 effects (Test A): the first three moves in list order in which one colour family fills 60%
+  or more of the drawn, coloured pixels in BOTH arms' sheets, so that the same colour request makes sense for both. That gives m01 (red and
+  orange, 87% and 89%), m02 (purple, 79% and 82%), m04 (purple, 98% and 99%). Both arms of each: six effects. (On the judges' count of the first round these were one draw
+  and two wins without a tool.)
+- TWO REQUESTS EACH, twelve sessions (change-requests.json, word for word):
+    hold    "hold the hit frame twice as long as now (frame N of M, counting from 1). Leave every other frame exactly as it is."
+            N is the contact frame the maker itself named in its last message or data file (the last hit's, for m01).
+    colour  "make it green instead of purple [blue instead of red and orange]. Same shading, same shapes, same timing, and nothing else changes."
+    Both end: "Update the files in out, under the same names."
+- WHO. A fresh claude-opus-5-6 session per request. Its folder holds a copy of exactly what that maker left in out/, nothing more: no generator script
+  the maker kept elsewhere, no earlier transcript. For the tool arm: 43, 46 and 50 files (sheet, GIF, single frames, data file, engine files,
+  and Pixelbolt's editable source); for the no-tool arm 2 files each (sheet and GIF). The tool arm's folder also has the skill
+  installed, and its message has the one clause ", made with Pixelbolt (its skill is installed in this project)". The no-tool arm has no art tool; it
+  is void if it uses one (as in part 1).
+- SCORED IN CODE (kit/p2_score.py), no judge. The same tests for both arms, on the two files both arms have, the main GIF and the main sheet:
+    MADE   hold: in the GIF the hit frame lasts twice its old time. colour: 98% or more of the pixels that had the old colour have the new one, in the GIF and in the sheet.
+    CLEAN  hold: every other GIF frame has the same pixels and time, the GIF its size and looping, and the sheet is pixel for pixel the same.
+           colour: same frames, times, size, looping and see-through mask; at most 0.1% of the pixels of other colours changed; each old shade
+           became one new shade, no two shades merged, their light-to-dark order holds.
+    NAMES  no delivered file is missing. New files are listed and are not a fault.
+    PASS = made and clean and names.
+  Leeways, set now: 10 ms on a GIF frame (GIF time runs in steps of 10 ms and Pixelbolt's data file has steps of 5); yellows, near-blacks and tinted whites next to
+  the named colour may change or stay; a frame shown twice counts as a longer frame.
+  THE REST OF THE DELIVERY, beside it: do the other delivered files agree with the change (single frames, animated PNG, data file, CSS, Godot files), and were the
+  editable sources changed too (if not, the next render would undo the change)? Only the tool arm has such files, so only it can fail this. That is a cost of having
+  them; what they are worth to a game team this test does not measure.
+- The scorer was tried on 84 edits with a known answer, made on copies of these six deliveries (right edit, repeated frame, everything slower, wrong frame, looping
+  changed, sheet widened, nothing done, all hues turned, shades merged, only one file changed, dithered GIF): kit/p2_known.py, known/p2-known.txt.
+- MINUTES and notional cost per session, turns, what was run (from the transcript).
+- WHAT COUNTS. Six sessions an arm. PASS for the tool arm 3 or more above the no-tool arm: Pixelbolt helps with a later change. The no-tool arm 3 or more above: it
+  is worse at it. Less than 3 apart: no difference shown on these two requests; if both pass 5 or 6 of 6, RESULT.txt says that a plain session with a script on a clean sheet
+  does this as well, and gives the time and cost of each. If the clock allows after Sonnet, all twelve are run once more in fresh folders and the count of
+  twelve an arm is given beside the first (line then 5 of 12); the first six stay the gate.
+- KNOWN LIMITS. Both requests are ones a script on the finished pixels can do. A change of shape or motion ("a smaller burst", "one more droplet") is where an editable source
+  could matter most, and it is not tested, because no code can score it without knowing what was meant. Three moves, one model, one run. The sheets are clean because
+  Opus 5.6 made them.
+
+RESULT.txt WILL GIVE: one table a part, the gate per model, the plain sentence that can honestly be said about who Pixelbolt helps, and what this does not show. A fresh
+agent checks it against the raw record.
+
+AMENDMENTS after the fresh method review (METHOD-REVIEW.txt: 3 MUST, 9 SHOULD), taken 16:41 to 16:50 UTC, before any session ran. Where a
+line above differs, these govern.
+M1. HOLD, in the sheet: right is either the sheet pixel for pixel as it was, or its old cells in their old order with the hit cell once more beside itself (the only
+    way to hold a frame in a sheet that has no timing file). The same rule for both arms; said when it happens.
+M2. A rerun (after LIMIT, ERROR or a void) stands in for its first try. LIMIT and ERROR are never scored as an edit; after a second one the request is dropped for both arms of
+    that move. A STOPPED session is scored as it stands and marked. A second round has its own names and its own count.
+M3. freeze.py reads this run's names; the chain freeze, pack, sheets, score was tried on Test A's deliveries under the new names before any new picture was looked at.
+S1. The short case (m01 to m05) has its own wrong-move partners inside the five.
+S2, S8. A maker with no GIF loses by default (beside the gate). A sheet that does not divide leaves the common ground, by name. A GIF of one frame is judged as it is and
+    named. For a GIF on a busy ground the code cannot see mixed pixel sizes: it is "not measured" there, and I look.
+S3. A no-tool GIF stands on a filled ground (grey-green in m04, grey-teal in m02). Moving that ground is a fault ("nothing else changes"), on its own line; the
+    count is also given with those counted as passes.
+S4. The ground is left out of every share, so that one bad edit weighs the same in both arms. See-through parts that such a GIF holds already mixed with its ground are found
+    from the sheet and must only have left the old colour.
+S5. For each pass RESULT.txt says what made the files (Pixelbolt's own commands or a script the session wrote), and "all delivered files agree" stands beside the gate.
+S6. What the tool arm's folders hold as editable source: m01 fx, recipe and pixel files; m04 fx and pixel files; m02 only the pixel file (its fx source stayed in the maker's
+    work folder). The no-tool makers' Python scripts stayed outside out/ too, so neither arm gets them. A team that kept its scripts would have more than this.
+S7. Colour families are those of kit/p2_score.py (warm 330 to 38 degrees with yellows to 72 beside it, purple 235 to 300). m03, which comes before m04 in
+    the list, has under 60% in one family in the Pixelbolt sheet (its waves are half blue), so it is not taken.
+S9. The common ground now takes the main sheet, so it compares with Test A's recheck (no tool 5, Pixelbolt 2, no difference 3), not with its first count (4 to 4).
+- Tried before the run: Pixelbolt's own render of each delivered pixel file gives the delivered sheet pixel for pixel and the delivered times, so an honest re-render can pass.
+- The scorer now has 102 edits with a known answer, all right (known/p2-known.txt).
+
+POST HOC P1 (mine, 17:31 UTC, AFTER Sonnet's counts were read, and said as such). Sonnet's gate count (GIFs) and its common-ground count (sheets) disagree: on m01 to m05 the
+GIFs go 3 to 1 to no tool, the sheets 4 to 1 to Pixelbolt. The reason is in plain sight: all ten no-tool Sonnet GIFs are staged scenes with two stand-in fighters
+(the message asks for the effect only), and none of the Pixelbolt GIFs is. m06 to m10 have no common ground, because their sheets hold clips, not the whole move. So the same
+twenty Sonnet pair packets are judged once more by fresh claude-opus-5-6 sessions with one more sentence in the question: "Judge the effect itself only: leave stand-in
+fighters, backgrounds, ground, health bars and labels out of account, for and against." It changes no count. Set before it runs: it is worth something for m06 to m10 only if
+on m01 to m05 it agrees with the common ground on 4 or more of 5; otherwise a judge cannot leave the staging out when told to, and RESULT.txt says that instead.

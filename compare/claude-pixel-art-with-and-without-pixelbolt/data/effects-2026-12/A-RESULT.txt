@@ -1,0 +1,106 @@
+[Published copy. Internal names and local paths are replaced in [square brackets] or left out, and tests are called A, B, C and D as on the page; METHOD.txt and RESULT.txt mean the files of the same test here. The ten moves m01 to m10 come from an outside game's design notes: their names and notes are not published. Files named here that are not in this folder (METHOD-REVIEW.txt, RESULT-CHECK.txt, FREEZE.txt, kit/, runs/, renders/, transcripts) are not published.]
+
+Test A: WITH PIXELBOLT OR WITH NO ART TOOL, ON CLAUDE OPUS 5.6. Result.
+Run Tue 22 Dec 2026, 15:31 to 16:15 UTC, pulled forward a day by the [planner]. Method, its review and its amendments:
+METHOD.txt, METHOD-REVIEW.txt. A fresh check of this file against the raw record: RESULT-CHECK.txt.
+
+CORRECTION, 22 Dec 2026, 23:30 UTC (found by the method review of Test C). The COMMON GROUND below was judged on frames cut with a fault of mine: a fully empty last frame was dropped and the frame before it left hanging (10 of 10
+Pixelbolt pictures, 8 of 10 without a tool). The same sheets were cut again with every frame in place and judged again by fresh sessions, in the same words, both orders. The counts come out the same: by the rule used below no tool 4, Pixelbolt 4, no
+difference 2; with the makers' main sheets no tool 5, Pixelbolt 2, no difference 3. Four moves changed place inside them (now: m02, m03, m04, m07 to no tool; m01, m05, m08, m09 to Pixelbolt; m06 and m10 even;
+with the main sheets m05 goes to no tool and m08 is even). The gate, which reads the GIFs, is not touched. The sentences below about single moves on the common ground are superseded by this note.
+
+THE GATE, BY ITS LETTER: NO DIFFERENCE SHOWN, AND THE LEAN IS AGAINST PIXELBOLT
+  With Pixelbolt ahead: 2 of 10 (m06, m09).
+  With no tool ahead:   5 of 10 (m02, m03, m04, m05, m07).
+  No difference:        3 of 10 (m01, m08, m10: the two orders disagreed).
+  The gate needed 7 for either side. 5 against 2 is no more than chance can do (sign test, p about 0.45). So nothing here
+  shows that Pixelbolt makes this model's effects better, and nothing shows that it makes them worse.
+What can be said plainly: asked for a pixel art effect with no art tool at all, claude-opus-5-6 delivered ten of ten,
+clean and on one pixel grid, in about two and a half minutes each. "Without Pixelbolt an agent cannot draw a good
+effect" is not true of this model.
+
+TWO MORE READS, SET BEFORE ANY JUDGE RAN: THE GATE'S ANSWER IS THE SAME; THE SECOND MODEL LEANS THE SAME WAY, THE COMMON GROUND
+IS EVEN (4 TO 4)
+- The same pairs to a second judge model (claude-opus-5-5): no tool 5 (m03, m05, m07, m08, m10),
+  Pixelbolt 2 (m01, m06), no difference 3.
+- The common ground (frames cut from both makers' transparent PNG sheets, on one mid-tone ground, because nine of the ten
+  GIFs made without a tool had a background of the maker's own and nine of the ten Pixelbolt GIFs had none): no tool 4
+  (m03, m04, m06, m07), Pixelbolt 4 (m05, m08, m09, m10), no difference 2.
+  Two of Pixelbolt's four there hang on a choice of mine: for m05 and m08 the no-tool maker left two sheets,
+  and my rule took the one without the fighter. With its main sheet (checked afterwards, 4 sessions) m05
+  goes to no tool and m08 to no difference, which makes the common ground 5, 2, 3 as well.
+- Only m03 and m07 went the same way in all three reads, both to no tool (with the main sheets m05 too). No move
+  went to Pixelbolt in all three.
+- The count without pairs in which only one GIF has a filled background, promised in METHOD.txt S5: two pairs are left (m06
+  to Pixelbolt, m10 no difference). Too few to read; that is why the common ground was added.
+
+THE CONTROLS OF THE PAIRS HELD; ONE CONTROL OF THE PICTURES JUDGED ALONE DID NOT
+- Known answers, four pairs in both orders: 8 of 8 right for each judge model.
+- Wrong-move control (each move's notes, the right render against another move's by the same arm, both orders): the right
+  render was taken in 40 of 40 sessions, 10 of 10 moves for each arm. The judges read the notes, and every move is
+  "backed", so the count over backed moves is the same 5, 2, 3.
+- Order: in the gate's 20 sessions the second picture was picked 13 times. All three split moves are cases where the judge took the
+  second picture both times: those pairs are too close for this judge.
+- The question "is it real pixel art" for each picture alone: claude-opus-5-6 said yes 20 of 20, but it also passed two of
+  the three spoiled test pictures, so by the rule set before the run its answers do not count. claude-opus-5-5 missed one
+  of the four test pictures; it said yes for 10 of 10 Pixelbolt pictures and 9 of 10 without a tool (m08: "stretch the creature
+  sprite sideways").
+- "Would it pass in a finished pixel art game", each alone: claude-opus-5-6 yes for all 20; claude-opus-5-5 yes for 9 of 10 with
+  Pixelbolt and 7 of 10 without, the other four borderline, none no.
+- Nobody was voided, stopped or rerun, and there was no win by default. No no-tool maker installed, fetched or named Pixelbolt or any other
+  art tool: all ten wrote Python with Pillow, which was already on this PC.
+- All ten Pixelbolt makers loaded the skill and ran pixelbolt@0.26.0. In m06, one of its two wins, the wing, the shards and
+  the cuts came from the maker's own Python generator (out/source/gen.py), which writes Pixelbolt's input files.
+
+THE GRID, MEASURED IN CODE (not by a judge)
+- All 20 GIFs sit on one exact grid: a clean 3 or 4 times enlargement, no part drawn in bigger blocks, no uneven pixels.
+- The measure's "soft" flag (many neighbouring colours that are very close) fell on m06 in both arms and on m05
+  without a tool. Shares: m06 0.173 without a tool and 0.137 with Pixelbolt, m05 0.153; every other GIF 0.07 or
+  less (the line is 0.10). I looked at all three: close shades of silver, see-through layers and a banded backdrop, not blur.
+- Colours over the animation: 6 to 17 with Pixelbolt, 7 to 41 without.
+- Partly see-through pixels in the PNG sheet: m06 with Pixelbolt (33% of the drawn pixels) and m02 without (64%).
+So the plain claim "agents without a tool give you blurry fake pixel art" did not hold, by this measure, in any of ten (one judge
+model disagreed on m08, above).
+
+MINUTES PER MAKER (five at a time on a PC in use)
+  With Pixelbolt: 5.4 to 7.5, median 7.0, 68.5 in all; 36 turns at the median; 11 to 19 looks at its own drafts.
+  With no tool:   2.0 to 2.7, median 2.5, 24.3 in all; 14 turns at the median; 4 to 12 looks.
+  By the CLI's own notional price: 15.98 dollars against 6.43 for the ten.
+
+WHAT THE LOSING PICTURES GOT WRONG (the judges' reasons, and my own look)
+- Pixelbolt's five losses. In three of them (m03, m04, m07) I read one fault: a bold stock shape stands where
+  the notes describe a particular thing. The grouping is mine; the quotes are the judges'.
+    m03       the sound waves are thick solid slabs that "look like a chain of solid objects" and stack into a "flower or gear"
+    m04   glossy violet, "more like slime"; a "stiff ring of identical pins around a star flash", then rock-like chunks
+    m07  the approach "reads as a projectile"; the rock is "half hidden by a generic star flash" and breaks almost at once
+    m02       starts as "an unclear dark lump", afterimages are "small, choppy, bat-like blobs"
+    m05 above all no attacker, target or cue for the outcome: a dagger that floats alone; then an "oversized starburst".
+                (The no-tool GIF is a whole scene with two drawn fighters and an HP bar, which the message did not ask
+                for; on the sheets without a fighter Pixelbolt's version won.)
+- The two losses without a tool: m06's cuts are "ragged" and buried under blue wisps "like ice flames or grass";
+  m09's waves are "thin, broken 1-pixel outlines" and its shot "a muddled clump of orbs".
+- Size goes with it: the no-tool maker chose the larger canvas in all ten pairs (1.4 to 2.9 times the pixels), so it had more
+  room to draw. The message names no size, so that is the makers' choice, but this run cannot tell it apart from skill.
+
+WHAT THE JUDGES NEVER SAW
+Every Pixelbolt maker also left a data file with the frames and timings, several with engine files, a hit marker or a
+separate miss version; nine of ten no-tool makers left only pictures. This run says nothing about that side of the work.
+
+HOW FAR THIS GOES, AND WHAT IT DOES NOT SHOW
+- One maker per move and arm. Another draw could move several of these ten; 5 to 2 is a lean, not a finding.
+- The judges are models of the makers' own family, not players and not [the maintainer]. They saw still frames in order and a play
+  time, not motion.
+- One model (claude-opus-5-6 at the CLI's default effort in Claude Code 2.1.348), one kind of job (a battle effect of one to three
+  seconds from written notes). It does not cover weaker models, other coding agents, characters, tiles, many effects in one
+  style, or changing an effect later.
+- One release: Pixelbolt 0.26.0, npm's newest today. Its main branch has moved on (12 commits ahead at 16:14 UTC, the last at
+  16:12 that day), so this is not a verdict on what [the maintainer] is building now.
+- Neither arm had web tools.
+- Two choices were made after the makers started: the common-ground check (before any judge ran, after I had seen four
+  pictures) and the main-sheet recheck of two moves (after the counts; it changes none of them).
+
+FILES
+overview.png: all twenty effects side by side, six frames each. renders/: every judged GIF and its PNG sheet. moves.json: both messages, word for
+word. judges/: the frozen choice with checksums, the keys, all scores, and answers.txt with every judge's answer.
+makers/: audit.json (what each maker ran), grid.txt, grid-calibration.txt. Transcripts and the kit that reruns this on
+another release: [not published]

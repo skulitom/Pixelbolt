@@ -1,0 +1,22 @@
+{
+"m01": {"right": true, "bad": [], "frames": 24, "size": [192, 128], "total_ms": 1300, "gif_ms": [1300], "loop": false, "all_default_time": false, "godot": true},
+"m02": {"right": true, "bad": [], "frames": 25, "size": [192, 112], "total_ms": 1770, "gif_ms": [1770], "loop": false, "all_default_time": false, "godot": true},
+"m03": {"right": true, "bad": [], "frames": 56, "size": [192, 112], "total_ms": 2910, "gif_ms": [2910], "loop": false, "all_default_time": false, "godot": true},
+"m04": {"right": true, "bad": [], "frames": 35, "size": [200, 112], "total_ms": 2250, "gif_ms": [2250], "loop": false, "all_default_time": false, "godot": true},
+"m05": {"right": true, "bad": [], "frames": 24, "size": [128, 96], "total_ms": 1580, "gif_ms": [1580], "loop": false, "all_default_time": false, "godot": true},
+"m06": {"right": true, "bad": [], "frames": 24, "size": [216, 144], "total_ms": 1550, "gif_ms": [1550], "loop": false, "all_default_time": false, "godot": true},
+"m07": {"right": true, "bad": [], "frames": 14, "size": [176, 96], "total_ms": 530, "gif_ms": [530], "loop": false, "all_default_time": false, "godot": true},
+"m08": {"right": true, "bad": [], "frames": 15, "size": [176, 80], "total_ms": 1140, "gif_ms": [1140], "loop": false, "all_default_time": false, "godot": true},
+"m09": {"right": true, "bad": [], "frames": 35, "size": [236, 120], "total_ms": 2230, "gif_ms": [2230], "loop": false, "all_default_time": false, "godot": true},
+"m10": {"right": true, "bad": [], "frames": 24, "size": [224, 128], "total_ms": 1790, "gif_ms": [1790], "loop": false, "all_default_time": false, "godot": true},
+"n01": {"right": true, "bad": [], "frames": 48, "size": [208, 152], "total_ms": 4940, "gif_ms": [4940], "loop": false, "all_default_time": false, "godot": true},
+"n02": {"right": true, "bad": [], "frames": 100, "size": [112, 128], "total_ms": 8030, "gif_ms": [8030], "loop": false, "all_default_time": false, "godot": true},
+"n03": {"right": true, "bad": [], "frames": 80, "size": [160, 92], "total_ms": 7130, "gif_ms": [7130], "loop": false, "all_default_time": false, "godot": true},
+"n04": {"right": true, "bad": [], "frames": 44, "size": [288, 192], "total_ms": 3960, "gif_ms": [3960], "loop": false, "all_default_time": false, "godot": true},
+"n05": {"right": true, "bad": [], "frames": 132, "size": [160, 136], "total_ms": 9840, "gif_ms": [9840], "loop": false, "all_default_time": false, "godot": true},
+"n06": {"right": true, "bad": [], "frames": 30, "size": [160, 160], "total_ms": 2540, "gif_ms": [2540], "loop": false, "all_default_time": false, "godot": true},
+"n07": {"right": true, "bad": [], "frames": 48, "size": [112, 128], "total_ms": 3580, "gif_ms": [3580], "loop": false, "all_default_time": false, "godot": true},
+"n08": {"right": true, "bad": [], "frames": 39, "size": [144, 144], "total_ms": 2910, "gif_ms": [2910], "loop": false, "all_default_time": false, "godot": true},
+"n09": {"right": true, "bad": [], "frames": 88, "size": [160, 144], "total_ms": 6700, "gif_ms": [6700], "loop": false, "all_default_time": false, "godot": true},
+"n10": {"right": true, "bad": [], "frames": 56, "size": [112, 144], "total_ms": 4460, "gif_ms": [4460], "loop": false, "all_default_time": false, "godot": true}
+}

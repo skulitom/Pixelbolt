@@ -1,0 +1,119 @@
+[Published copy. Internal names and local paths are replaced in [square brackets] or left out, and tests are called A, B, C and D as on the page; METHOD.txt and RESULT.txt mean the files of the same test here. The ten moves m01 to m10 come from an outside game's design notes: their names and notes are not published. Files named here that are not in this folder (METHOD-REVIEW.txt, RESULT-CHECK.txt, FREEZE.txt, kit/, runs/, renders/, transcripts) are not published.]
+
+Test B: WHERE DOES PIXELBOLT STILL HELP? Result.
+Run Tue 22 Dec 2026, 16:26 to 17:40 UTC (sessions 16:50 to 17:33). Pixelbolt 0.26.0. Method, review and amendments: METHOD.txt,
+METHOD-REVIEW.txt. A fresh check of this file against the raw record: RESULT-CHECK.txt. The [planner] reads the gates; this file reports.
+
+CORRECTION, 22 Dec 2026, 23:30 UTC (found by the method review of Test C). The COMMON GROUND reads below (part 1) were judged on frames cut with a fault of mine: a fully empty last frame was dropped and the frame before it left hanging (Haiku: 7 of 10 Pixelbolt
+pictures, 1 of 9 without a tool; Sonnet: 5 of 7 and 4 of 5). Cut again with every frame in place and judged again by fresh sessions, in the same words, both orders:
+  Haiku   Pixelbolt 1 (m09), no tool 5 (m04, m05, m06, m08, m10), even 3      (below: 2, 6, 1)
+  Sonnet  Pixelbolt 4 (m02, m03, m04, m05), no tool 0, even 1 (m01)                          (below: 4, 1, 0)
+  Opus    as in Test A's own note: with the main sheets Pixelbolt 2, no tool 5, even 3                                  (below: the same)
+The gates, which read the GIFs, are not touched, and Sonnet's count is still not firm. One thing falls: the post-hoc question ("effect itself only", 6 to 4) was to count only if it agreed with the common ground on 4 of the 5 moves; against the corrected read it
+agrees on 3 (m02, m03, m05). So by its own rule it carries nothing for the other five moves, and "about even with the staging left out" is not shown; what stands is the corrected 4 to 0 on five moves.
+
+THE ANSWER IN FOUR LINES
+- Haiku 5.5: no difference shown by the gate (7 of 10 needed). Pixelbolt ahead on 3, no tool on 6, even 1. The lean is against Pixelbolt.
+- Sonnet 5.6: no difference shown by the gate. Pixelbolt 2, no tool 6, even 2. THIS ONE IS NOT FIRM: the no-tool GIFs are all staged scenes with two
+  drawn fighters, and with the effect alone on one ground Pixelbolt led 4 to 1 on the five moves where that could be shown (a side count, not the gate).
+- A change asked for later (hold a frame, change a colour): both arms did it perfectly, 12 of 12 sessions each. A plain session with a short Python script on a clean
+  sheet does this as well as Pixelbolt, in under half the time and at under half the price.
+- So on this job no model we tried (with Opus 5.6 in the first round, 2 to 5) is shown to draw better with Pixelbolt.
+
+PART 1. TWO OTHER MODELS (the ten moves, the two messages and the gate of Test A; judge claude-opus-5-6, blind, both orders)
+
+                                    Haiku 5.5                   Sonnet 5.6                  (Test A: Opus 5.6)
+  Pixelbolt ahead                   3 (m01 m07 m09)             2 (m03 m06)                 2
+  no tool ahead                     6 (m02 m03 m04 m05 m08 m10) 6 (m01 m04 m05 m07 m09 m10) 5
+  even (the orders disagreed)       1 (m06)                     2 (m02 m08)                 3
+  THE GATE (7 of 10)                no difference shown         no difference shown         no difference shown
+  chance alone (sign test)          p 0.51                      p 0.29                      p 0.45
+  common ground, sheets only        Pixelbolt 2, no tool 6,     Pixelbolt 4, no tool 1,     Pixelbolt 2, no tool 5,
+                                    even 1 (nine moves)         even 0 (five moves)         even 3 (main sheets)
+  known answers                     8 of 8                      8 of 8                      8 of 8
+  wrong-move control, right render  Pixelbolt 9 of 10,          10 of 10, 10 of 10          10 of 10, 10 of 10
+                                    no tool 10 of 10
+  minutes a maker, median (range)   3.5 (1.7 to 6.6) with       5.4 (3.8 to 8.1) with       7.0 with
+                                    1.7 (1.1 to 2.6) without    1.2 (0.9 to 1.7) without    2.5 without
+  notional price, ten makers        0.34 against 0.19 dollars   7.14 against 2.03           15.98 against 6.43
+  GIFs on one exact pixel grid      20 of 20                    20 of 20                    20 of 20
+  no-tool GIFs that are a scene     3 of 10                     10 of 10                    1 of 10
+  with two stand-in fighters
+  no-tool canvas larger in          6 of 10                     10 of 10                    10 of 10
+  No maker was void, stopped or rerun; every maker left a GIF, so there is no win by default. All twenty no-tool makers wrote Python with Pillow.
+
+WHY SONNET'S COUNT IS NOT FIRM
+- The message asks for the effect. All ten no-tool Sonnet makers put it into a scene in the GIF: two stand-in fighters, ground, in two of them a falling health bar. No judged
+  Pixelbolt GIF has two fighters (its m08 shows the attacker, its m10 a bare stage with labels; the m08 maker left a second GIF with a stand-in opponent, which the rule does not take).
+  In 17 of Sonnet's 20 gate sessions the judge names the staging, and in 7 of them, over six moves, says that it makes that picture easier to read or may favour it. The no-tool PNG sheets hold the effect only.
+- On m01 to m05, the moves whose sheets hold the whole effect, the GIFs go 1 to 3 (one even) and the same effects from the sheets go 4 to 1 to Pixelbolt.
+- Post hoc, after both counts were read (METHOD.txt P1): the same ten pairs, with the judge told to leave fighters, backgrounds and labels out of account: Pixelbolt 6, no tool 4. It agrees
+  with the common ground on 4 of 5, which is what was set beforehand for it to count for something. 6 to 4 is no gate either.
+  Read: much of Sonnet's lead without a tool seems to come from the staging; with it left out the two are about even. The sheets are not a clean measure either: the no-tool sheets were drawn to lie over a fighter,
+  and judges marked two down for what that leaves (m02's "holes cut out of them", m04's "stiff dark legs"); m04 went back to no tool in the post-hoc round.
+- Haiku's count does not have this problem: three of its ten no-tool GIFs are such scenes, and the sheets alone say the same (2 to 6 on nine moves; m07 is left out, its no-tool sheet holds loose parts, not the move).
+
+WHAT THE LOSING PICTURES GOT WRONG
+- Haiku with Pixelbolt: simple parts that do not read as the thing. m02's afterimages are "crude overlapping ovals and blocky lumps"; m08 "replaces the fighter with overlapping blue-white
+  circles that read as a floating magic projectile"; m04 is "bright lavender with a glowing white core"; m05's slashes "never cross"; m10 is "a hard-cut purple wedge".
+  Seven of its ten makers say themselves that they stopped short of the eight drafts Pixelbolt's skill asks for (two to five: m02 m03 m05 m06 m08 m09 m10), and three of these that Pixelbolt's own delivery check still
+  fails (m05 m06 m09). Those seven: 1 ahead, 5 behind, 1 even. The three that made eight or more (m01 m04 m07): 2 ahead, 1 behind. Three is no number to build on, but it is the first place to look.
+- Haiku without a tool, where it lost: thin streaks "like small comets or fireworks" (m01), "thin dotted rings" (m09), a rock that "covers the attacker as much as the target" (m07).
+- Sonnet with Pixelbolt: too bright and glossy (m04), "round fireball blobs" (m01), no attacker or target to tie the hit to (m05, m07, m09).
+- Sonnet without a tool, where it lost: "thin and noisy" with dotted outlines (m03), a trail that breaks "into checkerboard dither" (m06).
+- The code measure's "soft" flag (many very close colours) fell on five of the no-tool GIFs (Haiku m02, m06, m10; Sonnet m09, m10) and one of Pixelbolt's (Sonnet m10). I
+  looked at all six: banded skies, close greys, speckled grass. No blur. On a busy ground the code cannot see mixed pixel sizes, so for three no-tool GIFs (Haiku m02 and m10, Sonnet m05) that part is
+  not measured; by eye, on the overview, I see none.
+
+AGAINST OUR PAGE OF 3 NOVEMBER (Pixelbolt 0.11.0 as an MCP server, twelve other tasks, Sonnet 5.5)
+  Haiku there: 9 to 2 (one of the 9 by default), and 7 to 5 in the same day's repeat (two of the 7 and one of the 5 by default); the page itself says no model met its rule for "helps". Here 3 to 6. Its largest lead
+  in Pixelbolt's favour does not hold on these effects. (Opus 5.5 there: 6 to 4 in both runs.)
+  Sonnet 5.5 there: 3 to 7, and 4 to 3 in the repeat. Here, a newer model, 2 to 6 as delivered and about even with the staging left out.
+  Tasks, release and way of installing all differ, so this is no trend, only no support.
+
+PART 2. A CHANGE ASKED FOR LATER (six Opus 5.6 effects of Test A: m01, m02, m04, both arms; fresh Opus 5.6 sessions; scored in code)
+
+                                         with Pixelbolt              no tool
+  hold the hit frame twice as long       3 of 3, again 3 of 3        3 of 3, again 3 of 3
+  another colour, nothing else moves     3 of 3, again 3 of 3        3 of 3, again 3 of 3
+  THE GATE (first round, six each)       6 of 6                      6 of 6        no difference shown
+  both rounds                            12 of 12                    12 of 12
+  anything else changed                  nothing                     nothing
+  files in the delivery, all agreeing    43, 46 and 50: yes, 12/12   2: yes, 12/12
+  the editable source changed too        yes, 12 of 12 (m02: only  there is none in the delivery
+                                         the pixel file is delivered)
+  minutes, median (range)                1.21 (0.65 to 1.63)         0.50 (0.35 to 0.95)
+  notional price a session, median       0.44 dollars                0.19 dollars
+- "Nothing else" is meant to the pixel: every other frame has the same pixels and time, the same size, looping and layout, the same file names; each old shade became one new shade, in the same light order. (One exception inside the leeway: in m02's no-tool GIF two pairs of nearly equal mixed shades, see-through parts over the ground, changed places.)
+- How it was done. With Pixelbolt: one number or the palette changed in the source, then its render wrote the files anew (12 of 12). Without: a short Python script (12 of 12).
+- A SMALL FAULT OF THE TOOL, found by the check: a new colour also moves the NORMAL MAPS, because Pixelbolt derives them partly from the colours. All six colour sessions noticed and put the two old maps back by hand.
+  I measured it on a fresh render of the three changed sources: half to three quarters of the drawn pixels change (19,429 of 36,253; 9,431 of 18,514; 22,516 of 30,893), but by little: at most 7 steps of 255, a turn of at most 4
+  degrees, 0.5 to 0.8 on average. The scorer leaves normal maps out by design, so it costs no point above. Hard to see, but "nothing else moves" is not true of a plain re-render.
+- One difference the score does not count: a held frame. In the no-tool delivery it lives only in the GIF, because the sheet has no timing and Opus left no data file for these three; the sessions say so. In the Pixelbolt
+  delivery the data file, the CSS and the Godot files carry it. That is a use of the tool, but it comes from having a data file, not from Pixelbolt alone: 9 of 10 no-tool makers left one on Haiku and on Sonnet.
+
+THE PLAIN SENTENCE WE COULD HONESTLY SAY
+  "On ten game effects, Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 did not draw measurably better with Pixelbolt than with nothing installed, and took two to nearly five times as long. What Pixelbolt adds is what comes with the
+  picture: single frames and files for CSS and Godot, all written from one source."
+  A second sentence, on three Opus 5.6 effects only: "A later change of timing or colour was made without a slip with Pixelbolt and without it; without it was faster." Timings and a source are not Pixelbolt's alone: 9 of 10 no-tool
+  makers left a data file on Haiku and on Sonnet, and all twenty left the script that draws the effect.
+  Who it helps, then: we can show nobody whose pictures get better; at most a team that wants those extra files.
+  Whether anyone wants them is not something this run measured.
+
+WHAT THIS DOES NOT SHOW
+- One maker per move and arm, model judges of the makers' own family, stills instead of motion, one kind of job (effects), one release. Pixelbolt's main has moved on since 0.26.0.
+- That Pixelbolt makes effects worse: no gate says so, and the sum over the three models (7 to 17, 6 even; not planned, p 0.06) is swollen by the staging.
+- Part 2 has a ceiling. Both requests are ones a script can do on finished pixels, and the sheets were clean because Opus made them. Where a source could matter most, a change of shape ("take the star flash out and
+  show what was behind it", "one more droplet", "a smaller burst"), was not asked, nor was a change to Haiku's or Sonnet's deliveries.
+- A team that keeps the no-tool maker's Python script would have an editable source too. Neither arm was given files from outside out/.
+- Characters, tiles, many pieces in one style, other agents and the MCP server were not tested.
+
+THREE LEADS FOR [THE MAINTAINER], FROM THE RECORD (no order asked for them)
+- A stand-in fighter in the preview GIF makes an effect easier to read. Every no-tool Sonnet maker does it unasked; of the Pixelbolt makers one in ten did (Sonnet's m08, as a second GIF).
+- Haiku does not finish the skill's eight drafts: seven of ten stopped at two to five and said so, and delivered anyway. My guess, not shown: to help small models, Pixelbolt has to give a good result within two to five drafts.
+- Normal maps that move, a little, when only the colour changes (part 2 above): seen by six sessions of six.
+
+FILES
+overview-haiku.png, overview-sonnet.png: all forty effects, six frames each. renders/: every judged GIF and its sheet. moves.json, change-requests.json: the messages, word for word. judges/: frozen choices with checksums, keys,
+scores, answers.txt with every judge's answer. makers/: what each maker ran. changes/: the 24 changed GIFs and sheets, both score files, the scorer's 102 known answers, colour-before-after.png.
+Transcripts and the kit: [not published]

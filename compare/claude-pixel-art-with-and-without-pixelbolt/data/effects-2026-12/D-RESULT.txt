@@ -1,0 +1,60 @@
+[Published copy. Internal names and local paths are replaced in [square brackets] or left out, and tests are called A, B, C and D as on the page; METHOD.txt and RESULT.txt mean the files of the same test here. The ten moves m01 to m10 come from an outside game's design notes: their names and notes are not published. Files named here that are not in this folder (METHOD-REVIEW.txt, RESULT-CHECK.txt, FREEZE.txt, kit/, runs/, renders/, transcripts) are not published.]
+
+Test D: DRAW FREELY, LET PIXELBOLT PACK IT. Result.
+Run Wed 23 Dec 2026: sixty makers 22:01 to 22:57 UTC, 248 judge sessions 23:07 to 23:29. claude-opus-5-6 throughout, headless Claude Code 2.1.348, Pixelbolt 0.26.0. METHOD.txt (with amendment A1), METHOD-REVIEW.txt, FREEZE.txt; pictures: overview-new.png, overview-old.png.
+P = the agent draws in its own code, Pixelbolt only imports the sheet and writes the game files. C = today's skill without step 6 of 'New effects', its size advice. R = no art tool, made tonight. N = no art tool, T = today's skill: both YESTERDAY'S pictures, unchanged.
+
+THE ANSWER IN FIVE LINES
+- FIT: PASSED, both halves. Pictures: P is behind no tool on 5 of 20 (10 were allowed), ahead on 11, even on 4. Game files: right on 20 of 20. That means "not shown to be worse than no tool", by a lenient line, not "better": 11 to 5 comes up by chance one time in five.
+- The control, fresh no-tool pictures against yesterday's no-tool pictures, went 9 to 9, 2 even: no sign that yesterday's no-tool draw was a lucky or unlucky one. Today's skill was NOT drawn afresh, so the next line has no such check.
+- Against today's skill P is ahead on 14 of 20 and behind on 4 (2 even; by chance one time in thirty). It took 2.8 minutes against 5.1 and 40% of the price. This comparison had no pass line.
+- CANVAS: NOT MET. C is ahead of today's skill on 10, behind on 7, even on 3 (12 and at most 5 were needed). Not met is not 'not a cause': a true 60 to 30 lead meets this line only 4 times in 10. It also says little about canvas size, because C's canvases hardly grew: larger than T's on 11 of 20, smaller on 9.
+- KEEP IN MIND: N and T are one draw each, known since yesterday to have won and lost against each other; one maker a brief and arm; the judges are models of the makers' own family, reading still frames; the GIFs P delivered were not judged; only effects, only this model, from nothing.
+
+THE COUNTS (blind, both orders; a brief goes to an arm only when both orders name its picture)
+                                                    first ahead   second ahead   even    chance alone
+  P against N, no tool, all 20                          11             5           4        0.21
+    new ten                                              7             3           0        0.34
+    old ten                                              4             2           4        0.69
+  P against T, today's skill, all 20                    14             4           2        0.03
+    new ten                                              6             3           1        0.51
+    old ten                                              8             1           1        0.04
+  C against T, all 20                                   10             7           3        0.63
+    new ten                                              5             3           2        0.73
+    old ten                                              5             4           1        1.00
+    where C's canvas was larger than T's (11)            6             4           1
+    where it was not (9)                                 4             3           2
+  R against N, no tool twice, all 20                     9             9           2        1.00
+    new ten                                              5             5           0
+    old ten                                              4             4           2
+  "Even" was always the two orders disagreeing, never both saying "no real difference" (on m01, P against N, one order said so and the other named P). Known answers 8 of 8. The right picture against another brief's: 20 of 20 for P, 20 of 20 for C. No session void, no brief left out.
+
+THE GAME FILES OF P (kit/engine4.py and kit/godot4.py, code only; what 'right' means was set today, before the run, not in the plan's line)
+  20 of 20: the sheet, the atlas and the Godot file name the same frames in the same order; every pixel is the one the agent drew; the times agree step by step in the atlas, the .tres and the GIF; no frame lost; Godot 4.7.2, headless, loads each .tres and reports the same frames,
+  rectangles, times and loop. No set was left at import's default 100 ms a frame. The sheet the judges saw is the one the atlas names, 20 of 20. None had to be read by hand.
+  Before the run, yesterday's 20 no-tool sheets also went through import and render with every pixel unchanged (their GIFs, times and .tres were not checked). One trap: without `--frames`, import drops empty cells; the page tells the agent to give the count.
+  NOT TESTED: whether these files are worth having against an agent that writes its own .tres or atlas; any engine but Godot.
+
+THE ARMS AT WORK (medians of twenty)
+                                P packs only    C no size advice    R no tool, tonight    T today's skill    N no tool, yesterday
+  minutes                          2.8              6.7                 2.6                   5.1                2.3
+  turns                            15.5             36.5                16.5                  39                 11.5
+  characters of text read          14,000           120,000             1,600                 118,000            1,000
+  looks at its own pictures        7                16.5                6.5                   17                 6
+  notional price, all twenty       13.46 dollars    33.90               13.81                 33.51              13.35
+  canvas, pixels in a frame        21,632           14,656              22,016                12,992             21,504
+  P kept to its page: none of the 20 read Pixelbolt's docs (one looked up two options of `render` after drawing), used a preset, drew in its formats or looked beside its shipped effects. C: no transcript holds the cut sentences; its canvas was smaller than N's on 16 of 20.
+
+WHAT IT DOES NOT SHOW
+- That Pixelbolt makes better pictures. P draws without it; what P adds to no tool is the files.
+- Why today's skill loses. Step 6 is not cleared (10 to 7 shows no difference, it does not show that there is none), and C was never judged against no tool. The recipe formats, the eight drafts beside shipped effects and the reading (120,000 characters) were not varied either. C cut the whole of step 6 (canvas, size of the main thing, how full the frame is, how to read "small"), and these stayed in: the pull of
+  the shipped effects, 48 to 96 pixels a side; step 1's 'the fullest frame fills a fifth of the canvas (step 6)'; the replies that send the maker to 'steps 5 and 6'; and `presets --find`'s 'drawn large in its canvas'.
+- Anything about characters, tiles, icons, sets in one style, later edits, or smaller models.
+- That users should be told to work this way. FIT alone does not carry 'stop asking the agent to draw through Pixelbolt': that rests on P against T, a comparison with no pass line and one old draw of T.
+- Whether P would hold if users ask for an engine by name: the message asked for a sheet and a GIF only.
+
+WHERE P LOST TO NO TOOL (the judges' words, shortened): m02 (its opening), m10 (a line of rocks instead of a ring), Ammonite Split (the leaking light a blob), Fairy Ring (hard round spores, too long), Root Lightning (thin, even bolts). All five are drawing, none is packing.
+
+CHECKED by a fresh reader with its own scripts (RESULT-CHECK.txt: 1 MUST, 4 SHOULD, 4 NIT; all counts confirmed, the wording above corrected). It names lenient paths left in kit/engine4.py; none was used here.
+DEPARTURES FROM METHOD.txt: the packing of the judges' pairs was cut at 80 of 248 by a time limit of mine before any judge had started, and done again whole, in four parts with their own seeds (kit/pack_parts.py); the app was quit at 21:57 during preparation.
+RAW RECORD: [not published] (runs/, engine.json, cut/frozen.json, score-p.json, audit.json).

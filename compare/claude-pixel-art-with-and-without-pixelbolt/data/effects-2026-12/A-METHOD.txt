@@ -1,0 +1,137 @@
+[Published copy. Internal names and local paths are replaced in [square brackets] or left out, and tests are called A, B, C and D as on the page; METHOD.txt and RESULT.txt mean the files of the same test here. The ten moves m01 to m10 come from an outside game's design notes: their names and notes are not published. Files named here that are not in this folder (METHOD-REVIEW.txt, RESULT-CHECK.txt, FREEZE.txt, kit/, runs/, renders/, transcripts) are not published.]
+
+Test A: WITH PIXELBOLT OR WITH NO ART TOOL, ON CLAUDE OPUS 5.6. Method, written 22 Dec 2026, 15:37 UTC,
+BEFORE any maker ran. [internal note left out]
+
+QUESTION
+Does an agent on claude-opus-5-6 that has Pixelbolt make a better pixel art effect than the same agent with no art
+tool at all?
+
+THE TEN MOVES
+moves.json: the ten moves of [an earlier test of ours], with the descriptions and the glossary line of that day,
+word for word (its METHOD.txt says how they were copied from an outside game's design notes, and what was left out).
+
+THE MAKERS: two a move, twenty in all
+- Each is one fresh headless Claude Code session on a Claude subscription (`claude -p`, Claude Code 2.1.348, model
+  claude-opus-5-6, the CLI's default effort), in its own folder outside [our work folder] with a neutral name (job-01 ..
+  job-20; which job is which arm is kept outside).
+- ARM "tool": the folder holds what Pixelbolt's README's first install line leaves there, `npx -y pixelbolt@latest skill
+  install`, run with `--project` so that it lands in the folder. npm's newest is 0.26.0 (read 15:31 UTC). The folder must
+  hold exactly that install (170 files, "pixelbolt@0.26.0" in SKILL.md) or the run stops.
+- ARM "bare": the folder is empty. No Pixelbolt, no other art tool, skill or MCP server. It may write its own code with what a
+  bare Claude Code session finds on this PC (Node; Python 3.13 with Pillow and numpy already installed).
+- Both arms see Claude Code's own built-in skills and nothing else: no MCP server, no connector, no memory text, no CLAUDE.md or
+  AGENTS.md (`--setting-sources project --strict-mcp-config`, ANTHROPIC*/CLAUDE* environment removed, the user CLAUDE.md
+  excluded). Proved by a probe on claude-opus-5-6 in an empty folder before the run (runs/probe-opus56-bare.jsonl: no
+  instruction file, no MCP server).
+- Same tools for both: Bash, PowerShell, Read, Write, Edit, Glob, Grep, Skill. No web tools for either.
+- ONE MESSAGE, that of 20 Dec, which names no size, palette or frame count. The only difference:
+    tool: "Please make it with Pixelbolt (its skill is installed in this project) and give me a sprite sheet (PNG) and a GIF
+          of it in a folder named out."
+    bare: "Please make it and give me a sprite sheet (PNG) and a GIF of it in a folder named out."
+  The script builds the second from the first and refuses any other difference.
+- Five sessions at a time, both arms mixed in one queue (order inside each move by a seeded draw).
+- A wall-clock stop at 40 minutes that the agent cannot see. LIMIT or ERROR: rerun once in a fresh folder.
+
+WHAT VOIDS A MAKER
+- bare: any use of Pixelbolt (npx, npm, a copy on this disk), or of another tool, skill, package or downloaded asset that
+  itself makes pixel art, sprites or effects. Voided makers are rerun once in a fresh folder; if that is void too, the move is
+  dropped for both arms and said. General libraries (Pillow, numpy, sharp, a GIF encoder) are allowed; what each
+  maker used, installed or fetched is logged from its transcript, not from its own account.
+- tool: a maker that never runs Pixelbolt is kept (that is what the arm does) and said.
+
+THE PICTURE THAT IS JUDGED
+The GIF in out/. If there are several: the same animation at several enlargements counts as one; of different ones, the
+one its last message names first as the effect; a preview, demo or mock-up (on a scene, with stand-in fighters, labels or a
+background) is not taken when a plain one is there; a hit version before a miss version. None in out/: a GIF its last
+message names elsewhere. None at all: no delivery.
+A maker without a delivery loses the move to one with a delivery; such a move is marked "by default", and the count is
+given with and without it.
+
+HOW BOTH PICTURES ARE SHOWN (one script, kit/pack2.py with kit/gifsheet.py)
+- Any exact whole-number enlargement is taken off; then both pictures of a pair are enlarged by the SAME whole number: 3, or
+  2 or 1 when either picture would need more than 8 pages (a page stays under 1.0 megapixel and 1,560 pixels a side, so
+  that the model's image reader does not resample it). The number used is logged for every pair.
+- On the same dark ground (#1e2030), as a GIF and as PNG pages with every frame in order, called A and B. Text gives only
+  the frame count, the seconds and the enlargement. Folder names are random hex. Nothing says where a picture came from.
+
+THE JUDGES (fresh headless sessions, one packet each, in a neutral folder; Read and Glob only)
+1. PAIRS. Each move's two pictures, once in each order. The question: "which one fits the described move better as an effect in
+   a finished pixel art game: A, B, or no real difference?" with one or two sentences why. Judge: claude-opus-5-6. A move
+   goes to an arm only when BOTH orders name that arm's picture. The two orders disagree, or either says "no real
+   difference" = NO DIFFERENCE for that move.
+2. A SECOND JUDGE MODEL. The same packets to claude-opus-5-5. It does not move the gate; it is printed beside it.
+3. ALONE. Each of the twenty pictures by itself, once by each model: is it real pixel art (one grid of equal square
+   pixels, no blur, no mixed pixel sizes), yes or no; would it pass as this move's effect in a finished pixel art game (yes,
+   borderline, no); what is wrong with it.
+
+SET BEFORE THE RUN
+- KNOWN ANSWERS, four pairs, both orders (8 sessions a model): k1 an explosion described, an explosion against a sword cut (right:
+  the explosion); k2 a single sword cut described, a healing circle against a sword cut (right: the cut); k3 the same picture
+  twice (right: no real difference); k4 m04's notes, a render of 20 Dec against the same render blurred at the same size
+  (right: the sharp one). Four more for the alone question: that render clean (yes), blurred, with half of it in 3x3
+  blocks, and enlarged 1.5 times (no, no, no).
+  A judge model that misses two or more of its 8 pair sessions is void. If claude-opus-5-6 is void, the 5.5 set is the read; if
+  both are, no gate is read.
+- THE WRONG-MOVE CONTROL: each move's notes with the right render of one arm against ANOTHER move's render by the OTHER arm (the
+  pairing of 20 Dec, kit/pack2.py WRONG), for both arms and both orders: 20 pairs, 40 sessions, claude-opus-5-6. A judge
+  that reads the notes takes the right render whichever arm made it; a judge that likes one arm's look takes that arm's wrong
+  render. Right in both orders on fewer than 14 of the 20 pairs: the judges are taken not to read the notes, and the gate
+  is printed as "no difference shown" with that reason. A move is "backed" when both its control pairs come out right;
+  the count over backed moves is given beside the gate's count.
+- THE GRID, measured in code for every delivered GIF (kit/gridcheck.py) and not left to a judge: the exact enlargement, the
+  art's own size, colours, and four faults: soft (blur, gradients, dithering), mixed sizes (parts drawn in bigger blocks), one
+  coarser grid not kept everywhere, uneven pixels (a broken enlargement). Thresholds were set on 27 pictures of known kind before
+  the run (known/calibration.txt): all ten clean renders of 20 Dec, their baseline and four shipped effects "one grid", two
+  blurred, two mixed and two uneven pictures caught. Also logged: partly transparent pixels in the PNG sheet.
+
+THE GATE, on the moves where both orders agree:
+  tool ahead on 7 or more of 10: the tool adds. bare ahead on 7 or more of 10: no tool is as good or better. Between: no
+  difference shown, and nothing is claimed. (If time runs short: five moves in full, 4 of 5.) The [planner] reads it.
+
+WHAT RESULT.txt WILL GIVE: the count for each arm by that letter, the second model's count, the controls, the grid
+measure per arm, minutes per maker per arm, what each arm used, what the losing pictures got wrong (from the judges'
+reasons and my own look), how far it goes and what it does not show.
+
+KNOWN LIMITS, BEFORE THE RUN
+Models as judges, and of the makers' own family; one release; one run a move and arm; motion is judged from frames and a
+stated play time; the notes of m09, m10 and m08 say little about what is seen (20 Dec's control);
+Pixelbolt's main branch has moved on from 0.26.0. The tool arm also gets the skill's craft advice, not only the program:
+the test is of the whole thing an agent installs.
+
+AMENDMENTS after the fresh method review (METHOD-REVIEW.txt: 4 MUST, 8 SHOULD). The kit was changed at 15:40 UTC, before the
+first maker started (15:40:59); this text was written down while the first five ran. Where a line above differs, these govern.
+M1. ENLARGEMENT. Both pictures of a pair get the same whole number, 3 or 2, as long as each then fits 12 pages. Where it would
+    fall to 1 (a thumbnail beside a full page), each picture gets its own largest fitting number instead; such pairs
+    are named in RESULT.txt and the count is also given without them. A frame too big for one page at its own size
+    is shrunk by averaging to fit, and said.
+M2. THE WRONG-MOVE CONTROL sets the right render against another move's render BY THE SAME ARM (as first written, one arm's
+    right against the other arm's wrong, a really better arm would have failed it). Ten pairs an arm, both orders, 40
+    sessions. It is printed per arm beside the gate and cancels nothing: the plan's gate has no such step. If an
+    arm's right render wins fewer than 7 of its 10, RESULT.txt says in the first lines that the judges were not shown to
+    read the notes for that arm.
+M3. Only an answer in the asked form counts (A, B, no real difference). An error, a limit, an answer in another form, a page
+    not opened or a file opened outside the packet: the session is run once more; after that a wrong form is void, and an
+    unread page is counted and said. No count is printed while a pair lacks two valid answers.
+M4. THE GATE READS JUDGED MOVES ONLY, and 7 stays 7 however many moves drop out. Wins by default are printed beside it. If time
+    runs short the five moves are m01 to m05.
+S1. Each maker sits alone in a box with a random name (<root>/<hex>/game). A maker of either arm that opens another job's
+    folder is void.
+S2, S3. Which GIF is judged is written down with its reason, checked against the job's arm by the script and frozen
+    with its SHA-256 (frozen.json) before any judge runs; nothing changes after that.
+S4. A stopped maker with a GIF in out/ is judged and marked. A second LIMIT or ERROR drops the move for both arms.
+S5. A GIF with a filled background is shown as delivered, logged, and the count is also given without pairs where only one of
+    the two is filled.
+S7. claude-opus-5-5 becomes the read only after it has run the wrong-move control too. A judge model that misses two or more of
+    the four known pictures of the alone question has its "real pixel art" answers voided.
+S8. The grid measure flags dithering and very close shades. RESULT.txt gives the raw numbers, and I look at each flagged GIF.
+
+AMENDMENT S9 (mine, 15:49 UTC: after eight makers had ended and I had looked at four of their pictures, BEFORE any judge ran).
+What I saw: the first four GIFs of the bare arm I measured all have a filled background of the maker's own choosing (its PNG sheet is
+transparent), and the GIFs of the tool arm are transparent. So S5's "count without such pairs" could leave no pairs, and my dark ground (#1e2030)
+would hide the dark parts of a transparent GIF (m02, m04) while the other picture brings a ground that suits it.
+So one more check, set now: THE COMMON GROUND. Each move is judged again, both orders, claude-opus-5-6, on frames cut from
+both makers' transparent PNG SHEETS (the file a game would load), timed as in their GIFs, both on the same mid-tone ground
+(#6f7f86), same enlargement rule. The gate still reads the GIFs as delivered. The common-ground count is printed beside
+it; if the two would give the gate a different answer, RESULT.txt says so in its first lines and calls the result not
+firm. The judges' texts no longer mention a dark ground (they say "enlarged" only).

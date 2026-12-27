@@ -1,0 +1,104 @@
+Counts from verdicts.json. A brief goes to a side only when the judge named its picture in both orders; else "even".
+p: two-sided sign test, even left out. "old" = m01 to m10, "new" = n01 to n10.
+
+Test A | makers claude-opus-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | GIF as delivered | judge claude-opus-5-6 | the gate
+  all  first ahead  2, second ahead  5, even 3  (of 10; p 0.453)
+
+Test A | makers claude-opus-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | GIF as delivered | judge claude-opus-5-5 | second judge model
+  all  first ahead  2, second ahead  5, even 3  (of 10; p 0.453)
+
+Test A | makers claude-opus-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | frames of the PNG sheet, one ground (main sheets) | judge claude-opus-5-6 | side read, corrected
+  all  first ahead  2, second ahead  5, even 3  (of 10; p 0.453)
+
+Test A | makers claude-opus-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | frames of the PNG sheet, one ground (the two other sheets) | judge claude-opus-5-6 | side read, corrected
+  all  first ahead  2, second ahead  0, even 0  (of 2; p 0.500)
+
+Test B | makers claude-haiku-5-5 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | GIF as delivered | judge claude-opus-5-6 | the gate
+  all  first ahead  3, second ahead  6, even 1  (of 10; p 0.508)
+
+Test B | makers claude-haiku-5-5 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | frames of the PNG sheet, one ground | judge claude-opus-5-6 | side read, corrected
+  all  first ahead  1, second ahead  5, even 3  (of 9; p 0.219)
+
+Test B | makers claude-sonnet-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | GIF as delivered | judge claude-opus-5-6 | the gate
+  all  first ahead  2, second ahead  6, even 2  (of 10; p 0.289)
+
+Test B | makers claude-sonnet-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | frames of the PNG sheet, one ground | judge claude-opus-5-6 | side read, corrected
+  all  first ahead  4, second ahead  0, even 1  (of 5; p 0.125)
+
+Test B | makers claude-sonnet-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | GIF as delivered, judge told to ignore staging | judge claude-opus-5-6 | post hoc, withdrawn
+  all  first ahead  6, second ahead  4, even 0  (of 10; p 0.754)
+
+Test C | makers claude-opus-5-6 | Pixelbolt 0.26.0, a 600-word short skill  AGAINST  no art tool | frames of the PNG sheet, one ground | judge claude-opus-5-6 | counts
+  all  first ahead  5, second ahead 13, even 2  (of 20; p 0.096)
+  old  first ahead  4, second ahead  6, even 0  (of 10; p 0.754)
+  new  first ahead  1, second ahead  7, even 2  (of 10; p 0.070)
+
+Test C | makers claude-opus-5-6 | Pixelbolt 0.26.0, a 600-word short skill  AGAINST  Pixelbolt 0.26.0, its skill | frames of the PNG sheet, one ground | judge claude-opus-5-6 | counts
+  all  first ahead  8, second ahead  9, even 3  (of 20; p 1.000)
+  old  first ahead  6, second ahead  3, even 1  (of 10; p 0.508)
+  new  first ahead  2, second ahead  6, even 2  (of 10; p 0.289)
+
+Test C | makers claude-opus-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | frames of the PNG sheet, one ground | judge claude-opus-5-6 | counts
+  all  first ahead  4, second ahead 14, even 2  (of 20; p 0.031)
+  old  first ahead  2, second ahead  6, even 2  (of 10; p 0.289)
+  new  first ahead  2, second ahead  8, even 0  (of 10; p 0.109)
+
+Test C | makers claude-opus-5-6 | Pixelbolt 0.26.0, a 600-word short skill  AGAINST  no art tool | GIF as delivered | judge claude-opus-5-6 | second read
+  all  first ahead  2, second ahead 15, even 3  (of 20; p 0.002)
+  old  first ahead  2, second ahead  8, even 0  (of 10; p 0.109)
+  new  first ahead  0, second ahead  7, even 3  (of 10; p 0.016)
+
+Test C | makers claude-opus-5-6 | Pixelbolt 0.26.0, a 600-word short skill  AGAINST  Pixelbolt 0.26.0, its skill | GIF as delivered | judge claude-opus-5-6 | second read
+  all  first ahead  6, second ahead 10, even 4  (of 20; p 0.454)
+  old  first ahead  5, second ahead  3, even 2  (of 10; p 0.727)
+  new  first ahead  1, second ahead  7, even 2  (of 10; p 0.070)
+
+Test C | makers claude-opus-5-6 | Pixelbolt 0.26.0, its skill  AGAINST  no art tool | GIF as delivered | judge claude-opus-5-6 | second read
+  all  first ahead  5, second ahead 14, even 1  (of 20; p 0.064)
+  old  first ahead  2, second ahead  7, even 1  (of 10; p 0.180)
+  new  first ahead  3, second ahead  7, even 0  (of 10; p 0.344)
+
+Test D | makers claude-opus-5-6 | Pixelbolt 0.26.0, its skill without the size advice  AGAINST  Pixelbolt 0.26.0, its skill, made 22 Dec | frames of the PNG sheet, one ground | judge claude-opus-5-6 | counts
+  all  first ahead 10, second ahead  7, even 3  (of 20; p 0.629)
+  old  first ahead  5, second ahead  4, even 1  (of 10; p 1.000)
+  new  first ahead  5, second ahead  3, even 2  (of 10; p 0.727)
+
+Test D | makers claude-opus-5-6 | own code, Pixelbolt 0.26.0 only packs  AGAINST  no art tool, made 22 Dec | frames of the PNG sheet, one ground | judge claude-opus-5-6 | counts
+  all  first ahead 11, second ahead  5, even 4  (of 20; p 0.210)
+  old  first ahead  4, second ahead  2, even 4  (of 10; p 0.688)
+  new  first ahead  7, second ahead  3, even 0  (of 10; p 0.344)
+
+Test D | makers claude-opus-5-6 | own code, Pixelbolt 0.26.0 only packs  AGAINST  Pixelbolt 0.26.0, its skill, made 22 Dec | frames of the PNG sheet, one ground | judge claude-opus-5-6 | counts
+  all  first ahead 14, second ahead  4, even 2  (of 20; p 0.031)
+  old  first ahead  8, second ahead  1, even 1  (of 10; p 0.039)
+  new  first ahead  6, second ahead  3, even 1  (of 10; p 0.508)
+
+Test D | makers claude-opus-5-6 | no art tool, made 23 Dec  AGAINST  no art tool, made 22 Dec | frames of the PNG sheet, one ground | judge claude-opus-5-6 | counts
+  all  first ahead  9, second ahead  9, even 2  (of 20; p 1.000)
+  old  first ahead  4, second ahead  4, even 2  (of 10; p 1.000)
+  new  first ahead  5, second ahead  5, even 0  (of 10; p 1.000)
+
+The makers, from makers.json: medians, and the price of all of them (Claude Code's own estimate at list price).
+  Test A | claude-opus-5-6 | Pixelbolt 0.26.0, its skill: 10 makers, 7.04 minutes, 36.0 turns, 15.98 dollars in all
+  Test A | claude-opus-5-6 | no art tool: 10 makers, 2.48 minutes, 14.0 turns, 6.43 dollars in all
+  Test B | claude-haiku-5-5 | no art tool: 10 makers, 1.73 minutes, 9.0 turns, 0.19 dollars in all
+  Test B | claude-haiku-5-5 | Pixelbolt 0.26.0, its skill: 10 makers, 3.53 minutes, 21.5 turns, 0.34 dollars in all
+  Test B | claude-sonnet-5-6 | Pixelbolt 0.26.0, its skill: 10 makers, 5.39 minutes, 35.0 turns, 7.14 dollars in all
+  Test B | claude-sonnet-5-6 | no art tool: 10 makers, 1.16 minutes, 8.5 turns, 2.03 dollars in all
+  Test C | claude-opus-5-6 | Pixelbolt 0.26.0, its skill: 20 makers, 5.13 minutes, 39.0 turns, 118,218 characters read, 33.51 dollars in all
+  Test C | claude-opus-5-6 | Pixelbolt 0.26.0, a 600-word short skill: 20 makers, 2.91 minutes, 20.0 turns, 51,263 characters read, 18.80 dollars in all
+  Test C | claude-opus-5-6 | no art tool: 20 makers, 2.31 minutes, 11.5 turns, 1,000 characters read, 13.35 dollars in all
+  Test D | claude-opus-5-6 | own code, Pixelbolt 0.26.0 only packs: 20 makers, 2.81 minutes, 15.5 turns, 13,966 characters read, 13.46 dollars in all
+  Test D | claude-opus-5-6 | no art tool, made 23 Dec: 20 makers, 2.64 minutes, 16.5 turns, 1,568 characters read, 13.81 dollars in all
+  Test D | claude-opus-5-6 | Pixelbolt 0.26.0, its skill without the size advice: 20 makers, 6.66 minutes, 36.5 turns, 119,656 characters read, 33.90 dollars in all
+
+Test C, the two skills against no tool, by how the picture was made (made_with in makers.json; sheet frames):
+  Pixelbolt 0.26.0, a 600-word short skill, Pixelbolt's shape operations, no fx: ahead 3, behind 7, even 2  (of 12)
+  Pixelbolt 0.26.0, a 600-word short skill, an effect source (fx): ahead 2, behind 5, even 0  (of 7)
+  Pixelbolt 0.26.0, a 600-word short skill, the agent's own code, every pixel stored as rows: ahead 0, behind 1, even 0  (of 1)
+  Pixelbolt 0.26.0, its skill, an effect source (fx): ahead 2, behind 5, even 2  (of 9)
+  Pixelbolt 0.26.0, its skill, the agent's own code, every pixel stored as rows: ahead 2, behind 9, even 0  (of 11)
+
+A change asked for later (test B, part 2), from later-change.json:
+  Pixelbolt 0.26.0, its skill: passed 12 of 12, all delivered files agree in 12; median 1.21 minutes, 0.44 dollars a session
+  no art tool: passed 12 of 12, all delivered files agree in 12; median 0.50 minutes, 0.19 dollars a session
