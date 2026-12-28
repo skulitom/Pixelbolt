@@ -7,7 +7,7 @@ import { skillFiles } from '../src/skill.js';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
-import { STILLS, presetEntries, listPresets, briefListing, findListing, findParts, partsMenu, namedLike, presetWords, findPreset, loadPreset, presetPart, effectSource, COMPILERS, PRESET_MEANINGS, FIND_NOTE, PARTS_NOTE } from '../src/presets.js';
+import { STILLS, presetEntries, presetReply, listPresets, briefListing, findListing, findParts, partsMenu, namedLike, presetWords, findPreset, loadPreset, presetPart, effectSource, COMPILERS, PRESET_MEANINGS, FIND_NOTE, PARTS_NOTE } from '../src/presets.js';
 import { PARTS } from '../src/preset-parts.js';
 import { renderProject } from '../src/core.js';
 
@@ -22,6 +22,45 @@ test('past its time budget the listing names the remaining presets without measu
   assert.deepEqual(brief.presets, Object.fromEntries(entries.map(entry => [entry.name, `${entry.kind}; not measured, to keep this call short`])));
   assert.equal(brief.note, note);
   assert.deepEqual(briefListing({ guide: 'g', presets: [{ name: 'broken', kind: 'fx', file: 'examples/broken.fx.json', error: 'fx.width: expected 1 to 256' }] }).presets, { broken: 'fx; fails to compile: fx.width: expected 1 to 256' });
+});
+
+test('brief search keeps an exact name, failed measurements, themes and a way forward on a miss', () => {
+  const list = { presets: ['torch-l', 'torch-s', 'torch-m', 'torch-wall', 'torch-top', 'torch'].map(name => ({
+    name, kind: 'fluid', unmeasured: true
+  })) };
+  list.presets[5].error = 'bad source';
+  const brief = query => findListing(list, query, '--find', list.presets, { brief: true });
+  const torch = brief('TORCH');
+  assert.deepEqual(Object.keys(torch.presets), ['torch', 'torch-l', 'torch-s', 'torch-m']);
+  assert.equal(torch.more, 2);
+  assert.match(torch.presets.torch, /fails to compile: bad source/);
+  assert.match(torch.presets['torch-l'], /not measured/);
+  const blue = brief('blue torch');
+  assert.deepEqual(Object.keys(blue.recolor), Object.keys(blue.presets));
+  assert.equal(blue.recolor['torch-l'], 'blue');
+  assert.equal(brief('red').theme, 'red');
+  const miss = brief('woodpecker');
+  assert.deepEqual(Object.keys(miss), ['guide']);
+  assert.match(miss.guide, /pixelbolt help craft "Drawing in Node"/);
+  assert.deepEqual(brief('shards').parts, { 'flying shards': 'ice-spells:impact' });
+  assert.deepEqual(brief('gas').relatedKinds.fluid, ['torch-l', 'torch-s', 'torch-m', 'torch-wall']);
+});
+
+test('a list of names never measures and a brief name lookup measures only its matches', async () => {
+  const names = await presetReply({ brief: true }, { onCatalog: () => assert.fail('opened the measurement catalog') });
+  const entries = await presetEntries();
+  assert.deepEqual(Object.keys(names), ['kinds']);
+  assert.deepEqual(Object.values(names.kinds).flat().sort(), entries.map(entry => entry.name).sort());
+  const catalog = { presets: entries.map(entry => ({ ...entry, unmeasured: true })) };
+  for (const { name, kind } of entries) {
+    assert.ok(names.kinds[kind].includes(name));
+    const hit = findListing(catalog, name, 'find', entries, { brief: true });
+    assert.equal(Object.keys(hit.presets ?? {})[0], name);
+  }
+  const shot = await presetReply({ brief: true, find: 'campfire' }, { budget: -1 });
+  assert.deepEqual(Object.keys(shot.presets), ['campfire', 'campfire-stones']);
+  assert.match(shot.note, /^2 presets/);
+  assert.match(shot.presets.campfire, /not measured/);
 });
 
 test('finding presets by words lists the names that hold the most of them, else the lines that do, else what the pieces of shipped effects draw', () => {

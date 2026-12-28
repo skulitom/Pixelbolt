@@ -35,7 +35,7 @@ Or save same-size PNGs (`run_00.png`, `run_01.png`, `run_02.png`) and use `pack 
 
 ## Presets
 
-`presets --find <word>`, then `render --preset campfire --out game --look --gif --brief`. A preset is a first draft. Tune what differs from the request. A named preset as shipped needs one look.
+`presets --find <word> --brief`, then `render --preset campfire --out game --look --gif --brief`. A preset is a first draft. Tune what differs from the request. A named preset as shipped needs one look.
 
 `presets <name>` shows the source. `compile --preset <name> --out <recipe.json>` makes a recipe. Try `--recolor frost`, `--size 32x32` or `--frames 8` down to 8 frames (an even step when 8 divides a loop's frames).
 

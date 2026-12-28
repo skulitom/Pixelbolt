@@ -124,6 +124,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
   pixelbolt presets [name] [--full]        List the presets, a line each (size, frames, loop, colours, what each is
                                            for; --full adds every animation and file), or print one preset's source
                                            (--out <new.json> saves the source alone, to edit and compile)
+  pixelbolt presets --brief [--find words] List names by kind or up to four matches with sizes and playback
   pixelbolt presets --find "water splash"  Only the presets those words match: by name and by what they mean (a
                                            shockwave finds the nova, a comet the meteor), else by description. A
                                            colour or an element beside them ("poison nova", "blue torch") finds the
@@ -248,17 +249,20 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 // Keep the top-level flags short. The help command retains the full option reference.
 const OVERVIEW = `Pixelbolt — text to pixels, without dependencies
 
-Start or revise a sprite sheet
-  pixelbolt render --preset campfire --frames 8 --gif-scale 4 --look --out fire
+Draw and export game files
+  pixelbolt help craft "Drawing in Node"
+  pixelbolt help craft "Packing drawings"
+  pixelbolt presets --find flame --brief
+  pixelbolt render --preset campfire --frames 8 --gif-scale 4 --look --brief --out fire
+
+Start or revise a recipe
   pixelbolt init sprite.json
   pixelbolt render sprite.json --embed-recipe --gif-scale 1 --out first
   pixelbolt render --from-png first/forest-spirit.png --changes '[{"set":"frames[blink].duration","value":150}]' --embed-recipe --gif-scale 1 --out next
 
-One render recovers the embedded recipe, applies the named edit and saves an editable
-<name>.png and native gifs/<animation>.gif inside --out. Use milliseconds.
-The change.verified result compares sheet pixels, reopens the recipe and checks GIF
-timing and looping. --changes also accepts a JSON file. --base is a revision guard.
-Add --look for a contact sheet. --scale enlarges the sheet (sheet.scale, for this export; the largest depends on frame size and count).
+--from-png recovers a recipe. --changes takes patch JSON or a file. Use milliseconds.
+--base checks the revision. change.verified checks pixels, recovery and GIF playback.
+--look adds a contact sheet. --scale enlarges the sheet (sheet.scale, for this export; the largest depends on frame size and count).
 
   pixelbolt inspect sprite.json --out view.png
     --frames a,b or --animation name (one or the other) picks cells.
@@ -289,7 +293,7 @@ const OPTIONS = {
   scene: ['out', 'force', 'image', 'time', 'view', 'scale', 'guides', 'list-files', 'embed-recipe'],
   overlay: ['changes', 'selections', 'out', 'force'],
   import: ['out', 'name', 'atlas', 'frame', 'padding', 'frames', 'pixelize', 'colors', 'pitch', 'align', 'names', 'metadata', 'force', 'embedded', 'cutout'],
-  presets: ['full', 'find', 'out', 'force'],
+  presets: ['full', 'find', 'out', 'force', 'brief'],
   share: [],
   skill: ['project', 'dir', 'force']
 };
@@ -591,17 +595,14 @@ async function holdsScene(file) {
   if (file === '-') return (gifInput = await readResolved(file)).document?.format === 'pixelforge-scene';
   try { return JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, '')).format === 'pixelforge-scene'; } catch { return false; }
 }
-async function presetsText(name, full, find, out, force) {
-  const { listPresets, briefListing, findListing, namedLike, presetWords, presetEntries, findPreset, loadPreset, presetNext, presetPart, effectSource } = await import('../src/presets.js');
-  const listingOptions = { budget: Infinity, cache: path.resolve('output', '.presets') };
+async function presetsText(name, full, find, out, force, brief) {
+  const { presetReply, findPreset, loadPreset, presetNext, presetPart, effectSource } = await import('../src/presets.js');
   if (out !== undefined && (name === undefined || find !== undefined)) throw new Error('--out saves one preset\'s source: pixelbolt presets <name> --out <new.json>');
-  if (find !== undefined) {
-    if (name !== undefined || full) throw new Error('--find goes on its own: pixelbolt presets --find "water splash" lists the presets those words match');
-    // Names are known without compiling anything, so a name match measures only the presets it lists.
-    const every = await presetEntries(), named = new Set(namedLike(every, presetWords(find, '--find')).map(entry => entry.name));
-    return rowsJSON(findListing(await listPresets({ ...listingOptions, ...(named.size && { only: entry => named.has(entry.name) }) }), find, '--find', every));
-  }
-  if (name === undefined) { const listing = await listPresets(listingOptions); return rowsJSON(full ? listing : briefListing(listing)); }
+  if (brief && (full || name !== undefined)) throw new Error('use --brief alone for names or with --find for short matches');
+  if (find !== undefined && (name !== undefined || full)) throw new Error('--find goes on its own: pixelbolt presets --find "water splash" lists the presets those words match');
+  if (name === undefined) return rowsJSON(await presetReply({ find, full, brief }, {
+    where: '--find', budget: Infinity, cache: path.resolve('output', '.presets')
+  }));
   if (full) throw new Error('--full goes with the listing (pixelbolt presets --full); pixelbolt presets <name> prints one preset\'s source');
   // ice-spells:impact is that one effect of the set, with the symbols and colours it uses: the piece to build on.
   const { name: whole, effect } = presetPart(name), entry = await findPreset(whole, 'name', effect === undefined), loaded = await loadPreset(entry), { inlined } = loaded;
@@ -702,7 +703,7 @@ try {
     } else if (command === 'version') process.stdout.write((await engineVersion()) + '\n');
     else if (command === 'schema') process.stdout.write(await readFile(new URL('../schema.json', import.meta.url), 'utf8'));
     else if (command === 'presets') {
-      console.log(await presetsText(positional[0], options.full === true, options.find, options.out, options.force));
+      console.log(await presetsText(positional[0], options.full === true, options.find, options.out, options.force, options.brief));
     } else if (command === 'skill') {
       if (positional[0] !== 'install') throw new Error('Usage: pixelbolt skill install [--project | --dir <skills folder>] [--force]');
       const { installSkill } = await import('../src/skill.js');

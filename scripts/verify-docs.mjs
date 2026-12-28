@@ -828,7 +828,7 @@ function examples(page, text) {
         const guideCall = page === 'docs/agent-guide.md' && /^(?:(?:pixelbolt |node bin\/pixelbolt\.js )?(?:presets|inspect|patch|render|gif|gif-frames|pack|still|compile|sequence|validate|preview)) (?!--)/.test(span);
         const packCall = /^(?:pixelbolt )?pack <folder> /.test(span);
         const presetCompile = /^(?:pixelbolt )?compile --preset /.test(span);
-        const presetLookup = /^(?:pixelbolt )?presets --(?:find \S+|full$)/.test(span);
+        const presetLookup = /^(?:pixelbolt )?presets --(?:find \S+|full$|brief$)/.test(span);
         if (/^(?:pixelbolt )?sequence <source>(?: |$)/.test(span)) {
           for (const kind of page === 'docs/agent-craft.md' ? ['bodies'] : ['bodies', 'powder']) {
             found.push({ line: i + 1, inline: true, block: 'simulation-' + i + '-' + kind, command: span, simulation: kind });

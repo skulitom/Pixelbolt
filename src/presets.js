@@ -443,7 +443,11 @@ function presetListing(presets) {
 // `concurrency: 1` uses the original in-thread path. Larger values are capped at eight and leave one available core
 // free (at least one); cached facts and a lone miss never need a pool.
 // `only`, a test of an entry, lists just those presets (a shell's `presets --find` can use cached entries without replacing the full cache).
-export async function listPresets({ budget = 20000, cache, only, onCatalog, concurrency = Math.max(1, Math.min(8, availableParallelism() - 1)) } = {}) {
+export async function listPresets(options) {
+  return measureListing(await presetEntries(), options);
+}
+
+async function measureListing(all, { budget = 20000, cache, only, onCatalog, concurrency = Math.max(1, Math.min(8, availableParallelism() - 1)) } = {}) {
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new RangeError('concurrency must be a positive integer');
   concurrency = Math.min(concurrency, Math.max(1, Math.min(8, availableParallelism() - 1)));
   const loaded = cache !== undefined || budget > 0 ? await LOADED_ENGINE : null;
@@ -455,7 +459,7 @@ export async function listPresets({ budget = 20000, cache, only, onCatalog, conc
   const presets = [], kept = {};
   // Start the budget after setup (hashing the engine, reading the folder); source resolution and worker startup
   // count toward it, and only work already in flight can finish past it.
-  const entries = only ? (await presetEntries()).filter(only) : await presetEntries(), start = Date.now();
+  const entries = only ? all.filter(only) : all, start = Date.now();
   // Resolve and check the cache before making a pool: a warm listing, or a single miss, needs no workers. The
   // explicit serial path keeps its original load/measure order. A non-positive budget uses that path too: at zero,
   // its inclusive clock check can admit the first preset before loading it. Pool preparation would lose that turn.
@@ -656,6 +660,7 @@ function search(all, words, texts) {
   const thing = plain.length ? undefined : themed.findLast(word => direct(word).length) ?? themed.at(-1);
   const subject = plain.length ? plain : [thing];
   let colour = plain.length ? themed[0] : themed.find(word => word !== thing), found = seek(subject);
+  const missedSubject = !found.length && plain.length > 0;
   // Nothing by the other words: every word is one to find, as an ice wizard finds what is of ice.
   if (!found.length && plain.length && colour) { found = seek(asked); colour = undefined; }
   // Nothing by a word that names an element: the presets named for the element, as acid finds poison's.
@@ -674,7 +679,7 @@ function search(all, words, texts) {
     const word = colour ?? thing;
     if (!direct(word).length && (namesColour(word) || element)) hint = { word, entries: meanings(word) ? effects() : [] };
   }
-  return { found, hint, sought, settled };
+  return { found, hint, sought, settled, missedSubject };
 }
 // The pieces of shipped effects (preset-parts.js) the words name: those the most of the words name, four at most.
 // Shipped effects to put a new one beside, one-shots and loops, each with its canvas and the colour family it is in
@@ -745,14 +750,71 @@ export function findParts(words) {
 // The presets to measure for a search that names alone settle; none when lines are needed, or nothing is found.
 export const namedLike = (entries, words) => { const { found, settled } = search(entries, words); return settled ? found : []; };
 
+// Discover names without compiling. Both interfaces use the same names and measurements, including
+// the fallback MCP can send at its deadline. A query settled by names needs only those entries.
+export async function presetReply({ find, full, brief }, { where = 'find', onCatalog, ...options } = {}) {
+  const words = find === undefined ? undefined : presetWords(find, where);
+  const all = await presetEntries();
+  if (brief && !words) return presetNames(all);
+  if (words && (brief || where === '--find')) {
+    const named = new Set(namedLike(all, words));
+    if (named.size) options.only = entry => named.has(entry);
+  }
+  const reply = listing => {
+    const body = words ? findListing(listing, find, where, all, { brief }) : full ? listing : briefListing(listing);
+    if (listing.note && !body.note) body.note = listing.note;
+    return body;
+  };
+  if (onCatalog) options.onCatalog = listing => onCatalog(reply(listing));
+  return reply(await measureListing(all, options));
+}
+
+function presetNames(entries) {
+  const kinds = {};
+  for (const { kind, name } of entries) (kinds[kind] ??= []).push(name);
+  return { kinds };
+}
+
+// Keep the first few matches, including their measurements and any failure. Do not offer a colour match
+// as a subject match (an orange bat found fire). Recipes can still use the full search for related parts.
+function shortMatches(found, lines, query, hint, missedSubject, pieces, where, related) {
+  const first = query.trim().toLowerCase().replace(/\s+/g, '-');
+  const exact = found.find(entry => entry.name.toLowerCase() === first);
+  const matches = (exact ? [exact, ...found.filter(e => e !== exact)] : found).slice(0, 4);
+  const more = found.length - matches.length;
+  const tinted = hint ? matches.filter(entry => hint.entries.some(e => e.name === entry.name)) : [];
+  if (matches.length && !missedSubject) return {
+    presets: Object.fromEntries(matches.map(entry => [entry.name, lines[entry.name]])),
+    ...(tinted.length && { recolor: Object.fromEntries(tinted.map(entry => [entry.name, hint.word])) }),
+    ...(more && { more })
+  };
+  const help = where === '--find' ? 'pixelbolt help craft "Drawing in Node" or pixelbolt help craft "Recipe starters"'
+    : 'pixel_help with topic "craft" and name "Drawing in Node" or "Recipe starters"';
+  return {
+    guide: hint && !matches.length ? 'Search by subject and pass this theme as recolor for an effect.'
+      : 'No matching preset for that subject. Try ' + help + '.',
+    ...(matches.length && { relatedByColour: matches.map(entry => entry.name) }),
+    ...(hint && !matches.length && { theme: hint.word }),
+    ...(related.length && { relatedKinds: Object.fromEntries(related.map(([kind, names]) => [kind, names.slice(0, 4)])) }),
+    ...(pieces.length && { parts: Object.fromEntries(pieces.map(part => [part.shows, part.from])) }),
+    ...(more && { more })
+  };
+}
+
 // `all` is every preset by name and kind, where the listing holds only those measured for this search.
-export function findListing(listing, query, where = 'find', all = listing.presets) {
+export function findListing(listing, query, where = 'find', all = listing.presets, { brief } = {}) {
   const words = presetWords(query, where), lines = briefListing(listing).presets, pieces = findParts(words);
-  const picture = pictureNote(words), parts = pieces.length || picture ? { ...picture, ...(pieces.length && { parts: Object.fromEntries(pieces.map(part => [part.shows, `${part.from}: ${part.take}`])), partsNote: PARTS_NOTE }) } : undefined;
   // A liquid's line says it is not a character, which is no reason to list it for "character"; an animation is found
   // by its name as a preset is by its line.
   const texts = new Map(listing.presets.map(entry => [entry.name, `${lines[entry.name].replace(NOT_A_CHARACTER, '')} ${Object.keys(entry.animations ?? {}).join(' ')}`]));
-  const { found: hits, hint, sought } = search(all, words, texts), found = hits.map(entry => listing.presets.find(each => each.name === entry.name)).filter(Boolean);
+  const { found: hits, hint, sought, missedSubject } = search(all, words, texts), found = hits.map(entry => listing.presets.find(each => each.name === entry.name)).filter(Boolean);
+  // Names come first, and a kind of preset the words also stand for is named with its presets: "sand" is three
+  // liquids by name, and falling sand is a kind of its own with five; "chain" is in no name, and bodies hang on ropes.
+  const kinds = new Set(found.map(entry => entry.kind));
+  const related = Object.entries(KIND_WORDS).filter(([kind, text]) => !kinds.has(kind) && words.some(word => text.split(' ').includes(word)))
+    .map(([kind]) => [kind, all.filter(entry => entry.kind === kind).map(entry => entry.name)]).filter(([, names]) => names.length);
+  if (brief) return shortMatches(found, lines, query, hint, missedSubject, pieces, where, related);
+  const picture = pictureNote(words), parts = pieces.length || picture ? { ...picture, ...(pieces.length && { parts: Object.fromEntries(pieces.map(part => [part.shows, `${part.from}: ${part.take}`])), partsNote: PARTS_NOTE }) } : undefined;
   const one = hint?.entries.length === 1 ? hint.entries[0].name : '<name>';
   const recolor = !hint ? undefined
     : `${!hint.entries.length ? `Any effect preset compiles in ${hint.word} colours` : `In ${hint.word} colours${hint.entries.length < found.length ? ` (${hint.entries.map(entry => entry.name).join(', ')}: a theme recolours effects)` : ''}`}: pixel_compile {"preset": "${one}", "recolor": "${hint.word}"} (pixelbolt compile --preset ${one} --recolor ${hint.word} --out <new.json>), the same effect pixel for pixel in that theme.`;
@@ -765,11 +827,7 @@ export function findListing(listing, query, where = 'find', all = listing.preset
     inside.set(key, [...(inside.get(key) ?? []), entry.name]);
   }
   const animations = inside.size ? `Animations by that name: ${[...inside].map(([key, names]) => `${key} in ${names.join(', ')}`).join('; ')}. "animation": "<name>" on the compile (--animation <name>) keeps one alone.` : undefined;
-  // Names come first, and a kind of preset the words also stand for is named with its presets: "sand" is three
-  // liquids by name, and falling sand is a kind of its own with five; "chain" is in no name, and bodies hang on ropes.
-  const kinds = new Set(found.map(entry => entry.kind));
-  const also = Object.entries(KIND_WORDS).filter(([kind, text]) => !kinds.has(kind) && words.some(word => text.split(' ').includes(word)))
-    .map(([kind]) => [kind, all.filter(entry => entry.kind === kind).map(entry => entry.name)]).filter(([, names]) => names.length).map(([kind, names]) => `${kind}: ${names.join(', ')}`).join('; ');
+  const also = related.map(([kind, names]) => `${kind}: ${names.join(', ')}`).join('; ');
   if (!found.length && also) return { guide: `No preset is named or described by "${query}". Kinds of preset those words name: ${also}. pixel_help {"topic": "presets", "find": "<a name>"} (pixelbolt presets --find <a name>) says what one is.`, ...(recolor && { recolor }), ...parts };
   // A colour alone, which no preset is named for or described by: any effect is compiled in it.
   if (!found.length && recolor) return { guide: `No preset is named or described by "${query}", a colour to compile an effect in. Find the effect by what it shows (pixel_help {"topic": "presets", "find": "explosion"}, pixelbolt presets --find explosion), or list them all (pixel_help {"topic": "presets"}, pixelbolt presets).`, recolor, ...parts };

@@ -41,6 +41,8 @@ test('short CLI help recovers and retimes the shipped example without the recipe
   };
   const overview = run('--help');
   assert.ok(overview.length < 2500);
+  assert.match(overview, /help craft "Drawing in Node"/);
+  assert.match(overview, /presets --find flame --brief/);
   assert.match(overview, /--from-png.*blink.*--gif-scale 1/);
   assert.ok(run('help').length > overview.length);
   run('init', 'sprite.json');
@@ -293,6 +295,38 @@ test('every advertised schema help path fits in a single section', async () => {
         for (const [, key] of text.matchAll(/^- `([^`]+)`/gm)) paths.push(name ? name + '.' + key : key);
       }
     }
+  }
+});
+
+test('brief MCP discovery agrees with the CLI and distinguishes a colour match from a subject', async t => {
+  const dir = await temp(t, 'short-presets'), mcp = session({ directory: dir, root: dir });
+  t.after(() => { mcp.input.end(); return mcp.running; });
+  await mcp.init();
+  const lookup = args => mcp.call('pixel_help', { topic: 'presets', brief: true, ...args });
+  const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), 'presets', '--brief', ...args],
+    { cwd: dir, encoding: 'utf8' });
+  const all = await lookup({});
+  assert.ok(all.info.kinds.fluid.includes('campfire'));
+  assert.deepEqual(all.info, JSON.parse(cli().stdout));
+  assert.ok(Buffer.byteLength(all.result.content[0].text) < 4096);
+  const hit = await lookup({ find: 'blue torch' });
+  assert.deepEqual(hit.info, JSON.parse(cli('--find', 'blue torch').stdout));
+  assert.equal(hit.info.recolor.torch, 'blue');
+  const miss = await lookup({ find: 'orange bat' });
+  assert.ok(!miss.info.presets);
+  assert.ok(miss.info.relatedByColour.includes('campfire'));
+  assert.match(miss.info.guide, /pixel_help.*Drawing in Node/);
+  assert.ok(Buffer.byteLength(miss.result.content[0].text) < 512);
+  assert.ok((await lookup({ find: 'torch', brief: false })).info.guide);
+  for (const args of [{ full: true }, { topic: 'craft' }, { brief: 'yes' }, { find: '' }]) {
+    const bad = await lookup(args);
+    assert.ok(bad.result.isError);
+    assert.equal(bad.info.path, args.find === '' ? 'find' : 'brief');
+  }
+  for (const args of [['--full'], ['campfire']]) {
+    const bad = cli(...args);
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, /--brief/);
   }
 });
 

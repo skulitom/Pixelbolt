@@ -20,7 +20,7 @@ import { createSceneBundle, sceneGIF } from './scene-export.js';
 import { resolveReferences, assertInside } from './resolve.js';
 import { RECOLOR_FORMATS } from './recolor.js';
 import { PNG_BYTES } from './import.js';
-import { listPresets, briefListing, findListing, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, shippedShapes, COMPILERS } from './presets.js';
+import { presetReply, findPreset, loadPreset, presetNext, presetPart, effectSource, yardsticksOf, isPresetName, shippedShapes, COMPILERS } from './presets.js';
 import { TOPICS, SECTIONED, helpText, jsonTopic, isSchema, resolveTopic } from './help.js';
 import { skillCommand } from './skill.js';
 import { validateAction, compileAction, patchAction, inspectCommand, prepareRender, renderAction, checkEditableExport, sceneViewAction, importAction, sequenceAction } from './actions.js';
@@ -407,14 +407,11 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         if (args.name !== undefined && args.topic !== 'preset' && !SECTIONED.has(args.topic) && !isSchema(args.topic)) throw new PixelError('name', 'name goes with topic "preset" (the preset whose source to return), "guide", "workflow" and "craft" (the section to return) or a schema topic (the part to return, such as "effects")');
         if (args.full !== undefined && args.topic !== 'presets') throw new PixelError('full', 'full goes with topic "presets" (every preset\'s file and animations)');
         if (args.find !== undefined && (args.topic !== 'presets' || args.full)) throw new PixelError('find', 'find goes with topic "presets", without full (the presets a few words match)');
+        if (args.brief !== undefined && (args.topic !== 'presets' || args.brief && args.full)) throw new PixelError('brief', 'brief goes with topic "presets", without full');
         if (args.topic === 'presets') {
-          const reply = listing => {
-            const body = args.find !== undefined ? findListing(listing, args.find) : args.full ? listing : briefListing(listing);
-            if (listing.note && !body.note) body.note = listing.note;
-            return { content: [textContent(body)] };
-          };
-          return reply(await listPresets({ cache: path.join(output, '.presets'),
-            ...(onCatalog && { onCatalog: listing => onCatalog(reply(listing)) }) }));
+          const reply = body => ({ content: [textContent(body)] });
+          return reply(await presetReply(args, { cache: path.join(output, '.presets'),
+            ...(onCatalog && { onCatalog: body => onCatalog(reply(body)) }) }));
         }
         if (args.topic === 'preset') {
           // ice-spells:impact is that one effect of the set, with the symbols and colours it uses.
