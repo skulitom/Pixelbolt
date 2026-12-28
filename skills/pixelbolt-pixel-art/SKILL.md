@@ -5,9 +5,9 @@ description: Draw and animate pixel art, pack PNGs, export game assets or edit r
 
 # Pixelbolt pixel art
 
-Pixelbolt lives at the project root two directories above this skill's directory. Run its CLI with Node.js (20 or newer) as `node bin/pixelbolt.js <command>`, or use its MCP tools if configured.
+Pixelbolt lives at the project root two directories above this skill's directory. Use `node bin/pixelbolt.js <command>` (Node 20+) or MCP.
 
-In a copy of this file alone, as `npx skills add skulitom/Pixelbolt` installs it, use `npx -y pixelbolt@latest <command>` and https://raw.githubusercontent.com/skulitom/Pixelbolt/main/. That copy comes from Pixelbolt's main branch and may lead npm. Check `<command> --help`. Skip this paragraph where `bin/pixelbolt.js` is two directories above this file.
+In a copy of this file alone, as `npx skills add skulitom/Pixelbolt` installs it, use `npx -y pixelbolt@latest <command>` and https://raw.githubusercontent.com/skulitom/Pixelbolt/main/. That copy comes from Pixelbolt's main branch and may lead npm. Check `<command> --help`. For `pixelbolt/draw`, run `npm install --prefix . --no-save pixelbolt@latest` in a fresh folder. On 0.27.0 use `pack` on PNGs. Skip this paragraph where `bin/pixelbolt.js` is two directories above this file.
 
 In the portable Pixelbolt Studio build, use `.\pixelbolt` or `./pixelbolt`.
 
@@ -31,7 +31,7 @@ console.log(r.notes??[])
 
 `i` starts at 0. Give ms for a still or `{ms:[80,90],loop:false}` to play once. `line(c,width,...xy)` accepts widths per point. Use one colour or [shadow,mid,light] for line, `oval(c,x,y,rx,ry)`, `box(c,x,y,w,h)`, `poly(c,...xy)`. Also `dot(c,x,y)`, `mirror(15.5,drawLeft)`, `glow(c,x,y,r,strength)`. For GIF glows try `dither:true`.
 
-Or save same-size PNGs (`run_00.png`, `run_01.png`, `run_02.png`) and use `pack <folder> --out game --brief --look` with `--timing '{"run":[80,60,120]}'` or `--fps 12`, optionally `--gif-scale 4`. Use fresh destinations. Review playback, redraw the three weakest parts and deliver script, files and warnings.
+Or pack same-size PNGs (`run_00.png`, `run_01.png`) with `pack <folder> --out game --brief --look` with `--timing '{"run":[80,60,120]}'` or `--fps 12`, plus `--gif-scale 4` as needed. Use fresh folders. Review playback, redraw the three weakest parts and deliver script, files and warnings.
 
 ## Presets
 
@@ -41,11 +41,11 @@ Or save same-size PNGs (`run_00.png`, `run_01.png`, `run_02.png`) and use `pack 
 
 ## Recipes and MCP
 
-`help quickstart` covers recipes, `help craft "Recipe starters"` examples and imports. Over MCP call `pixel_help` with `topic` and `name`, then send `project` once and reuse `revision`. Check `look.png` against the brief, fix the worst difference and look again, at least twice for a tuned preset and four drafts for a still.
+See `help quickstart` and `help craft "Recipe starters"`. MCP uses `pixel_help` with `topic` and `name`. Send `project` once and reuse `revision`. Check `look.png` against the brief, fix the worst difference and look again, at least twice for a tuned preset and four drafts for a still.
 
 1. `node bin/pixelbolt.js validate <recipe>`. Fix the first structural error or up to ten operation errors.
 2. `node bin/pixelbolt.js inspect <recipe> --out <frames.png> --native --diagnostics`. `--region` zooms by itself for a small region of a few frames, otherwise use `--scale 4`.
-3. `node bin/pixelbolt.js render <recipe> --out <directory> --look --expect '{"width":24,"height":24,"frames":6}'` with requested values. `node bin/pixelbolt.js gif <recipe> --out <new.gif>`. Read `check` and `notes`. Deliver recipe and files.
+3. `node bin/pixelbolt.js render <recipe> --out <directory> --look --expect '{"width":24,"height":24,"frames":6}'` (adjust values). `node bin/pixelbolt.js gif <recipe> --out <new.gif>`. Read `check` and `notes`. Deliver recipe and files.
 
 ### A new animation
 

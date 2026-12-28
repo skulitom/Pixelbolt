@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `pixel_help {"brief":true}` returns a runnable recipe with a two-frame blink. The standalone skill explains how to install the drawing package next to the script.
+
 - `line` in `pixelbolt/draw` now accepts [shadow, midtone, light] for shading a whole stroke, including bends and tapers. The four-pose [drawing example](docs/agent-craft.md#drawing-in-node) uses one shaded line and a face stamp.
 
 - `mcp --brief` sends a smaller tool list with every top-level option. Use `pixel_help` with `{"tool":"pixel_render","name":"gif"}` for the GIF settings or leave off `name` for the full definition. Independently, `pixel_render` takes `brief: true` for a shorter reply and a smaller review image.

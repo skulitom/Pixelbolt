@@ -80,6 +80,25 @@ Light surfaces facing the source. Keep glints short on metal. Make the brightest
 
 Save same-size PNGs as `prism_00.png` and `prism_01.png`. Run `pixelbolt pack <folder> --brief --out game --name hero --gif-scale 4 --timing '{"prism":[80,100]}'` for native frames, sheet, atlas and looping GIF. For one play use `{"prism":{"ms":[80,100],"loop":false}}`. Read `notes`.
 
+## A first recipe
+
+A cat blinks and dips one pixel. Call this tool with the object below. For the CLI, save just the `project` object as a JSON file.
+
+```text
+pixel_render {"project":
+{"version":1,"name":"pip","width":16,"height":16,
+"palette":{"k":"#241733","r":"#ae4144","o":"#fa8236","y":"#ffc05c","w":"#fff2cc"},
+"frames":[{"name":"up","duration":860,"ops":[{"op":"grid","x":1,"y":2,"rows":[
+"..kk......kk..",".kyyk....kyyk.",".korkkkkkkrok.",".koyyorroyyok.",
+"koyyyooyooyyok","koyyyyyyyyyyok","koowkooyowkook","kookkooookkook",
+"krowwwkkwwwork",".krwwkwwkwwrk.","..kroowwoork..","...kkkkkkkk..."]}]},
+{"name":"blink","from":"up","duration":110,"translate":[0,1],
+"ops":[{"op":"grid","x":4,"y":9,"rows":["oooooooo","kk....kk"]}]}]},
+"gif":{"scale":4},"brief":true}
+```
+
+Grid rows have equal widths. A letter paints one pixel, a dot skips it. Frames loop in order with durations in ms. Check the sheet, reuse the returned `revision` for edits. Ask for help with no arguments for the full quick start.
+
 ## Recipe starters
 
 Use these with a checkout, a skill installed by Pixelbolt, or the corresponding files on GitHub. Copy a starter and its assets into your working folder. Use a new name for each edit and export.

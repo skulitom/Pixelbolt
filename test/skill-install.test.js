@@ -51,6 +51,8 @@ test('skill install writes a standalone skill to Claude Code\'s skills folder in
   assert.equal(front[1], SKILL_NAME); assert.equal(path.basename(where.skill), SKILL_NAME);
   assert.ok(front[2].length > 0 && front[2].length <= 1024, 'a skill description is 1 to 1,024 characters');
   assert.deepEqual(standaloneProblems(skill), []);
+  assert.ok(skill.includes(`npm install --prefix . --no-save pixelbolt@${version}`));
+  assert.doesNotMatch(skill, /Run its CLI with Node/);
   assert.match(skill, new RegExp(`through \`${command.replace(/[.@]/g, '\\$&')}\``));
   // The folder holds exactly what the manifest lists, so the next install can tell what changed.
   const manifest = JSON.parse(await readFile(path.join(where.skill, SKILL_MANIFEST), 'utf8'));
@@ -109,6 +111,7 @@ test('the installed skill reaches every guide, schema and example it names, and 
   // doesn't apply, claims main only for the SKILL.md-only copy, and runs only released code: a package from npm,
   // never a GitHub branch (P-073).
   const alone = shipped.split(/\n{2,}/).find(paragraph => paragraph.startsWith('In a copy of this file alone,'));
+  assert.ok(alone.includes('npm install --prefix . --no-save pixelbolt@latest'));
   assert.match(alone, /Skip this paragraph where `bin\/pixelbolt\.js` is two directories above this file/);
   assert.match(alone, /That copy comes from Pixelbolt's main branch/);
   assert.doesNotMatch(shipped, /This file follows Pixelbolt's main/);

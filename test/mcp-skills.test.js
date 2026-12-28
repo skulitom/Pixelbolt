@@ -90,6 +90,8 @@ test('skill entries and resource discovery describe exactly the Markdown served'
 test('the standalone Markdown names real tools, CLI commands and versioned repository files', async t => {
   const { modern } = session(t), [{ text }] = (await modern('resources/read', { uri })).result.contents;
   assert.deepEqual(standaloneProblems(text), []);
+  assert.ok(text.includes(`npm install --prefix . --no-save pixelbolt@${version}`));
+  assert.doesNotMatch(text, /Run its CLI with Node/);
   assert.ok(text.includes(`# Pixelbolt pixel art\n\nThis copy of the skill came from Pixelbolt ${version}'s own MCP server`));
   assert.doesNotMatch(text, /In the Claude Code plugin|In the portable Pixelbolt Studio build|npx skills add|pixelbolt@latest/);
   const tools = (await modern('tools/list')).result.tools.map(tool => tool.name);

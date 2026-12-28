@@ -13,6 +13,7 @@ import { tools } from '../src/mcp-stdio.js';
 import { mcpRequests } from '../scripts/check-cli.mjs';
 import { MAX_REQUEST_BYTES } from '../src/core.js';
 import { createBodiesSequence } from '../src/sequence.js';
+import { decodeGIF } from './fixtures/decode-gif.js';
 import { encodePNG } from '../src/png.js';
 import { createOverlay } from '../src/overlays.js';
 import { skinkRig, heroRig } from '../scripts/figure-rigs.mjs';
@@ -298,6 +299,34 @@ test('every advertised schema help path fits in a single section', async () => {
       }
     }
   }
+});
+
+test('brief help gives a runnable blink and a reusable revision in either MCP listing', async t => {
+  const dir = await temp(t, 'first-recipe'), normal = session({ directory: dir, root: dir }), short = session({ directory: dir, root: dir, brief: true });
+  for (const client of [normal, short]) t.after(() => { client.input.end(); return client.running; });
+  const help = async (client, args) => {
+    const { result } = await client.request('tools/call', { name: 'pixel_help', arguments: args });
+    assert.ok(!result.isError, result.content[0].text);
+    return result.content[0].text;
+  };
+  await normal.init(); await short.init();
+  const guide = await help(normal, { brief: true });
+  assert.equal(guide, await help(short, { brief: true }));
+  assert.equal(await help(normal, { brief: false }), await help(short, {}));
+  assert.equal(guide, await help(short, { topic: 'craft', name: 'A first recipe' }));
+  assert.ok(Buffer.byteLength(guide) <= 1200);
+  const [, tool, args] = guide.match(/\n(pixel_\w+) (\{[\s\S]*?\})\n```/);
+  const { info } = await short.call(tool, JSON.parse(args));
+  assert.ok(info.ok, info.error);
+  assert.deepEqual(info.check.delivered.size, [16, 16]);
+  assert.deepEqual(info.check.delivered.animations.default, { frames: 2, loop: true });
+  const gif = decodeGIF(await readFile(path.join(info.directory, info.gifs.files[0])));
+  assert.deepEqual([gif.width, gif.height, gif.loop], [64, 64, 0]);
+  assert.deepEqual(gif.frames.map(frame => frame.delay), [860, 110]);
+  const { info: edit } = await short.call('pixel_patch', {
+    revision: info.revision, changes: [{ set: 'frames[blink].duration', value: 80 }]
+  });
+  assert.ok(edit.revision && edit.revision !== info.revision, edit.error);
 });
 
 test('brief MCP discovery agrees with the CLI and distinguishes a colour match from a subject', async t => {

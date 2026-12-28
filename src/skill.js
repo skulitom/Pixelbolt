@@ -49,7 +49,7 @@ export const runThrough = (text, command) => text.replace(/node bin\/pixel(?:bol
 
 const installedIntro = version => {
   const command = skillCommand(version);
-  return `Installed with Pixelbolt ${version}. Run commands through \`${command}\` (Node.js 20+, npm downloads on first use) in the user's project. Guides, examples and schemas live beside this file. Pass absolute paths or copy an example and its referenced assets before editing. Use \`help <topic> "<section>"\` for one part of a guide.`;
+  return `Installed with Pixelbolt ${version}. Run the CLI through \`${command}\` (Node.js 20+, npm downloads on first use). Guides, examples and schemas are beside this file. Copy referenced assets with each example.`;
 };
 // The skill as shipped assumes the package two directories above it. Its standalone copy says where things are: in
 // the installed copy's words, or in the MCP server's, which ships no files beside it (mcp-skills.js).
@@ -60,9 +60,14 @@ export function standaloneSkill(text, version, intro = installedIntro(version)) 
   for (const paragraph of paragraphs) {
     // The plugin's server, the portable build and the SKILL.md-only copy (`npx skills add`) don't apply to this copy.
     if (/^In (?:the (?:Claude Code plugin|portable Pixelbolt Studio build)|a copy of this file alone),/.test(paragraph)) continue;
-    body.push(paragraph.replace(/ ?Pixelbolt lives at the project root two directories above this skill's directory\./, '')
+    if (paragraph.startsWith("Pixelbolt lives at the project root two directories above this skill's directory.")) continue;
+    body.push(paragraph
       .replace(/\(in the Pixelbolt folder two directories above this skill's directory\)/g, "(copied into this skill's `examples/` folder)"));
-    if (/^# /.test(paragraph)) body.push(intro);
+    if (/^# /.test(paragraph)) {
+      body.push(intro);
+      // npx puts the CLI on PATH, but Node resolves an import from the script's folder.
+      body.push(`For releases with \`pixelbolt/draw\`, run \`npm install --prefix . --no-save pixelbolt@${version}\` beside the script in a new folder. With npm 0.27.0, skip the script and use \`pack <folder> --out game\` on your PNGs.`);
+    }
   }
   return head + body.join('\n\n');
 }

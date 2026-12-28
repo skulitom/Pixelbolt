@@ -415,7 +415,10 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         if (args.name !== undefined && args.topic !== 'preset' && !SECTIONED.has(args.topic) && !isSchema(args.topic)) throw new PixelError('name', 'name goes with topic "preset" (the preset whose source to return), "guide", "workflow" and "craft" (the section to return) or a schema topic (the part to return, such as "effects")');
         if (args.full !== undefined && args.topic !== 'presets') throw new PixelError('full', 'full goes with topic "presets" (every preset\'s file and animations)');
         if (args.find !== undefined && (args.topic !== 'presets' || args.full)) throw new PixelError('find', 'find goes with topic "presets", without full (the presets a few words match)');
-        if (args.brief !== undefined && (args.topic !== 'presets' || args.brief && args.full)) throw new PixelError('brief', 'brief goes with topic "presets", without full');
+        if (args.brief !== undefined && (args.topic !== undefined && args.topic !== 'presets' || args.brief && args.full))
+          throw new PixelError('brief', 'use brief alone or with topic "presets", without full');
+        if (args.brief && args.topic === undefined)
+          return { content: [textContent(await helpText('craft', 'A first recipe'))] };
         if (args.topic === 'presets') {
           const reply = body => ({ content: [textContent(body)] });
           return reply(await presetReply(args, { cache: path.join(output, '.presets'),
