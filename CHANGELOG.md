@@ -4,7 +4,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
-- `pack --force` no longer deletes a PNG it was given. Packing an earlier export's own `frames/` folder over that export, after some frames were taken out, removed the rest as leftovers, and with them a picture that had been drawn again at another size. It is refused now, and nothing changes.
+- `--force` no longer deletes a file the command was given. `pack` of an earlier export's own `frames/` folder over that export, after some frames were taken out, removed the rest as leftovers, and with them a picture drawn again at another size. `render --from-png` could remove its PNG the same way. Both are refused now, and nothing changes. `pack` also no longer writes over a PNG that it left out because the frames are in folders below it.
 
 - Install the short offline drawing skill with `skill install --draw`. It brings this version of the engine and its presets in a separate `pixelbolt-draw/` folder.
 
