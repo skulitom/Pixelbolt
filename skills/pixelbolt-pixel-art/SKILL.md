@@ -13,15 +13,15 @@ In the portable Pixelbolt Studio build, use `.\pixelbolt` or `./pixelbolt`.
 
 ## Original art with a shell
 
-At 1× separate limbs in silhouette. Save contrast for the focal point. Pose the whole body, lag ears, hold hits. Check last-to-first.
+Separate limbs in silhouette. Light the focal point. Vary poses, lag ears, hold hits. Check last-to-first.
 
-Run `node draw.mjs` in the repo or with Pixelbolt installed for PNGs, atlas, GIFs and Godot.
+Run `node draw.mjs` in a checkout or local install for PNGs, atlas, GIFs and Godot.
 
 ```js
 import { sprite } from 'pixelbolt/draw'
 const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,line,stamp},i,key)=>{
-  ink('kslh','1c163a 6433b0 b17cff fbd8ff')
-  layer(0,[0,-2,0,1][i],'k',()=>{ // dx,dy,outline or null
+  ink('kslh','#1c163a #6433b0 #b17cff #fbd8ff')
+  layer(0,[0,-2,0,1][i],'k',()=>{ // dx,dy,outline|null
     line(['s','l','h'],[19,2],14,16,27,17+i)
     stamp(9,14,i===2?'. kk.....kk':'hk.....hk kk.....kk kk.....kk ...k.k ....k')
   })
@@ -29,7 +29,7 @@ const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,lin
 console.log(r.notes??[])
 ```
 
-`i` starts at 0. Give ms for a still or `{ms:[80,90],loop:false}` to play once. `line(c,width,...xy)` accepts widths per point. Use one colour or [shadow,mid,light] for line, `oval(c,x,y,rx,ry)`, `box(c,x,y,w,h)`, `poly(c,...xy)`. Also `dot(c,x,y)`, `mirror(15.5,drawLeft)`, `glow(c,x,y,r,strength)`. For GIF glows try `dither:true`.
+Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or [shadow,mid,light] for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases.
 
 Or pack same-size PNGs (`run_00.png`, `run_01.png`) with `pack <folder> --out game --brief --look` with `--timing '{"run":[80,60,120]}'` or `--fps 12`, plus `--gif-scale 4` as needed. Use fresh folders. Review playback, redraw the three weakest parts and deliver script, files and warnings.
 

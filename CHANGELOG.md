@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- In `pixelbolt/draw`, `clip(fn)` confines paint to a shape and `cut(fn)` can carve a gap in it. Both operate on the current layer before its outline.
+
 - `pixel_help {"brief":true}` returns a runnable recipe with a two-frame blink. The standalone skill explains how to install the drawing package next to the script.
 
 - `line` in `pixelbolt/draw` now accepts [shadow, midtone, light] for shading a whole stroke, including bends and tapers. The four-pose [drawing example](docs/agent-craft.md#drawing-in-node) uses one shaded line and a face stamp.

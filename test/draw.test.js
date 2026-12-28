@@ -258,3 +258,70 @@ test('shading respects the flat silhouette, clipping, reversal and even widths i
   assert.deepEqual(a.data.filter((_,i) => i%4===3), d.data.filter((_,i) => i%4===3));
   for (let y = 0; y < 15; y++) for (let x = 0; x < 17; x++) assert.equal(pixel(a,x+7,y+6), pixel(c,x,y));
 });
+
+test('clip locks the existing alpha and cut erases by the coverage of the mask', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'drop', 9, 6, { glass: 80 }, ({ box, clip, cut, dot, line }) => {
+    box('0000ff80', 1, 1, 6, 3);
+    clip(() => {
+      line('ff000080', 1, 0, 1, 8, 1, 0, 1);
+      box('#fff', 3, 2, 5, 2);
+    });
+    cut(() => {
+      dot('12345680', 1, 3);
+      dot('#fff', 2, 3);
+      dot('#0000', 3, 3);
+    });
+  });
+  const first = await picture(dir, 'frames/glass-0.png');
+  assert.equal(pixel(first, 0, 1), '00000000');
+  assert.equal(pixel(first, 1, 1), '80007f80');
+  assert.equal(pixel(first, 2, 2), '0000ff80');
+  assert.equal(pixel(first, 3, 2), 'ffffff80');
+  assert.equal(pixel(first, 7, 2), '00000000');
+  assert.equal(pixel(first, 1, 3), '0000ff40');
+  assert.equal(pixel(first, 2, 3), '00000000');
+  assert.equal(pixel(first, 3, 3), 'ffffff80');
+});
+
+test('a clipped glint moves inside the silhouette and a cut receives an inner contour', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'jewel', 16, 12, { turn: [90, 100] }, ({ layer, oval, clip, cut, box, mirror, dot }, i) => {
+    box('113355', 0, 0, 16, 12);
+    layer(7, 5, '#000', () => {
+      oval('#469', 0, 0, 5, 4);
+      clip(() => box('#fc3', -8, -2 + i, 18, 1));
+      cut(() => mirror(0, () => dot('#fff', -2, 1)));
+    });
+  });
+  const a = await picture(dir, 'frames/turn-0.png'), b = await picture(dir, 'frames/turn-1.png');
+  assert.equal(pixel(a, 7, 3), 'ffcc33ff');
+  assert.equal(pixel(a, 7, 4), '446699ff');
+  assert.equal(pixel(b, 7, 3), '446699ff');
+  assert.equal(pixel(b, 7, 4), 'ffcc33ff');
+  for (const frame of [a, b]) {
+    assert.equal(pixel(frame, 0, 3), '113355ff');
+    assert.equal(pixel(frame, 1, 5), '000000ff');
+    for (const x of [5, 9]) assert.equal(pixel(frame, x, 6), '000000ff');
+  }
+});
+
+test('a mask can reveal earlier paint but never erase it, and a failed mask discards its marks', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'hole', 6, 6, { idle: 90 }, ({ clip, cut, box, layer, dot }) => {
+    box('#abc', 0, 0, 6, 6);
+    layer(1, 1, null, () => {
+      clip(() => box('#ccc', 0, 0, 5, 5));
+      box('#def', 0, 0, 2, 2);
+      cut(() => dot('#000', 1, 1));
+      assert.throws(() => clip(() => { dot('#f00', 0, 0); throw new Error('cancel'); }), /cancel/);
+      assert.throws(() => cut(async () => dot('#f00', 0, 0)), /synchronously/);
+      dot('#123', 0, 1);
+    });
+  });
+  const frame = await picture(dir, 'frames/idle-0.png');
+  assert.equal(pixel(frame, 1, 1), 'ddeeffff');
+  assert.equal(pixel(frame, 1, 2), '112233ff');
+  assert.equal(pixel(frame, 2, 2), 'aabbccff');
+  assert.equal(pixel(frame, 3, 3), 'aabbccff');
+});

@@ -46,15 +46,15 @@ Take another route when you have only the MCP tools, or when the user wants an e
 
 ## Drawing in Node
 
-At 1× separate limbs in silhouette. Save contrast for the focal point. Pose the whole body, lag ears, hold hits. Check last-to-first.
+Separate limbs in silhouette. Light the focal point. Vary poses, lag ears, hold hits. Check last-to-first.
 
-Run `node draw.mjs` in the repo or with Pixelbolt installed for PNGs, atlas, GIFs and Godot.
+Run `node draw.mjs` in a checkout or local install for PNGs, atlas, GIFs and Godot.
 
 ```js
 import { sprite } from 'pixelbolt/draw'
 const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,line,stamp},i,key)=>{
-  ink('kslh','1c163a 6433b0 b17cff fbd8ff')
-  layer(0,[0,-2,0,1][i],'k',()=>{ // dx,dy,outline or null
+  ink('kslh','#1c163a #6433b0 #b17cff #fbd8ff')
+  layer(0,[0,-2,0,1][i],'k',()=>{ // dx,dy,outline|null
     line(['s','l','h'],[19,2],14,16,27,17+i)
     stamp(9,14,i===2?'. kk.....kk':'hk.....hk kk.....kk kk.....kk ...k.k ....k')
   })
@@ -62,15 +62,16 @@ const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,lin
 console.log(r.notes??[])
 ```
 
-`i` starts at 0. Give ms for a still or `{ms:[80,90],loop:false}` to play once. `line(c,width,...xy)` accepts widths per point. Use one colour or [shadow,mid,light] for line, `oval(c,x,y,rx,ry)`, `box(c,x,y,w,h)`, `poly(c,...xy)`. Also `dot(c,x,y)`, `mirror(15.5,drawLeft)`, `glow(c,x,y,r,strength)`. For GIF glows try `dither:true`.
+Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or [shadow,mid,light] for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases.
 
 ## Drawing tools
 
 Use a new output folder each time. The callback receives a fresh transparent canvas, frame number and clip name. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
 
-- `ink({brass:'ffcc80'})` names a colour. In a stamp use single-character keys, whitespace between rows, dots to skip. Box, oval and polygon fills take one colour or a three-colour array.
+- `ink({brass:'ffcc80'})` names a colour. Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. Box, oval and polygon fills take one colour or a three-colour array.
 - `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
 - `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. Replace `'r'` with `['k','r','h']` to light a rounded stroke from the top left. The three tones follow the bend. A stroke blends only once where it crosses itself.
+- Use `clip(()=>box('a',0,12,32,20))` after an oval to fill just its lower part. It keeps the alpha of every pixel in the current group. Use `cut(()=>oval('k',8,9,2))` to punch a hole, where the colour sets only the opacity. Both see marks made in this layer and leave its parent alone. Apply contours afterwards with the enclosing `layer`.
 - Optional `margin:1` reserves a clear pixel on every side. It moves all clips together by the smallest whole-pixel shift that fits. It sees up to one margin beyond the canvas, including glows. A stroke reaching the next pixel or an oversized set keeps its original crop. Read `notes` for the shift or the reason it could not fit. Omit this for fixed anchors or full backgrounds.
 - `glow` paints soft bands (default strength 0.6). A transparent GIF can use a fixed 4×4 pattern with `dither:true`. For a known backdrop use `background:'181030'` instead. Use `scale` for GIF size (default up to 4×). PNGs retain partial alpha. `look:true` adds a separate review sheet.
 

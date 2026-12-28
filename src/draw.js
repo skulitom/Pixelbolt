@@ -3,7 +3,7 @@
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
-// including one pixel beyond the crop.
+// including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // An optional clear margin moves the whole set together. Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE } from './core.js';
 import { fields, integer, number, boolean } from './authoring.js';
@@ -171,6 +171,23 @@ function canvas(width, height, pad) {
     } finally { data = dest; left -= dx; top -= dy; }
     return src;
   }
+  // Composite a group once against the existing paint. Clip keeps destination alpha
+  // (source atop), and cut takes away the coverage of the drawn mask (destination out).
+  function mask(draw, erase) {
+    const src = isolate(0, 0, draw, erase ? 'cut' : 'clip');
+    for (let i = 0; i < src.length; i += 4) {
+      const a = data[i + 3], coverage = src[i + 3];
+      if (!a || !coverage) continue;
+      if (erase) {
+        data[i + 3] = Math.round(a * (255 - coverage) / 255);
+        if (!data[i + 3]) data.fill(0, i, i + 3);
+      } else {
+        data[i + 3] = 255;
+        blend(data, i, src.subarray(i, i + 4));
+        data[i + 3] = a;
+      }
+    }
+  }
   // Reflect the left half of the finished group across x. This mirrors stamps, contours and even-width
   // strokes exactly. A half-integer axis runs between columns. A pixel on the axis blends just once.
   function mirror(x, draw) {
@@ -216,7 +233,7 @@ function canvas(width, height, pad) {
       }
     }
   }
-  return { ink, dot, stamp, box, oval, poly, line, layer, mirror, glow, get data() { return data; } };
+  return { ink, dot, stamp, box, oval, poly, line, layer, mirror, glow, clip: draw => mask(draw, false), cut: draw => mask(draw, true), get data() { return data; } };
 }
 
 // Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes
