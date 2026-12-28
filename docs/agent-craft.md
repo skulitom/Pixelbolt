@@ -44,24 +44,39 @@ How to draw a character, a creature, a portrait, icons, a prop, a building, tile
 
 Take another route when you have only the MCP tools, or when the user wants an editable recipe or a change to one: then [Drawing by hand](#drawing-by-hand), [Characters](#characters) and [New effects](#new-effects).
 
+## Still
+
+`node draw.mjs`
+
+```js
+import {still} from 'pixelbolt/draw'
+await still('pea.png',14,12,({ink,layer,oval,stamp})=>{
+  ink('kg','#213 #9d3')
+  layer('k',()=>oval(['#583','g','#ef8'],6,5,5,3))
+  stamp(4,4,'k...k ..k')
+})
+```
+
+`dot(c,x,y) box(c,x,y,w,h) line(c,w,...xy) poly(c,...xy)`.
+
 ## Sketch
 
-`node draw.mjs` → PNGs, atlas, GIF. Vary poses.
+`node draw.mjs` → PNGs, atlas, GIF.
 
 ```js
 import {sprite} from 'pixelbolt/draw'
 const r=await sprite('game','orb',16,16,{idle:[760,100]},({ink,layer,oval,stamp},i)=>{
   ink('krph','#214 #b15 #f47 #fed')
-  layer(0,i,'k',()=>{ // dx,dy,outline
-    oval(['r','p','h'],8,7,5,5)
+  layer(0,i,'k',()=>{ // optional dx,dy then outline
+    oval('rph',8,7,5,5) // dark,mid,light
     stamp(5,6,i?'. kk...kk':'k.....k k.....k ..k.k ...k')
   })
 },{margin:1})
 console.log(r.notes??[])
 ```
 
-Once `{ms:[60,90],loop:false}`. Also `dot(c,x,y) box(c,x,y,w,h) line(c,width,...xy) poly(c,...xy) clip(fn) cut(fn) mirror(x,drawLeft) glow(c,x,y,r)`.
-`arc(c,x,y,r,w,a,b) polar(x,y,r,a)` use degrees clockwise from the right.
+Once `{ms:[60,90],loop:false}`. `dot(c,x,y) box(c,x,y,w,h) line(c,width,...xy) poly(c,...xy) clip(fn) cut(fn) mirror(x,leftFn) glow(c,x,y,r)`.
+`arc(c,x,y,r,w,a,b) polar(x,y,r,a)` clockwise degrees from right.
 
 ## Drawing in Node
 
@@ -74,21 +89,23 @@ import { sprite } from 'pixelbolt/draw'
 const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,line,stamp},i,key)=>{
   ink('kslh','#1c163a #6433b0 #b17cff #fbd8ff')
   layer(0,[0,-2,0,1][i],'k',()=>{ // dx,dy,outline|null
-    line(['s','l','h'],[19,2],14,16,27,17+i)
+    line('slh',[19,2],14,16,27,17+i)
     stamp(9,14,i===2?'. kk.....kk':'hk.....hk kk.....kk kk.....kk ...k.k ....k')
   })
 },{look:true,margin:1})
 console.log(r.notes??[])
 ```
 
-Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or [shadow,mid,light] for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases. Use degrees clockwise from the right for `arc(c,x,y,r,w,start,end)` and `polar(x,y,r,angle)`.
+Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or three keys (shadow, mid, light) for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases. Use degrees clockwise from the right for `arc(c,x,y,r,w,start,end)` and `polar(x,y,r,angle)`.
 
 ## Drawing tools
 
-Use a new output folder each time. The callback receives a fresh transparent canvas, frame number and clip name. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
+For a single PNG, use `still(file,width,height,draw)` with a new path ending in `.png`. The callback gets the same drawing tools as `sprite`. An optional last argument `{margin:1}` can shift the drawing. Read the returned `notes` if present. A still on its own can be up to 4096 pixels a side and 4,194,304 pixels in total. For a scene backdrop use smaller tiles with repeat or a tilemap.
 
-- `ink({brass:'ffcc80'})` names a colour. Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. Box, oval and polygon fills take one colour or a three-colour array.
-- `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
+For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number and clip name. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
+
+- `ink({brass:'ffcc80'})` names a colour. Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. For a lit fill, arc or stroke, `'krh'` is short for `['k','r','h']` when all three keys exist. An exact name like `ink({red:'#c21'})` always wins over the single keys. The array also takes named and hex colours.
+- `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a stationary group, `layer('k',draw)` omits the two zero offsets. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
 - `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. Replace `'r'` with `['k','r','h']` to light a rounded stroke from the top left. The three tones follow the bend. A stroke blends only once where it crosses itself.
 - `arc('a',12,10,8)` draws the inside rim of a circle one pixel wide. For a three-pixel band from the top to the right use `arc('a',12,10,8,3,270,360)`. Use one ink or the same three shades as an oval. A width greater than the radius fills the sector. The end can wrap past zero. Equal angles draw nothing, a difference of 360° or more draws a complete ring.
 - Aim a hand with `line('k',1,12,10,...polar(12,10,6,angle))`. Zero degrees points right and 90 points down. The point keeps its fractions until drawn.

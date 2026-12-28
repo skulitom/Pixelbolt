@@ -1,5 +1,6 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
-// callback paints one transparent native frame, then pack writes the finished buffers as a group.
+// callback paints one transparent native frame. Save one PNG directly or pack a timed set of frames.
+// An exact ink name takes priority over a three-key ramp. Short layer calls keep the current origin.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
@@ -7,11 +8,12 @@
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // An optional clear margin moves the whole set together. Never shift poses independently or redraw a callback.
-import { fail, isObject, optionColor, portableName, CANVAS_SIDE } from './core.js';
+import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem } from './core.js';
 import { fields, integer, number, boolean } from './authoring.js';
 import { blend, polygonSpans, PNG_PIXELS } from './recipe.js';
 import { paintLine, cosDeg, sinDeg } from './craft.js';
-import { savePack, timed } from './pack.js';
+import { encodePNG } from './png.js';
+import { writeFileGroup } from './write-group.js';
 
 const coord = n => Math.round(number(n, 'coordinate', -16384, 16384));
 
@@ -66,8 +68,13 @@ function canvas(width, height, pad) {
     });
   }
 
-  // A solid colour or three tones from dark to light.
+  // A solid colour or three tones from dark to light. A named ink such as 'red' stays
+  // solid even if 'r', 'e' and 'd' are also keys. Three bare characters are never literal hex.
   function shades(c) {
+    if (typeof c === 'string' && c.length === 3 && !palette.has(c)) {
+      const keys = c.split('');
+      if (keys.every(key => palette.has(key))) c = keys;
+    }
     if (!Array.isArray(c)) return [color(c)];
     if (c.length !== 3) fail('shade', 'expected [shadow, midtone, light]');
     return Array.from(c, color);
@@ -283,6 +290,7 @@ function canvas(width, height, pad) {
     release(group);
   }
   function layer(dx, dy, edge, draw) {
+    if (arguments.length === 2 && typeof dy === 'function') return layer(0, 0, dx, dy);
     const bands = edge == null ? [] : Array.isArray(edge) ? edge : [edge];
     if (bands.length > 255) fail('layer', 'at most 255 contour bands');
     const tones = Array.from(bands, color);
@@ -340,8 +348,7 @@ function canvas(width, height, pad) {
 // Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes
 // translucent marks. Choose the smallest whole-pixel shift that leaves the requested space on all sides.
 // When the artwork is too large or crosses the guard, keep the original window and tell the caller.
-function frameTogether(clips, w, h, margin, pad) {
-  const frames = Object.values(clips).flatMap(clip => clip.frames);
+function frameTogether(frames, w, h, margin, pad) {
   const width = w + 2 * pad, height = h + 2 * pad;
   let left = width, top = height, right = -1, bottom = -1;
   for (const { data } of frames) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) {
@@ -371,6 +378,28 @@ function frameTogether(clips, w, h, margin, pad) {
   return note;
 }
 
+function padding(width, height, margin) {
+  integer(margin, 'margin', 0, Math.floor((Math.min(width, height) - 1) / 2));
+  return margin ? margin + 1 : 0;
+}
+
+// A single native PNG, with the same brushes and optional margin as a sprite. No atlas or game files.
+export async function still(file, width, height, draw, options = {}) {
+  if (typeof file !== 'string' || !/\.png$/i.test(file)) fail('file', 'expected a PNG path ending in .png');
+  integer(width, 'width', 1, STILL_SIDE);
+  integer(height, 'height', 1, STILL_SIDE);
+  const problem = frameTotalProblem(1, width, height);
+  if (problem) fail('size', problem);
+  fields(options, ['margin'], 'options');
+  const { margin = 0 } = options, pad = padding(width, height, margin);
+  const p = canvas(width + 2 * pad, height + 2 * pad, pad);
+  await draw(p);
+  const image = { data: p.data };
+  const note = margin && frameTogether([image], width, height, margin, pad);
+  await writeFileGroup([{ file, data: encodePNG(image.data, width, height) }], false);
+  return { file, width, height, ...(note && { notes: [note] }) };
+}
+
 // A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
 export async function sprite(directory, name, width, height, timing, draw, options = {}) {
   portableName(name, 'name');
@@ -378,8 +407,7 @@ export async function sprite(directory, name, width, height, timing, draw, optio
   integer(height, 'height', 1, CANVAS_SIDE);
   fields(options, ['scale', 'background', 'dither', 'look', 'margin'], 'options');
   const { margin = 0, ...pack } = options;
-  integer(margin, 'margin', 0, Math.floor((Math.min(width, height) - 1) / 2));
-  const pad = margin ? margin + 1 : 0;
+  const pad = padding(width, height, margin);
   if (options.dither !== undefined) boolean(options.dither, 'dither');
   if (options.look !== undefined) boolean(options.look, 'look');
   if (options.scale !== undefined) integer(options.scale, 'scale', 1, 16);
@@ -394,6 +422,7 @@ export async function sprite(directory, name, width, height, timing, draw, optio
     for (let i = 0; i < n; i++) integer(Array.isArray(ms) ? ms[i] : ms, key + '[' + i + ']', 1, 60000);
     return [key, { frames: new Array(n) }];
   }));
+  const { savePack, timed } = await import('./pack.js');
   const clips = timed(animations, { timing });
   for (const [key, { frames }] of Object.entries(clips)) {
     for (let i = 0; i < frames.length; i++) {
@@ -402,7 +431,7 @@ export async function sprite(directory, name, width, height, timing, draw, optio
       frames[i] = { data: p.data, width, height };
     }
   }
-  const note = margin && frameTogether(clips, width, height, margin, pad);
+  const note = margin && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, margin, pad);
   const result = await savePack(directory, name, clips, { ...pack, autoScale: 4 });
   if (note) (result.notes ??= []).unshift(note);
   return result;

@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
-import { sprite as installed } from 'pixelbolt/draw';
+import { sprite as installed, still } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
@@ -477,4 +477,107 @@ test('a narrow crop uses the light of the entire ellipse and box', async t => {
   assert.equal(pixel(tip, 0, 6), '222222ff');
   assert.equal(pixel(tip, 4, 6), '222222ff');
   assert.equal(pixel(tip, 5, 6), '00000000');
+});
+
+test('the short still guide delivers one native PNG in a new folder', async t => {
+  const dir = await folder(t), cwd = new URL('../', import.meta.url);
+  const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Still'], { cwd, encoding: 'utf8' }).replaceAll('\r\n', '\n');
+  assert.equal(guide, await helpText('craft', 'Still', 'mcp'));
+  assert.ok(Buffer.byteLength(guide) < 400);
+  const script = guide.split('```js\n')[1].split('```')[0].replace("'pea.png'", 'process.argv[1]');
+  const file = path.join(dir, 'my art', 'pea.png');
+  execFileSync(process.execPath, ['--input-type=module', '-e', script, file], { cwd });
+  assert.deepEqual(await readdir(path.dirname(file)), ['pea.png']);
+  const image = await picture(dir, 'my art/pea.png');
+  assert.deepEqual([image.width, image.height], [14, 12]);
+  assert.equal(pixel(image, 0, 0), '00000000');
+  assert.equal(pixel(image, 6, 1), '221133ff');
+  assert.equal(pixel(image, 4, 4), '221133ff');
+  assert.equal(pixel(image, 5, 5), '99dd33ff');
+  await assert.rejects(still(file, 16, 16, () => {}), /already exists/);
+  assert.deepEqual(await picture(dir, 'my art/pea.png'), image);
+  assert.deepEqual(await readdir(path.dirname(file)), ['pea.png']);
+});
+
+test('a single PNG shares the drawing tools and complete margin with a packed pose', async t => {
+  const dir = await folder(t), file = path.join(dir, 'blue.PNG');
+  let calls = 0;
+  const draw = async p => {
+    calls++;
+    await Promise.resolve();
+    p.ink('dbw', '#346 #58e #ffb');
+    p.layer(0, 0, 'd', () => {
+      p.oval(['d', 'b', 'w'], 4, 5, 4, 3);
+      p.cut(() => p.dot('d', 4, 5));
+    });
+    p.glow('w', 8, 4, 3, .4);
+  };
+  const r = await still(file, 16, 13, draw, { margin: 1 });
+  assert.equal(calls, 1);
+  assert.deepEqual([r.file, r.width, r.height], [file, 16, 13]);
+  assert.match(r.notes[0], /\[2,0\]/);
+  await sprite(path.join(dir, 'set'), 'test', 16, 13, { orb: 80 }, draw, { margin: 1 });
+  assert.deepEqual(await picture(dir, 'blue.PNG'), await picture(dir, 'set/frames/orb-0.png'));
+});
+
+test('large stills honor the recipe area limit and failed draws leave no files', async t => {
+  const dir = await folder(t), file = path.join(dir, 'wide.png');
+  const unused = () => assert.fail('invalid drawing should not run');
+  await assert.rejects(still(file, 4097, 1, unused), /width/);
+  await assert.rejects(still(file, 4096, 1025, unused), /size/);
+  await assert.rejects(still(file, 32, 32, unused, { dither: false }), /dither/);
+  await assert.rejects(still(file, 32, 32, unused, { margin: 16 }), /margin/);
+  await assert.rejects(still(path.join(dir, 'mix.gif'), 1, 1, unused), /\.png/);
+  await assert.rejects(still(file, 32, 32, async p => { p.dot('#fff', 0, 0); throw new Error('incomplete'); }), /incomplete/);
+  assert.deepEqual(await readdir(dir), []);
+  await still(file, 4096, 1, p => p.dot('12345680', 4095, 0));
+  assert.equal(pixel(await picture(dir, 'wide.png'), 4095, 0), '12345680');
+});
+
+test('three ink keys shade each brush and a short layer stays in its parent’s coordinates', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'shade', 38, 34, { pair: [100, 100] }, ({ ink, layer, box, oval, poly, line, arc }, i) => {
+    ink('krph', '#214 #b15 #f47 #fed');
+    const c = i ? ['r', 'p', 'h'] : 'rph';
+    layer(3, 1, null, () => {
+      const draw = () => {
+        box(c, 0, 1, 8, 9);
+        oval(c, 16, 7, 7, 6);
+        poly(c, 5, 12, 13, 16, 4, 22);
+        line(c, [3, 6, 1], 13, 15, 17, 21, 31, 26);
+        arc(c, 26, 13, 6, 2);
+      };
+      if (i) layer(0, 0, ['k', 'p'], draw);
+      else layer(['k', 'p'], draw);
+    });
+  });
+  const a = await picture(dir, 'frames/pair-0.png'), b = await picture(dir, 'frames/pair-1.png');
+  assert.deepEqual(a.data, b.data);
+  assert.equal(pixel(a, 1, 2), 'ff4477ff');
+  assert.equal(pixel(a, 2, 2), '221144ff');
+  assert.equal(pixel(a, 3, 2), 'ffeeddff');
+  assert.equal(pixel(a, 10, 10), 'bb1155ff');
+});
+
+test('exact names win over three keys, and only brushes use the shorthand', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'card.png'), 16, 8, ({ ink, layer, box, dot, glow }) => {
+    ink('red', '#033 #069 #cff');
+    box('red', 0, 0, 5, 5);
+    assert.throws(() => dot('red', 4, 3), /unknown color/);
+    assert.throws(() => glow('red', 3, 3, 1), /unknown color/);
+    assert.throws(() => layer('red', () => {}), /unknown color/);
+    assert.throws(() => box('rex', 0, 0, 1, 1), /unknown color/);
+    assert.throws(() => layer(null, async () => {}), /synchronously/);
+    ink({ red: '#c21' });
+    layer('red', () => box('red', 6, 1, 4, 5));
+    box('ddd', 11, 1, 4, 4);
+    box('#def', 11, 5, 4, 2);
+  });
+  const a = await picture(dir, 'card.png');
+  assert.equal(pixel(a, 0, 0), 'ccffffff');
+  assert.equal(pixel(a, 4, 4), '003333ff');
+  for (let y = 1; y <= 5; y++) for (let x = 5; x <= 10; x++) assert.equal(pixel(a, x, y), 'cc2211ff');
+  assert.equal(pixel(a, 12, 1), 'ccffffff');
+  assert.equal(pixel(a, 11, 6), 'ddeeffff');
 });

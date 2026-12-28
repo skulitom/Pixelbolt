@@ -252,6 +252,7 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 const OVERVIEW = `Pixelbolt — text to pixels, without dependencies
 
 Draw and export game files
+  pixelbolt help craft Still
   pixelbolt help craft Sketch
   pixelbolt help craft "Drawing in Node"
   pixelbolt help craft "Packing drawings"

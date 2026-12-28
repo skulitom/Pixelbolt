@@ -1,6 +1,6 @@
 # Pixelbolt
 
-For original art in a Node script, start with `node bin/pixelbolt.js help craft Sketch` for a runnable sprite and export. For tapered strokes see `help craft "Drawing in Node"`. Find presets with `node bin/pixelbolt.js presets --find flame --brief`. For a match use `node bin/pixelbolt.js render --preset campfire --look --gif --brief --out fire` with the requested preset and a fresh folder. Check the result against the brief.
+For one PNG in Node, see `node bin/pixelbolt.js help craft Still`. For a sprite sheet or animation, start with `node bin/pixelbolt.js help craft Sketch` for a runnable sprite and export. For tapered strokes see `help craft "Drawing in Node"`. Find presets with `node bin/pixelbolt.js presets --find flame --brief`. For a match use `node bin/pixelbolt.js render --preset campfire --look --gif --brief --out fire` with the requested preset and a fresh folder. Check the result against the brief.
 
 For other artwork paths see [the pixel art skill](skills/pixelbolt-pixel-art/SKILL.md). For editable recipes see [the quick start](docs/agent-quick-start.md), then [the authoring guide](docs/agent-guide.md) and [schema.json](schema.json) as needed. [llms.txt](llms.txt) indexes the public documentation; [README.md](README.md) includes CLI and MCP setup. The instructions below apply when **contributing to the toolkit**.
 

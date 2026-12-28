@@ -4,6 +4,9 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- In `pixelbolt/draw`, use three ink keys like `'krh'` for shadow, midtone and light on shapes and lines. Named colours take priority. With no offset, `layer('k',draw)` is enough.
+
+- Save one native PNG from a drawing with `still` from `pixelbolt/draw`. See `help craft Still` for an example.
 - Node drawing now processes the painted area of each group and its outline. Small layers on large canvases and cropped shaded shapes take less work.
 - Use `arc` for clean rings and highlights and `polar` to place orbiting details in `pixelbolt/draw`. Both take degrees clockwise from the right.
 - `help craft Sketch` shows a small runnable example of drawing and exporting a blinking sprite. For the same example over MCP use `pixel_help` with topic `craft` and name `Sketch`.
