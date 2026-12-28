@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { encodePNG } from '../src/png.js';
 import { decodePNG } from '../src/import.js';
 import { packRecipe, readFrames, savePack, timed } from '../src/pack.js';
+import { packGIFColors } from '../src/pack-colors.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -67,6 +68,55 @@ test('a still packs without animations, and a picture past 256 colours without a
   assert.deepEqual(visible(decodePNG(await readFile(path.join(dir, 'many', 'frames', 'play-1.png')))), visible(many[1]));
 });
 
+test('only overfull GIF frames lose colours, with shared paint steady and one-pixel highlights intact', async t => {
+  const dir = await folder(t, {}), frames = [255, 300, 300, 256, 10].map((colors, f) => {
+    const data = new Uint8ClampedArray(320 * 4);
+    for (let i = 0; i < 320; i++) {
+      const c = i % colors;
+      data.set(c < 220 ? [c, 18, 0, 255] : [c - 220, 65 + f * 45, 0, 255], i * 4);
+    }
+    if (f === 0) data[319 * 4 + 3] = 0;
+    if (colors > 256) data.set([245, 239, 255 - f, 255], 299 * 4);
+    return { width: 20, height: 16, data };
+  });
+  const source = frames.map(f => f.data.slice());
+  async function play(name, order) {
+    const out = path.join(dir, name);
+    const result = await savePack(out, 'lamp', { glow: { frames: order, loop: false } }, { scale: 1 });
+    assert.match(result.notes.join(), /shows close colours, at most 255, in 2 of 5 frames/);
+    return decodeGIF(await readFile(path.join(out, 'gifs', 'glow.gif'))).frames.map(f => f.pixels);
+  }
+  const forward = await play('forward', frames);
+  assert.deepEqual(forward, (await play('backward', [...frames].reverse())).reverse());
+  for (const [f, pixels] of forward.entries()) {
+    assert.deepEqual(frames[f].data, source[f]);
+    const rich = f === 1 || f === 2;
+    assert.ok(new Set(pixels).size <= (rich ? 255 : 256));
+    for (const [i, shown] of pixels.entries()) {
+      const original = source[f].slice(i * 4, i * 4 + 4);
+      if (rich && i >= 220 && i < 299) {
+        assert.ok(Buffer.from(shown, 'hex').every((v, c) => Math.abs(v - original[c]) <= 2));
+      } else assert.equal(shown, original[3] ? Buffer.from(original.slice(0, 3)).toString('hex') : 'clear', f + '/' + i);
+    }
+  }
+});
+
+test('a high-colour pack bounds its palette work, keeping exact frames and original alpha', () => {
+  // Over 65,536 distinct colours, all clustered in just 128 bins and one highlight. A bin keeps its mean, even off centre.
+  const data = new Uint8ClampedArray((65536 + 1) * 4);
+  for (let i = 0; i < 65536; i++) data.set([i >> 8, i >> 3 & 31, i & 7, i & 1 ? 255 : 128], i * 4);
+  data.set([255, 170, 19, 255], 65536 * 4);
+  const exact = new Uint8ClampedArray(data.length);
+  exact.set([1, 2, 3, 128]);
+  const source = { frames: [{ data }, { data: exact }] };
+  const { project, reduced } = packGIFColors(source, { frames: [0, 1] }, null);
+  assert.equal(reduced, 1);
+  assert.deepEqual(project.frames[1].data, exact);
+  assert.deepEqual([...project.frames[0].data.slice(0, 8)], [4, 4, 4, 128, 4, 4, 4, 255]);
+  assert.deepEqual([...project.frames[0].data.slice(-4)], [255, 170, 19, 255]);
+  assert.deepEqual([...data.slice(0, 8)], [0, 0, 0, 128, 0, 0, 1, 255]);
+});
+
 test('pack blends glows onto the GIF background before choosing close colours and reports GIF timing', async t => {
   // Two colours become 511 over black. Choosing a palette before blending used to lose the entire GIF.
   const dir = await folder(t, {}), frames = [0, 1].map(step => {
@@ -89,6 +139,7 @@ test('pack blends glows onto the GIF background before choosing close colours an
     } else {
       assert.match(notes.join(), /gifs\/glow\.gif shows close colours/);
       assert.doesNotMatch(notes.join(), /partly transparent/);
+      assert.deepEqual(gif.frames[0].pixels.slice(0, 256), gif.frames[1].pixels.slice(0, 256).reverse());
       for (const [i, frame] of gif.frames.entries()) {
         assert.deepEqual(visible(decodePNG(await readFile(path.join(out, 'frames', `glow-${i}.png`)))), visible(frames[i]));
         for (const [p, pixel] of frame.pixels.entries()) {
