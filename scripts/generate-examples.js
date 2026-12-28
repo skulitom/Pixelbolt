@@ -456,31 +456,35 @@ const litSpirit = { format: 'pixelforge-scene', version: 1, name: 'forest-spirit
 const fluidSource = (name, width, height, palette, effect, symbols) => ({ format: 'pixelforge-fluid', version: 1, name, width, height, palette, ...(symbols && { symbols }), effects: { [name]: effect } });
 const shapeRows = (w, h, at) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => at(x, y) ?? '.').join(''));
 const fireRamp = (keys, thresholds, dither) => ({ field: 'temperature', colors: keys, thresholds, dither });
-// Three overlapping sources keep the base broad while the tips rise and fall out of phase. The crossed
-// logs sit in front of the fire, with a hot edge on the bark and the cut ends facing the player.
-const campfire = fluidSource('campfire', 32, 48, { u: '#69435c', S: '#955068', r: '#c52d31', o: '#ff6b21', y: '#ffc536', W: '#fffaac', b: '#733239', B: '#c45c32', k: '#301932' }, {
-  frames: 24, duration: 70, loop: true, seed: 9, walls: ['bottom'], buoyancy: 0.45, vorticity: 0.39, dissipation: 0.105, cooling: 0.16, drag: 0.025,
-  obstacles: [{ symbol: 'logs', x: 3, y: 36, solid: false }, { symbol: 'ground', x: 0, y: 46, draw: 'none' }],
-  emitters: [{ name: 'fire', at: [16, 37], radius: 6.6, rate: 1, temperature: 1.55, density: 0.4, falloff: 0.6, velocity: [0, -1.56], noise: 1.14, flicker: 0.4 },
-    { name: 'left', at: [9, 38], radius: 3.5, rate: 1, temperature: 1.25, density: 0.05, falloff: 0.65, velocity: [-0.04, -1.92], noise: 1.2, flicker: 0.4, pulse: { amplitude: 0.44, period: 12 } },
-    { name: 'right', at: [23, 38], radius: 3.5, rate: 1, temperature: 1.23, density: 0.05, falloff: 0.65, velocity: [0.04, -1.88], noise: 1.35, flicker: 0.4, pulse: { amplitude: 0.48, period: 8, phase: 120 } },
-    { name: 'embers', at: [16, 28], radius: 8, rate: 1, sparks: { count: 0.52, life: [9, 13], colors: ['W', 'y', 'y', 'o', 'o'], trail: false, angle: [205, 335], speed: [0.6, 1.25], drag: 0.05 } }],
-  look: [{ field: 'density', colors: ['u', 'S'], thresholds: [0.14, 0.31], dither: 0 }, fireRamp(['r', 'o', 'y', 'W'], [0.31, 0.5, 0.72, 1.1], 0)]
+// The two side flames crest at different times. Their hot centres and the main flame stay in the lower
+// 32 rows so a square crop loses only wisps and sparks. The logs show the lit cut ends and charred bark.
+const campfire = fluidSource('campfire', 32, 48, {
+  u: '#8b2941', S: '#c52821', r: '#ef3a18', o: '#ff721e', a: '#ffac21', y: '#ffdb49', W: '#fffec8',
+  k: '#291024', b: '#653038', B: '#ab4125', E: '#ed6832', O: '#ffb449'
+}, {
+  frames: 24, duration: 70, loop: true, seed: 245, walls: ['bottom'], buoyancy: 0.46, vorticity: 0.25, dissipation: 0.105, cooling: 0.206, drag: 0.025,
+  obstacles: [{ symbol: 'logs', x: 2, y: 36, solid: false }, { symbol: 'ground', x: 0, y: 46, draw: 'none' }],
+  emitters: [{ name: 'fire', at: [16, 37.5], radius: 6.6, rate: 1, temperature: 1.76, density: 0.42, falloff: 0.6, velocity: [0, -1.33], noise: 0.96, flicker: 0.38 },
+    { name: 'left', at: [7, 37], radius: 3.6, rate: 1, temperature: 1.13, density: 0.05, falloff: 0.6, velocity: [-0.38, -1.65], noise: 0.85, flicker: 0.26, pulse: { amplitude: 0.67, period: 12, phase: 30 } },
+    { name: 'right', at: [25, 37], radius: 3.6, rate: 1, temperature: 1.13, density: 0.05, falloff: 0.6, velocity: [0.38, -1.65], noise: 0.85, flicker: 0.26, pulse: { amplitude: 0.67, period: 8, phase: 150 } },
+    { name: 'embers', at: [16, 25], radius: 10, rate: 1, sparks: { count: 0.9, life: [6, 10], colors: ['W', 'y', 'y', 'a', 'o'], trail: false, angle: [212, 328], speed: [0.34, 0.78], drag: 0.05 } }],
+  look: [{ field: 'density', colors: ['u', 'S'], thresholds: [0.14, 0.165], dither: 0 }, fireRamp(['r', 'o', 'a', 'y', 'W'], [0.33, 0.46, 0.59, 0.71, 1.01], 0)],
+  cleanup: { strays: true }
 }, {
   ground: ['k'.repeat(32), 'k'.repeat(32)],
   logs: [
-    '...kkkkk...........kkkk...',
-    '..kBByBBkkkk...kkkkBoBBk..',
-    '.kBoBbbBBooykkkyyooBbbBBk.',
-    '.kBbkbkkbBBByoyBBbbkkbkBk.',
-    '..kkkkkkkbBBooBbbkkbkkkk..',
-    '....kkkkBboyoyoBbbkkkk....',
-    '...kBoooBBbbbkbBBooook....',
-    '..kBoBBbbkkkbbBbbBBooBk...',
-    '.kBoBkkbbBBbkbbkbBkkBoBk..',
-    '.kBBkBbkbbkkkkkbbkBBkBBk..',
-    '.kbbBkkbkk.....kkbkkBbbk..',
-    '..kkkkkk.........kkkkkk...'
+    '..kkkk...............kkkkk..',
+    '.kBOOOk.............koEOEBk.',
+    'kBOEEBkkk.a..a.W..kkBBOBEBBk',
+    'kEbBbbBooyoyWWyaaayooBbkbEBk',
+    'kbbbkbbbEBEoyayooBBbbkbbbkbk',
+    '.kkkkkkbbBboorrBbbkkbbkkkkk.',
+    '..kkEEEOkkBBbBBbkkEOoEEkk...',
+    '.kEOOOOEEBbbkkkBBEOOOOEEBk..',
+    '.kOEBBEOEBkkkbbkEBOBBBOEBk..',
+    '.kEBbBBOBbkk..kkBBEBbBBOBk..',
+    '..kBEOBBkk......kkBEEEBbk...',
+    '...kkkkk..........kkkkkk....'
   ] });
 // A cloud of five lobes, three along a flat base and two bumps on top, popping out centre first. Each lobe is one
 // emitter held for three frames whose density falls off from its centre to its rim, so the lobes billow out round and,

@@ -262,10 +262,10 @@ test('presets of every kind move to another canvas pixel for pixel', async () =>
     const cut = renderProject(resizeRecipe(await preset(name), '24x24').recipe);
     assert.deepEqual([cut.clipping, cut.warnings.filter(text => /falls outside the canvas/.test(text))], [undefined, []], name);
   }
-  // The campfire asked for at 32×32 keeps its logs and the floor, and loses only wisps of smoke off the top.
+  // The campfire asked for at 32×32 keeps the flame and logs, losing smoke and a few sparks at the top.
   const { resized } = resizeRecipe(await preset('campfire'), '32x32');
   assert.deepEqual([resized.from, resized.offset], [[32, 48], [0, 16]]);
-  assert.ok(resized.cut > 0 && resized.cut < 0.03, `${resized.cut}`);
+  assert.ok(resized.cut > 0 && resized.cut < 0.02, `${resized.cut}`);
   // The shrine is drawn with a dither, which another canvas would draw differently.
   assert.throws(() => resizeRecipe(compilePreset(JSON.parse(JSON.stringify({ ...plain(8, 8, [{ op: 'dither', color: 'a' }]) }))).recipe, '4x4'), /"dither"/);
 });

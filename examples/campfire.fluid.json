@@ -5,15 +5,18 @@
   "width": 32,
   "height": 48,
   "palette": {
-    "u": "#69435c",
-    "S": "#955068",
-    "r": "#c52d31",
-    "o": "#ff6b21",
-    "y": "#ffc536",
-    "W": "#fffaac",
-    "b": "#733239",
-    "B": "#c45c32",
-    "k": "#301932"
+    "u": "#8b2941",
+    "S": "#c52821",
+    "r": "#ef3a18",
+    "o": "#ff721e",
+    "a": "#ffac21",
+    "y": "#ffdb49",
+    "W": "#fffec8",
+    "k": "#291024",
+    "b": "#653038",
+    "B": "#ab4125",
+    "E": "#ed6832",
+    "O": "#ffb449"
   },
   "symbols": {
     "ground": [
@@ -21,18 +24,18 @@
       "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
     ],
     "logs": [
-      "...kkkkk...........kkkk...",
-      "..kBByBBkkkk...kkkkBoBBk..",
-      ".kBoBbbBBooykkkyyooBbbBBk.",
-      ".kBbkbkkbBBByoyBBbbkkbkBk.",
-      "..kkkkkkkbBBooBbbkkbkkkk..",
-      "....kkkkBboyoyoBbbkkkk....",
-      "...kBoooBBbbbkbBBooook....",
-      "..kBoBBbbkkkbbBbbBBooBk...",
-      ".kBoBkkbbBBbkbbkbBkkBoBk..",
-      ".kBBkBbkbbkkkkkbbkBBkBBk..",
-      ".kbbBkkbkk.....kkbkkBbbk..",
-      "..kkkkkk.........kkkkkk..."
+      "..kkkk...............kkkkk..",
+      ".kBOOOk.............koEOEBk.",
+      "kBOEEBkkk.a..a.W..kkBBOBEBBk",
+      "kEbBbbBooyoyWWyaaayooBbkbEBk",
+      "kbbbkbbbEBEoyayooBBbbkbbbkbk",
+      ".kkkkkkbbBboorrBbbkkbbkkkkk.",
+      "..kkEEEOkkBBbBBbkkEOoEEkk...",
+      ".kEOOOOEEBbbkkkBBEOOOOEEBk..",
+      ".kOEBBEOEBkkkbbkEBOBBBOEBk..",
+      ".kEBbBBOBbkk..kkBBEBbBBOBk..",
+      "..kBEOBBkk......kkBEEEBbk...",
+      "...kkkkk..........kkkkkk...."
     ]
   },
   "effects": {
@@ -40,76 +43,82 @@
       "frames": 24,
       "duration": 70,
       "loop": true,
-      "seed": 9,
+      "seed": 245,
       "walls": ["bottom"],
-      "buoyancy": 0.45,
-      "vorticity": 0.39,
+      "buoyancy": 0.46,
+      "vorticity": 0.25,
       "dissipation": 0.105,
-      "cooling": 0.16,
+      "cooling": 0.206,
       "drag": 0.025,
       "obstacles": [
-        { "symbol": "logs", "x": 3, "y": 36, "solid": false },
+        { "symbol": "logs", "x": 2, "y": 36, "solid": false },
         { "symbol": "ground", "x": 0, "y": 46, "draw": "none" }
       ],
       "emitters": [
         {
           "name": "fire",
-          "at": [16, 37],
+          "at": [16, 37.5],
           "radius": 6.6,
           "rate": 1,
-          "temperature": 1.55,
-          "density": 0.4,
+          "temperature": 1.76,
+          "density": 0.42,
           "falloff": 0.6,
-          "velocity": [0, -1.56],
-          "noise": 1.14,
-          "flicker": 0.4
+          "velocity": [0, -1.33],
+          "noise": 0.96,
+          "flicker": 0.38
         },
         {
           "name": "left",
-          "at": [9, 38],
-          "radius": 3.5,
+          "at": [7, 37],
+          "radius": 3.6,
           "rate": 1,
-          "temperature": 1.25,
+          "temperature": 1.13,
           "density": 0.05,
-          "falloff": 0.65,
-          "velocity": [-0.04, -1.92],
-          "noise": 1.2,
-          "flicker": 0.4,
-          "pulse": { "amplitude": 0.44, "period": 12 }
+          "falloff": 0.6,
+          "velocity": [-0.38, -1.65],
+          "noise": 0.85,
+          "flicker": 0.26,
+          "pulse": { "amplitude": 0.67, "period": 12, "phase": 30 }
         },
         {
           "name": "right",
-          "at": [23, 38],
-          "radius": 3.5,
+          "at": [25, 37],
+          "radius": 3.6,
           "rate": 1,
-          "temperature": 1.23,
+          "temperature": 1.13,
           "density": 0.05,
-          "falloff": 0.65,
-          "velocity": [0.04, -1.88],
-          "noise": 1.35,
-          "flicker": 0.4,
-          "pulse": { "amplitude": 0.48, "period": 8, "phase": 120 }
+          "falloff": 0.6,
+          "velocity": [0.38, -1.65],
+          "noise": 0.85,
+          "flicker": 0.26,
+          "pulse": { "amplitude": 0.67, "period": 8, "phase": 150 }
         },
         {
           "name": "embers",
-          "at": [16, 28],
-          "radius": 8,
+          "at": [16, 25],
+          "radius": 10,
           "rate": 1,
           "sparks": {
-            "count": 0.52,
-            "life": [9, 13],
-            "colors": ["W", "y", "y", "o", "o"],
+            "count": 0.9,
+            "life": [6, 10],
+            "colors": ["W", "y", "y", "a", "o"],
             "trail": false,
-            "angle": [205, 335],
-            "speed": [0.6, 1.25],
+            "angle": [212, 328],
+            "speed": [0.34, 0.78],
             "drag": 0.05
           }
         }
       ],
       "look": [
-        { "field": "density", "colors": ["u", "S"], "thresholds": [0.14, 0.31], "dither": 0 },
-        { "field": "temperature", "colors": ["r", "o", "y", "W"], "thresholds": [0.31, 0.5, 0.72, 1.1], "dither": 0 }
-      ]
+        { "field": "density", "colors": ["u", "S"], "thresholds": [0.14, 0.165], "dither": 0 },
+        {
+          "field": "temperature",
+          "colors": ["r", "o", "a", "y", "W"],
+          "thresholds": [0.33, 0.46, 0.59, 0.71, 1.01],
+          "dither": 0
+        }
+      ],
+      "cleanup": { "strays": true }
     }
   }
 }
