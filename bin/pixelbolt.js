@@ -7,7 +7,7 @@ import { writeFailure, writeFileGroup } from '../src/write-group.js';
 import { resolveReferences, restorePaletteReference, linkPalette, LINKED_SOURCES } from '../src/resolve.js';
 import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectProject, briefCells, briefComparison, errorReply, scalePixels, largestScale } from '../src/core.js';
 import { PNG_PIXELS } from '../src/recipe.js';
-import { embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
+import { addLook, embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
 import { embedLook, looksIn } from '../src/looks.js';
 import { encodePNG, pngFrameEncoder } from '../src/png.js';
@@ -45,7 +45,8 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                     [--changes JSON|file] [--base revision] [--embed-recipe] [--expect JSON|file]
                     [--motion-track settings.json --metadata poses.json] [--paper2d] [--emissive <file>] [--stable-rims]
                     [--normal <file> | --plain] [--animation name]
-  pixelbolt render --preset campfire [--size 32x32] --embed-recipe --look --gif --out first
+  pixelbolt render --preset campfire [--size 32x48] [--frames 8] [--recolor frost] --embed-recipe --look --gif --out first
+    For even loops use a frame count dividing the original.
   pixelbolt render --from-png first/campfire.png --changes '[{"set":"frames[campfire-0].duration","value":120}]' --embed-recipe --gif-scale 1 --out next
     --changes takes a patch list or its JSON file. Editable exports report recipe recovery and a pixel comparison.
     --base checks the input recipe revision. --look adds a contact sheet. --gif-scale 1 gives native size.
@@ -67,11 +68,11 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            and --sheet as for a recipe (a long scene's sheet is evenly sampled)
   pixelbolt gif-frames <folder> --fps 25 --out loop.gif [--loops 0] [--background color] [--prefix name_]
                                            A GIF from numbered PNG frames (name_0001.png ...); writes only --out
-  pixelbolt pack <folder> --out dir [--name hero] [--fps 12] [--timing times.json] [--gif-scale 3]
+  pixelbolt pack <folder> --out dir [--name hero] [--fps 12] [--timing times.json] [--gif-scale 3] [--look]
                  [--background color] [--list-files] [--force]
                                            PNG frames drawn by anything (walk_00.png, walk_01.png ..., jump_00.png)
                                            as game files: sheet, atlas, single frames, Godot files and a GIF of each
-                                           animation, every pixel as it was
+                                           animation. --look adds a contact sheet. Native PNG pixels are preserved.
   pixelbolt still <recipe.json|-> --out <new.png> [--frame name] [--scale 1-16] [--force]
                                            One recipe frame as a PNG; writes only --out
   pixelbolt sequence <recipe|source|scene.json> --out folder --fps 30 [--size 1080p|WxH] [--scale n]
@@ -246,6 +247,7 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 const OVERVIEW = `Pixelbolt — text to pixels, without dependencies
 
 Start or revise a sprite sheet
+  pixelbolt render --preset campfire --frames 8 --gif-scale 4 --look --out fire
   pixelbolt init sprite.json
   pixelbolt render sprite.json --embed-recipe --gif-scale 1 --out first
   pixelbolt render --from-png first/forest-spirit.png --changes '[{"set":"frames[blink].duration","value":150}]' --embed-recipe --gif-scale 1 --out next
@@ -270,10 +272,10 @@ const OPTIONS = {
   validate: ['fps'],
   inspect: ['pin', 'rotate', 'pose-sheet', 'frames', 'animation', 'region', 'grid', 'scale', 'background', 'out', 'force', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'columns', 'step', 'offset', 'every', 'layers', 'reference', 'beside', 'palette', 'guides', 'motion', 'speed', 'ground', 'metadata', 'track', 'stack', 'under'],
   patch: ['changes', 'out', 'image', 'force'],
-  render: ['preset', 'size', 'from-png', 'changes', 'base', 'out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
+  render: ['preset', 'size', 'frames', 'recolor', 'from-png', 'changes', 'base', 'out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
   gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps'],
   'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
-  pack: ['out', 'name', 'fps', 'timing', 'gif-scale', 'background', 'list-files', 'force'],
+  pack: ['out', 'name', 'fps', 'timing', 'look', 'gif-scale', 'background', 'list-files', 'force'],
   still: ['out', 'frame', 'scale', 'force'],
   sequence: ['events', 'motion-track', 'out', 'fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'force'],
   preview: ['port', 'open'],
@@ -291,7 +293,7 @@ const OPTIONS = {
 };
 const KNOWN = new Set(Object.values(OPTIONS).flat());
 // The options whose one value is a list separated by commas, each with the commands that read it so (null: every
-// command that takes it). --frames names frames for inspect and is a count for compile, gif and import; --animation is
+// command that takes it). --frames names frames for inspect and is a count for compile, render, gif and import; --animation is
 // several names only for compile.
 const LIST_OPTIONS = { frames: ['inspect'], names: ['import'], layers: null, 'draft-views': null, beside: null, stack: null, animation: ['compile'], only: ['build'] };
 const takesList = (key, command) => Object.hasOwn(LIST_OPTIONS, key) && (LIST_OPTIONS[key]?.includes(command) ?? true);
@@ -1089,10 +1091,11 @@ try {
       if (!options.out) throw new Error('pack requires --out <new folder>');
       const { readFrames, timed, savePack } = await import('../src/pack.js'), { nameFromFile } = await import('../src/actions.js');
       const { animations, files: read, notes } = readFrames(positional[0]), timing = options.timing === undefined ? undefined : await readJSONOption(options.timing, 'timing', '{"walk":90,"attack":[80,40,120]}');
-      const directory = path.resolve(options.out), { files, notes: missed = [], ...packed } = await savePack(directory, options.name ?? nameFromFile(path.resolve(positional[0])) ?? 'sprite', timed(animations, { timing, fps: options.fps }), {
-        ...(options['gif-scale'] !== undefined && { scale: strictNumber(options['gif-scale']) }), ...(options.background !== undefined && { background: options.background }), force: options.force === true, inputs: [...read, ...(options.timing && !options.timing.trimStart().startsWith('{') ? [options.timing] : [])]
+      const directory = path.resolve(options.out), { files, review, notes: missed = [], ...packed } = await savePack(directory, options.name ?? nameFromFile(path.resolve(positional[0])) ?? 'sprite', timed(animations, { timing, fps: options.fps }), {
+        look: options.look, ...(options['gif-scale'] !== undefined && { scale: strictNumber(options['gif-scale']) }), ...(options.background !== undefined && { background: options.background }), force: options.force === true, inputs: [...read, ...(options.timing && !options.timing.trimStart().startsWith('{') ? [options.timing] : [])]
       });
-      print({ ok: true, ...packed, ...bundleFiles(directory, files, options), ...(notes.length + missed.length && { notes: [...notes, ...missed] }) });
+      print({ ok: true, ...packed, ...bundleFiles(directory, files, options),
+        ...(review && { look: shown(path.join(directory, 'look.png')), ...sheetShows('lookShows', review) }), ...(notes.length + missed.length && { notes: [...notes, ...missed] }) });
     } else if (command === 'validate' && positional.length > 1) {
       if (positional.includes('-')) throw new Error('Stdin (-) cannot be combined with multiple files in validate');
       const results = [];
@@ -1116,13 +1119,14 @@ try {
       const input = fromPng === undefined ? await readResolved(positional[0]) : { file: fromPng, resolution: { files: [] } };
       if (options.preset === undefined && input.document?.format === 'pixelforge-stack') input.document = input.compiler(input.document).recipe;
       let change, sourcePng;
-      if (command === 'render' && ['preset', 'size', 'from-png', 'changes', 'base'].some(k => options[k] !== undefined)) {
+      if (command === 'render' && ['preset', 'size', 'frames', 'recolor', 'from-png', 'changes', 'base'].some(k => options[k] !== undefined)) {
         const { prepareRender } = await import('../src/actions.js');
         const raw = options.changes;
         const changes = raw === undefined ? undefined : await readJSONOption(raw, 'changes', '[{"set":"frames[0].duration","value":120}]');
         if (raw !== undefined && !/^[\s]*[\[{]/.test(raw)) input.resolution.files.push(...filesRead(raw));
         const prepared = await prepareRender(input.document, {
           call: 'cli', preset: options.preset, size: options.size, base: options.base,
+          frames: options.frames === undefined ? undefined : frameCount(options.frames), recolor: options.recolor,
           png: fromPng === undefined ? undefined : await readInput(fromPng), changes
         });
         input.document = prepared.recipe;
@@ -1194,12 +1198,7 @@ try {
           revision: (await import('../src/revisions.js')).revisionIdFromText(JSON.stringify(recipe)), change
         } : {};
         for (const item of gifs) bundle.files.set(`gifs/${item.animation}.gif`, Buffer.from(item.data));
-        // --look: look.png in the folder, the frames enlarged as a contact sheet. The sprite sheet is drawn at its own
-        // size for a game, too small to judge by eye.
-        const look = options.look ? inspectProject(bundle.project, options.animation !== undefined ? { animation: options.animation } : {}) : null;
-        // A recipe named "look" exports its sprite sheet as look.png: never drawn over.
-        if (look && bundle.files.has('look.png')) throw new Error('--look writes look.png, which this export already has (the sprite sheet of a recipe named "look"): rename the recipe, or get the enlarged sheet with pixelbolt inspect <file.json> --out <new.png>');
-        if (look) bundle.files.set('look.png', encodePNG(look.sheet.data, look.sheet.width, look.sheet.height));
+        const look = options.look ? addLook(bundle, options.animation) : null;
         const expectFile = options.expect !== undefined && !String(options.expect).trimStart().startsWith('{') ? filesRead(options.expect) : [];
         const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,

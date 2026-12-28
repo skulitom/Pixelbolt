@@ -456,15 +456,32 @@ const litSpirit = { format: 'pixelforge-scene', version: 1, name: 'forest-spirit
 const fluidSource = (name, width, height, palette, effect, symbols) => ({ format: 'pixelforge-fluid', version: 1, name, width, height, palette, ...(symbols && { symbols }), effects: { [name]: effect } });
 const shapeRows = (w, h, at) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => at(x, y) ?? '.').join(''));
 const fireRamp = (keys, thresholds, dither) => ({ field: 'temperature', colors: keys, thresholds, dither });
-// The source is a disc sunk into the logs, so the flame rises from a dome; quick cooling ends it in tongues.
-const campfire = fluidSource('campfire', 32, 48, { u: '#4d4558', S: '#6e6678', r: '#b8322f', o: '#f0772b', y: '#ffcc4d', W: '#fff6d1', b: '#5a3825', B: '#8a5a36', k: '#2a1c18' }, {
-  frames: 24, duration: 70, loop: true, seed: 3, walls: ['bottom'], buoyancy: 0.45, vorticity: 0.45, dissipation: 0.065, cooling: 0.24,
-  obstacles: [{ symbol: 'logs', x: 3, y: 40 }, { symbol: 'ground', x: 0, y: 46, draw: 'none' }],
-  emitters: [{ name: 'fire', at: [16, 42], radius: 6, rate: 1, temperature: 1.1, density: 0.4, velocity: [0, -1.2], noise: 1.4, flicker: 0.6 },
-    { name: 'embers', at: [16, 34], radius: 3, rate: 1, sparks: { count: 0.5, life: [8, 14], colors: ['W', 'y', 'y', 'o'], trail: true, angle: [250, 290], speed: [0.3, 0.7], drag: 0.08 } }],
-  look: [{ field: 'density', colors: ['u', 'S'], thresholds: [0.16, 0.4], dither: 0.5, pattern: 'value' }, fireRamp(['r', 'o', 'y', 'W'], [0.3, 0.42, 0.62, 1], 0.5)]
+// Three overlapping sources keep the base broad while the tips rise and fall out of phase. The crossed
+// logs sit in front of the fire, with a hot edge on the bark and the cut ends facing the player.
+const campfire = fluidSource('campfire', 32, 48, { u: '#69435c', S: '#955068', r: '#c52d31', o: '#ff6b21', y: '#ffc536', W: '#fffaac', b: '#733239', B: '#c45c32', k: '#301932' }, {
+  frames: 24, duration: 70, loop: true, seed: 9, walls: ['bottom'], buoyancy: 0.45, vorticity: 0.39, dissipation: 0.105, cooling: 0.16, drag: 0.025,
+  obstacles: [{ symbol: 'logs', x: 3, y: 36, solid: false }, { symbol: 'ground', x: 0, y: 46, draw: 'none' }],
+  emitters: [{ name: 'fire', at: [16, 37], radius: 6.6, rate: 1, temperature: 1.55, density: 0.4, falloff: 0.6, velocity: [0, -1.56], noise: 1.14, flicker: 0.4 },
+    { name: 'left', at: [9, 38], radius: 3.5, rate: 1, temperature: 1.25, density: 0.05, falloff: 0.65, velocity: [-0.04, -1.92], noise: 1.2, flicker: 0.4, pulse: { amplitude: 0.44, period: 12 } },
+    { name: 'right', at: [23, 38], radius: 3.5, rate: 1, temperature: 1.23, density: 0.05, falloff: 0.65, velocity: [0.04, -1.88], noise: 1.35, flicker: 0.4, pulse: { amplitude: 0.48, period: 8, phase: 120 } },
+    { name: 'embers', at: [16, 28], radius: 8, rate: 1, sparks: { count: 0.52, life: [9, 13], colors: ['W', 'y', 'y', 'o', 'o'], trail: false, angle: [205, 335], speed: [0.6, 1.25], drag: 0.05 } }],
+  look: [{ field: 'density', colors: ['u', 'S'], thresholds: [0.14, 0.31], dither: 0 }, fireRamp(['r', 'o', 'y', 'W'], [0.31, 0.5, 0.72, 1.1], 0)]
 }, {
-  ground: ['k'.repeat(32), 'k'.repeat(32)], logs: ['....kk..............kk....', '...kBBkk..........kkBBk...', '..kBbbBBkk......kkBBbbBk..', '..kbbbbbBBkk..kkBBbbbbbk..', '...kkbbbbbBBkkBBbbbbbkk...', '.....kkkbbbbBBbbbbkkk.....', '.......kkkkbbbbkkkk.......', '...........kkkk...........'] });
+  ground: ['k'.repeat(32), 'k'.repeat(32)],
+  logs: [
+    '...kkkkk...........kkkk...',
+    '..kBByBBkkkk...kkkkBoBBk..',
+    '.kBoBbbBBooykkkyyooBbbBBk.',
+    '.kBbkbkkbBBByoyBBbbkkbkBk.',
+    '..kkkkkkkbBBooBbbkkbkkkk..',
+    '....kkkkBboyoyoBbbkkkk....',
+    '...kBoooBBbbbkbBBooook....',
+    '..kBoBBbbkkkbbBbbBBooBk...',
+    '.kBoBkkbbBBbkbbkbBkkBoBk..',
+    '.kBBkBbkbbkkkkkbbkBBkBBk..',
+    '.kbbBkkbkk.....kkbkkBbbk..',
+    '..kkkkkk.........kkkkkk...'
+  ] });
 // A cloud of five lobes, three along a flat base and two bumps on top, popping out centre first. Each lobe is one
 // emitter held for three frames whose density falls off from its centre to its rim, so the lobes billow out round and,
 // as dissipation thins them, part into round balls that shrink away. No drift and little vorticity keep the balls

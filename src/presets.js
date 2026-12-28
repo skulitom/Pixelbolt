@@ -41,7 +41,8 @@ const TITLES = new Map([...FLUID_PRESETS.map(entry => [`fluid:${entry.file}`, en
 
 // How to use the listing. Fewer frames come from compiling with `frames`: a source's own `frames` is its simulation
 // or timeline length, so lowering it cuts the effect off before it ends instead of sampling it.
-export const PRESET_GUIDE = 'Start fire, smoke, explosions, splashes, spells and other effects from one of these rather than drawing them: pixel_compile {"preset": "<name>"} compiles one as it ships (pixelbolt compile --preset <name> --out <new.json> from a shell), with "size": "32x32", "frames": 8 and, for an effect, "recolor": "frost" (--size, --frames, --recolor) for the canvas, frame count and colours asked for, and pixel_help {"topic": "preset", "name": "<name>"} returns its source to edit and compile (a recipe preset is already a recipe: edit it and send it as project). Fluid presets are simulations: a liquid preset (honey, slime, water) is liquid falling, pouring or splashing, not a character; for a character that squashes, stretches or breathes, compile a pixelforge-poses source with one mass body and motions.idle (example: slime-idle).';
+const USE_PRESET = 'Export with pixel_render {"preset": "<name>"} (pixelbolt render --preset <name> --look --out <dir>) or get a recipe with pixel_compile {"preset": "<name>"} (pixelbolt compile --preset <name> --out <new.json>). Both take size, frames and effect recolor (--size 32x32, --frames 8, --recolor frost).';
+export const PRESET_GUIDE = `${USE_PRESET} For the source use pixel_help {"topic": "preset", "name": "<name>"}. Edit it and send it as source, or as project for a plain recipe. Fluid presets such as slime simulate liquids. For a breathing or squashing character, use a poses source with one mass body and motions.idle (slime-idle).`;
 
 // What to do with a preset's source: a source compiles; a plain recipe already is one.
 export const presetNext = (entry, shell = false, effect) => entry.kind === 'scene'
@@ -501,7 +502,7 @@ export function briefListing({ guide, presets, note }) {
 // else those named for the element a word names. A colour or an element beside something to find (a poison nova, a
 // blue torch) is how to compile what was found, and the reply says so. A word matches as written or without a plural
 // or -ing ending, ignoring case, and in a name as the start or the end of a compound too (campfire, fireball).
-export const FIND_NOTE = 'Matched by name or meaning, else by description. Each reads: kind, size, frames, loop or one-shot, colours, what it is for. pixel_compile {"preset": "<name>"} (pixelbolt compile --preset <name> --out <new.json>) compiles one as it ships, with size, frames and recolor (--size, --frames, --recolor frost) for the canvas, frame count and, in an effect, the element\'s colours asked for; pixel_help {"topic": "preset", "name": "<name>"} (pixelbolt presets <name>) returns its source to edit. Other art changes colour by a palette patch: pixel_inspect with palette: true (inspect --palette) says which keys colour what.';
+export const FIND_NOTE = `${USE_PRESET} Get the source with pixel_help {"topic": "preset", "name": "<name>"} (pixelbolt presets <name>). Find palette keys with pixel_inspect and palette: true (inspect --palette).`;
 export function presetWords(query, where = 'find') {
   const words = typeof query === 'string' ? query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean) : [];
   if (!words.length) throw new PixelError(where, 'expected words to look for, such as "fire" or "water splash"');

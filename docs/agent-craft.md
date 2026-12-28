@@ -44,6 +44,28 @@ How to draw a character, a creature, a portrait, icons, a prop, a building, tile
 
 Take another route when you have only the MCP tools, or when the user wants an editable recipe or a change to one: then [Drawing by hand](#drawing-by-hand), [Characters](#characters) and [New effects](#new-effects).
 
+## Drawing in Node
+
+Save `draw.mjs` at the Pixelbolt checkout root or in a project with Pixelbolt installed. Run `node draw.mjs` for native PNGs, sheet, atlas and GIFs (up to 4×).
+
+```js
+import { sprite } from 'pixelbolt/draw'
+const result = await sprite('game', 'hero', 32, 32, {idle:[120,100]}, ({ink,dot,stamp,layer,box,oval,line,poly,glow},i,key) => {
+  ink({k:'22182e', r:'eb6353', h:'ffdea0'}) // palette keys or hex
+  layer(0,i,'k',()=>{ // dx,dy, outer contour (null skips)
+    oval(['k','r','h'],16,15,9,7) // centre, radii. Use one colour or [shadow,mid,light] on oval, box or poly
+    stamp(14,13,'kk.kk kk.kk') // rows separated by whitespace, dots skip
+  })
+}, {look:true})
+console.log(result.notes ?? [])
+```
+
+Also `dot(c,x,y)`, `box(c,x,y,w,h)`, `poly(c,x,y,x,y,...)`, `line(c,width,x,y,x,y,...)`, `glow(c,x,y,radius,strength=0.6)` in alpha bands. Light nearby surfaces too, as GIF drops alpha below half. Coordinates round. Each frame starts clear. Draw layers synchronously.
+
+`key` names the clip, `i` indexes its times from zero. Use milliseconds, as in `{idle:[120,100],hit:{ms:[80,40,120],loop:false},icon:100}`. A number makes a still. Options include GIF `scale`, `background` and a review sheet with `look:true`. Choose a new folder each run.
+
+At 1× give the focal point room. Block out the brightest shape first, like a big expressive face against dark hair. Reserve the sharpest contrast for it. Carve gaps between limbs, light edges facing the source and give metal a sharp glint. Change the whole silhouette between poses, lag loose parts a beat and leave a clear trail of smaller shapes behind fast motion.
+
 ## Drawing by hand
 
 - This is the recipe route, for a small sprite, a change to one, or work over MCP. With a script to run, draw larger art [freely](#drawing-freely).

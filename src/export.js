@@ -1,5 +1,5 @@
 // Build deterministic sprite bundles and write their members together. Every animation reuses its frames' PNG streams.
-import { renderProject, buildAtlas, scalePixels, displayPixels, displayScale, PixelError, isObject, animationFps, namesAnimations, exportsStill, exportAtlas, stillTileSet, largestScale } from './core.js';
+import { renderProject, inspectProject, buildAtlas, scalePixels, displayPixels, displayScale, PixelError, isObject, animationFps, namesAnimations, exportsStill, exportAtlas, stillTileSet, largestScale } from './core.js';
 import { normalProject } from './materials.js';
 import { encodePNG, pngFrameEncoder, animationFromPNGFrames, crc32 } from './png.js';
 import { readFile, readdir, mkdir, access, rmdir, stat, realpath } from 'node:fs/promises';
@@ -12,6 +12,15 @@ import { autotileFrames } from './autotile.js';
 import { createHash } from 'node:crypto';
 import { clipTrack } from './clip-track.js';
 import { pixelWidth } from './review-player.js';
+
+// Both pack and render offer the same optional review image, sampled only when necessary.
+// Add it before writeBundle checks for collisions with inputs and prior exports.
+export function addLook(bundle, animation) {
+  if ([...bundle.files.keys()].some(file => file.toLowerCase() === 'look.png')) throw new Error('--look writes look.png, which this export already has (the sprite sheet of a recipe named "look"). Choose another name for the sheet.');
+  const { sheet, sampling } = inspectProject(bundle.project, animation === undefined ? {} : { animation });
+  bundle.files.set('look.png', encodePNG(sheet.data, sheet.width, sheet.height));
+  return { sampling };
+}
 
 const json = value => JSON.stringify(value, null, 2) + '\n';
 // Compact, deterministic JSON for generated recipes: any object or array that fits within `width` columns stays on one

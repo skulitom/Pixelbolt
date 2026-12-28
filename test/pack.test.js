@@ -131,4 +131,20 @@ test('pack says which frame or time is wrong, and writes nothing', async t => {
   fails('good', /a frame 0 has no time in whole milliseconds/, '--timing', '{"a":0.5}');
   await assert.rejects(readdir(path.join(dir, 'out')), { code: 'ENOENT' });
   assert.throws(() => packRecipe('x', {}), /no frames/);
+  const clip = { frames: [picture(0)] };
+  assert.throws(() => packRecipe('hero', { run: clip, Run: clip }), /unique ignoring case: run and Run/);
+  await assert.rejects(savePack(dir, 'x', {}, { autoScale: Infinity }), /autoScale/);
+});
+
+test('pack --look adds a separate native-colour review without replacing a sheet named look', async t => {
+  const dir = await folder(t, { 'in/id_0.png': picture(0), 'in/id_1.png': picture(1) });
+  const pack = (name, out) => cli('pack', path.join(dir, 'in'), '--out', path.join(dir, out), '--name', name, '--look');
+  const { reply } = pack('hero', 'game');
+  assert.equal(reply.ok, true, reply.error);
+  assert.equal(reply.look, path.join(dir, 'game', 'look.png').replaceAll('\\', '/'));
+  const preview = decodePNG(await readFile(reply.look)), sheet = decodePNG(await readFile(path.join(dir, 'game', reply.sheet)));
+  assert.ok(preview.width > sheet.width && preview.height > sheet.height);
+  assert.equal(reply.lookShows, undefined);
+  for (const name of ['look', 'LOOK']) assert.match(pack(name,'bad').reply.error, /--look writes look.png/);
+  await assert.rejects(readdir(path.join(dir, 'bad')), { code: 'ENOENT' });
 });

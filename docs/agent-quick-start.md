@@ -2,7 +2,7 @@
 
 Pixelbolt turns a small JSON recipe into exact pixels: sprites, sprite sheets, tiles, icons, effects and short animations, exported as PNG, atlas JSON, APNG, GIF or numbered frames for video. It is local and deterministic; no image model is involved. You write the recipe, look at what it draws, fix it with small patches, then export.
 
-With a shell, draw larger pictures, characters and new effects in a script of your own and pack the frames instead (topic `craft`, name "Drawing freely"): people preferred art made that way.
+With a shell, draw original art in your own script. Topic `craft`, name "Drawing in Node" gives a short example that draws and exports in one call. For Pillow or another editor see "Drawing freely".
 
 ## A complete recipe
 

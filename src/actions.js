@@ -716,13 +716,18 @@ export function inspectAction(recipe, { layers, walks = false, poseSheet, motion
 
 // Resolve the optional starting point before applying export overrides. A base identifies the
 // exact compiled recipe before any patch. An embedded recipe never resolves file references.
-export async function prepareRender(document, { preset, size, png, changes, base, call = 'mcp' } = {}) {
+export async function prepareRender(document, { preset, size, frames, recolor, png, changes, base, call = 'mcp' } = {}) {
   const summary = {};
   if (size !== undefined && preset === undefined) refuse(call, 'size', 'size needs a preset. Use scale to enlarge an existing recipe.');
+  for (const [key, value] of Object.entries({ frames, recolor })) {
+    if (value !== undefined && preset === undefined) refuse(call, key, `${optionName(call, key)} needs ${optionName(call, 'preset')} on a render`);
+  }
   if (preset !== undefined) {
-    const compiled = compileAction(document, { preset, size, call });
+    const compiled = compileAction(document, { preset, size, frames, recolor, call });
     document = compiled.recipe;
     summary.preset = preset;
+    if (compiled.kept && Object.keys(compiled.kept).length) summary.kept = compiled.kept;
+    if (compiled.recolored) summary.recolored = compiled.recolored;
     if (compiled.warnings.length) summary.warnings = compiled.warnings;
   } else if (png !== undefined) {
     const packed = await readEmbeddedRecipe(png);

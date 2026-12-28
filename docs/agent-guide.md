@@ -526,6 +526,14 @@ Large `pixel_render` previews are automatically sampled to stay inside inspectio
 
 ## Presets
 
+To export a preset sheet, atlas, recipe, GIF and review image in one call, run
+
+```sh
+pixelbolt render --preset campfire --frames 8 --recolor frost --gif-scale 4 --look --out fire
+```
+
+Over MCP, use `pixel_render {"preset":"campfire","frames":8,"recolor":"frost","gif":{"scale":4}}`. As in compile, Pixelbolt recolours the effect, thins each longer animation and then crops or pads to any requested size before checking `base` or applying `changes`. Choose a frame count that divides the original loop to keep an even step. Read `change.kept`, `change.recolored` and `change.warnings` when present. Use `animation` to preview and check a single animation while exporting all of them.
+
 Full CLI preset listings reuse measurements in `output/.presets` when the project already has an `output` directory. Name searches can read that cache. Listing presets in a fresh project leaves the folder empty.
 
 Topic `presets` lists the shipped presets read from the package's `examples/` folder: every `*.fluid.json`, `*.fx.json`, `*.stack.json`, `*.wave.json`, `*.crystal.json`, `*.powder.json`, `*.bodies.json`, `*.poses.json` and `*.autotile.json` source and each plain recipe whose animations all loop (the coin spin, the ember) and that no source there compiles to, each as one line under its name: kind, size, frames (and in how many animations, when more than one), loop or one-shot (or both), colours and what it is for. With `"full": true` (`pixelbolt presets --full`) each is an object instead, with its `name`, `kind`, `file`, `size`, `frames`, `plays`, `colors`, `for` and every animation's frames. It compiles every preset to measure them, so the first listing takes 10–20 seconds (over MCP, past 20 seconds it lists the rest without measuring them, marked `unmeasured` in full, with a `note`; `pixelbolt presets` measures them all). Once the export directory exists, the MCP server keeps those measurements in its `.presets` folder, one file for the engine's exact code, so later listings read them instead of compiling (past the 20 seconds too) and a changed preset or engine is measured again; `pixelbolt presets` measures afresh each time. Topic `preset` with `name` returns one preset's source with any file it names inlined, ready to edit and send to `pixel_compile` as `source` (a plain recipe preset is already a recipe: send it as `project`). A name is the file name without `.json` and its format word (`smoke-puff`, `fire-spells`, `hero`); when two presets would share one, both are named with their kind (`torch.fluid`). One effect of a preset that holds several goes by `<preset>:<effect>` (`ice-spells:impact`): that effect alone, with only the symbols and colours it uses, a small source to build a new effect on. The CLI's `pixelbolt presets [name]` prints the same, and `pixelbolt presets ice-spells:impact --out <source.json>` saves it.
@@ -739,7 +747,7 @@ For sharing where only GIF animates, `pixelbolt gif <recipe> --out <new.gif> [--
 
 `pixelbolt gif-frames <folder> --fps 25 --out <new.gif> [--loops 0] [--background color] [--prefix name_]` makes a GIF from a folder of numbered PNG frames (`name_0001.png` …, from `sequence`, a video tool or an editor) by the same rules, one GIF frame per file in number order. It never quantizes: a frame over 256 colours is refused by name, and frames whose colours differ across the loop each carry their own colour table, so thousands of colours over a loop stay exact. Frame k starts at k × 1000 / fps ms rounded to centiseconds, so 25 fps is 40 ms per frame, 30 fps alternates 30 and 40 ms and keeps the loop's length, and above 50 fps delays are raised to 20 ms (reported). `--loops` is the number of plays, 0 (default) for ever. Without transparency, frames after the first store only the rectangle that changed. The result reports the delays used, colours per frame and in all, gaps in the numbering, other PNGs left out and notes. The PNGs may be RGB, RGBA, greyscale or indexed with up to 8 bits per channel (not interlaced), all the same size and at most 4096 pixels a side, and 134,217,728 pixels (115 frames at 1080 × 1080) and 18,000 frames in all.
 
-`pixelbolt pack <folder> --out <new folder> [--name hero] [--fps 12] [--gif-scale 3]` turns finished PNG frames, drawn by a script, an editor or anything else, into game files: the sheet and atlas, single frames, Godot `SpriteFrames`, CSS, a preview page and a GIF of each animation. `walk_00.png`, `walk_01.png` … are the frames of `walk`, and `walk/00.png` … in a folder of its own are too; a PNG with no number is a still. Every frame has one size, and every visible pixel comes out as it went in. `--timing` holds milliseconds, `{"walk": 90, "attack": [80, 40, 120], "jump": {"ms": 80, "loop": false}}`, as a file or inline; `--fps` times the animations it leaves out, 10 a second by default. One sheet holds at most 256 frames and 16,777,216 pixels (200 frames at 384×216). Past 256 colours or 4,194,304 pixels in all, the bundle has no editable `.pixel.json`, and everything else as usual; a GIF of more than 256 colours is drawn in close ones, and the reply says so.
+`pixelbolt pack <folder> --out <new folder> [--name hero] [--fps 12] [--gif-scale 3] [--look]` turns finished PNG frames, drawn by a script, an editor or anything else, into game files: the sheet and atlas, single frames, Godot `SpriteFrames`, CSS, a preview page and a GIF of each animation. `walk_00.png`, `walk_01.png` … are the frames of `walk`, and `walk/00.png` … in a folder of its own are too; a PNG with no number is a still. Every frame has one size, and every visible pixel comes out as it went in. `--timing` holds milliseconds, `{"walk": 90, "attack": [80, 40, 120], "jump": {"ms": 80, "loop": false}}`, as a file or inline; `--fps` times the animations it leaves out, 10 a second by default. One sheet holds at most 256 frames and 16,777,216 pixels (200 frames at 384×216). Past 256 colours or 4,194,304 pixels in all, the bundle has no editable `.pixel.json`, and everything else as usual; a GIF of more than 256 colours is drawn in close ones, and the reply says so. Use `--look` to write a review sheet, `look.png`, alongside the native game sheet. The reply notes any sampling, GIF timing changes or loss of partial alpha.
 
 ## Video frames
 
@@ -927,6 +935,8 @@ Shell `render` · MCP `pixel_render`
 | — | — | `revision` | string | Use the supplied project. |
 | `--preset` | name | `preset` | string | Use a project, revision or editable PNG. |
 | `--size` | WxH | `size` | string | Keep the preset canvas. Only for presets. |
+| `--frames` | integer | `frames` | integer (1–256) | Keep all animation frames. Only for presets. |
+| `--recolor` | theme | `recolor` | string | Keep the original colours. Only for effect presets. |
 | `--from-png` | PNG file | `fromPng` | string | Use a project, revision or preset. |
 | `--base` | revision | `base` | string | Skip checking the starting recipe revision. |
 | `--changes` | JSON or file | `changes` | array of object (1–1024 items) | Apply no edits before export. |
@@ -995,7 +1005,8 @@ Shell `pack`
 | `--name` | name | — | — | Use the folder's name. |
 | `--fps` | rate | — | — | 10 |
 | `--timing` | file or JSON | — | — | Time every frame by `--fps`. |
-| `--gif-scale` | 1–16 | — | — | 3 |
+| `--gif-scale` | 1–16 | — | — | Up to 3×, limited by total pixels. |
+| `--look` | flag | — | — | No review sheet. |
 | `--background` | color | — | — | Keep one-bit GIF transparency. |
 | `--list-files` | flag | — | — | Name each kind of file once. |
 | `--force` | flag | — | — | Stop at an existing file. |

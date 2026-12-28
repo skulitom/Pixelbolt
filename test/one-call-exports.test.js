@@ -29,6 +29,56 @@ const client = (t, dir) => {
 const folder = async t => { const dir = await mkdtemp(path.join(os.tmpdir(), 'pixelbolt-one-call-')); t.after(() => rm(dir, { recursive: true, force: true })); return dir; };
 const cli = dir => (...args) => { const made = spawnSync(process.execPath, [path.join(root, 'bin/pixelbolt.js'), ...args], { encoding: 'utf8', cwd: dir }); return { ...made, said: made.stdout + made.stderr, info: made.status === 0 ? JSON.parse(made.stdout) : null }; };
 
+test('rendering a themed preset at a requested frame count matches compiling first, including the preview and GIF', async t => {
+  const dir = await folder(t), run = cli(dir), tool = client(t, dir);
+  const preset = { preset: 'campfire', frames: 8, recolor: 'frost', size: '32x48' };
+  const expect = { width: 32, height: 48, frames: 8, loop: true, gifScale: 4 };
+  const made = run('render', '--preset', preset.preset, '--frames', '8', '--recolor', preset.recolor, '--size', preset.size,
+    '--look', '--gif-scale', '4', '--expect', JSON.stringify(expect), '--out', 'game');
+  assert.equal(made.status, 0, made.said);
+  assert.equal(made.info.check.ok, true, made.said);
+  assert.equal(made.info.change.kept.campfire, '8 of 24');
+  assert.equal(made.info.change.recolored.theme, 'frost');
+  const compiled = await tool('pixel_compile', preset);
+  assert.equal(made.info.change.base, compiled.info.revision);
+  const rendered = await tool('pixel_render', { ...preset, gif: { scale: 4 }, expect, base: compiled.info.revision });
+  assert.ok(rendered.info.check?.ok, rendered.info.error);
+  assert.deepEqual(rendered.info.change, made.info.change);
+  const read = name => readFile(path.join(dir, 'game', name));
+  for (const file of ['campfire.png', 'campfire.atlas.json', 'campfire.pixel.json', 'gifs/campfire.gif']) {
+    assert.deepEqual(await read(file), await readFile(path.join(rendered.info.directory, file)), file);
+  }
+  assert.deepEqual(await read('look.png'), Buffer.from(rendered.content[1].data, 'base64'));
+  const gif = decodeGIF(await read('gifs/campfire.gif'));
+  assert.deepEqual([gif.width, gif.height, gif.loop, gif.frames.map(f => f.delay)], [128, 192, 0, Array(8).fill(210)]);
+  const stale = await tool('pixel_render', { ...preset, frames: 6, base: compiled.info.revision });
+  assert.equal(stale.info.path, 'base');
+});
+
+test('render reports uneven preset loops and rejects frame or colour options without a suitable preset', async t => {
+  const dir = await folder(t), run = cli(dir), tool = client(t, dir);
+  await writeFile(path.join(dir, 'lamp.json'), JSON.stringify(sprite));
+  for (const [file, source, key, value, issue] of [
+    [['lamp.json'], { project: sprite }, 'frames', 1, /needs .*preset/],
+    [['lamp.json'], { project: sprite }, 'recolor', 'frost', /needs .*preset/],
+    [['--preset', 'coin'], { preset: 'coin' }, 'recolor', 'frost', /themes an effect/],
+    [['--preset', 'coin'], { preset: 'coin' }, 'frames', 0, /1 to 256|at least 1/],
+    [['--preset', 'meadow'], { preset: 'meadow' }, 'frames', 3, /tile set/]
+  ]) {
+    const failed = run('render', ...file, '--' + key, String(value), '--out', 'bad');
+    assert.equal(failed.status, 1);
+    assert.match(JSON.parse(failed.stderr).error, issue);
+    const rejected = await tool('pixel_render', { ...source, [key]: value });
+    assert.equal(rejected.info.path, key);
+    assert.match(rejected.info.error, issue);
+  }
+  assert.deepEqual(await readdir(dir), ['lamp.json']);
+  const shot = await tool('pixel_render', { preset: 'fireball', frames: 7, animation: 'fireball-0' });
+  assert.ok(shot.info.ok, shot.info.error);
+  assert.match(shot.info.change.warnings.join(), /7 thins its 8-frame loop unevenly/);
+  assert.equal(shot.info.frames, 56, 'the preview selects one direction while all eight are exported');
+});
+
 test('render --scale and pixel_render scale enlarge every exported file, as sheet.scale does', async t => {
   const dir = await folder(t), run = cli(dir);
   await writeFile(path.join(dir, 'lamp.json'), JSON.stringify(sprite));

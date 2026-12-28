@@ -545,7 +545,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         if (options.scale !== undefined && (!Number.isInteger(options.scale) || options.scale < 1 || options.scale > 16)) throw new PixelError('scale', 'expected a whole number from 1 to 16: how many times to enlarge every exported pixel');
         // columns: sheet.columns for this export the same way (a one-row strip), from 1 to the frame count.
         if (options.columns !== undefined && (!Number.isInteger(options.columns) || options.columns < 1 || options.columns > 256)) throw new PixelError('columns', 'expected a whole number from 1 to the frame count: how many frames across the sheet');
-        const { preset, fromPng, size, base } = options;
+        const { preset, fromPng, size, frames: count, recolor, base } = options;
         const fresh = preset !== undefined || fromPng !== undefined;
         if (fresh && [spec, revision, preset, fromPng].filter(v => v !== undefined).length !== 1) {
           throw new PixelError('arguments', 'send just one of project, revision, preset or fromPng');
@@ -553,10 +553,10 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         const from = fresh ? { sources: fromPng === undefined ? [] : [fromPng], resolved: [] } : await recipeFrom(spec, revision);
         const { resolved, sources } = from;
         let change, sourcePng;
-        if (fresh || size !== undefined || changes !== undefined || base !== undefined) {
+        if (fresh || size !== undefined || count !== undefined || recolor !== undefined || changes !== undefined || base !== undefined) {
           const document = preset === undefined ? from.recipe : (await loadPreset(await findPreset(preset))).source;
           const png = fromPng === undefined ? undefined : (await pngFile(fromPng, 'fromPng')).bytes;
-          const prepared = await prepareRender(document, { preset, size, png, changes, base });
+          const prepared = await prepareRender(document, { preset, size, frames: count, recolor, png, changes, base });
           from.recipe = prepared.recipe;
           change = prepared.change;
           sourcePng = prepared.sourcePng;

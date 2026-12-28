@@ -5,17 +5,29 @@ import path from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
 import { PixelError, fail, renderProject, frameFits, frameTotalProblem, largestScale } from './core.js';
 import { PNG_PIXELS } from './recipe.js';
+import { integer } from './authoring.js';
 import { decodePNG, importPNG } from './import.js';
 import { encodePNG } from './png.js';
-import { createBundle, writeBundle } from './export.js';
+import { addLook, createBundle, writeBundle } from './export.js';
 import { animationGIF, asGIFShows, gifBackground } from './gif.js';
 import { parseFrameRate } from './frame-rate.js';
 
 const GIF_PIXELS = 67108864, FRAMES = 256;
 
+// Import repairs duplicate names. Packing must preserve them to match each clip to its source.
+function checkClipNames(animations) {
+  const seen = new Map();
+  for (const key of Object.keys(animations)) {
+    const lower = key.toLowerCase();
+    if (seen.has(lower)) fail('pack', 'animation names must be unique ignoring case: ' + seen.get(lower) + ' and ' + key);
+    seen.set(lower, key);
+  }
+}
+
 // Frame numbers are as wide as the last one, so a folder lists the frames in order.
 // animations: { idle: { frames: [{ width, height, data }], ms: 100 or [ms, …], loop: true } }; one frame is a still.
 function listed(name, animations) {
+  checkClipNames(animations);
   const list = Object.entries(animations).flatMap(([key, a]) => a.frames.map((image, i) => ({ key, i, image, called: `${key}-${String(i).padStart(String(a.frames.length - 1).length, '0')}`, ms: Array.isArray(a.ms) ? a.ms[i] : a.ms ?? 100 })));
   if (!list.length) fail('pack', 'no frames');
   const { width, height } = list[0].image, shown = n => n.toLocaleString('en-US'), apart = Object.keys(animations).length > 1 ? 'pack some animations into a folder of their own' : 'use fewer frames or a smaller picture';
@@ -24,7 +36,7 @@ function listed(name, animations) {
   if (list.length > FRAMES) fail('pack', `${list.length} frames; one sheet holds at most ${FRAMES}, so ${apart}`);
   const columns = Math.max(1, Math.min(list.length, Math.floor(16384 / width), Math.ceil(Math.sqrt(list.length * height / width)))), rows = Math.ceil(list.length / columns);
   if (columns * width * rows * height > PNG_PIXELS) fail('pack', `${list.length} frames of ${width}×${height} make a sheet of ${shown(columns * width * rows * height)} pixels; one holds at most ${shown(PNG_PIXELS)}, so ${apart}`);
-  const played = {};
+  const played = Object.create(null);
   for (const { key, called } of list) (played[key] ??= []).push(called);
   const moving = Object.fromEntries(Object.entries(played).filter(([key, f]) => f.length > 1 || animations[key].loop !== undefined).map(([key, f]) => [key, { frames: f, loop: animations[key].loop ?? true }]));
   return { name, list, width, height, columns, rows, moving };
@@ -99,9 +111,10 @@ function fewerColors(project, sequence, background) {
 }
 export const packRecipe = (name, animations) => recipeOf(listed(name, animations));
 
-// Writes the bundle to `directory`, as `render` does, with a GIF of each animation at `scale`. An existing file stops it
+// Writes the bundle to `directory`, as `render` does, with a GIF at `scale` or up to `autoScale`. An existing file stops it
 // unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over.
-export async function savePack(directory, name, animations, { scale, background, normals = false, force = false, inputs = [] } = {}) {
+export async function savePack(directory, name, animations, { scale, autoScale = 3, background, look = false, normals = false, force = false, inputs = [] } = {}) {
+  integer(autoScale, 'autoScale', 1, 16);
   const plan = listed(name, animations), { list, width, height, columns, moving } = plan, whole = editable(plan);
   if (normals && !whole) fail('normals', 'normal maps need frames an editable recipe holds: at most 256 colours and 4,194,304 pixels in all');
   let recipe, rendered;
@@ -131,7 +144,7 @@ export async function savePack(directory, name, animations, { scale, background,
   // sheet, frames and player.
   const notes = [];
   for (const [key, { frames }] of Object.entries(moving)) try {
-    const fits = scale ?? Math.max(1, largestScale(frames.length * width * height, GIF_PIXELS, 4));
+    const fits = scale ?? Math.max(1, largestScale(frames.length * width * height, GIF_PIXELS, autoScale + 1));
     let gif;
     try { gif = animationGIF(project, key, { scale: fits, background }); } catch (error) {
       if (!(error instanceof PixelError) || !/a GIF frame holds 256/.test(error.message)) throw error;
@@ -143,8 +156,9 @@ export async function savePack(directory, name, animations, { scale, background,
     bundle.files.set(`gifs/${key}.gif`, Buffer.from(gif.data));
   } catch (error) { if (!(error instanceof PixelError) || /scale|background/.test(error.path)) throw error; notes.push(`no GIF of ${key}: ${error.message.replace(/^gif: /, '')}`); }
   if (!whole) notes.push(`no ${name}.pixel.json: an editable recipe holds at most 256 colours and 4,194,304 pixels of frames`);
+  const review = look ? addLook(bundle) : undefined;
   const files = await writeBundle(bundle, directory, { force, inputs });
-  return { name, width, height, frames: list.length, animations: Object.fromEntries(Object.entries(project.stills ? {} : project.animations).map(([key, a]) => [key, { frames: a.frames.length, duration: a.frames.reduce((n, k) => n + project.frames[k].duration, 0), loop: a.loop }])), ...(whole && { colors }), files, ...(notes.length && { notes }) };
+  return { name, width, height, frames: list.length, animations: Object.fromEntries(Object.entries(project.stills ? {} : project.animations).map(([key, a]) => [key, { frames: a.frames.length, duration: a.frames.reduce((n, k) => n + project.frames[k].duration, 0), loop: a.loop }])), ...(whole && { colors }), files, ...(review && { review }), ...(notes.length && { notes }) };
 }
 
 // The animations in a folder of PNGs. walk_00.png, walk_01.png … are the frames of "walk" in number order, and so are
@@ -190,6 +204,7 @@ export function readFrames(directory) {
 // How long frames stay: `timing` is { walk: 90, attack: [80, 40, 120], jump: { ms: 80, loop: false } }, `fps` one rate for
 // the rest, 10 a second when neither says.
 export function timed(animations, { timing = {}, fps } = {}) {
+  checkClipNames(animations);
   if (!timing || typeof timing !== 'object' || Array.isArray(timing)) fail('timing', 'expected { "walk": 90, "attack": [80, 40, 120], "jump": { "ms": 80, "loop": false } }, times in milliseconds');
   for (const key of Object.keys(timing)) if (!Object.hasOwn(animations, key)) fail(`timing.${key}`, `the folder has no animation of that name; it has ${Object.keys(animations).join(', ')}`);
   const rate = fps === undefined ? { numerator: 10, denominator: 1 } : parseFrameRate(fps, 'fps');
