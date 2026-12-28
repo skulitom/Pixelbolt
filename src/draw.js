@@ -1,7 +1,8 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
 // callback paints one transparent native frame, then pack writes the finished buffers as a group.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
-// and highlights follow the shape's spans. Moving a shape must never change its light.
+// and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
+// the finished left half, including the lighting. A stroke blends just once, even where its width changes.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE } from './core.js';
 import { fields, integer, number, boolean } from './authoring.js';
 import { blend, polygonSpans, PNG_PIXELS } from './recipe.js';
@@ -15,7 +16,14 @@ function canvas(width, height) {
   const palette = new Map(), color = c => palette.get(c) ?? optionColor(c);
   const at = (x, y) => (y * width + x) * 4;
   const inside = (x, y) => x >= 0 && x < width && y >= 0 && y < height;
-  function ink(colors) {
+  // Single-character stamp keys in order, or an object when the names should read as words.
+  function ink(colors, swatches) {
+    if (typeof colors === 'string') {
+      if (!colors || /[.\s]/.test(colors) || new Set(colors).size !== colors.length) fail('ink', 'use different one-character keys without spaces or dots');
+      const values = typeof swatches === 'string' ? swatches.trim().split(/\s+/) : [];
+      if (colors.length !== values.length) fail('ink', `expected ${colors.length} hex colours separated by spaces, one per key in "${colors}"`);
+      colors = Object.fromEntries(values.map((v, i) => [colors[i], v]));
+    }
     if (!isObject(colors)) fail('ink', 'expected a map from names to hex colours');
     for (const [key, value] of Object.entries(colors)) palette.set(key, optionColor(value, {}, 'ink.' + key));
   }
@@ -81,9 +89,14 @@ function canvas(width, height) {
   function line(c, w, ...xy) {
     if (xy.length < 4 || xy.length % 2) fail('line', 'expected two or more x,y pairs');
     xy = xy.map(coord);
-    integer(w, 'line.width', 1, CANVAS_SIDE);
-    const rgba = color(c), r = (w - 1) / 2, offset = Math.floor(r), seen = rgba[3] < 255 ? new Set() : null;
-    function mark(x, y) {
+    const sizes = Array.isArray(w) ? w : null;
+    if (sizes) {
+      if (sizes.length * 2 !== xy.length) fail('line.width', 'give one width per x,y pair');
+      for (const size of sizes) integer(size, 'line.width', 1, CANVAS_SIDE);
+    } else integer(w, 'line.width', 1, CANVAS_SIDE);
+    const rgba = color(c), seen = rgba[3] < 255 ? new Set() : null;
+    function mark(x, y, w) {
+      const r = (w - 1) / 2, offset = Math.floor(r);
       x += left - offset; y += top - offset;
       for (let j = Math.max(0, -y); j < Math.min(w, height - y); j++) for (let i = Math.max(0, -x); i < Math.min(w, width - x); i++) {
         if ((i - r) * (i - r) + (j - r) * (j - r) > w * w / 4) continue;
@@ -93,24 +106,63 @@ function canvas(width, height) {
         blend(data, pos, rgba);
       }
     }
-    for (let i = 2; i < xy.length; i += 2) paintLine(xy[i - 2], xy[i - 1], xy[i], xy[i + 1], mark);
+    for (let i = 2; i < xy.length; i += 2) {
+      const x = xy[i - 2], y = xy[i - 1], x2 = xy[i], y2 = xy[i + 1];
+      const a = sizes ? sizes[i / 2 - 1] : w, b = sizes ? sizes[i / 2] : w;
+      if (a === b) { paintLine(x, y, x2, y2, (u, v) => mark(u, v, a)); continue; }
+      // A Bresenham step advances one pixel on the longer axis, regardless of visiting order.
+      const length = Math.max(Math.abs(x2 - x), Math.abs(y2 - y));
+      paintLine(x, y, x2, y2, (u, v) => {
+        const d = Math.max(Math.abs(u - x), Math.abs(v - y));
+        mark(u, v, length ? Math.round((a * (length - d) + b * d) / length) : Math.max(a, b));
+      });
+    }
   }
-  function layer(dx, dy, edge, draw) {
-    dx = coord(dx); dy = coord(dy);
-    const dest = data, src = new Uint8ClampedArray(data.length), border = edge == null ? null : color(edge);
+  // A group paints once in isolation. Even a failed or asynchronous callback must restore its parent.
+  function isolate(dx, dy, draw, path) {
+    const dest = data, src = new Uint8ClampedArray(data.length);
     left += dx; top += dy; data = src;
     try {
       const result = draw();
       if (typeof result?.then === 'function') {
         // The caller gets the synchronous layer error even if the abandoned callback later rejects.
         Promise.resolve(result).catch(() => {});
-        fail('layer', 'draw a layer synchronously');
+        fail(path, 'draw the group synchronously');
       }
     } finally { data = dest; left -= dx; top -= dy; }
+    return src;
+  }
+  // Reflect the left half of the finished group across x. This mirrors stamps, contours and even-width
+  // strokes exactly. A half-integer axis runs between columns. A pixel on the axis blends just once.
+  function mirror(x, draw) {
+    const twice = Math.round(number(x, 'mirror.x', -16384, 16384) * 2) + 2 * left;
+    const src = isolate(0, 0, draw, 'mirror');
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-      const i = at(x, y);
-      if (src[i + 3]) blend(dest, i, src.subarray(i, i + 4));
-      else if (border && (x && src[i - 1] || x + 1 < width && src[i + 7] || src[i - width * 4 + 3] || src[i + width * 4 + 3])) blend(dest, i, border);
+      const from = Math.min(x, twice - x);
+      if (from < 0) continue;
+      const j = at(from, y);
+      if (src[j + 3]) blend(data, at(x, y), src.subarray(j, j + 4));
+    }
+  }
+  function layer(dx, dy, edge, draw) {
+    const bands = edge == null ? [] : Array.isArray(edge) ? edge : [edge];
+    if (bands.length > 255) fail('layer', 'at most 255 contour bands');
+    const tones = Array.from(bands, color);
+    const src = isolate(coord(dx), coord(dy), draw, 'layer');
+    // Distance in horizontal and vertical steps from the union. Two sweeps, independent of band count.
+    const dist = tones.length ? new Uint16Array(width * height) : null;
+    if (dist) {
+      const far = tones.length + 1;
+      for (let i = 0; i < dist.length; i++) if (!src[4 * i + 3]) {
+        dist[i] = Math.min(far, i % width ? dist[i - 1] + 1 : far, i >= width ? dist[i - width] + 1 : far);
+      }
+      for (let i = dist.length - 1; i >= 0; i--) if (dist[i]) {
+        dist[i] = Math.min(dist[i], (i + 1) % width ? dist[i + 1] + 1 : far, i + width < dist.length ? dist[i + width] + 1 : far);
+      }
+    }
+    for (let i = 0; i < src.length; i += 4) {
+      if (src[i + 3]) blend(data, i, src.subarray(i, i + 4));
+      else if (dist && dist[i / 4] <= tones.length) blend(data, i, tones[dist[i / 4] - 1]);
     }
   }
   function glow(c, x, y, radius, strength = .6) {
@@ -125,7 +177,7 @@ function canvas(width, height) {
       }
     }
   }
-  return { ink, dot, stamp, box, oval, poly, line, layer, glow, get data() { return data; } };
+  return { ink, dot, stamp, box, oval, poly, line, layer, mirror, glow, get data() { return data; } };
 }
 
 // A duration makes one still, a list gives each pose its time. The object form sets loop like pack.

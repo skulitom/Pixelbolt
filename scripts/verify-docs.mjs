@@ -823,7 +823,7 @@ function examples(page, text) {
           continue;
         }
         const workflowCall = page === 'docs/art-workflow.md' && /^(?:pixelbolt )?(?:compile|inspect|render|autotile|sequence|scene|presets|validate|import|preview) (?!--)/.test(span);
-        const craftCall = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?(?:compile|inspect|gif|gif-frames|render|autotile|sequence|presets|validate|import|preview) (?!--)/.test(span);
+        const craftCall = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?(?:compile|inspect|gif|gif-frames|render|autotile|sequence|presets|validate|import|preview|patch) (?!--)/.test(span);
         const craftPresetGIF = page === 'docs/agent-craft.md' && /^(?:pixelbolt )?gif --preset /.test(span);
         const guideCall = page === 'docs/agent-guide.md' && /^(?:(?:pixelbolt |node bin\/pixelbolt\.js )?(?:presets|inspect|patch|render|gif|gif-frames|pack|still|compile|sequence|validate|preview)) (?!--)/.test(span);
         const packCall = /^(?:pixelbolt )?pack <folder> /.test(span);
@@ -1046,6 +1046,7 @@ async function userInputs(page, text, dir) {
     const writeCompiled = (example, filename) => execFileSync(process.execPath, [cli, 'compile',
       path.join(root, 'examples', example), '--out', inside(dir, filename)], { cwd: dir });
     writeCompiled('hero.poses.json', 'sample.json');
+    saved.set('changes.json', JSON.stringify([{ set: 'frames[0].duration', value: 150 }]));
     await copyFile(path.join(root, 'examples/hero.poses.json'), path.join(dir, 'actor.poses.json'));
     const sample = await jsonFile(path.join(dir, 'sample.json'));
     for (const [name, color] of [['variant.json', '#331100'], ['other.json', '#001133']]) {

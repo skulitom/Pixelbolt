@@ -350,7 +350,12 @@ test('the isometric examples: a tile set on 32x16 diamonds, and a scene that lay
   assert.ok(same(renderScene(scene, { time: source.duration }), view) && !same(renderScene(scene, { time: 330 }), view), 'the scene moves and comes back to its first frame');
 
   for (const doc of ['skills/pixelbolt-pixel-art/SKILL.md', 'docs/agent-craft.md', 'docs/art-workflow.md', 'llms.txt']) {
-    const text = readFileSync(new URL(`../${doc}`, import.meta.url), 'utf8');
+    let text = readFileSync(new URL(`../${doc}`, import.meta.url), 'utf8');
+    if (doc.endsWith('SKILL.md')) {
+      assert.ok(text.includes('`help craft "Recipe starters"`'));
+      const { helpText } = await import('../src/help.js');
+      text = await helpText('craft', 'Recipe starters', 'cli');
+    }
     for (const file of ['examples/iso-tiles.json', 'examples/iso-glade.scene.json']) assert.ok(text.includes(file), `${doc} cites ${file}`);
   }
 });

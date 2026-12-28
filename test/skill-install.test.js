@@ -89,9 +89,11 @@ test('the installed skill reaches every guide, schema and example it names, and 
     }
     for (const [, runner] of text.matchAll(/npx -y (pixelbolt@[^\s`]*)/g)) assert.equal(runner, `pixelbolt@${version}`, `${file} runs ${runner}`);
   }
-  // The files the skill and the quick start name in code spans are copied (patterns and placeholders aside).
-  for (const file of ['SKILL.md', 'docs/agent-quick-start.md']) {
-    for (const [, named] of files.get(file).toString('utf8').matchAll(/`((?:docs|examples)\/[^`\s*<]+?\.(?:md|json)|[a-z]*\.?schema\.json)(?:#[^`]*)?`/g)) {
+  // The skill, its recipe starters and the quick start point only at files the install includes.
+  for (const file of ['SKILL.md', 'docs/agent-craft.md', 'docs/agent-quick-start.md']) {
+    let text = files.get(file).toString('utf8').replaceAll('\r\n', '\n');
+    if (file === 'docs/agent-craft.md') text = text.split('\n## Recipe starters\n')[1].split('\n## ')[0];
+    for (const [, named] of text.matchAll(/`((?:docs|examples)\/[^`\s*<]+?\.(?:md|json)|[a-z]*\.?schema\.json)(?:#[^`]*)?`/g)) {
       assert.ok(files.has(named), `${file} names ${named}, which is not in the skill`);
     }
   }

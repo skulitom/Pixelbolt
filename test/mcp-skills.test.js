@@ -103,10 +103,14 @@ test('the standalone Markdown names real tools, CLI commands and versioned repos
   }
   // No supporting files come with it: every path it names is in the repository, under the address the intro gives.
   assert.ok(text.includes(`https://raw.githubusercontent.com/skulitom/Pixelbolt/v${version}/`));
-  const files = new Set([...text.matchAll(/`((?:docs|examples)\/[\w.-]+|(?:[\w-]+\.)?schema\.json)`/g)].map(match => match[1]));
+  assert.ok(text.includes('`help craft "Recipe starters"`'));
+  const starter = (await modern('tools/call', { name: 'pixel_help', arguments: { topic: 'craft', name: 'Recipe starters' } })).result;
+  assert.ok(!starter.isError);
+  const references = text + '\n' + starter.content[0].text;
+  const files = new Set([...references.matchAll(/`((?:docs|examples)\/[\w.-]+|(?:[\w-]+\.)?schema\.json)`/g)].map(match => match[1]));
   assert.ok(files.size > 10);
   for (const file of files) await access(path.join(root, file));
-  for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) assert.ok(link.startsWith(`https://github.com/skulitom/Pixelbolt/blob/v${version}/`), link);
+  for (const [, link] of references.matchAll(/\]\(([^)\s]+)\)/g)) assert.ok(link.startsWith(`https://github.com/skulitom/Pixelbolt/blob/v${version}/`), link);
   assert.doesNotMatch(text, /if configured/);
 });
 

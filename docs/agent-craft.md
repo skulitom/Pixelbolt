@@ -46,25 +46,47 @@ Take another route when you have only the MCP tools, or when the user wants an e
 
 ## Drawing in Node
 
-Save `draw.mjs` at the Pixelbolt checkout root or in a project with Pixelbolt installed. Run `node draw.mjs` for native PNGs, sheet, atlas and GIFs (up to 4×).
+At 1× carve gaps in the silhouette, exaggerate the face, group shadows and reserve peak contrast for the focal point. Change the whole pose, lag cloth and ears, hold the hit. Check the last-to-first step.
+
+Run `node draw.mjs` at the Pixelbolt checkout root or in a project with Pixelbolt installed. Get PNGs, sheet, atlas, Godot files and GIFs.
 
 ```js
 import { sprite } from 'pixelbolt/draw'
-const result = await sprite('game', 'hero', 32, 32, {idle:[120,100]}, ({ink,dot,stamp,layer,box,oval,line,poly,glow},i,key) => {
-  ink({k:'22182e', r:'eb6353', h:'ffdea0'}) // palette keys or hex
-  layer(0,i,'k',()=>{ // dx,dy, outer contour (null skips)
-    oval(['k','r','h'],16,15,9,7) // centre, radii. Use one colour or [shadow,mid,light] on oval, box or poly
-    stamp(14,13,'kk.kk kk.kk') // rows separated by whitespace, dots skip
+const r = await sprite('game','hero',32,32,{idle:[120,100]},({ink,layer,oval,stamp},i,key)=>{
+  ink('krh','22182e eb6353 ffdea0')
+  layer(0,i,'k',()=>{ // dx,dy,outline (bands inside out) or null
+    oval(['k','r','h'],16,15,9,7) // shadow,mid,light or one colour
+    stamp(14,13,'kk.kk kk.kk')
   })
-}, {look:true})
-console.log(result.notes ?? [])
+},{look:true})
+console.log(r.notes??[])
 ```
 
-Also `dot(c,x,y)`, `box(c,x,y,w,h)`, `poly(c,x,y,x,y,...)`, `line(c,width,x,y,x,y,...)`, `glow(c,x,y,radius,strength=0.6)` in alpha bands. Light nearby surfaces too, as GIF drops alpha below half. Coordinates round. Each frame starts clear. Draw layers synchronously.
+`i` starts at 0. Use milliseconds, one number for a still or `{ms:[80,120],loop:false}` for one play. Also `dot(c,x,y)`, `box(c,x,y,w,h)`, `poly(c,...xy)`, `line(c,width,...xy)` (or widths per point), `mirror(15.5,drawLeft)` (axis between columns), `glow(c,x,y,radius,strength)`. GIF drops alpha below half. Try `dither:true` for glows.
 
-`key` names the clip, `i` indexes its times from zero. Use milliseconds, as in `{idle:[120,100],hit:{ms:[80,40,120],loop:false},icon:100}`. A number makes a still. Options include GIF `scale`, `background` and a review sheet with `look:true`. Choose a new folder each run.
+## Drawing tools
 
-At 1× give the focal point room. Block out the brightest shape first, like a big expressive face against dark hair. Reserve the sharpest contrast for it. Carve gaps between limbs, light edges facing the source and give metal a sharp glint. Change the whole silhouette between poses, lag loose parts a beat and leave a clear trail of smaller shapes behind fast motion.
+Use a new output folder each time. The callback receives a fresh transparent canvas, frame number and clip name. Coordinates round to native pixels. Destructure the other functions you need in the same way as `oval`. Draw groups synchronously.
+
+- `ink({brass:'ffcc80'})` names a colour. In a stamp use single-character keys, whitespace between rows, dots to skip. Box, oval and polygon fills take one colour or a three-colour array.
+- `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
+- `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. A stroke blends only once where it crosses itself.
+- `glow` paints soft bands (default strength 0.6). A transparent GIF can use a fixed 4×4 pattern with `dither:true`. For a known backdrop use `background:'181030'` instead. Use `scale` for GIF size (default up to 4×). PNGs retain partial alpha. `look:true` adds a separate review sheet.
+
+Light surfaces facing the source. Keep glints short on metal. Make the brightest shape read at native size and leave gaps in trails so the action stays legible.
+
+## Packing drawings
+
+Save same-size PNGs as `prism_00.png` and `prism_01.png`. Run `pixelbolt pack <folder> --brief --out game --name hero --gif-scale 4 --timing '{"prism":[80,100]}'` for native frames, sheet, atlas and looping GIF. For one play use `{"prism":{"ms":[80,100],"loop":false}}`. Read `notes`.
+
+## Recipe starters
+
+Use these with a checkout, a skill installed by Pixelbolt, or the corresponding files on GitHub. Copy a starter and its assets into your working folder. Use a new name for each edit and export.
+
+- Start with `examples/tiny-dungeon.json` or `examples/rpg-interface.json` for stills. For poses use `help craft "Characters"` and `examples/hero.poses.json`, `examples/knight.poses.json`, `examples/fox.poses.json` or `examples/slime-idle.poses.json`. Compile sources first. For walks see `docs/animate-your-sprite.md`.
+- For maps and scenes see `examples/meadow.autotile.json`, `examples/iso-tiles.json`, `examples/iso-glade.scene.json` and `examples/forest-spirit-lit.scene.json`.
+- Use `import` for a PNG, `--pixelize` for enlarged art, `help guide cutout` for a supplied character. Use `patch <recipe> --changes <changes.json> --out <new.json>` for edits.
+- On `render`, check the requested size and playback with `--expect '{"width":32,"height":32,"frames":8}'` using the requested values.
 
 ## Drawing by hand
 

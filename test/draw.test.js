@@ -1,5 +1,6 @@
 // Test the published entry point as well as the local module used from a checkout.
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,16 +22,13 @@ test('the short example draws the timed poses, game sheet and review sheet in on
   assert.equal(installed, sprite);
   const dir = await folder(t);
   const guide = await readFile(new URL('../docs/agent-craft.md', import.meta.url), 'utf8');
-  const example = guide.split('\n## Drawing in Node\n')[1].split('\n## ')[0];
+  const example = guide.replaceAll('\r\n', '\n').split('\n## Drawing in Node\n')[1].split('\n## ')[0];
   assert.match(example, /import \{ sprite \} from 'pixelbolt\/draw'/);
-  const result = await sprite(dir, 'hero', 32, 32, { idle: [120,100] }, ({ ink, layer, oval, stamp }, i) => {
-    ink({ k:'22182e', r:'eb6353', h:'ffdea0' });
-    layer(0, i, 'k', () => {
-      oval(['k','r','h'], 16, 15, 9, 7);
-      stamp(14, 13, 'kk.kk kk.kk');
-    });
-  }, { look: true });
-  assert.deepEqual(result.animations, { idle: { frames: 2, duration: 220, loop: true } });
+  const script = example.split('```js\n')[1].split('```')[0].replace("'game'", 'process.argv[1]');
+  const reply = execFileSync(process.execPath, ['--input-type=module', '-e', script + '\nconsole.log(JSON.stringify(r.animations))', dir], {
+    cwd: new URL('../', import.meta.url), encoding: 'utf8'
+  });
+  assert.deepEqual(JSON.parse(reply.trim().split('\n').at(-1)), { idle: { frames: 2, duration: 220, loop: true } });
   const gif = decodeGIF(await readFile(path.join(dir, 'gifs/idle.gif')));
   assert.deepEqual([gif.width, gif.height], [128, 128]);
   assert.deepEqual(gif.frames.map(f => f.delay), [120,100]);
@@ -93,6 +91,13 @@ test('glows fade in bands, strokes do not darken at joints and the shaded crop k
 test('malformed drawings and timing cannot publish part of a job', async t => {
   const dir = await folder(t);
   const run = (draw, timing = { idle: [90,100] }, opts) => sprite(dir, 'hero', 8, 8, timing, draw, opts);
+  await assert.rejects(run(p => p.ink('ab','123456')), /one per key/);
+  await assert.rejects(run(p => p.ink('aa','123456 234567')), /different/);
+  await assert.rejects(run(p => p.ink('a.','123456 234567')), /dots/);
+  await assert.rejects(run(p => p.layer(0,0,Array(256).fill('#fff'),()=>{})), /contour bands/);
+  await assert.rejects(run(p => p.mirror(0,async () => {})), /synchronously/);
+  await assert.rejects(run(p => p.line('#fff',[3],1,1,1,2)), /one width/);
+  await assert.rejects(run(p => p.line('#fff',[1,0],1,1,1,2)), /line.width/);
   await assert.rejects(run(p => p.dot('missing', 3, 3)), /unknown color/);
   await assert.rejects(run(p => p.poly('#fff', 1,2,3,4)), /three or more/);
   await assert.rejects(run(p => p.box(['#fff'], 1,2,3,4)), /shadow/);
@@ -107,6 +112,49 @@ test('malformed drawings and timing cannot publish part of a job', async t => {
   await assert.rejects(run(() => {}, { idle: [90] }, { force: true }), /options.force/);
   await assert.rejects(run((p,i) => { if (i) throw Error('interrupted'); }), /interrupted/);
   assert.deepEqual(await readdir(dir), []);
+});
+
+test('compact ink, mirrored stamps and contour bands work in local coordinates', async t => {
+  const dir = await folder(t);
+  let calls = 0;
+  await sprite(dir, 'mask', 16, 12, { icon: 80 }, ({ ink, layer, mirror, dot, stamp }) => {
+    ink('kac', '123456  #fff\n 00aa7780');
+    layer(2, 1, null, () => {
+      mirror(4.5, () => {
+        calls++;
+        layer(0, 0, ['k', 'c'], () => stamp(2, 3, 'aa .c'));
+      });
+      mirror(4, () => { dot('c', 4, 8); dot('k', 3, 8); dot('a', 5, 8); });
+    });
+  });
+  const im = await picture(dir, 'frames/icon-0.png');
+  assert.equal(calls, 1);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 14; x++) assert.equal(pixel(im,x,y), pixel(im,13-x,y));
+  assert.equal(pixel(im,4,4), 'ffffffff');
+  assert.equal(pixel(im,3,4), '123456ff');
+  assert.equal(pixel(im,2,4), '00aa7780');
+  assert.equal(pixel(im,1,4), '00000000');
+  assert.equal(pixel(im,5,5), '00aa7780');
+  assert.equal(pixel(im,5,9), '123456ff');
+  assert.equal(pixel(im,6,9), '00aa7780');
+  assert.equal(pixel(im,7,9), '123456ff');
+});
+
+test('a tapered stroke interpolates between widths in either direction without darkening', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'ribbon', 17, 14, { arc: [60,60] }, ({ line }, i) => {
+    if (i) line('ffaa4480', [1,5,1], 14,10, 8,4, 2,4);
+    else line('ffaa4480', [1,5,1], 2,4, 8,4, 14,10);
+    line('ffffff', [3,1], 2,11, 2,11);
+  });
+  const a = await picture(dir,'frames/arc-0.png'), b = await picture(dir,'frames/arc-1.png');
+  assert.deepEqual(a,b);
+  assert.equal(pixel(a,2,4), 'ffaa4480');
+  assert.equal(pixel(a,2,3), '00000000');
+  assert.equal(pixel(a,5,3), 'ffaa4480');
+  assert.equal(pixel(a,8,2), 'ffaa4480');
+  assert.equal(pixel(a,8,4), 'ffaa4480');
+  assert.equal(pixel(a,1,11), 'ffffffff');
 });
 
 test('a glow can keep a patterned edge in the GIF while staying soft in the PNG', async t => {
