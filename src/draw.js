@@ -3,6 +3,7 @@
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
 // the finished left half, including the lighting. A stroke blends just once, even where its width changes.
+// An optional clear margin moves the whole set together. Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE } from './core.js';
 import { fields, integer, number, boolean } from './authoring.js';
 import { blend, polygonSpans, PNG_PIXELS } from './recipe.js';
@@ -11,8 +12,8 @@ import { savePack, timed } from './pack.js';
 
 const coord = n => Math.round(number(n, 'coordinate', -16384, 16384));
 
-function canvas(width, height) {
-  let data = new Uint8ClampedArray(width * height * 4), left = 0, top = 0;
+function canvas(width, height, pad) {
+  let data = new Uint8ClampedArray(width * height * 4), left = pad, top = pad;
   const palette = new Map(), color = c => palette.get(c) ?? optionColor(c);
   const at = (x, y) => (y * width + x) * 4;
   const inside = (x, y) => x >= 0 && x < width && y >= 0 && y < height;
@@ -180,12 +181,49 @@ function canvas(width, height) {
   return { ink, dot, stamp, box, oval, poly, line, layer, mirror, glow, get data() { return data; } };
 }
 
+// Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes
+// translucent marks. Choose the smallest whole-pixel shift that leaves the requested space on all sides.
+// When the artwork is too large or crosses the guard, keep the original window and tell the caller.
+function frameTogether(clips, w, h, margin, pad) {
+  const frames = Object.values(clips).flatMap(clip => clip.frames);
+  const width = w + 2 * pad, height = h + 2 * pad;
+  let left = width, top = height, right = -1, bottom = -1;
+  for (const { data } of frames) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) {
+    const x = i / 4 % width, y = Math.floor(i / 4 / width);
+    left = Math.min(left, x); top = Math.min(top, y);
+    right = Math.max(right, x); bottom = Math.max(bottom, y);
+  }
+  let dx = 0, dy = 0, note;
+  const cut = left === 0 || top === 0 || right === width - 1 || bottom === height - 1;
+  if (cut || right - left + 1 > w - 2 * margin || bottom - top + 1 > h - 2 * margin) {
+    note = `Could not leave a ${margin} px margin. Kept the original position. ` +
+      (cut ? 'Move marks closer to the canvas.' : 'Reduce the drawing or its range of motion.');
+  } else if (right >= 0) {
+    dx = Math.max(pad + margin - left, Math.min(0, pad + w - margin - 1 - right));
+    dy = Math.max(pad + margin - top, Math.min(0, pad + h - margin - 1 - bottom));
+    if (dx || dy) note = `Shifted every frame by [${dx},${dy}] for a ${margin} px margin.`;
+  }
+  const x0 = Math.max(0, pad - dx), x1 = Math.min(width, pad - dx + w);
+  for (const frame of frames) {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = Math.max(0, pad - dy); y < Math.min(height, pad - dy + h); y++) {
+      const start = y * width + x0;
+      data.set(frame.data.subarray(start * 4, (start + x1 - x0) * 4), ((y + dy - pad) * w + x0 + dx - pad) * 4);
+    }
+    frame.data = data;
+  }
+  return note;
+}
+
 // A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
 export async function sprite(directory, name, width, height, timing, draw, options = {}) {
   portableName(name, 'name');
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);
-  fields(options, ['scale', 'background', 'dither', 'look'], 'options');
+  fields(options, ['scale', 'background', 'dither', 'look', 'margin'], 'options');
+  const { margin = 0, ...pack } = options;
+  integer(margin, 'margin', 0, Math.floor((Math.min(width, height) - 1) / 2));
+  const pad = margin ? margin + 1 : 0;
   if (options.dither !== undefined) boolean(options.dither, 'dither');
   if (options.look !== undefined) boolean(options.look, 'look');
   if (options.scale !== undefined) integer(options.scale, 'scale', 1, 16);
@@ -203,10 +241,13 @@ export async function sprite(directory, name, width, height, timing, draw, optio
   const clips = timed(animations, { timing });
   for (const [key, { frames }] of Object.entries(clips)) {
     for (let i = 0; i < frames.length; i++) {
-      const p = canvas(width, height);
+      const p = canvas(width + 2 * pad, height + 2 * pad, pad);
       await draw(p, i, key);
       frames[i] = { data: p.data, width, height };
     }
   }
-  return savePack(directory, name, clips, { ...options, autoScale: 4 });
+  const note = margin && frameTogether(clips, width, height, margin, pad);
+  const result = await savePack(directory, name, clips, { ...pack, autoScale: 4 });
+  if (note) (result.notes ??= []).unshift(note);
+  return result;
 }

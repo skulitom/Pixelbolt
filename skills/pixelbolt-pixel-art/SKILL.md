@@ -25,7 +25,7 @@ const r = await sprite('game','hero',32,32,{idle:[120,100]},({ink,layer,oval,sta
     oval(['k','r','h'],16,15,9,7) // shadow,mid,light or one colour
     stamp(14,13,'kk.kk kk.kk')
   })
-},{look:true})
+},{look:true,margin:1}) // allow a shared shift to clear the edges
 console.log(r.notes??[])
 ```
 

@@ -167,3 +167,60 @@ test('a glow can keep a patterned edge in the GIF while staying soft in the PNG'
   const original = await picture(dir, 'frames/pulse-0.png');
   assert.ok(original.data[4 * (8 * 16 + 8) + 3] < 128);
 });
+
+test('an opt-in margin rescues a contour and shifts every clip together without replaying the drawing', async t => {
+  const dir = await folder(t);
+  let calls = 0;
+  const result = await sprite(dir,'pin',12,10,{ move:[70,80], hold:90 }, ({ dot, layer }, i, key) => {
+    calls++;
+    if (key === 'hold') dot('aaffbb80', 8, 3);
+    else layer(0, 0, '#123', () => dot('#fff', i, 8 - i));
+  }, { margin: 1 });
+  assert.equal(calls, 3);
+  assert.match(result.notes.join(), /every frame by \[2,-1\]/);
+  const first = await picture(dir,'frames/move-0.png'), last = await picture(dir,'frames/hold-0.png');
+  assert.deepEqual([first.width,first.height],[12,10]);
+  assert.equal(pixel(first,1,7),'112233ff');
+  assert.equal(pixel(first,2,7),'ffffffff');
+  assert.equal(pixel(first,2,8),'112233ff');
+  assert.equal(pixel(await picture(dir,'frames/move-1.png'),3,6),'ffffffff');
+  assert.equal(pixel(last,10,2),'aaffbb80');
+});
+
+test('a margin does not shrink or split a set that cannot fit, including marks past the guard', async t => {
+  const dir = await folder(t);
+  for (const [name, end] of [['full',7], ['outside',9]]) {
+    const result = await sprite(path.join(dir,name),name,8,8,{ arc:[80,90] },
+      ({ dot },i) => dot('ffddee', i ? end : 0, 3), { margin:1 });
+    assert.match(result.notes[0], end === 7 ? /Reduce the drawing/ : /closer to the canvas/);
+    assert.equal(pixel(await picture(path.join(dir,name),'frames/arc-0.png'),0,3),'ffddeeff');
+  }
+  await assert.rejects(sprite(dir,'bad',8,8,{ icon:80 },() => {},{ margin:4 }), /margin/);
+});
+
+test('an empty frame and a shift wider than the captured margin retain clean sides', async t => {
+  const dir = await folder(t);
+  await sprite(dir,'shift',12,12,{ arc:[80,90] },({ dot, mirror },i)=>{
+    if (i) mirror(1.5, () => dot('ffaa22', -2, 13));
+  },{margin:2});
+  const first=await picture(dir,'frames/arc-0.png'), last=await picture(dir,'frames/arc-1.png');
+  assert.ok(!first.data.some(Boolean));
+  assert.equal(pixel(last,2,9),'ffaa22ff');
+  assert.equal(pixel(last,9,9),'ffaa22ff');
+  assert.equal(last.data.filter((v,i)=>i%4===3 && v).length,2);
+});
+
+test('a full bleed effect keeps its native crop and GIF notes if the margin would not fit', async t => {
+  const dir = await folder(t);
+  const paint = ({ box, oval }, i) => {
+    box('17223380', -1, -1, 11, 11);
+    oval('#f85', 8 - i, 4, 3, 3);
+  };
+  const render = (name, margin) => sprite(path.join(dir,name),name,9,9,{ pulse:[80,80] },paint,{ margin, dither:true });
+  const plain = await render('plain',0), guarded = await render('guarded',1);
+  assert.match(guarded.notes[0], /Kept the original position/);
+  assert.deepEqual(guarded.notes.slice(1), plain.notes);
+  for (const file of ['frames/pulse-0.png','frames/pulse-1.png','gifs/pulse.gif']) {
+    assert.deepEqual(await readFile(path.join(dir,'plain',file)), await readFile(path.join(dir,'guarded',file)));
+  }
+});

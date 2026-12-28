@@ -216,10 +216,19 @@ export async function createBundle(spec, { normal, plain = false, origins, motio
   files.set('preview.html', Buffer.from(written(still ? sheetHTML(project, Boolean(tiles)) : previewHTML(project, views, pitch))));
   const lit = plain ? '' : `\n${name}.normal.png: the normal pass on the same grid, +Y down as Pixelbolt draws it\n${name}.normal_y_up.png: the same with green flipped, as Godot and Unity read a normal map\n${name}.canvas.tres: a Godot 4 CanvasTexture of ${name}.png and ${name}.normal_y_up.png; ${still ? `a Sprite2D takes ${name}.canvas.tres as its texture and is shaded by PointLight2D and DirectionalLight2D nodes. Keep the three files together` : `${litName} draws through it, so an AnimatedSprite2D with ${litName} is shaded by PointLight2D and DirectionalLight2D nodes, and a Sprite2D takes ${name}.canvas.tres as its texture. Keep the four files together`}\n`;
   // The sheet is called transparent only when it holds a pixel that is not fully opaque.
-  let kind = 'opaque RGBA';
-  for (let i = 3; i < atlas.data.length; i += 4) if (atlas.data[i] !== 255) { kind = 'transparent RGBA'; break; }
+  let kind = 'opaque RGBA', faint = '';
+  for (let i = 3; i < atlas.data.length; i += 4) {
+    const a = atlas.data[i];
+    if (a === 255) continue;
+    kind = 'transparent RGBA';
+    // Godot 4.7's Image.fix_alpha_edges can replace RGB even at visible alpha 1 to 19.
+    if (a > 0 && a < 20) {
+      faint = `\nGodot: to preserve faint colours, select ${name}.png in the Import dock, turn off Process > Fix Alpha Border and reimport.\n`;
+      break;
+    }
+  }
   const phaser = `\nPhaser: in preload(), this.load.atlas('${name}', '${name}.png', '${name}.atlas.json');\nIn create(), this.add.sprite(0, 0, '${name}', '${project.frames[0].name}');\n`;
-  files.set('README.txt', Buffer.from(written(tiles ? tilesetReadme(project, tiles, still, kind) : still ? stillsReadme(project, kind) : spriteReadme(project, kind)) + phaser + lit + (still ? '' : timingText(project)) + notes.map(note => `\nGodot: ${note}\n`).join('')));
+  files.set('README.txt', Buffer.from(written(tiles ? tilesetReadme(project, tiles, still, kind) : still ? stillsReadme(project, kind) : spriteReadme(project, kind)) + faint + phaser + lit + (still ? '' : timingText(project)) + notes.map(note => `\nGodot: ${note}\n`).join('')));
   // A forced export over an earlier export of this recipe removes the frame and animation PNGs that export's atlas
   // lists and this one no longer has. Another recipe's export in the same folder keeps its PNGs, and so does a PNG
   // put in frames/ by hand.

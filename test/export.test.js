@@ -484,6 +484,15 @@ test('"animations": {} makes the frames stills: no SpriteFrames, CSS, animated P
     assert.deepEqual((await readdir(dir)).sort(), ['README.txt', 'frames', 'icons.atlas.json', 'icons.canvas.tres', 'icons.normal.png', 'icons.normal_y_up.png', 'icons.pixel.json', 'icons.png', 'preview.html']);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+test('only sheets with very faint visible pixels get the Godot edge colour tip', async () => {
+  for (const alpha of ['00', '01', '13', '14', 'ff']) {
+    const frames = [tiny.frames[0], { ...tiny.frames[1], ops: [{ op: 'pixel', color: '#fedcba' + alpha }] }];
+    const { files, notes } = await createBundle({ ...tiny, frames });
+    assert.equal(/sample\.png .*Fix Alpha Border/.test(files.get('README.txt')), ['01', '13'].includes(alpha));
+    assert.deepEqual(notes, []);
+    assert.ok(!files.has('sample.png.import'));
+  }
+});
 test('README.txt calls the sheet transparent only when it holds a pixel that is not fully opaque', async () => {
   const readme = async recipe => (await createBundle(recipe)).files.get('README.txt').toString();
   assert.match(await readme({ ...icons, animations: { all: { frames: ['sword', 'gem'] } } }), /^icons\.png: opaque RGBA sprite sheet$/m);

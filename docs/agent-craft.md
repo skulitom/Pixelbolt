@@ -58,7 +58,7 @@ const r = await sprite('game','hero',32,32,{idle:[120,100]},({ink,layer,oval,sta
     oval(['k','r','h'],16,15,9,7) // shadow,mid,light or one colour
     stamp(14,13,'kk.kk kk.kk')
   })
-},{look:true})
+},{look:true,margin:1}) // allow a shared shift to clear the edges
 console.log(r.notes??[])
 ```
 
@@ -71,6 +71,7 @@ Use a new output folder each time. The callback receives a fresh transparent can
 - `ink({brass:'ffcc80'})` names a colour. In a stamp use single-character keys, whitespace between rows, dots to skip. Box, oval and polygon fills take one colour or a three-colour array.
 - `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
 - `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. A stroke blends only once where it crosses itself.
+- Optional `margin:1` reserves a clear pixel on every side. It moves all clips together by the smallest whole-pixel shift that fits. It sees up to one margin beyond the canvas, including glows. A stroke reaching the next pixel or an oversized set keeps its original crop. Read `notes` for the shift or the reason it could not fit. Omit this for fixed anchors or full backgrounds.
 - `glow` paints soft bands (default strength 0.6). A transparent GIF can use a fixed 4×4 pattern with `dither:true`. For a known backdrop use `background:'181030'` instead. Use `scale` for GIF size (default up to 4×). PNGs retain partial alpha. `look:true` adds a separate review sheet.
 
 Light surfaces facing the source. Keep glints short on metal. Make the brightest shape read at native size and leave gaps in trails so the action stays legible.

@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `pixelbolt/draw` can leave a clear margin around a moving sprite. Pass `{margin:1}` to shift all frames together by the minimum needed. Read `notes` for the result. The exported README explains how to preserve faint colours on import into Godot 4 when the sheet has those pixels.
+
 - `presets --brief` lists names by kind without measuring them. With `--find` it returns up to four matches. Use `brief: true` with the `presets` topic in MCP.
 - `pixelbolt/draw` accepts a line width per point, multiple contour bands and a mirrored group. `ink('kr','22182e eb6353')` names stamp colours in order. The [skill](skills/pixelbolt-pixel-art/SKILL.md) now includes a runnable example. Read [Drawing tools](docs/agent-craft.md#drawing-tools) for the details.
 - `pack --brief` and `render --brief` omit the routine project summary and file list while keeping the delivery paths, notes, warnings and checks. Use `pack --gif-dither` or `{dither: true}` in a drawing script to show a soft glow as a pattern of solid pixels in a transparent GIF. PNGs keep their partial alpha.
