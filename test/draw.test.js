@@ -108,3 +108,14 @@ test('malformed drawings and timing cannot publish part of a job', async t => {
   await assert.rejects(run((p,i) => { if (i) throw Error('interrupted'); }), /interrupted/);
   assert.deepEqual(await readdir(dir), []);
 });
+
+test('a glow can keep a patterned edge in the GIF while staying soft in the PNG', async t => {
+  const dir = await folder(t);
+  const result = await sprite(dir, 'light', 16, 16, { pulse:[80,80] }, ({ glow }) => glow('#fff', 8, 8, 7, .4), { dither:true, scale:1 });
+  assert.match(result.notes.join(), /ordered dithering/);
+  const gif = decodeGIF(await readFile(path.join(dir, 'gifs/pulse.gif')));
+  assert.deepEqual(gif.frames[0].pixels, gif.frames[1].pixels);
+  assert.ok(gif.frames[0].pixels.includes('ffffff') && gif.frames[0].pixels.includes('clear'));
+  const original = await picture(dir, 'frames/pulse-0.png');
+  assert.ok(original.data[4 * (8 * 16 + 8) + 3] < 128);
+});

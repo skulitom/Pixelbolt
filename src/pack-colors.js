@@ -1,7 +1,7 @@
 // Colour reduction for a packed GIF only. Never paint on the game frames. Count what GIF can display, keeping
 // frames that already fit and protecting colours repeated across frames. Leave an index for transparent clears
 // when choosing a new palette. The ordinary GIF exporters remain exact.
-import { colorDistanceSquared, nearestColor, pixelId } from './craft.js';
+import { colorDistanceSquared, ditherThreshold, nearestColor, pixelId } from './craft.js';
 import { asGIFShows } from './gif.js';
 
 const LIMIT = 255, MAX_COLORS = 65536;
@@ -82,12 +82,22 @@ function choose(rich, shared) {
   return {};
 }
 
-// Packed frames occur once each. With no background keep alpha intact for the encoder's report of rounded pixels.
-export function packGIFColors(project, sequence, background) {
+// Packed frames occur once each. Without a background or dither, keep partial alpha for the encoder's report.
+// The dither stays on the native grid, fixed in space so a stationary patch never sparkles between frames.
+export function packGIFColors(project, sequence, background, dither = false) {
   const frames = [...project.frames], rich = [], seen = new Set(), shared = new Set();
-  let entries = 0;
+  const threshold = dither && ditherThreshold('bayer4');
+  let entries = 0, dithered = 0;
   for (const index of sequence.frames) {
-    const frame = frames[index], data = background ? asGIFShows(frame.data, background) : frame.data;
+    const frame = frames[index];
+    let data = background ? asGIFShows(frame.data, background) : frame.data;
+    if (threshold) for (let i = 3, p = 0; i < data.length; i += 4, p++) {
+      const alpha = data[i];
+      if (!alpha || alpha === 255) continue;
+      if (data === frame.data) data = Uint8ClampedArray.from(data);
+      data[i] = alpha / 255 > threshold(p % project.width, Math.floor(p / project.width)) ? 255 : 0;
+      dithered++;
+    }
     const counts = new Map();
     let transparent = false;
     for (let i = 0; i < data.length; i += 4) {
@@ -102,15 +112,15 @@ export function packGIFColors(project, sequence, background) {
       seen.add(key);
     }
     if (counts.size + Number(transparent) > 256) {
-      const copy = background ? data : Uint8ClampedArray.from(data);
-      frames[index] = { ...frame, data: copy };
-      rich.push({ data: copy, counts });
-    } else if (background) frames[index] = { ...frame, data };
+      if (data === frame.data) data = Uint8ClampedArray.from(data);
+      rich.push({ data, counts });
+    }
+    if (data !== frame.data) frames[index] = { ...frame, data };
   }
   const { table, mask = 0xffffff } = entries > MAX_COLORS ? pooled(rich) : choose(rich, shared);
   for (const { data, table: local } of rich) {
     const colors = table ?? local;
     for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) data.set(colors.get(pixelId(data, i) >>> 8 & mask), i);
   }
-  return { project: { ...project, frames }, reduced: rich.length };
+  return { project: { ...project, frames }, reduced: rich.length, dithered };
 }

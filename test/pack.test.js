@@ -199,3 +199,54 @@ test('pack --look adds a separate native-colour review without replacing a sheet
   for (const name of ['look', 'LOOK']) assert.match(pack(name,'bad').reply.error, /--look writes look.png/);
   await assert.rejects(readdir(path.join(dir, 'bad')), { code: 'ENOENT' });
 });
+
+test('--brief keeps the delivery, notes and failed checks visible for pack and render', async t => {
+  const dir = await folder(t, { 'in/run_0.png': picture(0), 'in/run_1.png': picture(1) });
+  for (const [command, args] of [
+    ['pack', [path.join(dir, 'in'), '--name', 'hero', '--fps', '12']],
+    ['render', ['examples/forest-spirit.json', '--expect', '{"width":6}', '--gif']]
+  ]) {
+    const out = path.join(dir, command), run = (...more) => cli(command, ...args, '--look', '--out', out, ...more);
+    assert.match(run('--brief', '--list-files').reply.error, /--brief.*--list-files/);
+    const { status, reply } = run('--brief');
+    assert.equal(status, 0, reply.error);
+    assert.ok(!('files' in reply) && !('animations' in reply));
+    assert.ok(reply.frames > 0 && reply.sheet && reply.atlas && reply.look);
+    for (const file of [reply.sheet, reply.atlas, 'look.png']) assert.ok((await readFile(path.join(out, file))).length);
+    if (command === 'render') {
+      assert.equal(reply.check.ok, false);
+      assert.match(reply.gifs.notes.join(), /partly transparent/);
+    } else assert.match(reply.notes.join(), /rounded/);
+    const full = run('--force').reply;
+    assert.ok(full.files.length && full.animations);
+    for (const key of Object.keys(reply)) assert.deepEqual(reply[key], full[key], key);
+  }
+});
+
+test('pack --gif-dither preserves graded coverage on the native grid and leaves the sheet alone', async t => {
+  const frame = alpha => {
+    const data = new Uint8ClampedArray(16 * 4);
+    for (let i = 0; i < 16; i++) data.set([26, 240, 153, alpha], i * 4);
+    return { width: 4, height: 4, data };
+  };
+  const frames = [64, 128, 64, 255, 0].map(frame);
+  const dir = await folder(t, Object.fromEntries(frames.map((f, i) => ['in/pulse_' + i + '.png', f])));
+  const run = (...extra) => cli('pack', path.join(dir, 'in'), '--out', path.join(dir, 'out'), '--gif-dither', '--brief', '--gif-scale', '3', ...extra);
+  assert.match(run('--background', '000').reply.error, /dither.*background/);
+  const { status, reply } = run();
+  assert.equal(status, 0, reply.error);
+  assert.match(reply.notes.join(), /ordered dithering for 48 partly transparent pixels at native resolution/);
+  assert.doesNotMatch(reply.notes.join(), /became fully transparent/);
+  const gif = decodeGIF(await readFile(path.join(dir, 'out/gifs/pulse.gif')));
+  assert.deepEqual(gif.frames.map(f => f.pixels.filter(v => v !== 'clear').length), [36, 72, 36, 144, 0]);
+  assert.deepEqual(gif.frames[0].pixels, gif.frames[2].pixels);
+  for (const [i, { pixels }] of gif.frames.entries()) {
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+      const p = pixels[y * 12 + x];
+      assert.equal(p, pixels[(y - y % 3) * 12 + x - x % 3]);
+      if (i === 0 && p !== 'clear') assert.equal(gif.frames[1].pixels[y * 12 + x], p);
+    }
+    const file = path.join(dir, 'out', 'frames', `pulse-${i}.png`);
+    assert.deepEqual(visible(decodePNG(await readFile(file))), visible(frames[i]));
+  }
+});

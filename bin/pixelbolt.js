@@ -44,13 +44,14 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
   pixelbolt render <file.json|-> --out dir [--scale 1-16] [--columns n] [--look] [--gif | --gif-scale 1-16] [--name hero_sheet]
                     [--changes JSON|file] [--base revision] [--embed-recipe] [--expect JSON|file]
                     [--motion-track settings.json --metadata poses.json] [--paper2d] [--emissive <file>] [--stable-rims]
-                    [--normal <file> | --plain] [--animation name]
+                    [--normal <file> | --plain] [--animation name] [--brief | --list-files]
   pixelbolt render --preset campfire [--size 32x48] [--frames 8] [--recolor frost] --embed-recipe --look --gif --out first
     For even loops use a frame count dividing the original.
   pixelbolt render --from-png first/campfire.png --changes '[{"set":"frames[campfire-0].duration","value":120}]' --embed-recipe --gif-scale 1 --out next
     --changes takes a patch list or its JSON file. Editable exports report recipe recovery and a pixel comparison.
     --base checks the input recipe revision. --look adds a contact sheet. --gif-scale 1 gives native size.
     --scale enlarges pixels (the recipe's sheet.scale, for this export; the largest depends on frame size and count).
+    --brief skips the animation summary and file list, keeping checks and warnings.
     --columns sets row length. --name names the sheet and atlas.
     --plain skips normals and CanvasTexture. --normal overrides normals. --motion-track adds footfalls.
     --paper2d includes the importer and optional --emissive pass. --stable-rims keeps dark rims thin.
@@ -69,10 +70,12 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
   pixelbolt gif-frames <folder> --fps 25 --out loop.gif [--loops 0] [--background color] [--prefix name_]
                                            A GIF from numbered PNG frames (name_0001.png ...); writes only --out
   pixelbolt pack <folder> --out dir [--name hero] [--fps 12] [--timing times.json] [--gif-scale 3] [--look]
-                 [--background color] [--list-files] [--force]
+                 [--background color | --gif-dither] [--brief | --list-files] [--force]
                                            PNG frames drawn by anything (walk_00.png, walk_01.png ..., jump_00.png)
                                            as game files: sheet, atlas, single frames, Godot files and a GIF of each
                                            animation. --look adds a contact sheet. Native PNG pixels are preserved.
+                                           --gif-dither patterns partial transparency on the native pixel grid.
+                                           --brief skips the animation summary and file list, keeping notes.
   pixelbolt still <recipe.json|-> --out <new.png> [--frame name] [--scale 1-16] [--force]
                                            One recipe frame as a PNG; writes only --out
   pixelbolt sequence <recipe|source|scene.json> --out folder --fps 30 [--size 1080p|WxH] [--scale n]
@@ -152,9 +155,8 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
 Options: '-' reads JSON from stdin, for one input a call. An option is given once; a list goes in one value, separated by commas.
 --force allows overwriting exported files, and removes an earlier export's frames the new one no longer has. No command writes over a file it reads, however the path is spelled (patch may save over the recipe it edits).
 --embed-recipe on render or scene embeds the resolved recipe in exported PNGs (not scene asset passes).
-render and scene reply with their folder once and the files in it to deliver, with frames/<frame name>.png standing
-for each frame (and, past 16, animations/<animation name>.png for each animation) and without what the preview page
-runs on (its scripts, README.txt); --list-files lists every file.
+render and scene reply with the folder and delivery paths. A pattern stands for the frame PNGs
+and for animation PNGs past 16. --list-files includes every file.
 compile, autotile and import save their metadata only with --metadata <new.json>.
 import --pixelize takes pixel art that is not at its own size (an image model's sheet, an enlarged export: several
 screen pixels to an art pixel, soft edges, thousands of colours) and imports the true pixels: it finds the grid,
@@ -265,17 +267,17 @@ Add --look for a contact sheet. --scale enlarges the sheet (sheet.scale, for thi
   pixelbolt <command> --help             Usage for that command
   pixelbolt --version                    Package version
 `;
-const FLAGS = new Set(['plain', 'stable-rims', 'paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'full', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
+const FLAGS = new Set(['plain', 'stable-rims', 'paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'list-files', 'brief', 'full', 'gif-dither', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
 const OPTIONS = {
   build: ['check', 'force', 'only', 'keep', 'init', 'adopt'],
   init: ['force'],
   validate: ['fps'],
   inspect: ['pin', 'rotate', 'pose-sheet', 'frames', 'animation', 'region', 'grid', 'scale', 'background', 'out', 'force', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'columns', 'step', 'offset', 'every', 'layers', 'reference', 'beside', 'palette', 'guides', 'motion', 'speed', 'ground', 'metadata', 'track', 'stack', 'under'],
   patch: ['changes', 'out', 'image', 'force'],
-  render: ['preset', 'size', 'frames', 'recolor', 'from-png', 'changes', 'base', 'out', 'force', 'expect', 'animation', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
+  render: ['preset', 'size', 'frames', 'recolor', 'from-png', 'changes', 'base', 'out', 'force', 'expect', 'animation', 'brief', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
   gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps'],
   'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
-  pack: ['out', 'name', 'fps', 'timing', 'look', 'gif-scale', 'background', 'list-files', 'force'],
+  pack: ['out', 'name', 'fps', 'timing', 'look', 'gif-scale', 'background', 'gif-dither', 'brief', 'list-files', 'force'],
   still: ['out', 'frame', 'scale', 'force'],
   sequence: ['events', 'motion-track', 'out', 'fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'force'],
   preview: ['port', 'open'],
@@ -433,6 +435,14 @@ const inputsOf = input => [...(input.file === '-' ? [] : [path.resolve(input.fil
 // 16, animations/<animation name>.png for each animation) unless --list-files: the reply counts them in frames and
 // animations.
 const bundleFiles = (directory, files, options) => { const { files: listed, removed, sheet, atlas } = outputSummary(directory, files, options['list-files'] === true); return { directory: shown(directory), ...(sheet && { sheet, atlas }), files: listed, ...(removed && { removed }) }; };
+// Short replies still identify the delivery and carry all checks, warnings, changes and removals.
+function bundleSummary(summary, directory, files, options) {
+  const output = bundleFiles(directory, files, options);
+  if (!options.brief) return { ...summary, ...output };
+  const { name, width, height, colors, animations, warnings, ...rest } = summary;
+  const { files: listed, ...paths } = output;
+  return { ...rest, ...(warnings?.length && { warnings }), ...paths };
+}
 function inspectOptions({ frames, animation, region, grid, scale, background, view, native, diagnostics, 'max-cells': maxCells, columns, step, offset, every, stack }) {
   if (stack !== undefined && !stack.split(',').every(group => group.split('+').every(Boolean))) throw new Error('--stack expects groups of frame names: body+plate,body+fin (frames joined by +, cells by commas)');
   for (const [key, value] of [['columns', columns], ['step', step], ['offset', offset], ['every', every]]) if (value !== undefined && !/^\d+$/.test(value)) throw new Error(`--${key} expects a whole number`);
@@ -643,6 +653,7 @@ try {
     if (positional.length > 1 && command !== 'validate') throw new Error(`Too many positional arguments for ${command}: ${positional.map(value => JSON.stringify(value)).join(' ')}. Quote a path that contains spaces. ${usageFor(command)}`);
     if (!Object.hasOwn(OPTIONS, command)) throw unknownCommand(command);
     for (const key of Object.keys(options)) if (!OPTIONS[command].includes(key)) throw new Error(`--${key} is not supported by ${command}${optionMiss(key, command)}`);
+    if (options.brief && options['list-files']) throw new Error('choose --brief for a short reply or --list-files for every file');
     if (['schema', 'mcp', 'version'].includes(command) && positional.length) throw new Error(`${command} does not accept a filename`);
     const printOnly = ['inspect', 'patch', 'presets'].includes(command) || (command === 'compile' && (options.expand || options['draft-views'] !== undefined));
     if (options.force && printOnly && !options.out && !options.image && !options.preview) {
@@ -1092,9 +1103,9 @@ try {
       const { readFrames, timed, savePack } = await import('../src/pack.js'), { nameFromFile } = await import('../src/actions.js');
       const { animations, files: read, notes } = readFrames(positional[0]), timing = options.timing === undefined ? undefined : await readJSONOption(options.timing, 'timing', '{"walk":90,"attack":[80,40,120]}');
       const directory = path.resolve(options.out), { files, review, notes: missed = [], ...packed } = await savePack(directory, options.name ?? nameFromFile(path.resolve(positional[0])) ?? 'sprite', timed(animations, { timing, fps: options.fps }), {
-        look: options.look, ...(options['gif-scale'] !== undefined && { scale: strictNumber(options['gif-scale']) }), ...(options.background !== undefined && { background: options.background }), force: options.force === true, inputs: [...read, ...(options.timing && !options.timing.trimStart().startsWith('{') ? [options.timing] : [])]
+        look: options.look, dither: options['gif-dither'], ...(options['gif-scale'] !== undefined && { scale: strictNumber(options['gif-scale']) }), ...(options.background !== undefined && { background: options.background }), force: options.force === true, inputs: [...read, ...(options.timing && !options.timing.trimStart().startsWith('{') ? [options.timing] : [])]
       });
-      print({ ok: true, ...packed, ...bundleFiles(directory, files, options),
+      print({ ok: true, ...bundleSummary(packed, directory, files, options),
         ...(review && { look: shown(path.join(directory, 'look.png')), ...sheetShows('lookShows', review) }), ...(notes.length + missed.length && { notes: [...notes, ...missed] }) });
     } else if (command === 'validate' && positional.length > 1) {
       if (positional.includes('-')) throw new Error('Stdin (-) cannot be combined with multiple files in validate');
@@ -1203,7 +1214,7 @@ try {
         const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,
           ...trackFiles, ...(glow ? inputsOf(glow) : []), ...(options.metadata ? filesRead(options.metadata) : []), ...(lit ? inputsOf(lit) : [])] });
-        print({ ok: true, ...revisionInfo, ...projectSummary(bundle.project, recipe), ...bundleFiles(path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
+        print({ ok: true, ...revisionInfo, ...bundleSummary(projectSummary(bundle.project, recipe), path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
       }
     }
   }

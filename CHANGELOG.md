@@ -4,6 +4,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `pack --brief` and `render --brief` omit the routine project summary and file list while keeping the delivery paths, notes, warnings and checks. Use `pack --gif-dither` or `{dither: true}` in a drawing script to show a soft glow as a pattern of solid pixels in a transparent GIF. PNGs keep their partial alpha.
 - [Drawing in Node](docs/agent-craft.md#drawing-in-node) shows how to use `pixelbolt/draw` to draw and export timed sprites in one script. Stamps, moving outlines, shaded shapes and glows work at native resolution. Both the script and `pack --look` can save a separate review sheet.
 - A preset render now accepts a frame count and an effect colour theme, in the CLI and over MCP. The [campfire](showcase/fluid/campfire.gif) has a wider, brighter flame, more sparks and crossed logs. Recompiling this preset changes the art. Existing compiled recipes keep their pixels.
 - The pixel art skill now gives the drawing, timing and packing steps on one page. An agent with a shell can go straight from its own script to game files. The longer craft checklists are available on demand.

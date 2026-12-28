@@ -133,7 +133,8 @@ export async function sprite(directory, name, width, height, timing, draw, optio
   portableName(name, 'name');
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);
-  fields(options, ['scale', 'background', 'look'], 'options');
+  fields(options, ['scale', 'background', 'dither', 'look'], 'options');
+  if (options.dither !== undefined) boolean(options.dither, 'dither');
   if (options.look !== undefined) boolean(options.look, 'look');
   if (options.scale !== undefined) integer(options.scale, 'scale', 1, 16);
   if (!isObject(timing) || !Object.keys(timing).length) fail('timing', 'expected a named still or animation with its frame times');
