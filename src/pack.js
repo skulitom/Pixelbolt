@@ -3,16 +3,15 @@
 // Node side. What must stay true: a frame's visible pixels come out exactly as they went in; nothing is overwritten.
 import path from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
-import { PixelError, renderProject, frameFits, frameTotalProblem, largestScale } from './core.js';
+import { PixelError, fail, renderProject, frameFits, frameTotalProblem, largestScale } from './core.js';
 import { PNG_PIXELS } from './recipe.js';
 import { decodePNG, importPNG } from './import.js';
 import { encodePNG } from './png.js';
 import { createBundle, writeBundle } from './export.js';
-import { animationGIF } from './gif.js';
+import { animationGIF, asGIFShows, gifBackground } from './gif.js';
 import { parseFrameRate } from './frame-rate.js';
 
 const GIF_PIXELS = 67108864, FRAMES = 256;
-const fail = (where, why) => { throw new PixelError(where, why); };
 
 // Frame numbers are as wide as the last one, so a folder lists the frames in order.
 // animations: { idle: { frames: [{ width, height, data }], ms: 100 or [ms, …], loop: true } }; one frame is a still.
@@ -54,9 +53,15 @@ function recipeOf({ name, list, width, height, columns, rows, moving }) {
 // One set of at most 255 colours for a GIF of frames with more, the same in every frame so nothing flickers: the colours
 // are split at the middle of their widest channel until there are enough groups, each group is its average, or the one colour that is most of
 // it, and every pixel shows the nearest.
-function fewerColors(project, sequence) {
-  const counts = new Map(), pictures = sequence.frames.map(index => project.frames[index]);
-  for (const { data } of pictures) for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) { const color = data[i] << 16 | data[i + 1] << 8 | data[i + 2]; counts.set(color, (counts.get(color) ?? 0) + 1); }
+function fewerColors(project, sequence, background) {
+  const counts = new Map(), frames = [...project.frames];
+  for (const index of sequence.frames) {
+    // Blend before counting. A few colours at different opacities can make hundreds over a background.
+    // Without one, keep alpha for the encoder to count the pixels it has to round.
+    const frame = project.frames[index], data = background ? asGIFShows(frame.data, background) : Uint8ClampedArray.from(frame.data);
+    frames[index] = { ...frame, data };
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) { const color = data[i] << 16 | data[i + 1] << 8 | data[i + 2]; counts.set(color, (counts.get(color) ?? 0) + 1); }
+  }
   const group = colors => {
     let widest = 0, shift = 0, pixels = 0;
     for (const s of [8, 16, 0]) { let low = 255, high = 0; for (const color of colors) { const v = color >> s & 255; if (v < low) low = v; if (v > high) high = v; } if (high - low > widest) { widest = high - low; shift = s; } }
@@ -86,11 +91,9 @@ function fewerColors(project, sequence) {
     for (const entry of table) { const r = (entry >> 16) - (color >> 16), g = (entry >> 8 & 255) - (color >> 8 & 255), b = (entry & 255) - (color & 255), off = r * r + g * g + b * b; if (off < best) { best = off; near = entry; } }
     shown.set(color, near);
   }
-  const frames = [...project.frames];
   for (const index of sequence.frames) {
-    const data = Uint8ClampedArray.from(frames[index].data);
+    const { data } = frames[index];
     for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 128) { const color = shown.get(data[i] << 16 | data[i + 1] << 8 | data[i + 2]); data[i] = color >> 16; data[i + 1] = color >> 8 & 255; data[i + 2] = color & 255; }
-    frames[index] = { ...frames[index], data };
   }
   return { ...project, frames };
 }
@@ -132,9 +135,11 @@ export async function savePack(directory, name, animations, { scale, background,
     let gif;
     try { gif = animationGIF(project, key, { scale: fits, background }); } catch (error) {
       if (!(error instanceof PixelError) || !/a GIF frame holds 256/.test(error.message)) throw error;
-      gif = animationGIF(fewerColors(project, project.animations[key]), key, { scale: fits, background });
-      notes.push(`gifs/${key}.gif shows close colours, at most 255, since a GIF holds no more; the sheet and frames keep every colour`);
+      const reduced = fewerColors(project, project.animations[key], gifBackground(background, project.palette));
+      gif = animationGIF(reduced, key, { scale: fits });
+      notes.push(`gifs/${key}.gif shows close colours, at most 255, to fit one GIF palette. The sheet and frames keep every colour.`);
     }
+    for (const note of gif.notes) notes.push(`gifs/${key}.gif: ${note}`);
     bundle.files.set(`gifs/${key}.gif`, Buffer.from(gif.data));
   } catch (error) { if (!(error instanceof PixelError) || /scale|background/.test(error.path)) throw error; notes.push(`no GIF of ${key}: ${error.message.replace(/^gif: /, '')}`); }
   if (!whole) notes.push(`no ${name}.pixel.json: an editable recipe holds at most 256 colours and 4,194,304 pixels of frames`);

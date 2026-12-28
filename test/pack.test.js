@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { encodePNG } from '../src/png.js';
 import { decodePNG } from '../src/import.js';
 import { packRecipe, readFrames, savePack, timed } from '../src/pack.js';
+import { decodeGIF } from './fixtures/decode-gif.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = (...args) => { const run = spawnSync(process.execPath, ['bin/pixelbolt.js', ...args], { cwd: root, encoding: 'utf8' }); return { status: run.status, reply: JSON.parse(run.stdout || run.stderr) }; };
@@ -53,14 +54,51 @@ test('a still packs without animations, and a picture past 256 colours without a
   const still = await savePack(path.join(dir, 'one'), 'shield', timed(readFrames(path.join(dir, 'in')).animations));
   assert.deepEqual(still.animations, {});
   assert.ok(!still.files.some(file => file.endsWith('.gif')));
-  const many = [picture(0, { width: 40, height: 40, colors: 900 }), picture(1, { width: 40, height: 40, colors: 900 })], rich = await savePack(path.join(dir, 'many'), 'scene', { play: { frames: many, ms: 80 } });
+  const many = [picture(0, { width: 40, height: 40, colors: 900 }), picture(1, { width: 40, height: 40, colors: 900 })];
+  many[1].data.set([100, 170, 230, 90]);
+  const rich = await savePack(path.join(dir, 'many'), 'scene', { play: { frames: many, ms: 80 } });
   assert.match(rich.notes.join(), /no scene\.pixel\.json/);
   // Its GIF is drawn in close colours, 255 at most, and says so.
   assert.match(rich.notes.join(), /gifs\/play\.gif shows close colours, at most 255/);
+  assert.match(rich.notes.join(), /gifs\/play\.gif: 1 partly transparent pixel/);
   assert.ok(rich.files.some(file => file.endsWith('scene.png')) && !rich.files.some(file => /\.pixel\.json$/.test(file)));
   const gif = await readFile(path.join(dir, 'many', 'gifs', 'play.gif'));
   assert.equal(gif.subarray(0, 6).toString(), 'GIF89a');
   assert.deepEqual(visible(decodePNG(await readFile(path.join(dir, 'many', 'frames', 'play-1.png')))), visible(many[1]));
+});
+
+test('pack blends glows onto the GIF background before choosing close colours and reports GIF timing', async t => {
+  // Two colours become 511 over black. Choosing a palette before blending used to lose the entire GIF.
+  const dir = await folder(t, {}), frames = [0, 1].map(step => {
+    const data = new Uint8ClampedArray(256 * 2 * 4);
+    for (let x = 0; x < 256; x++) {
+      const alpha = step ? 255 - x : x;
+      data.set([255, 0, 0, alpha], x * 4);
+      data.set([0, 255, 0, alpha], (256 + x) * 4);
+    }
+    return { data, width: 256, height: 2 };
+  });
+  for (const background of ['transparent', '000000']) {
+    const out = path.join(dir, background), { notes } = await savePack(out, 'light', { glow: { frames, ms: 55 } }, { scale: 1, background });
+    assert.match(notes.join(), /gifs\/glow\.gif: 2 of 2 frame durations were rounded/);
+    const gif = decodeGIF(await readFile(path.join(out, 'gifs', 'glow.gif')));
+    assert.deepEqual(gif.frames.map(f => f.delay), [60, 50]);
+    if (background === 'transparent') {
+      assert.match(notes.join(), /gifs\/glow\.gif: 1016 partly transparent pixels/);
+      assert.deepEqual(gif.frames[0].pixels.slice(127, 129), ['clear', 'ff0000']);
+    } else {
+      assert.match(notes.join(), /gifs\/glow\.gif shows close colours/);
+      assert.doesNotMatch(notes.join(), /partly transparent/);
+      for (const [i, frame] of gif.frames.entries()) {
+        assert.deepEqual(visible(decodePNG(await readFile(path.join(out, 'frames', `glow-${i}.png`)))), visible(frames[i]));
+        for (const [p, pixel] of frame.pixels.entries()) {
+          const alpha = frames[i].data[p * 4 + 3], expected = p < 256 ? [alpha, 0, 0] : [0, alpha, 0];
+          assert.notEqual(pixel, 'clear');
+          assert.ok(Buffer.from(pixel, 'hex').every((v, c) => Math.abs(v - expected[c]) <= 3));
+        }
+      }
+    }
+  }
 });
 
 test('pack takes a scene longer than a recipe holds, with every pixel and time in its atlas', async t => {
