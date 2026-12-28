@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Write [one GIF](docs/agent-craft.md#gif) directly from a drawing script, with the same timing, palette and transparency handling as a packed clip.
+
 - Install the short offline drawing skill with `skill install --draw`. It brings this version of the engine and its presets in a separate `pixelbolt-draw/` folder.
 
 - Name one to seven shades of a [drawing palette](docs/agent-craft.md#ink) with `ink('brh','gold')` or choose a few with dots. The fourteen palettes are also listed by `help craft Ink`.

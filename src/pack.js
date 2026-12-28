@@ -1,5 +1,6 @@
 // Finished frames, drawn by anything at all, into game files: `pixelbolt pack`. The files are those of any export. Frames an editable
 // recipe can hold (256 colours, 4,194,304 pixels in all) go through the ordinary import; others go to the bundle as they are.
+// The same packed GIF encoder draws a file on its own or as part of a sheet delivery.
 // Node side. What must stay true: a frame's visible pixels come out exactly as they went in; nothing is overwritten.
 import path from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -65,12 +66,32 @@ function recipeOf({ name, list, width, height, columns, rows, moving }) {
 }
 export const packRecipe = (name, animations) => recipeOf(listed(name, animations));
 
+export function checkDither({ dither = false, background }) {
+  boolean(dither, 'dither');
+  if (dither && background !== undefined && background !== 'transparent') fail('dither', 'choose GIF dithering or an opaque background, not both');
+}
+
+// The packed paths have one occurrence of each native frame. A single-file caller must
+// report any failure, while a bundle can keep its sheet and say which GIF was omitted.
+export function packedGIF(project, key, { scale, autoScale, background, dither = false, exact = false, bundled = false }) {
+  const { width, height } = project, { frames } = project.animations[key], notes = [];
+  const label = bundled ? `gifs/${key}.gif` : 'GIF';
+  const fits = scale ?? Math.max(1, largestScale(frames.length * width * height, GIF_PIXELS, autoScale + 1));
+  // A recipe with fewer than 256 colours has room for transparency or a background in every frame.
+  const prepared = dither || !exact
+    ? packGIFColors(project, project.animations[key], gifBackground(background, project.palette), dither) : null;
+  const gif = animationGIF(prepared?.project ?? project, key, { scale: fits, background: prepared ? undefined : background });
+  if (prepared?.dithered) notes.push(`${label} uses ordered dithering for ${prepared.dithered} partly transparent pixel${prepared.dithered === 1 ? '' : 's'} at native resolution.`);
+  if (prepared?.reduced) notes.push(`${label} shows close colours, at most 255, in ${prepared.reduced} of ${frames.length} frames.${bundled ? ' The sheet and frames keep every colour.' : ''}`);
+  for (const note of gif.notes) notes.push(`${label}: ${note}`);
+  return { ...gif, notes };
+}
+
 // Writes the bundle to `directory`, as `render` does, with a GIF at `scale` or up to `autoScale`. An existing file stops it
 // unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over.
 export async function savePack(directory, name, animations, { scale, autoScale = 3, background, dither = false, look = false, normals = false, force = false, inputs = [] } = {}) {
   integer(autoScale, 'autoScale', 1, 16);
-  boolean(dither, 'dither');
-  if (dither && background !== undefined && background !== 'transparent') fail('dither', 'choose GIF dithering or an opaque background, not both');
+  checkDither({ dither, background });
   const plan = listed(name, animations), { list, width, height, columns, moving } = plan, whole = editable(plan);
   if (normals && !whole) fail('normals', 'normal maps need frames an editable recipe holds: at most 256 colours and 4,194,304 pixels in all');
   let recipe, rendered;
@@ -99,15 +120,9 @@ export async function savePack(directory, name, animations, { scale, autoScale =
   // A GIF frame holds 256 colours, so a richer picture's GIF is drawn in fewer. One too large for a GIF still has its
   // sheet, frames and player.
   const notes = [];
-  for (const [key, { frames }] of Object.entries(moving)) try {
-    const fits = scale ?? Math.max(1, largestScale(frames.length * width * height, GIF_PIXELS, autoScale + 1));
-    // A recipe with fewer than 256 colours has room for transparency or a background in every frame.
-    const prepared = dither || !whole || colors >= 256
-      ? packGIFColors(project, project.animations[key], gifBackground(background, project.palette), dither) : null;
-    const gif = animationGIF(prepared?.project ?? project, key, { scale: fits, background: prepared ? undefined : background });
-    if (prepared?.dithered) notes.push(`gifs/${key}.gif uses ordered dithering for ${prepared.dithered} partly transparent pixel${prepared.dithered === 1 ? '' : 's'} at native resolution.`);
-    if (prepared?.reduced) notes.push(`gifs/${key}.gif shows close colours, at most 255, in ${prepared.reduced} of ${frames.length} frames. The sheet and frames keep every colour.`);
-    for (const note of gif.notes) notes.push(`gifs/${key}.gif: ${note}`);
+  for (const key of Object.keys(moving)) try {
+    const gif = packedGIF(project, key, { scale, autoScale, background, dither, exact: whole && colors < 256, bundled: true });
+    notes.push(...gif.notes);
     bundle.files.set(`gifs/${key}.gif`, Buffer.from(gif.data));
   } catch (error) { if (!(error instanceof PixelError) || /scale|background/.test(error.path)) throw error; notes.push(`no GIF of ${key}: ${error.message.replace(/^gif: /, '')}`); }
   if (!whole) notes.push(`no ${name}.pixel.json: an editable recipe holds at most 256 colours and 4,194,304 pixels of frames`);
