@@ -1204,6 +1204,7 @@ Shell `skill`
 | CLI option | Shell value | MCP field | JSON value | When omitted |
 |---|---|---|---|---|
 | `--project` | flag | — | — | Use the user’s skills folder. |
+| `--draw` | flag | — | — | Install the full pixel art skill. With this flag install the separate offline drawing skill. |
 | `--dir` | directory | — | — | Use the selected user or project skills folder. |
 | `--force` | flag | — | — | Refuse to replace existing files. |
 

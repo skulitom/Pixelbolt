@@ -1,6 +1,7 @@
 // Node-side install of the pixel art skill on its own: a folder an agent loads skills from (Claude Code's
 // ~/.claude/skills, or a project's .claude/skills) gets SKILL.md with every command run through npx at this
 // package's version, and the guides, schemas and examples it names copied beside it. No checkout, no MCP server.
+// --draw uses a separate skill with a short drawing example and the local engine. Both use the same protected installer.
 import { createHash } from 'node:crypto';
 import { writeFailure, writeFileGroup } from './write-group.js';
 import { lstat, readFile, readdir } from 'node:fs/promises';
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const SKILL_SOURCE = 'skills/pixelbolt-pixel-art/SKILL.md';
 export const SKILL_NAME = 'pixelbolt-pixel-art';
+const DRAW_SKILL = 'pixelbolt-draw';
 export const SKILL_MANIFEST = '.pixelbolt-skill.json';
 // The agent-facing guides the skill and the quick start cite; a test fails when the skill names one not listed here.
 const DOCS = ['docs/agent-quick-start.md', 'docs/agent-craft.md', 'docs/agent-guide.md', 'docs/art-workflow.md', 'docs/animate-your-sprite.md', 'docs/wave-effects.md', 'docs/game-integration.md'];
@@ -103,6 +105,57 @@ export async function skillFiles(version) {
   return out;
 }
 
+// Keep the offline copy relocatable. The drawing script receives the folder as a path, never
+// interpolated into shell or JavaScript. Omit it in a project with pixelbolt/draw installed.
+const DRAW_COMMAND = 'node draw.mjs "<skill-folder>"';
+const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)
+  .replaceAll(' in a checkout or local install', '')
+  .replace(/^import (\{[^\n]+\}) from 'pixelbolt\/draw'$/gm, (_, names) =>
+    `import {pathToFileURL} from 'node:url'
+const ${names}=await import(process.argv[2]?pathToFileURL(process.argv[2]+'/src/draw.js'):'pixelbolt/draw')`);
+
+async function drawingFiles(version) {
+  const { helpText } = await import('./help.js');
+  const { presetReply } = await import('./presets.js');
+  const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
+  const sketch = await section('Sketch');
+  const more = await Promise.all(['Still', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
+  const inks = more[2].match(/^Choose [^.]+\./m)?.[0];
+  const skill = `---
+name: ${DRAW_SKILL}
+description: Draw original pixel art, still PNGs and animated game sprites offline in Node.js.
+---
+
+Use Node 20+. Pass this skill folder. Use fresh paths.
+
+${sketch}
+
+For a PNG import \`still\` and call \`await still('icon.png',16,16,draw)\`.
+
+${inks ? inks + ' ' : ''}See [tools](DRAWING.md) and [presets](PRESETS.txt).
+`;
+  const { kinds } = await presetReply({ brief: true });
+  const names = Object.entries(kinds).map(([kind, list]) => `${kind}: ${list.join(' ')}`).join('\n');
+  const out = new Map([
+    ['SKILL.md', Buffer.from(skill)],
+    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nPass the folder containing SKILL.md as the argument to each script. In projects with \`pixelbolt/draw\` installed, omit it. Use a fresh output path.\n\n${more.join('\n\n')}\n`)],
+    ['PRESETS.txt', Buffer.from(names + '\n')],
+    ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
+  ]);
+  // The drawing API uses the preset compilers and export modules. Match the top-level
+  // engine and example files in the MCP bundle, without its executable or server.
+  const direct = async (folder, suffix) => (await readdir(path.join(ROOT, folder), { withFileTypes: true }))
+    .filter(file => file.isFile() && file.name.endsWith(suffix)).map(file => `${folder}/${file.name}`);
+  const sources = ['LICENSE', 'studio/effects-controls.js', 'studio/fluid-controls.js', 'studio/powder-controls.js',
+    ...await direct('examples', '.json'), ...(await direct('src', '.js')).filter(file => file !== 'src/server.js')];
+  for (const file of sources.sort()) {
+    if (!plainPath(file)) throw new Error(`Unsupported drawing skill file: ${file}. Nothing was written.`);
+    out.set(file, await readFile(path.join(ROOT, file)));
+  }
+  return out;
+}
+
+
 const lstatOrNull = async file => { try { return await lstat(file); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
 const hashOf = async file => { const stats = await lstatOrNull(file); return stats?.isFile() ? sha256(await readFile(file)) : stats ? 'not a file' : null; };
 // A manifest name is a plain relative path of ordinary names: never .. or a hidden name, a drive, a backslash or a
@@ -151,16 +204,17 @@ export function skillsFolder({ dir, project, cwd = process.cwd(), home = os.home
   return dir !== undefined ? path.resolve(cwd, dir) : path.join(project ? cwd : home, '.claude', 'skills');
 }
 
-export async function installSkill({ version, force = false, ...where }) {
-  const folder = path.join(skillsFolder(where), SKILL_NAME), files = await skillFiles(version);
-  try { return await installFiles(folder, files, version, force); }
+export async function installSkill({ version, force = false, draw = false, ...where }) {
+  const folder = path.join(skillsFolder(where), draw ? DRAW_SKILL : SKILL_NAME);
+  const files = draw ? await drawingFiles(version) : await skillFiles(version);
+  try { return await installFiles(folder, files, version, force, draw); }
   catch (error) {
     if (!error.code) throw error;
     const target = error.output ?? error.path ?? folder;
     throw Object.assign(new Error(`Cannot install the skill at ${target}: ${writeFailure(error)}. Choose a writable skills folder with --dir.`), { path: target });
   }
 }
-async function installFiles(folder, files, version, force) {
+async function installFiles(folder, files, version, force, draw) {
   const list = [...files.keys()].sort();
   const usage = 'Pass --force to replace it, or --dir to install somewhere else; nothing was written.';
   const stats = await lstatOrNull(folder);
@@ -200,9 +254,9 @@ async function installFiles(folder, files, version, force) {
   const shipped = new Set(list.map(file => file.toLowerCase()));
   const stale = previous.filter(file => !shipped.has(file.toLowerCase()) && !kept.includes(file));
   const same = manifest && !changed.length && !missing.length && !stale.length && !leftovers.length && manifest.version === version && JSON.stringify(manifest.files) === JSON.stringify(hashes);
-  const command = skillCommand(version), result = { skill: folder, version, command, files: list.length };
+  const command = draw ? DRAW_COMMAND : skillCommand(version), result = { skill: folder, version, command, files: list.length };
   // From a checkout, npx fetches the released version of the same number, which lacks the checkout's later changes.
-  if (await lstatOrNull(path.join(ROOT, '.git'))) result.warning = `Installed from a Pixelbolt checkout: the copy runs ${command} from npm, which may lack this checkout's unreleased changes. For a released copy, run npx -y pixelbolt@latest skill install.`;
+  if (!draw && await lstatOrNull(path.join(ROOT, '.git'))) result.warning = `Installed from a Pixelbolt checkout: the copy runs ${command} from npm, which may lack this checkout's unreleased changes. For a released copy, run npx -y pixelbolt@latest skill install.`;
   if (same) return { status: 'unchanged', ...result };
     const target = file => path.join(folder, ...file.split('/')), removed = [];
   // Replace installed entries by name, including an edited link. Its destination belongs to its owner.
@@ -210,7 +264,7 @@ async function installFiles(folder, files, version, force) {
   for (const file of stale) if (await lstatOrNull(target(file))) removed.push(file);
   for (const file of [...removed, ...leftovers]) writes.push({ file: target(file), remove: true });
   writes.push({ file: target(SKILL_MANIFEST), replaceLink: true,
-    data: JSON.stringify({ installedBy: 'pixelbolt skill install', version, command, files: hashes }, null, 2) + '\n' });
+    data: JSON.stringify({ installedBy: draw ? 'pixelbolt skill install --draw' : 'pixelbolt skill install', version, command, files: hashes }, null, 2) + '\n' });
   await writeFileGroup(writes, true);
   return { status, ...result, ...(manifest?.version && manifest.version !== version && { from: manifest.version }), ...(changed.length && { overwrote: changed }), ...(removed.length && { removed }), ...(kept.length && { kept }) };
 }

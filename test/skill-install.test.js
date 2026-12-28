@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, copyFile, link, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, link, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -248,4 +248,49 @@ test('skill install trusts no manifest path outside the skill, removes nothing t
   assert.equal(ok(cli(['skill', 'install', '--dir', 'first'], where)).status, 'updated');
   assert.ok(await exists(path.join(first, 'examples', 'coin.json')));
   assert.equal(ok(cli(['skill', 'install', '--dir', 'first'], where)).status, 'unchanged');
+});
+
+test('skill install --draw works after a move with Node alone, including presets and protected updates', async t => {
+  const where = await temp(t), args = ['skill', 'install', '--draw', '--project'];
+  const full = ok(cli(['skill', 'install', '--project'], where));
+  const installed = ok(cli(args, where)), { skill } = installed;
+  assert.equal(skill, path.join(path.dirname(full.skill), 'pixelbolt-draw'));
+  assert.equal(installed.status, 'installed');
+  assert.equal(installed.warning, undefined);
+  assert.equal(installed.command, 'node draw.mjs "<skill-folder>"');
+  assert.equal(ok(cli(args, where)).status, 'unchanged');
+  const manifest = JSON.parse(await readFile(path.join(skill, SKILL_MANIFEST), 'utf8'));
+  assert.equal(manifest.command, installed.command);
+  assert.deepEqual(await listed(skill), [...Object.keys(manifest.files), SKILL_MANIFEST].sort());
+  const skillText = await readFile(path.join(skill, 'SKILL.md'), 'utf8');
+  const guide = await readFile(path.join(skill, 'DRAWING.md'), 'utf8');
+  assert.match(skillText, /^---\nname: pixelbolt-draw\ndescription: .+\n---\n/);
+  assert.ok(Buffer.byteLength(skillText) < 1250);
+  assert.match(skillText, /gold, copper.*slate/);
+  assert.doesNotMatch(skillText + guide, /npx|npm |node bin|checkout/);
+  assert.match(await readFile(path.join(skill, 'PRESETS.txt'), 'utf8'), /\bcampfire\b/);
+  assert.ok(await exists(path.join(skill, 'LICENSE')));
+  assert.ok(!(await exists(path.join(skill, 'examples', 'quality'))));
+  const engine = path.join(skill, 'src', 'draw.js'), original = await readFile(engine);
+  await writeFile(engine, 'local edit');
+  refused(cli(args, where), /src\/draw\.js/);
+  assert.equal(await readFile(engine, 'utf8'), 'local edit');
+  assert.deepEqual(ok(cli([...args, '--force'], where)).overwrote, ['src/draw.js']);
+  assert.deepEqual(await readFile(engine), original);
+  assert.equal(ok(cli(['skill', 'install', '--project'], where)).status, 'unchanged');
+
+  // Moving the entire installed folder must not leave a path into the checkout or its first home.
+  const moved = path.join(where.dir, "spaces #é 10% ' & +");
+  await rename(skill, moved);
+  const scripts = [...(skillText + guide).matchAll(/```js\n([\s\S]*?)```/g)];
+  const expected = ['game/gifs/idle.gif', 'pea.png', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
+  assert.equal(scripts.length, expected.length);
+  for (const [i, [, script]] of scripts.entries()) {
+    const cwd = path.join(where.dir, 'job ' + i);
+    await mkdir(cwd);
+    await writeFile(path.join(cwd, 'draw.mjs'), script);
+    const result = spawnSync(process.execPath, ['draw.mjs', path.relative(cwd, moved)], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(await exists(path.join(cwd, expected[i])), expected[i]);
+  }
 });

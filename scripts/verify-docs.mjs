@@ -870,7 +870,7 @@ function examples(page, text) {
           continue;
         }
         const readmeCall = page === 'README.md' && /^(?:preview hero\.pixel\.json|(?:validate|gif) hero\.pixel\.json |node bin\/pixelbolt\.js sequence examples\/caption\.json )/.test(span);
-        const skillInstall = /^(?:npx -y pixelbolt@latest |pixelbolt )skill install(?: |$)/.test(span);
+        const skillInstall = /^(?:npx -y pixelbolt@latest |pixelbolt |node bin\/pixelbolt\.js )skill install(?: |$)/.test(span);
         if (readmeCall || skillInstall) {
           found.push({ line: i + 1, block: 'inline-' + found.length, inline: true, command: span,
             ...(span.includes('sequence examples/caption.json') && { captionFrames: Number(line.match(/into (\d+) frames/)[1]) }) });
@@ -1219,7 +1219,7 @@ async function checkReply(argv, reply, cwd, command) {
     assert.equal(reply.status, 'installed');
     if (argv.includes('--dir')) assert.equal(path.dirname(reply.skill), atFlag(argv, '--dir'));
     const installed = inside(cwd, path.relative(cwd, path.join(reply.skill, 'SKILL.md')));
-    assert.match(await readFile(installed, 'utf8'), /pixelbolt-pixel-art/);
+    assert.match(await readFile(installed, 'utf8'), argv.includes('--draw') ? /^name: pixelbolt-draw$/m : /pixelbolt-pixel-art/);
   }
   if (argv[0] === 'render') {
     const folder = inside(cwd, atFlag(argv, '--out'));
