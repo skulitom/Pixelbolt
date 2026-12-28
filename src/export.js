@@ -610,7 +610,8 @@ function bundleWriteError(error, target) {
 
 // Writes a bundle into `directory`. Without `force`, any existing file stops the export before anything is written.
 // With `force`, existing files are replaced and the earlier export's leftovers are removed after the new files are in
-// place; the returned list of written paths then carries `removed`, the paths it deleted. `inputs` are never written.
+// place; the returned list of written paths then carries `removed`, the paths it deleted. `inputs` are never written
+// or deleted: an export that would do either is refused before anything changes.
 export async function writeBundle(bundle, directory, { force = false, inputs = [] } = {}) {
   const root = path.resolve(directory);
   const collisions = inputCollisions(bundle, root, inputs);
@@ -625,6 +626,9 @@ export async function writeBundle(bundle, directory, { force = false, inputs = [
     throw new Error(`Output already exists: ${path.join(root, filename)}. Nothing was written, so that folder holds an earlier export, not this one. Choose a new folder or pass --force.`);
   }
   const stale = force ? await leftovers(bundle, root) : [];
+  // An earlier export's frame can be what this one reads: `pack out/frames --out out` after some frames were taken out.
+  const [read] = await sameFiles(stale.map(name => path.join(root, name)), inputs);
+  if (read) throw new Error(`The export would remove its own input ${read}, a file of the earlier export there that the new one does not have. Choose another folder.`);
   const previous = new Map((force ? await respelled(bundle, root) : []).map(name => [fileKey(name), path.join(root, name)]));
   const writes = [...bundle.files].map(([name, data]) => ({ file: path.join(root, name), previous: previous.get(fileKey(name)), data }));
   for (const name of stale) writes.push({ file: path.join(root, name), remove: true });

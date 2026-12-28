@@ -42,6 +42,28 @@ test('pack keeps every visible pixel, groups frames by name in number order and 
   assert.equal(cli('pack', path.join(dir, 'in'), '--out', path.join(dir, 'out'), '--name', 'hero').reply.ok, false);
 });
 
+test('pack --force removes an earlier export\'s frames, but never a frame it was given', async t => {
+  const dir = await folder(t, { ...Object.fromEntries([0, 1, 2, 3, 4].map(i => [`in/walk_${i}.png`, picture(i)])), 'in/hero.png': picture(9), 'less/walk_0.png': picture(5), 'less/walk_1.png': picture(6) });
+  const out = path.join(dir, 'out'), frames = path.join(out, 'frames'), pack = from => cli('pack', from, '--out', out, '--name', 's', '--force');
+  assert.equal(pack(path.join(dir, 'in')).status, 0);
+  // The frames of that export as the source of the next: three are gone, and a still was drawn again, larger.
+  for (const i of [0, 1, 2]) await rm(path.join(frames, `walk-${i}.png`));
+  const larger = picture(9, { width: 30, height: 30 }); await writeFile(path.join(frames, 'hero-0.png'), encodePNG(larger.data, 30, 30));
+  const files = async () => Object.fromEntries(await Promise.all((await readdir(out, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile()).map(async entry => { const file = path.join(entry.parentPath ?? entry.path, entry.name); return [path.relative(out, file), (await readFile(file)).toString('base64')]; })));
+  const before = await files();
+  for (const from of [frames, path.join(out, 'animations', '..', 'frames')]) {
+    const { status, reply } = pack(from);
+    assert.equal(status, 1, JSON.stringify(reply));
+    assert.match(reply.error, /would remove its own input .*(hero-0|walk-[34])\.png/);
+    assert.deepEqual(await files(), before);
+  }
+  // Frames from anywhere else still replace the earlier export, leftovers and all.
+  const { status, reply } = pack(path.join(dir, 'less'));
+  assert.equal(status, 0, reply.error);
+  assert.deepEqual(reply.removed, ['frames/hero-0.png', 'frames/walk-3.png', 'frames/walk-4.png']);
+  assert.deepEqual((await readdir(frames)).sort(), ['walk-0.png', 'walk-1.png']);
+});
+
 test('pack reads a folder for each animation, past the finished sheets beside them', async t => {
   const dir = await folder(t, { 'sheet.png': picture(0, { width: 60 }), 'idle/00.png': picture(1), 'idle/01.png': picture(2), 'run/run_1.png': picture(3), 'run/run_3.png': picture(4) });
   const { animations, notes } = readFrames(dir);

@@ -66,7 +66,7 @@ function recipeOf({ name, list, width, height, columns, rows, moving }) {
 export const packRecipe = (name, animations) => recipeOf(listed(name, animations));
 
 // Writes the bundle to `directory`, as `render` does, with a GIF at `scale` or up to `autoScale`. An existing file stops it
-// unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over.
+// unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over or delete.
 export async function savePack(directory, name, animations, { scale, autoScale = 3, background, dither = false, look = false, normals = false, force = false, inputs = [] } = {}) {
   integer(autoScale, 'autoScale', 1, 16);
   boolean(dither, 'dither');

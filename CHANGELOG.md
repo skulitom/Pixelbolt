@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `pack --force` no longer deletes a PNG it was given. Packing an earlier export's own `frames/` folder over that export, after some frames were taken out, removed the rest as leftovers, and with them a picture that had been drawn again at another size. It is refused now, and nothing changes.
+
 - Install the short offline drawing skill with `skill install --draw`. It brings this version of the engine and its presets in a separate `pixelbolt-draw/` folder.
 
 - Name one to seven shades of a [drawing palette](docs/agent-craft.md#ink) with `ink('brh','gold')` or choose a few with dots. The fourteen palettes are also listed by `help craft Ink`.
