@@ -20,7 +20,7 @@ Run `node draw.mjs` in a checkout or local install for PNGs, atlas, GIFs and God
 ```js
 import { sprite } from 'pixelbolt/draw'
 const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,line,stamp},i,key)=>{
-  ink('kslh','#1c163a #6433b0 #b17cff #fbd8ff')
+  ink('kslh','#1c163a #6433b0 #b17cff #fbd8ff') // or 'plum'
   layer(0,[0,-2,0,1][i],'k',()=>{ // dx,dy,outline|null
     line('slh',[19,2],14,16,27,17+i)
     stamp(9,14,i===2?'. kk.....kk':'hk.....hk kk.....kk kk.....kk ...k.k ....k')

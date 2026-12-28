@@ -747,3 +747,61 @@ test('a walk gives signed distance from planted feet and final points after padd
   assert.deepEqual(thinned.frames[0].anchor, [24, 30]);
   assert.equal((await preset('fox', { animation: 'jump' })).travel, undefined);
 });
+
+test('Ink lists all fourteen ordered drawing palettes and each shorter call selects real swatches', async t => {
+  const dir = await folder(t), cwd = new URL('../', import.meta.url);
+  const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Ink'], { cwd, encoding: 'utf8' }).replaceAll('\r\n', '\n');
+  assert.equal(guide, await helpText('craft', 'Ink', 'mcp'));
+  assert.ok(Buffer.byteLength(guide) < 420);
+  const inks = ['gold', 'copper', 'ember', 'ruby', 'rose', 'plum', 'navy', 'blue', 'ice', 'mint', 'leaf', 'steel', 'wood', 'slate'];
+  const file = path.join(dir, 'swatches.png');
+  const keys = 'abcdefg';
+  await still(file, 28, inks.length, ({ ink, stamp }) => {
+    for (const [i, name] of inks.entries()) {
+      assert.ok(guide.includes(name));
+      let x = 0;
+      for (let n = 7; n >= 1; n--) {
+        ink(keys.slice(0, n), name);
+        stamp(x, i, keys.slice(0, n));
+        x += n;
+      }
+    }
+  });
+  const image = await picture(dir, 'swatches.png');
+  const brightness = hex => {
+    const [r, g, b, a] = Buffer.from(hex, 'hex');
+    assert.equal(a, 255);
+    return (299 * r + 587 * g + 114 * b) / 1000;
+  };
+  for (const [i, name] of inks.entries()) {
+    let full, x = 0;
+    for (let n = 7; n >= 1; n--) {
+      const paints = Array.from({ length: n }, () => pixel(image, x++, i));
+      full ??= paints;
+      assert.ok(paints.every(v => full.includes(v)), name);
+      const levels = paints.map(brightness);
+      for (let j = 1; j < n; j++) assert.ok(levels[j] - levels[j - 1] >= 18, name);
+    }
+  }
+});
+
+test('a dot skips a named swatch, explicit hex colours and exact names keep their meaning', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'inks.png'), 6, 2, ({ ink, stamp, oval }) => {
+    ink('abc', 'gold');
+    ink('kd.....', 'NAVY');
+    ink('w', 'abcd00');
+    stamp(0, 0, 'abckdw');
+    ink({ abc: '#abc' });
+    oval('abc', 0, 1, 0);
+    assert.throws(() => ink('k.d', '#123 #234 #345'), /dots/);
+    assert.throws(() => ink('a.a', 'ice'), /different/);
+    assert.throws(() => ink('...', 'rose'), /keys/);
+    assert.throws(() => ink('abcdefgh', 'leaf'), /one to seven/);
+    assert.throws(() => ink('abc', 'constructor'), /one per key/);
+  });
+  const frame = await picture(dir, 'inks.png');
+  assert.deepEqual(Array.from({ length: 6 }, (_, i) => pixel(frame, i, 0)),
+    ['c45522ff', 'f68c22ff', 'ffe178ff', '0b0620ff', '1c2055ff', 'abcd00ff']);
+  assert.equal(pixel(frame, 0, 1), 'aabbccff');
+});

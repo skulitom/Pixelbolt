@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Name one to seven shades of a [drawing palette](docs/agent-craft.md#ink) with `ink('brh','gold')` or choose a few with dots. The fourteen palettes are also listed by `help craft Ink`.
+
 - Draw a scrolling path using the foot contacts of a walking preset. The script gets signed travel for supported loops, final anchor and marker positions where available, and elapsed milliseconds as the fourth `sprite` callback argument.
 
 - If a drawing cannot fit the requested margin, `notes` now names the poses, edges and pixel shortfalls. See [Drawing tools](docs/agent-craft.md#drawing-tools).

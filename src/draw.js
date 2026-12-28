@@ -3,6 +3,7 @@
 // The three script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
+// Named palettes choose complete swatches, never interpolated colours. A dot skips a slot.
 // An exact ink name takes priority over a three-key ramp. Short layer calls keep the current origin.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
@@ -21,6 +22,26 @@ import { writeFileGroup } from './write-group.js';
 
 const coord = n => Math.round(number(n, 'coordinate', -16384, 16384));
 
+// Seven swatches from outline to highlight. Short calls choose the strongest steps for each
+// count. A full row with dots can keep just a few colours, e.g. ink('abc....', 'navy').
+const INKS = {
+  ember:  '621035 9b1e36 d83223 ff6120 ff9b26 ffd044 fff6b0',
+  navy:   '0b0620 1c2055 2a357a 344d9f 5469bb 8196d9 c5c9ef',
+  gold:   '571435 942b2a c45522 f68c22 ffc940 ffe178 fffbd8',
+  copper: '22112f 63233a a43c32 d76832 fa9840 ffd266 fff7ac',
+  ruby:   '540e36 8b1646 c02648 ef3746 ff6b48 ff9d72 ffe3a8',
+  rose:   '240c2c 651745 a32351 db3464 ff6276 ffa785 ffedbc',
+  plum:   '130c2c 391b52 54338c 8556c5 ba8be7 edc4fb fff3e0',
+  blue:   '100b29 192652 294084 3269bb 66b5ed a4e9fa f1fffe',
+  ice:    '121834 104064 107997 11aebb 46e6dc acfeeb f8fff4',
+  mint:   '121735 125266 098d84 10b998 4ce99c a1fab8 effff0',
+  leaf:   '18132e 16384b 226351 589e46 9ddd54 e2f777 fffacf',
+  steel:  '1a112d 3e3350 6b6d90 829dc0 aed1df d4e4da fffff1',
+  wood:   '1c102e 52213e 81383b 9f553d cb8051 e9b373 ffe0ac',
+  slate:  '160c2a 382651 59426f 82638d a783a0 d9b7b2 fff1d6'
+};
+const SWATCHES = ['', '3', '24', '235', '1245', '12345', '012456', '0123456'];
+
 function canvas(width, height, pad) {
   let data = new Uint8ClampedArray(width * height * 4), left = pad, top = pad;
   const palette = new Map(), color = c => palette.get(c) ?? optionColor(c);
@@ -29,10 +50,15 @@ function canvas(width, height, pad) {
   // Single-character stamp keys in order, or an object when the names should read as words.
   function ink(colors, swatches) {
     if (typeof colors === 'string') {
-      if (!colors || /[.\s]/.test(colors) || new Set(colors).size !== colors.length) fail('ink', 'use different one-character keys without spaces or dots');
-      const values = typeof swatches === 'string' ? swatches.trim().split(/\s+/) : [];
-      if (colors.length !== values.length) fail('ink', `expected ${colors.length} hex colours separated by spaces, one per key in "${colors}"`);
-      colors = Object.fromEntries(values.map((v, i) => [colors[i], v]));
+      const text = typeof swatches === 'string' ? swatches.trim() : '';
+      const name = text.toLowerCase(), named = Object.hasOwn(INKS, name);
+      const keys = named ? colors.replaceAll('.', '') : colors;
+      if (!keys || /[.\s]/.test(keys) || new Set(keys).size !== keys.length) fail('ink', 'use different one-character keys without spaces or dots');
+      if (named && colors.length > 7) fail('ink', `${name} takes one to seven slots`);
+      const row = (named ? INKS[name] : text).split(/\s+/);
+      if (!named && (!text || colors.length !== row.length)) fail('ink', `expected ${colors.length} hex colours separated by spaces, one per key in "${colors}", or a palette like gold`);
+      colors = Object.fromEntries(Array.from(colors, (key, i) =>
+        [key, named ? row[SWATCHES[colors.length][i]] : row[i]]).filter(([key]) => key !== '.'));
     }
     if (!isObject(colors)) fail('ink', 'expected a map from names to hex colours');
     for (const [key, value] of Object.entries(colors)) palette.set(key, optionColor(value, {}, 'ink.' + key));
