@@ -6,6 +6,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 // places that say the same thing must agree (P-165).
 const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 
+test('an original drawing can go straight from the short skill to game files', () => {
+  const skill = read('skills/pixelbolt-pixel-art/SKILL.md').replaceAll('\r\n', '\n');
+  // The skill used to cost nearly 20 kB plus another guide just to find pack.
+  assert.ok(Buffer.byteLength(skill) <= 6500, 'keep specialist instructions in the craft notes');
+  const drawing = skill.split('## Original art with a shell')[1].split('\n## ')[0];
+  assert.match(drawing, /silhouette.*focal point/);
+  assert.match(drawing, /last-to-first/);
+  assert.match(drawing, /run_00.png.*pack <folder> --out.*--timing.*--gif-scale/);
+  assert.doesNotMatch(drawing, /eight drafts|--beside|--expect/);
+  assert.match(skill, /render --preset campfire --out game --look --gif/);
+});
+
 test("the skill's craft sections are the craft notes' own headings", () => {
   const listed = /`help craft "<section>"`: one short checklist\. Sections: ([^\n]*)/.exec(read('skills/pixelbolt-pixel-art/SKILL.md'));
   assert.ok(listed, 'SKILL.md lists the craft sections');

@@ -388,6 +388,9 @@ function guideReviewExamples(page, line) {
     const [, part, degrees] = /--draft-views (\w+):([\d,]+)/.exec(line);
     add('pixel_compile', { draftViews: { [part]: degrees.split(',').map(Number) } }, { character: true });
   }
+  if (page.startsWith('skills/') && spans.includes('pixel_inspect') && spans.includes('beside: ["shipped"]')) {
+    add('pixel_inspect', { beside: ['shipped'] });
+  }
   if (page.startsWith('skills/') && spans.includes('pixel_inspect') && spans.includes('view: "walks"')) {
     const [, preset] = /\x60presets ([\w-]+) --out actor\.poses\.json\x60/.exec(line);
     add('pixel_inspect', { view: 'walks' }, { preset });
@@ -607,6 +610,7 @@ function optionFragments(page, line) {
     else if (span.startsWith('--preview ')) kind = 'autotile';
     else if (span.startsWith('--normal ')) kind = 'normal';
     else if (span === '--emissive glow.json') kind = 'emissive';
+    else if (/^--(?:timing|fps|gif-scale) /.test(span) && line.includes('pack <folder>')) kind = 'pack';
     else if (/^--(?:expect|columns|gif-scale) /.test(span)) kind = 'render';
     else if (/^--(?:only|keep) /.test(span)) kind = 'build';
     else if (/^--(?:pitch|align|names|colors) \S/.test(span) || span === '--frames N' && line.includes('pixelize')) kind = 'pixelize';
@@ -887,17 +891,15 @@ function examples(page, text) {
         const sweep = /^(?:pixelbolt )?inspect (\S+) --rotate /.exec(span);
         const craftScene = page === 'docs/agent-craft.md' && section === 'Tiles and scenes'
           && /^(?:pixelbolt )?(?:scene|gif) .*(?:--image|--out) /.test(span);
-        const skillStart = page === 'skills/pixelbolt-pixel-art/SKILL.md' && section === 'Where to start'
-          && /^(?:presets |compile |autotile |gif (?:--preset |<scene.json> )|scene |render <recipe> |init |import <image.png> |inspect <recipe> )/.test(span);
-        const skillLoop = page === 'skills/pixelbolt-pixel-art/SKILL.md' && section === 'The loop'
-          && /^(?:node bin\/pixelbolt\.js (?:validate|inspect|patch|render|gif) |inspect <recipe> )/.test(span);
+        const skillCall = page === 'skills/pixelbolt-pixel-art/SKILL.md'
+          && /^(?:node bin\/pixelbolt\.js )?(?:validate|inspect|patch|render|gif|pack|presets|compile|autotile|scene|init|import) /.test(span);
         const tutorial = page === 'docs/animate-your-sprite.md' || page === 'docs/fix-one-frame.md'
           || (page === 'docs/agent-guide.md' && section === 'Cutout walks from a PNG');
         if (tutorial && span.startsWith('pixelbolt ')) {
           found.push({ line: i + 1, block: section, command: span });
         } else if (tool) found.push({ line: i + 1, tool: tool[1], command: span, args: JSON.parse(tool[2]),
           fullSchema: tool[1] === 'pixel_help' && line.includes('\x60' + span + '\x60 returns the complete recipe JSON Schema') });
-        else if (simple || quick || help || skillVideo || skillWalk || gameSlices || guideCall || packCall || workflowCall || craftCall || craftPresetGIF || presetCompile || presetLookup || craftScene || skillStart || skillLoop || publicIndex || patchGuide || sweep) {
+        else if (simple || quick || help || skillVideo || skillWalk || gameSlices || guideCall || packCall || workflowCall || craftCall || craftPresetGIF || presetCompile || presetLookup || craftScene || skillCall || publicIndex || patchGuide || sweep) {
           found.push({ line: i + 1, block: 'inline-' + found.length, inline: true, command: span,
             ...(patchGuide && { patchGuide: line.slice(line.indexOf(span) + span.length) }),
             ...(skillWalk && { walkPreset: line.match(/\x60presets ([\w-]+) --out actor\.poses\.json\x60/)[1] }) });
@@ -1917,6 +1919,10 @@ async function runOptionExample(item, cwd) {
     for (const name of ['earlier.json', 'previous.json', 'ground.json', 'blue.json', 'green.json']) {
       if (option.includes(name)) await write(name, { ...project, name: 'variant', palette: { m: '#8ab' } });
     }
+  } else if (kind === 'pack') {
+    await mkdir(inside(cwd, 'run'));
+    for (let i = 0; i < 3; i++) await copyFile(path.join(root, 'examples/sprite-walk.png'), inside(cwd, 'run/run_' + i + '.png'));
+    argv = ['pack', 'run', '--out', 'game'];
   } else if (kind === 'render' || kind === 'normal' || kind === 'emissive') {
     argv = ['render', sprite, '--out', 'bundle'];
     if (kind !== 'render') await write('normal.json', { format: 'pixelforge-normals', version: 1, recipe: sprite });
