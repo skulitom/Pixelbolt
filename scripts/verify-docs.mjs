@@ -876,6 +876,12 @@ function examples(page, text) {
             ...(span.includes('sequence examples/caption.json') && { captionFrames: Number(line.match(/into (\d+) frames/)[1]) }) });
           continue;
         }
+        if (span === 'mcp --brief') {
+          found.push({ line: i + 1, command: span, launchArgs: words(span),
+            tool: 'pixel_help', args: { tool: 'pixel_render', name: 'gif' },
+            check: (_, answer) => assert.equal(JSON.parse(answer).properties.scale.type, 'integer') });
+          continue;
+        }
         if (/^mcp --no-skill --root /.test(span)) {
           found.push({ line: i + 1, command: span, pluginLaunch: true });
           continue;

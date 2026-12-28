@@ -192,8 +192,11 @@ test('pack --look adds a separate native-colour review without replacing a sheet
   const pack = (name, out) => cli('pack', path.join(dir, 'in'), '--out', path.join(dir, out), '--name', name, '--look');
   const { reply } = pack('hero', 'game');
   assert.equal(reply.ok, true, reply.error);
-  assert.equal(reply.look, path.join(dir, 'game', 'look.png').replaceAll('\\', '/'));
-  const preview = decodePNG(await readFile(reply.look)), sheet = decodePNG(await readFile(path.join(dir, 'game', reply.sheet)));
+  // The CLI shows paths inside its working directory relative to that directory.
+  // Outside it, the absolute path can use the host's separator.
+  const file = path.resolve(root, reply.look);
+  assert.equal(file, path.join(dir, 'game', 'look.png'));
+  const preview = decodePNG(await readFile(file)), sheet = decodePNG(await readFile(path.join(dir, 'game', reply.sheet)));
   assert.ok(preview.width > sheet.width && preview.height > sheet.height);
   assert.equal(reply.lookShows, undefined);
   for (const name of ['look', 'LOOK']) assert.match(pack(name,'bad').reply.error, /--look writes look.png/);
