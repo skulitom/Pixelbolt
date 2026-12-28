@@ -102,11 +102,13 @@ Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or three key
 
 For a single PNG, use `still(file,width,height,draw)` with a new path ending in `.png`. The callback gets the same drawing tools as `sprite`. An optional last argument `{margin:1}` can shift the drawing. The `notes` array is empty on a clean export, as with `sprite`. A still on its own can be up to 4096 pixels a side and 4,194,304 pixels in total. For a scene backdrop use smaller tiles with repeat or a tilemap.
 
-For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number and clip name. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
+For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number, clip name and elapsed milliseconds. The first pose of each clip starts at zero. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
 
 - `ink({brass:'ffcc80'})` names a colour. Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. For a lit fill, arc or stroke, `'krh'` is short for `['k','r','h']` when all three keys exist. An exact name like `ink({red:'#c21'})` always wins over the single keys. The array also takes named and hex colours.
 - `stamp(x,y,image)` places the top left of a native RGBA image. It takes `{width,height,data}` with four straight RGBA bytes per pixel in a `Uint8Array` or `Uint8ClampedArray`. Preset frames fit directly. Use a transparent stamp for an overlay.
 - `await preset('fire-spells:impact')` from `pixelbolt/draw` returns one compiled clip without writing files. It has `width`, `height`, `animation`, `duration` in ms, `timing` for `sprite`, `notes`, and `frames` in playback order. Treat image data as read-only because holds can share pixels. Use `frameAt(ms)` to sample a loop or hold the end of a single play. The `frames` option thins a longer clip, keeping its duration.
+- Use `(p,i,key,ms)=>p.stamp(0,0,fire.frameAt(ms))` to play a fire on a different drawing clock. Some frames have `anchor` and named `points`, both in the final canvas coordinates. For `const fox=await preset('fox',{animation:'walk'})`, stamp every pose at the same height. The anchor bobs, the planted feet stay level.
+- For the fox and other walks with measured foot contacts, `fox.travel[i]` gives horizontal distance in native pixels at each pose. Scroll the path by `-fox.travel[i]` to keep planted paws still. `fox.travel.at(-1)` is the distance over the whole loop, 12 pixels here. Leftward travel is negative. A shortened clip, or one without a reliable fit, has no `travel` array.
 - `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a stationary group, `layer('k',draw)` omits the two zero offsets. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
 - `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. Replace `'r'` with `['k','r','h']` to light a rounded stroke from the top left. The three tones follow the bend. A stroke blends only once where it crosses itself.
 - `arc('a',12,10,8)` draws the inside rim of a circle one pixel wide. For a three-pixel band from the top to the right use `arc('a',12,10,8,3,270,360)`. Use one ink or the same three shades as an oval. A width greater than the radius fills the sector. The end can wrap past zero. Equal angles draw nothing, a difference of 360° or more draws a complete ring.
@@ -133,7 +135,7 @@ const r=await sprite('game','rest',64,48,{idle:fire.timing},({ink,box,oval,stamp
 console.log([...fire.notes,...r.notes])
 ```
 
-Choose `{animation:'walk'}` for `'fox'`. For effects try `recolor:'frost'`. `size:[32,32]` crops or pads. For custom timing use `{ms:[80,90],loop:false}` and `fire.frameAt(ms)`.
+Use `(p,i,key,ms)` and `fire.frameAt(ms)` on another clock. `{ms:[80,90],loop:false}` plays once. For `'fox'` choose `{animation:'walk'}` and scroll by `-fox.travel[i]`. Effects take `recolor:'frost'`. `size:[32,32]` crops or pads.
 `dot(c,x,y) poly(c,...xy) line(c,width,...xy) layer(dx,dy,outline,fn) mirror(x,leftFn) arc(c,x,y,r,width,start,end)`. Three keys shade dark to light.
 
 ## Packing drawings

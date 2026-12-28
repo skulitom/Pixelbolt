@@ -708,3 +708,42 @@ test('a still reports the offending edge or shift without a clip name', async t 
   const shifted = await still(path.join(dir, 'shift.png'), 10, 14, p => p.dot('#fff', 0, 4), { margin: 2 });
   assert.match(shifted.notes[0], /Shifted the drawing by \[2,0\]/);
 });
+
+test('the fourth drawing argument samples another clock and resets between clips', async t => {
+  const dir = await folder(t), coin = await preset('coin');
+  const calls = [];
+  await sprite(dir, 'sample', 24, 24, { turn: [100, 10, 130], hold: 710, loop: [660, 90] },
+    async (p, i, key, ms) => {
+      calls.push([key, i, ms]);
+      p.stamp(0, 0, coin.frameAt(ms));
+    });
+  assert.deepEqual(calls, [
+    ['turn', 0, 0], ['turn', 1, 100], ['turn', 2, 110],
+    ['hold', 0, 0], ['loop', 0, 0], ['loop', 1, 660]
+  ]);
+  for (const [key, i, ms] of calls) {
+    const frame = await picture(dir, `frames/${key}-${i}.png`);
+    assert.deepEqual(Buffer.from(frame.data), Buffer.from(coin.frames[ms === 110 ? 1 : 0].data));
+  }
+  assert.equal(coin.travel, undefined);
+});
+
+test('a walk gives signed distance from planted feet and final points after padding', async () => {
+  const fox = await preset('fox', { animation: 'walk', size: [54, 42] });
+  assert.deepEqual(fox.travel, Array.from({ length: 13 }, (_, i) => i));
+  const a = fox.frames[0], b = fox.frames[1];
+  assert.deepEqual(a.anchor, [27, 35]);
+  assert.deepEqual(a.points.nearHindFoot, [26, 33]);
+  assert.equal(a.points.nearHindFoot[0] - a.anchor[0] + fox.travel[0],
+    b.points.nearHindFoot[0] - b.anchor[0] + fox.travel[1]);
+  const left = await preset('sprite-walk', { animation: 'walk-left' });
+  assert.equal(left.travel.length, left.frames.length + 1);
+  assert.deepEqual(left.travel, [0, -2, -4, -6, -8, -10, -12, -14, -16]);
+  const knight = await preset('knight', { animation: 'walk' });
+  assert.deepEqual(knight.travel, [0, 1, 3, 5, 6, 7, 9, 11, 12]);
+  const thinned = await preset('fox', { animation: 'walk', frames: 4 });
+  assert.equal(thinned.frames.length, 4);
+  assert.equal(thinned.travel, undefined);
+  assert.deepEqual(thinned.frames[0].anchor, [24, 30]);
+  assert.equal((await preset('fox', { animation: 'jump' })).travel, undefined);
+});

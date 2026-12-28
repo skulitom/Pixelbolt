@@ -2,6 +2,7 @@
 // callback paints one transparent native frame. Save one PNG directly or pack a timed set of frames.
 // The three script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
+// Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
 // An exact ink name takes priority over a three-key ramp. Short layer calls keep the current origin.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
@@ -474,10 +475,12 @@ export async function sprite(directory, name, width, height, timing, draw, optio
   }));
   const { savePack, timed } = await import('./pack.js');
   const clips = timed(animations, { timing });
-  for (const [key, { frames }] of Object.entries(clips)) {
+  for (const [key, { frames, ms }] of Object.entries(clips)) {
+    let elapsed = 0;
     for (let i = 0; i < frames.length; i++) {
       const p = canvas(width + 2 * pad, height + 2 * pad, pad);
-      await draw(p, i, key);
+      await draw(p, i, key, elapsed);
+      elapsed += Array.isArray(ms) ? ms[i] : ms;
       frames[i] = { data: p.data, width, height };
       if (pad) frames[i].pose = [key, i];
     }
@@ -487,6 +490,20 @@ export async function sprite(directory, name, width, height, timing, draw, optio
   result.notes ??= [];
   if (note) result.notes.unshift(note);
   return result;
+}
+
+// Only use measured steps. The sidecar fitter checks against the final rendered points, rejects
+// conflicting feet and compares drift against constant speed. Thinning drops contacts with the poses.
+async function travelOf(project, metadata, key) {
+  const clip = project.animations[key], motion = metadata?.animations?.[key];
+  if (metadata?.format !== 'pixelforge-pose-metadata' || !clip.loop || !motion?.speed ||
+    motion.entries?.length !== clip.frames.length || !motion.entries.every(e => Array.isArray(e.contacts))) return;
+  const { clipTrack } = await import('./clip-track.js');
+  const { travel } = clipTrack(project, { animation: key, metadata, travel: true });
+  if (!travel) return;
+  const x = [0];
+  for (const step of travel.steps) x.push(x.at(-1) + travel.direction * step / travel.unitsPerPixel);
+  return x;
 }
 
 // Read a single clip in playback order, retaining its native pixels and clock. Use the same
@@ -501,19 +518,22 @@ export async function preset(name, options = {}) {
   const { name: whole, effect } = presetPart(name), entry = await findPreset(whole);
   const { source } = await loadPreset(entry);
   const document = effect === undefined ? source : effectSource(entry, source, effect, 'preset');
-  const { project, warnings, projectWarnings } = compileAction(document, {
+  const { project, warnings, projectWarnings, metadata } = compileAction(document, {
     preset: name, frames, size, recolor, animation: animation === undefined ? undefined : [animation]
   });
   const { width, height, animations } = project, keys = Object.keys(animations);
   if (!keys.length) fail('animation', 'expected a preset with at least one animation');
   if (keys.length > 1) fail('animation', `choose one animation of ${name} with {animation:'${keys[0]}'}. Choices: ${keys.join(', ')}`);
   const key = keys[0], clip = animations[key];
-  const images = project.frames.map(({ name, data, duration }) => ({ name, width, height, data, duration }));
+  const images = project.frames.map(({ name, data, duration, anchor, points }) => ({
+    name, width, height, data, duration, ...(anchor && { anchor }), ...(points && { points })
+  }));
   const ordered = clip.frames.map(index => images[index]);
   const timing = { ms: ordered.map(image => image.duration), loop: clip.loop };
+  const travel = await travelOf(project, metadata, key);
   const atlas = { frames: images, animations };
   return {
-    width, height, animation: key, duration: clip.duration, timing, frames: ordered,
+    width, height, animation: key, duration: clip.duration, timing, frames: ordered, ...(travel && { travel }),
     frameAt(ms) {
       if (!Number.isFinite(ms)) fail('time', 'expected milliseconds');
       return images[frameAt(atlas, key, ms)];
