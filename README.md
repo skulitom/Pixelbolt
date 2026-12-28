@@ -206,6 +206,8 @@ To save a single PNG, [draw a still](docs/agent-craft.md#still) with `still` fro
 
 In Node, [draw and pack in one script](docs/agent-craft.md#drawing-in-node) with `sprite` from `pixelbolt/draw`. Give each pose a duration and draw on a fresh transparent frame. Use a stamp for facial details, a moving layer for the outline of several shapes together, and a three-colour ramp for light and shadow. [Drawing tools](docs/agent-craft.md#drawing-tools) shows how to reflect wings, taper a stroke and keep a glow visible in a GIF. The call saves the native frames, sheet, timed atlas, game files and animation GIFs together.
 
+To [draw a scene around a preset](docs/agent-craft.md#drawing-with-a-preset), use `await preset('fox',{animation:'walk'})` and stamp the fox into each frame. `help craft "Drawing with a preset"` shows how to keep a clip’s own timing or sample it at a particular time.
+
 Run `node draw.mjs` in this checkout or in a folder with Pixelbolt installed locally. Running the CLI with `npx` alone leaves the import unresolved. To use this checkout elsewhere, run `npm pack` here, then `npm install --prefix . --no-save /path/to/pixelbolt-<version>.tgz` in a new folder and put the script there. The 0.27.0 release on npm predates `pixelbolt/draw`, short replies and pack review sheets.
 
 With Pillow or another editor, save true-size PNGs (`walk_00.png`, `walk_01.png` … for `walk`). `pixelbolt pack <folder> --out <new folder>` exports them together. Add `--timing` for individual frame times and `--look` for a separate enlarged contact sheet. Use `--brief` for just the delivery paths, frame count and notes. See [Packing drawings](docs/agent-craft.md#packing-drawings) and [Drawing freely](docs/agent-craft.md#drawing-freely).

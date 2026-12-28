@@ -1,5 +1,7 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
 // callback paints one transparent native frame. Save one PNG directly or pack a timed set of frames.
+// The three script entry points always return iterable notes, including on clean draws.
+// Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // An exact ink name takes priority over a three-key ramp. Short layer calls keep the current origin.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
@@ -59,10 +61,28 @@ function canvas(width, height, pad) {
     if (inside(x, y)) put(x, y, rgba, strength);
   }
   function dot(c, x, y) { paint(coord(x), coord(y), color(c)); }
+  // Paste straight RGBA at native size. Stamps share a group's coordinates, masks and
+  // contours. Read a stable snapshot if a script is copying pixels within this canvas.
+  function paste(x, y, { width: w, height: h, data: src }) {
+    integer(w, 'stamp.width', 1, STILL_SIDE);
+    integer(h, 'stamp.height', 1, STILL_SIDE);
+    if (!(src instanceof Uint8Array || src instanceof Uint8ClampedArray) || src.length !== w * h * 4) {
+      fail('stamp.data', 'expected four RGBA bytes per pixel');
+    }
+    x += left; y += top;
+    if (src.buffer === data.buffer) src = new Uint8ClampedArray(src);
+    for (let j = Math.max(-y, 0); j < Math.min(h, height - y); j++) {
+      for (let i = Math.max(-x, 0); i < Math.min(w, width - x); i++) {
+        const k = (j * w + i) * 4;
+        if (src[k + 3]) over(x + i, y + j, src, k);
+      }
+    }
+  }
   function stamp(x, y, rows) {
     x = coord(x); y = coord(y);
+    if (isObject(rows)) return paste(x, y, rows);
     if (typeof rows === 'string') rows = rows.trim().split(/\s+/);
-    if (!Array.isArray(rows) || rows.some(row => typeof row !== 'string')) fail('stamp', 'expected a string or a list of rows');
+    if (!Array.isArray(rows) || rows.some(row => typeof row !== 'string')) fail('stamp', 'expected a string, a list of rows or an RGBA image');
     rows.forEach((row, j) => {
       for (let i = 0; i < row.length; i++) if (row[i] !== '.' && row[i] !== ' ') paint(x + i, y + j, color(row[i]));
     });
@@ -397,7 +417,7 @@ export async function still(file, width, height, draw, options = {}) {
   const image = { data: p.data };
   const note = margin && frameTogether([image], width, height, margin, pad);
   await writeFileGroup([{ file, data: encodePNG(image.data, width, height) }], false);
-  return { file, width, height, ...(note && { notes: [note] }) };
+  return { file, width, height, notes: note ? [note] : [] };
 }
 
 // A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
@@ -433,6 +453,40 @@ export async function sprite(directory, name, width, height, timing, draw, optio
   }
   const note = margin && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, margin, pad);
   const result = await savePack(directory, name, clips, { ...pack, autoScale: 4 });
-  if (note) (result.notes ??= []).unshift(note);
+  result.notes ??= [];
+  if (note) result.notes.unshift(note);
   return result;
+}
+
+// Read a single clip in playback order, retaining its native pixels and clock. Use the same
+// resolver, compiler and playback rules as the CLI and game runtime, without writing a sheet.
+export async function preset(name, options = {}) {
+  fields(options, ['animation', 'frames', 'size', 'recolor'], 'preset');
+  const { animation, frames, size, recolor } = options;
+  if (animation !== undefined && (typeof animation !== 'string' || !animation)) fail('animation', 'expected one animation name');
+  const { findPreset, loadPreset, presetPart, effectSource } = await import('./presets.js');
+  const { compileAction } = await import('./actions.js');
+  const { frameAt } = await import('./runtime.js');
+  const { name: whole, effect } = presetPart(name), entry = await findPreset(whole);
+  const { source } = await loadPreset(entry);
+  const document = effect === undefined ? source : effectSource(entry, source, effect, 'preset');
+  const { project, warnings, projectWarnings } = compileAction(document, {
+    preset: name, frames, size, recolor, animation: animation === undefined ? undefined : [animation]
+  });
+  const { width, height, animations } = project, keys = Object.keys(animations);
+  if (!keys.length) fail('animation', 'expected a preset with at least one animation');
+  if (keys.length > 1) fail('animation', `choose one animation of ${name} with {animation:'${keys[0]}'}. Choices: ${keys.join(', ')}`);
+  const key = keys[0], clip = animations[key];
+  const images = project.frames.map(({ name, data, duration }) => ({ name, width, height, data, duration }));
+  const ordered = clip.frames.map(index => images[index]);
+  const timing = { ms: ordered.map(image => image.duration), loop: clip.loop };
+  const atlas = { frames: images, animations };
+  return {
+    width, height, animation: key, duration: clip.duration, timing, frames: ordered,
+    frameAt(ms) {
+      if (!Number.isFinite(ms)) fail('time', 'expected milliseconds');
+      return images[frameAt(atlas, key, ms)];
+    },
+    notes: [...warnings, ...projectWarnings]
+  };
 }

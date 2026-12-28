@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
-import { sprite as installed, still } from 'pixelbolt/draw';
+import { sprite as installed, still, preset } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
@@ -580,4 +580,96 @@ test('exact names win over three keys, and only brushes use the shorthand', asyn
   for (let y = 1; y <= 5; y++) for (let x = 5; x <= 10; x++) assert.equal(pixel(a, x, y), 'cc2211ff');
   assert.equal(pixel(a, 12, 1), 'ccffffff');
   assert.equal(pixel(a, 11, 6), 'ddeeffff');
+});
+
+test('Drawing with a preset runs as printed, including iterating the notes of a clean export', async t => {
+  const dir = await folder(t), cwd = new URL('../', import.meta.url), name = 'Drawing with a preset';
+  const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', name], { cwd, encoding: 'utf8' }).replaceAll('\r\n', '\n');
+  assert.equal(guide, await helpText('craft', name, 'mcp'));
+  assert.ok(Buffer.byteLength(guide) < 850);
+  const script = guide.split('```js\n')[1].split('```')[0].replace("'game'", 'process.argv[1]');
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', script, dir], { cwd, encoding: 'utf8' }).trim(), '[]');
+  const gif = decodeGIF(await readFile(path.join(dir, 'gifs/idle.gif')));
+  assert.deepEqual([gif.width, gif.height, gif.loop], [256, 192, 0]);
+  assert.deepEqual(gif.frames.map(f => f.delay), Array(8).fill(210));
+  const first = await picture(dir, 'frames/idle-0.png');
+  assert.equal(pixel(first, 0, 0), '221144ff');
+  assert.notEqual(pixel(first, 32, 38), '221144ff');
+  const next = await picture(dir, 'frames/idle-1.png');
+  assert.notDeepEqual(first.data, next.data);
+});
+
+test('drawn scenes can use a preset on its own clock or sample it on another', async () => {
+  const fox = await preset('fox', { animation: 'walk' });
+  assert.deepEqual([fox.width, fox.height, fox.animation, fox.duration], [48, 32, 'walk', 840]);
+  assert.deepEqual(fox.timing, { ms: Array(12).fill(70), loop: true });
+  assert.equal(fox.frames[0].name, 'walk-contact-a');
+  assert.equal(fox.frameAt(-1), fox.frames.at(-1));
+  assert.equal(fox.frameAt(69.9), fox.frames[0]);
+  assert.equal(fox.frameAt(70), fox.frames[1]);
+  assert.equal(fox.frameAt(fox.duration), fox.frames[0]);
+  assert.throws(() => fox.frameAt(NaN), /milliseconds/);
+
+  const flash = await preset('fire-spells:impact', { frames: 4 });
+  assert.equal(flash.animation, 'impact');
+  assert.equal(flash.timing.loop, false);
+  assert.equal(flash.frames.length, 4);
+  assert.equal(flash.duration, flash.timing.ms.reduce((a, b) => a + b));
+  let time = 0;
+  for (const [i, f] of flash.frames.entries()) {
+    assert.equal(flash.frameAt(time), f);
+    assert.equal(f.duration, flash.timing.ms[i]);
+    time += f.duration;
+    assert.equal(flash.frameAt(time - .01), f);
+  }
+  assert.equal(flash.frameAt(-1), flash.frames[0]);
+  assert.equal(flash.frameAt(time * 3), flash.frames.at(-1));
+  const frost = await preset('fire-spells:impact', { frames: 4, recolor: 'frost' });
+  assert.deepEqual(frost.timing, flash.timing);
+  assert.ok(frost.frames.some((f, i) => f.data.some((v, j) => v !== flash.frames[i].data[j])));
+  const crop = await preset('coin', { size: [12, 12] });
+  assert.match(crop.notes.join(), /leaves out/);
+  assert.ok(crop.frames.every(f => f.width === 12 && f.height === 12 && f.data.length === 576));
+});
+
+test('a stamp selects one shipped clip and rejects ambiguous or malformed requests', async () => {
+  await assert.rejects(preset('fox'), /choose one animation.*idle.*walk/);
+  await assert.rejects(preset('fox', { animation: 'sky' }), /no animation.*sky/);
+  await assert.rejects(preset('fox', { animation: ['idle'] }), /one animation/);
+  await assert.rejects(preset('coin', { frames: 0 }), /frames/);
+  await assert.rejects(preset('coin', { recolor: 'frost' }), /recolor/);
+  await assert.rejects(preset('../coin'), /no preset/);
+  await assert.rejects(preset('coin:spin'), /no effects/);
+  await assert.rejects(preset('fire-spells:spin'), /no effect/);
+  await assert.rejects(preset('coin', { scale: 2 }), /preset.scale/);
+});
+
+test('RGBA stamps respect local bounds, clipping, outlines, transparent pixels and overlap', async t => {
+  const dir = await folder(t);
+  const pixels = new Uint8Array([20, 30, 40, 0, 255, 0, 0, 128, 0, 255, 0, 255]);
+  const stripe = { width: 3, height: 1, data: pixels };
+  const result = await still(path.join(dir, 'stamps.png'), 8, 6, p => {
+    p.box('#00f', 0, 0, 8, 1);
+    p.stamp(-1, 0, stripe);
+    p.layer(2, 3, '#fff', () => {
+      p.stamp(0, 0, stripe);
+      p.clip(() => p.dot('#aaa', 0, 0));
+    });
+    p.stamp(6, 5, stripe);
+    p.stamp(5, -1, stripe);
+    p.stamp(0, 6, stripe);
+    p.stamp(80, 0, stripe);
+    // Copy the first two pixels into overlapping columns. The write cannot feed itself.
+    p.stamp(1, 0, { width: 2, height: 1, data: p.data.subarray(0, 8) });
+    assert.throws(() => p.stamp(0, 0, { ...stripe, width: 0 }), /stamp.width/);
+    assert.throws(() => p.stamp(0, 0, { ...stripe, data: [...pixels] }), /RGBA/);
+    assert.throws(() => p.stamp(0, 0, { ...stripe, data: pixels.subarray(0, 8) }), /RGBA/);
+  });
+  assert.deepEqual(result.notes, []);
+  const out = await picture(dir, 'stamps.png');
+  assert.deepEqual([0, 1, 2, 3].map(x => pixel(out, x, 0)), ['80007fff', '80007fff', '00ff00ff', '0000ffff']);
+  assert.deepEqual([1, 2, 3, 4, 5].map(x => pixel(out, x, 3)), ['00000000', 'ffffffff', 'ff000080', '00ff00ff', 'ffffffff']);
+  assert.equal(pixel(out, 7, 5), 'ff000080');
+  assert.equal(pixel(out, 6, 5), '00000000');
+  assert.deepEqual([...pixels], [20, 30, 40, 0, 255, 0, 0, 128, 0, 255, 0, 255]);
 });

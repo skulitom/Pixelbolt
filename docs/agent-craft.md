@@ -72,7 +72,7 @@ const r=await sprite('game','orb',16,16,{idle:[760,100]},({ink,layer,oval,stamp}
     stamp(5,6,i?'. kk...kk':'k.....k k.....k ..k.k ...k')
   })
 },{margin:1})
-console.log(r.notes??[])
+console.log(r.notes)
 ```
 
 Once `{ms:[60,90],loop:false}`. `dot(c,x,y) box(c,x,y,w,h) line(c,width,...xy) poly(c,...xy) clip(fn) cut(fn) mirror(x,leftFn) glow(c,x,y,r)`.
@@ -93,18 +93,20 @@ const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,lin
     stamp(9,14,i===2?'. kk.....kk':'hk.....hk kk.....kk kk.....kk ...k.k ....k')
   })
 },{look:true,margin:1})
-console.log(r.notes??[])
+console.log(r.notes)
 ```
 
 Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or three keys (shadow, mid, light) for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases. Use degrees clockwise from the right for `arc(c,x,y,r,w,start,end)` and `polar(x,y,r,angle)`.
 
 ## Drawing tools
 
-For a single PNG, use `still(file,width,height,draw)` with a new path ending in `.png`. The callback gets the same drawing tools as `sprite`. An optional last argument `{margin:1}` can shift the drawing. Read the returned `notes` if present. A still on its own can be up to 4096 pixels a side and 4,194,304 pixels in total. For a scene backdrop use smaller tiles with repeat or a tilemap.
+For a single PNG, use `still(file,width,height,draw)` with a new path ending in `.png`. The callback gets the same drawing tools as `sprite`. An optional last argument `{margin:1}` can shift the drawing. The `notes` array is empty on a clean export, as with `sprite`. A still on its own can be up to 4096 pixels a side and 4,194,304 pixels in total. For a scene backdrop use smaller tiles with repeat or a tilemap.
 
 For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number and clip name. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
 
 - `ink({brass:'ffcc80'})` names a colour. Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. For a lit fill, arc or stroke, `'krh'` is short for `['k','r','h']` when all three keys exist. An exact name like `ink({red:'#c21'})` always wins over the single keys. The array also takes named and hex colours.
+- `stamp(x,y,image)` places the top left of a native RGBA image. It takes `{width,height,data}` with four straight RGBA bytes per pixel in a `Uint8Array` or `Uint8ClampedArray`. Preset frames fit directly. Use a transparent stamp for an overlay.
+- `await preset('fire-spells:impact')` from `pixelbolt/draw` returns one compiled clip without writing files. It has `width`, `height`, `animation`, `duration` in ms, `timing` for `sprite`, `notes`, and `frames` in playback order. Treat image data as read-only because holds can share pixels. Use `frameAt(ms)` to sample a loop or hold the end of a single play. The `frames` option thins a longer clip, keeping its duration.
 - `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a stationary group, `layer('k',draw)` omits the two zero offsets. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
 - `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. Replace `'r'` with `['k','r','h']` to light a rounded stroke from the top left. The three tones follow the bend. A stroke blends only once where it crosses itself.
 - `arc('a',12,10,8)` draws the inside rim of a circle one pixel wide. For a three-pixel band from the top to the right use `arc('a',12,10,8,3,270,360)`. Use one ink or the same three shades as an oval. A width greater than the radius fills the sector. The end can wrap past zero. Equal angles draw nothing, a difference of 360° or more draws a complete ring.
@@ -114,6 +116,25 @@ For a sprite, use a new output folder each time. The callback receives a fresh t
 - `glow` paints soft bands (default strength 0.6). A transparent GIF can use a fixed 4×4 pattern with `dither:true`. For a known backdrop use `background:'181030'` instead. Use `scale` for GIF size (default up to 4×). PNGs retain partial alpha. `look:true` adds a separate review sheet.
 
 Light surfaces facing the source. Keep glints short on metal. Make the brightest shape read at native size and leave gaps in trails so the action stays legible.
+
+## Drawing with a preset
+
+`node draw.mjs` → PNGs, atlas, GIF. Stamp a built-in clip.
+
+```js
+import {preset,sprite} from 'pixelbolt/draw'
+const fire=await preset('campfire',{frames:8})
+const r=await sprite('game','rest',64,48,{idle:fire.timing},({ink,box,oval,stamp},i)=>{
+  ink('kro','#214 #725 #e84')
+  box('k',0,0,64,48)
+  oval('kro',31,44,23,3)
+  stamp(16,0,fire.frames[i])
+})
+console.log([...fire.notes,...r.notes])
+```
+
+Choose `{animation:'walk'}` for `'fox'`. For effects try `recolor:'frost'`. `size:[32,32]` crops or pads. For custom timing use `{ms:[80,90],loop:false}` and `fire.frameAt(ms)`.
+`dot(c,x,y) poly(c,...xy) line(c,width,...xy) layer(dx,dy,outline,fn) mirror(x,leftFn) arc(c,x,y,r,width,start,end)`. Three keys shade dark to light.
 
 ## Packing drawings
 

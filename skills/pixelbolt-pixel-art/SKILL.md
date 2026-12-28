@@ -26,7 +26,7 @@ const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,lin
     stamp(9,14,i===2?'. kk.....kk':'hk.....hk kk.....kk kk.....kk ...k.k ....k')
   })
 },{look:true,margin:1})
-console.log(r.notes??[])
+console.log(r.notes)
 ```
 
 Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or three keys (shadow, mid, light) for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases. Use degrees clockwise from the right for `arc(c,x,y,r,w,start,end)` and `polar(x,y,r,angle)`.
@@ -37,7 +37,7 @@ Or pack same-size PNGs (`run_00.png`, `run_01.png`) with `pack <folder> --out ga
 
 ## Presets
 
-`presets --find <word> --brief`, then `render --preset campfire --out game --look --gif --brief`. A preset is a first draft. Tune what differs from the request. A named preset as shipped needs one look.
+`presets --find <word> --brief`, then `render --preset campfire --out game --look --gif --brief`. A preset is a first draft. Tune what differs from the request. A named preset as shipped needs one look. See `help craft "Drawing with a preset"`.
 
 `presets <name>` shows the source. `compile --preset <name> --out <recipe.json>` makes a recipe. Try `--recolor frost`, `--size 32x32` or `--frames 8` down to 8 frames (an even step when 8 divides a loop's frames).
 

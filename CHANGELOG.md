@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- [Draw with a preset](docs/agent-craft.md#drawing-with-a-preset) using `preset` from `pixelbolt/draw` and `stamp(x,y,image)`. Reuse a clip’s timing or sample it by the millisecond. Drawing calls now return a `notes` array even when empty.
+
 - In `pixelbolt/draw`, use three ink keys like `'krh'` for shadow, midtone and light on shapes and lines. Named colours take priority. With no offset, `layer('k',draw)` is enough.
 
 - Save one native PNG from a drawing with `still` from `pixelbolt/draw`. See `help craft Still` for an example.
