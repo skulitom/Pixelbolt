@@ -4,11 +4,12 @@
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
+// A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // An optional clear margin moves the whole set together. Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE } from './core.js';
 import { fields, integer, number, boolean } from './authoring.js';
 import { blend, polygonSpans, PNG_PIXELS } from './recipe.js';
-import { paintLine } from './craft.js';
+import { paintLine, cosDeg, sinDeg } from './craft.js';
 import { savePack, timed } from './pack.js';
 
 const coord = n => Math.round(number(n, 'coordinate', -16384, 16384));
@@ -50,7 +51,7 @@ function canvas(width, height, pad) {
     return Array.from(c, color);
   }
   // Measure the full shape, including off-canvas rows. Spans come in top to bottom order.
-  function fill(c, rows) {
+  function fill(c, rows, keep) {
     const tones = shades(c), ramp = tones.length > 1, columns = new Map();
     if (ramp) for (const [y, x0, x1] of rows) {
       for (let x = Math.max(x0, -left); x <= Math.min(x1, width - 1 - left); x++) {
@@ -61,6 +62,7 @@ function canvas(width, height, pad) {
     for (const [y, x0, x1] of rows) {
       if (y + top < 0 || y + top >= height) continue;
       for (let x = Math.max(x0, -left); x <= Math.min(x1, width - 1 - left); x++) {
+        if (keep && !keep(x, y)) continue;
         if (!ramp) { paint(x, y, tones[0]); continue; }
         const [y0, y1] = columns.get(x), u = (x - x0 + .5) / (x1 - x0 + 1), v = (y - y0 + .5) / (y1 - y0 + 1);
         const depth = u * .42 + v * .58;
@@ -73,15 +75,43 @@ function canvas(width, height, pad) {
     if (w < 0 || h < 0) fail('box', 'expected nonnegative width and height');
     fill(c, Array.from({ length: h }, (_, i) => [y + i, x, x + w - 1]));
   }
-  function oval(c, x, y, rx, ry = rx) {
-    x = coord(x); y = coord(y); rx = coord(rx); ry = coord(ry);
+  function ellipse(c, x, y, rx, ry, keep) {
     if (rx < 0 || ry < 0) fail('oval', 'expected nonnegative radii');
     const rows = [];
     for (let i = -ry; i <= ry; i++) {
       const dx = Math.floor((rx + .5) * Math.sqrt(1 - i * i / ((ry + .5) * (ry + .5))));
       rows.push([y + i, x - dx, x + dx]);
     }
-    fill(c, rows);
+    fill(c, rows, keep);
+  }
+  function oval(c, x, y, rx, ry = rx) {
+    ellipse(c, coord(x), coord(y), coord(rx), coord(ry));
+  }
+  const degrees = n => number(n, 'angle', -3600000, 3600000);
+  function polar(x, y, r, angle) {
+    number(x, 'polar.x', -16384, 16384); number(y, 'polar.y', -16384, 16384);
+    number(r, 'polar.radius', 0, 16384); degrees(angle);
+    return [x + r * cosDeg(angle), y + r * sinDeg(angle)];
+  }
+  function arc(c, x, y, radius, w = 1, from = 0, to = 360) {
+    x = coord(x); y = coord(y);
+    const r = Math.round(number(radius, 'arc.radius', 0, 16384));
+    integer(w, 'arc.width', 1, 16385);
+    const turn = degrees(to) - degrees(from), full = Math.abs(turn) >= 360;
+    const ax = cosDeg(from), ay = sinDeg(from), bx = cosDeg(to), by = sinDeg(to);
+    const wide = (turn < 0 ? turn + 360 : turn) > 180;
+    const outer = (r + .5) * (r + .5);
+    // Shrink the disk by w horizontal/vertical steps. The farthest point at that distance
+    // lies on the longer axis. A one-pixel rim has no doubled corners at diagonal steps.
+    // Test a clockwise sweep by its two boundary rays, including pixels on either ray.
+    ellipse(c, x, y, r, r, (u, v) => {
+      const dx = u - x, dy = v - y;
+      if (dx * dx + dy * dy + w * (2 * Math.max(Math.abs(dx), Math.abs(dy)) + w) <= outer) return false;
+      if (full) return true;
+      if (!turn) return false;
+      const after = ax * dy - ay * dx >= -1e-9, before = by * dx - bx * dy >= -1e-9;
+      return wide ? after || before : after && before;
+    });
   }
   function poly(c, ...xy) {
     if (xy.length < 6 || xy.length % 2) fail('poly', 'expected three or more x,y pairs');
@@ -233,7 +263,7 @@ function canvas(width, height, pad) {
       }
     }
   }
-  return { ink, dot, stamp, box, oval, poly, line, layer, mirror, glow, clip: draw => mask(draw, false), cut: draw => mask(draw, true), get data() { return data; } };
+  return { ink, dot, stamp, box, oval, arc, polar, poly, line, layer, mirror, glow, clip: draw => mask(draw, false), cut: draw => mask(draw, true), get data() { return data; } };
 }
 
 // Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes

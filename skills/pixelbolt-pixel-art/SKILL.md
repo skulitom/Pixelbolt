@@ -29,7 +29,7 @@ const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,lin
 console.log(r.notes??[])
 ```
 
-Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or [shadow,mid,light] for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases.
+Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or [shadow,mid,light] for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases. Use degrees clockwise from the right for `arc(c,x,y,r,w,start,end)` and `polar(x,y,r,angle)`.
 
 Or pack same-size PNGs (`run_00.png`, `run_01.png`) with `pack <folder> --out game --brief --look` with `--timing '{"run":[80,60,120]}'` or `--fps 12`, plus `--gif-scale 4` as needed. Use fresh folders. Review playback, redraw the three weakest parts and deliver script, files and warnings.
 

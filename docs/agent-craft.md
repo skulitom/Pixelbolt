@@ -44,6 +44,25 @@ How to draw a character, a creature, a portrait, icons, a prop, a building, tile
 
 Take another route when you have only the MCP tools, or when the user wants an editable recipe or a change to one: then [Drawing by hand](#drawing-by-hand), [Characters](#characters) and [New effects](#new-effects).
 
+## Sketch
+
+`node draw.mjs` → PNGs, atlas, GIF. Vary poses.
+
+```js
+import {sprite} from 'pixelbolt/draw'
+const r=await sprite('game','orb',16,16,{idle:[760,100]},({ink,layer,oval,stamp},i)=>{
+  ink('krph','#214 #b15 #f47 #fed')
+  layer(0,i,'k',()=>{ // dx,dy,outline
+    oval(['r','p','h'],8,7,5,5)
+    stamp(5,6,i?'. kk...kk':'k.....k k.....k ..k.k ...k')
+  })
+},{margin:1})
+console.log(r.notes??[])
+```
+
+Once `{ms:[60,90],loop:false}`. Also `dot(c,x,y) box(c,x,y,w,h) line(c,width,...xy) poly(c,...xy) clip(fn) cut(fn) mirror(x,drawLeft) glow(c,x,y,r)`.
+`arc(c,x,y,r,w,a,b) polar(x,y,r,a)` use degrees clockwise from the right.
+
 ## Drawing in Node
 
 Separate limbs in silhouette. Light the focal point. Vary poses, lag ears, hold hits. Check last-to-first.
@@ -62,7 +81,7 @@ const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,lin
 console.log(r.notes??[])
 ```
 
-Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or [shadow,mid,light] for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases.
+Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or [shadow,mid,light] for `line(c,width,...xy) oval(c,x,y,rx,ry) box(c,x,y,w,h) poly(c,...xy)`. Also `dot(c,x,y) glow(c,x,y,r,strength) mirror(x,drawLeft)`. `clip(fn)` paints inside marks. `cut(fn)` erases. Use degrees clockwise from the right for `arc(c,x,y,r,w,start,end)` and `polar(x,y,r,angle)`.
 
 ## Drawing tools
 
@@ -71,6 +90,8 @@ Use a new output folder each time. The callback receives a fresh transparent can
 - `ink({brass:'ffcc80'})` names a colour. Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. Box, oval and polygon fills take one colour or a three-colour array.
 - `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
 - `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. Replace `'r'` with `['k','r','h']` to light a rounded stroke from the top left. The three tones follow the bend. A stroke blends only once where it crosses itself.
+- `arc('a',12,10,8)` draws the inside rim of a circle one pixel wide. For a three-pixel band from the top to the right use `arc('a',12,10,8,3,270,360)`. Use one ink or the same three shades as an oval. A width greater than the radius fills the sector. The end can wrap past zero. Equal angles draw nothing, a difference of 360° or more draws a complete ring.
+- Aim a hand with `line('k',1,12,10,...polar(12,10,6,angle))`. Zero degrees points right and 90 points down. The point keeps its fractions until drawn.
 - Use `clip(()=>box('a',0,12,32,20))` after an oval to fill just its lower part. It keeps the alpha of every pixel in the current group. Use `cut(()=>oval('k',8,9,2))` to punch a hole, where the colour sets only the opacity. Both see marks made in this layer and leave its parent alone. Apply contours afterwards with the enclosing `layer`.
 - Optional `margin:1` reserves a clear pixel on every side. It moves all clips together by the smallest whole-pixel shift that fits. It sees up to one margin beyond the canvas, including glows. A stroke reaching the next pixel or an oversized set keeps its original crop. Read `notes` for the shift or the reason it could not fit. Omit this for fixed anchors or full backgrounds.
 - `glow` paints soft bands (default strength 0.6). A transparent GIF can use a fixed 4×4 pattern with `dither:true`. For a known backdrop use `background:'181030'` instead. Use `scale` for GIF size (default up to 4×). PNGs retain partial alpha. `look:true` adds a separate review sheet.

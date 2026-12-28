@@ -6,6 +6,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
+import { helpText } from '../src/help.js';
 import { sprite as installed } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
@@ -17,6 +18,31 @@ async function folder(t) {
 }
 const picture = async (dir, file) => decodePNG(await readFile(path.join(dir, file)));
 const pixel = ({ width, data }, x, y) => Buffer.from(data.subarray((y * width + x) * 4, (y * width + x + 1) * 4)).toString('hex');
+
+test('Sketch in CLI and MCP help draws a two-pose smile with one clear pixel around both poses', async t => {
+  const dir = await folder(t), cwd = new URL('../', import.meta.url);
+  const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Sketch'], { cwd, encoding: 'utf8' });
+  assert.equal(guide.replaceAll('\r\n', '\n'), await helpText('craft', 'Sketch', 'mcp'));
+  assert.ok(Buffer.byteLength(guide) < 670);
+  const script = guide.split('```js\n')[1].split('```')[0].replace("'game'", 'process.argv[1]');
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', script, dir], { cwd, encoding: 'utf8' }).trim(), '[]');
+  const frames = await Promise.all([0, 1].map(i => picture(dir, 'frames/idle-' + i + '.png')));
+  for (const frame of frames) {
+    assert.deepEqual([frame.width, frame.height], [16, 16]);
+    for (let x = 0; x < 16; x++) for (const y of [0, 15]) {
+      assert.equal(pixel(frame, x, y), '00000000');
+      assert.equal(pixel(frame, y, x), '00000000');
+    }
+  }
+  assert.equal(pixel(frames[0], 5, 6), '221144ff');
+  assert.notEqual(pixel(frames[1], 5, 7), '221144ff');
+  assert.equal(pixel(frames[1], 5, 8), '221144ff');
+  const gif = decodeGIF(await readFile(path.join(dir, 'gifs/idle.gif')));
+  assert.deepEqual([gif.width, gif.height, gif.loop], [64, 64, 0]);
+  assert.deepEqual(gif.frames.map(f => f.delay), [760, 100]);
+  const atlas = JSON.parse(await readFile(path.join(dir, 'orb.atlas.json')));
+  assert.equal(atlas.animations.idle.duration, 860);
+});
 
 test('the short example draws the timed poses, game sheet and review sheet in one run', async t => {
   assert.equal(installed, sprite);
@@ -324,4 +350,72 @@ test('a mask can reveal earlier paint but never erase it, and a failed mask disc
   assert.equal(pixel(frame, 1, 2), '112233ff');
   assert.equal(pixel(frame, 2, 2), 'aabbccff');
   assert.equal(pixel(frame, 3, 3), 'aabbccff');
+});
+
+test('arcs follow an oval from the inside, with one continuous pixel across diagonal steps', async t => {
+  const dir = await folder(t), w = 36, h = 35, times = { sample: Array(3).fill(100) };
+  const tones = ['#9278', '#17a8', '#eb98'];
+  await sprite(dir, 'brass', w, h, times, ({ oval, arc }, i) => {
+    if (i === 0) oval(tones, 18, 17, 15);
+    else arc(tones, 18, 17, 15, i);
+  });
+  const [disk, rim, band] = await Promise.all([0, 1, 2].map(i => picture(dir, 'frames/sample-' + i + '.png')));
+  const clear = '00000000';
+  for (const [width, image] of [[1, rim], [2, band]]) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const original = pixel(disk, x, y);
+      const near = original !== clear && [[width,0],[-width,0],[0,width],[0,-width]]
+        .some(([a,b]) => pixel(disk, x + a, y + b) === clear);
+      assert.equal(pixel(image, x, y), near ? original : clear, [width, x, y].join(','));
+      if (width !== 1 || !near) continue;
+      // Exactly two neighbours on the rim. A doubled corner would have at least three.
+      let neighbours = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((dx || dy) && pixel(rim, x + dx, y + dy) !== clear) neighbours++;
+      }
+      assert.equal(neighbours, 2);
+    }
+  }
+});
+
+test('arcs sweep clockwise, keep both end rays, and cross zero in local coordinates', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'time', 17, 17, { sweep: [80, 80, 80, 80, 80, 80] }, ({ layer, arc, polar, dot }, i) => {
+    layer(8, 8, null, () => {
+      const [a,b] = [[315,45], [45,315], [-45,45], [15,15], [555,195], [0,360]][i];
+      arc('#f008', 0, 0, 7, 2, a, b);
+      for (let j = 0; j < 4; j++) dot('#fff', ...polar(0, 0, 3, 90 * j));
+    });
+  });
+  const frames = await Promise.all(Array.from({ length: 6 }, (_, i) => picture(dir, 'frames/sweep-' + i + '.png')));
+  assert.deepEqual(frames[0], frames[2]);
+  assert.deepEqual(frames[4], frames[5]);
+  for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) {
+    const full = pixel(frames[5], x, y), blank = pixel(frames[3], x, y);
+    const dx = x - 8, dy = y - 8;
+    const dot = Math.abs(dx) + Math.abs(dy) === 3 && (!dx || !dy);
+    assert.equal(blank, dot ? 'ffffffff' : '00000000');
+    assert.equal(pixel(frames[0], x, y), dx >= Math.abs(dy) ? full : blank);
+    assert.equal(pixel(frames[1], x, y), dx <= Math.abs(dy) ? full : blank);
+  }
+  assert.equal(pixel(frames[0], 13, 13), 'ff000088');
+  assert.equal(pixel(frames[0], 13, 3), 'ff000088');
+  assert.equal(pixel(frames[0], 15, 8), 'ff000088');
+  assert.equal(pixel(frames[1], 8, 15), 'ff000088');
+});
+
+test('polar coordinates retain fractions until painted and arcs validate even off canvas', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'point', 5, 6, { dot: 50 }, ({ arc, polar }) => {
+    assert.deepEqual(polar(1.25, 2.5, .5, 90), [1.25, 3]);
+    assert.deepEqual(polar(1.25, 2.5, .5, -90), [1.25, 2]);
+    assert.throws(() => polar(4, 7, -1, 0), /radius/);
+    assert.throws(() => polar(0, 0, 2, Infinity), /angle/);
+    assert.throws(() => arc('#fff', 40, 3, 2, 0), /width/);
+    assert.throws(() => arc('#fff', 40, 3, -1), /radius/);
+    assert.throws(() => arc('#fff', 40, 3, 2, 1, '45', 180), /angle/);
+    assert.throws(() => arc('missing', 40, 3, 2, 1, 90, 90), /color/);
+    arc('#c0a', ...polar(0, 3, 1.75, 360), 0);
+  });
+  assert.equal(pixel(await picture(dir, 'frames/dot-0.png'), 2, 3), 'cc00aaff');
 });

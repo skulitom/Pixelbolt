@@ -4,6 +4,9 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Use `arc` for clean rings and highlights and `polar` to place orbiting details in `pixelbolt/draw`. Both take degrees clockwise from the right.
+- `help craft Sketch` shows a small runnable example of drawing and exporting a blinking sprite. For the same example over MCP use `pixel_help` with topic `craft` and name `Sketch`.
+
 - In `pixelbolt/draw`, `clip(fn)` confines paint to a shape and `cut(fn)` can carve a gap in it. Both operate on the current layer before its outline.
 
 - `pixel_help {"brief":true}` returns a runnable recipe with a two-frame blink. The standalone skill explains how to install the drawing package next to the script.
