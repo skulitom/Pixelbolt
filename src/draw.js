@@ -9,7 +9,8 @@
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
-// An optional clear margin moves the whole set together. Never shift poses independently or redraw a callback.
+// An optional clear margin moves the whole set together. Report edge misses by pose.
+// Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem } from './core.js';
 import { fields, integer, number, boolean } from './authoring.js';
 import { blend, polygonSpans, PNG_PIXELS } from './recipe.js';
@@ -365,26 +366,55 @@ function canvas(width, height, pad) {
   };
 }
 
+// Report how far a mark in the original window missed each inset. A guard pixel is only
+// a lower bound. Group adjacent identical misses and show the worst three ranges.
+function missingSpace(bounds, width, height, inset) {
+  const misses = [];
+  for (const { pose, x0, x1, y0, y1 } of bounds) {
+    const gaps = { left: x0, right: width - 1 - x1, top: y0, bottom: height - 1 - y1 };
+    const least = Math.min(...Object.values(gaps));
+    if (least >= inset) continue;
+    const sides = Object.entries(gaps).filter(([, gap]) => gap < inset)
+      .map(([side, gap]) => `${inset - gap}${gap === 0 ? '+' : ''} px at the ${side}`);
+    const [clip, i] = pose ?? [], text = sides.join(' and '), prev = misses.at(-1);
+    if (prev?.text === text && prev.clip === clip && prev.to + 1 === i) prev.to = i;
+    else misses.push({ least, text, clip, from: i, to: i });
+  }
+  misses.sort((a, b) => a.least - b.least);
+  const shown = misses.slice(0, 3).map(({ text, clip, from, to }) =>
+    clip ? `${text} in ${clip}[${from === to ? from : from + '..' + to}]` : text);
+  return shown.join(', ') + (misses.length > 3 ? `, plus ${misses.length - 3} more` : '');
+}
+
 // Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes
 // translucent marks. Choose the smallest whole-pixel shift that leaves the requested space on all sides.
 // When the artwork is too large or crosses the guard, keep the original window and tell the caller.
 function frameTogether(frames, w, h, margin, pad) {
   const width = w + 2 * pad, height = h + 2 * pad;
+  const bounds = [];
   let left = width, top = height, right = -1, bottom = -1;
-  for (const { data } of frames) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) {
-    const x = i / 4 % width, y = Math.floor(i / 4 / width);
-    left = Math.min(left, x); top = Math.min(top, y);
-    right = Math.max(right, x); bottom = Math.max(bottom, y);
+  for (const { data, pose } of frames) {
+    let x0 = width, y0 = height, x1 = -1, y1 = -1;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3]) {
+      const x = i / 4 % width, y = Math.floor(i / 4 / width);
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    if (x1 < 0) continue;
+    bounds.push({ pose, x0, y0, x1, y1 });
+    left = Math.min(left, x0); top = Math.min(top, y0);
+    right = Math.max(right, x1); bottom = Math.max(bottom, y1);
   }
   let dx = 0, dy = 0, note;
   const cut = left === 0 || top === 0 || right === width - 1 || bottom === height - 1;
   if (cut || right - left + 1 > w - 2 * margin || bottom - top + 1 > h - 2 * margin) {
     note = `Could not leave a ${margin} px margin. Kept the original position. ` +
+      `Need ${missingSpace(bounds, width, height, pad + margin)}. ` +
       (cut ? 'Move marks closer to the canvas.' : 'Reduce the drawing or its range of motion.');
   } else if (right >= 0) {
     dx = Math.max(pad + margin - left, Math.min(0, pad + w - margin - 1 - right));
     dy = Math.max(pad + margin - top, Math.min(0, pad + h - margin - 1 - bottom));
-    if (dx || dy) note = `Shifted every frame by [${dx},${dy}] for a ${margin} px margin.`;
+    if (dx || dy) note = `Shifted ${frames[0].pose ? 'every frame' : 'the drawing'} by [${dx},${dy}] for a ${margin} px margin.`;
   }
   const x0 = Math.max(0, pad - dx), x1 = Math.min(width, pad - dx + w);
   for (const frame of frames) {
@@ -449,6 +479,7 @@ export async function sprite(directory, name, width, height, timing, draw, optio
       const p = canvas(width + 2 * pad, height + 2 * pad, pad);
       await draw(p, i, key);
       frames[i] = { data: p.data, width, height };
+      if (pad) frames[i].pose = [key, i];
     }
   }
   const note = margin && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, margin, pad);

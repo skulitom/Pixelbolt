@@ -61,13 +61,13 @@ await still('pea.png',14,12,({ink,layer,oval,stamp})=>{
 
 ## Sketch
 
-`node draw.mjs` → PNGs, atlas, GIF.
+`node draw.mjs` → PNGs, atlas, GIF. Mind outlines and motion.
 
 ```js
 import {sprite} from 'pixelbolt/draw'
 const r=await sprite('game','orb',16,16,{idle:[760,100]},({ink,layer,oval,stamp},i)=>{
   ink('krph','#214 #b15 #f47 #fed')
-  layer(0,i,'k',()=>{ // optional dx,dy then outline
+  layer(0,i,'k',()=>{ // dx,dy,outline
     oval('rph',8,7,5,5) // dark,mid,light
     stamp(5,6,i?'. kk...kk':'k.....k k.....k ..k.k ...k')
   })
@@ -75,7 +75,7 @@ const r=await sprite('game','orb',16,16,{idle:[760,100]},({ink,layer,oval,stamp}
 console.log(r.notes)
 ```
 
-Once `{ms:[60,90],loop:false}`. `dot(c,x,y) box(c,x,y,w,h) line(c,width,...xy) poly(c,...xy) clip(fn) cut(fn) mirror(x,leftFn) glow(c,x,y,r)`.
+Once `{ms:[60,90],loop:false}`. `dot(c,x,y) box(c,x,y,w,h) line(c,w,...xy) poly(c,...xy) clip(fn) cut(fn) mirror(x,leftFn) glow(c,x,y,r)`.
 `arc(c,x,y,r,w,a,b) polar(x,y,r,a)` clockwise degrees from right.
 
 ## Drawing in Node
@@ -112,7 +112,7 @@ For a sprite, use a new output folder each time. The callback receives a fresh t
 - `arc('a',12,10,8)` draws the inside rim of a circle one pixel wide. For a three-pixel band from the top to the right use `arc('a',12,10,8,3,270,360)`. Use one ink or the same three shades as an oval. A width greater than the radius fills the sector. The end can wrap past zero. Equal angles draw nothing, a difference of 360° or more draws a complete ring.
 - Aim a hand with `line('k',1,12,10,...polar(12,10,6,angle))`. Zero degrees points right and 90 points down. The point keeps its fractions until drawn.
 - Use `clip(()=>box('a',0,12,32,20))` after an oval to fill just its lower part. It keeps the alpha of every pixel in the current group. Use `cut(()=>oval('k',8,9,2))` to punch a hole, where the colour sets only the opacity. Both see marks made in this layer and leave its parent alone. Apply contours afterwards with the enclosing `layer`.
-- Optional `margin:1` reserves a clear pixel on every side. It moves all clips together by the smallest whole-pixel shift that fits. It sees up to one margin beyond the canvas, including glows. A stroke reaching the next pixel or an oversized set keeps its original crop. Read `notes` for the shift or the reason it could not fit. Omit this for fixed anchors or full backgrounds.
+- Optional `margin:1` reserves a clear pixel on every side. It moves all clips together by the smallest whole-pixel shift that fits. It sees up to one margin beyond the canvas, including glows. A stroke reaching the next pixel or an oversized set keeps its original crop. Read `notes` for the shift or the three worst poses or ranges, numbered from zero. A range like `walk[2..5]` includes both ends. In `3+ px at the bottom in walk[2]`, the third pose needs at least three more pixels there. Marks wholly beyond the guard are invisible to this check. Omit this for fixed anchors or full backgrounds.
 - `glow` paints soft bands (default strength 0.6). A transparent GIF can use a fixed 4×4 pattern with `dither:true`. For a known backdrop use `background:'181030'` instead. Use `scale` for GIF size (default up to 4×). PNGs retain partial alpha. `look:true` adds a separate review sheet.
 
 Light surfaces facing the source. Keep glints short on metal. Make the brightest shape read at native size and leave gaps in trails so the action stays legible.

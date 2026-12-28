@@ -673,3 +673,38 @@ test('RGBA stamps respect local bounds, clipping, outlines, transparent pixels a
   assert.equal(pixel(out, 6, 5), '00000000');
   assert.deepEqual([...pixels], [20, 30, 40, 0, 255, 0, 0, 128, 0, 255, 0, 255]);
 });
+
+test('a missed margin points to the worst poses across clips, without treating the guard as an exact edge', async t => {
+  const dir = await folder(t);
+  const { notes } = await sprite(dir, 'steps', 10, 12, { idle: [80, 90, 100], leap: [120, 60, 70] }, ({ dot }, i, key) => {
+    if (key === 'idle') {
+      if (i) dot('#fff', i === 1 ? 1 : 0, 4);
+    } else dot('#fff', i === 1 ? 12 : 8, i === 2 ? 0 : 6);
+  }, { margin: 2 });
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /5\+ px at the right in leap\[1\]/);
+  assert.match(notes[0], /2 px at the left in idle\[2\]/);
+  assert.match(notes[0], /1 px at the right and 2 px at the top in leap\[2\]/);
+  assert.match(notes[0], /plus 2 more/);
+  assert.doesNotMatch(notes[0], /idle\[0\]/);
+  assert.equal(pixel(await picture(dir, 'frames/idle-2.png'), 0, 4), 'ffffffff');
+});
+
+test('identical margin shortfalls group consecutive poses without crossing clips or clear poses', async t => {
+  const dir = await folder(t);
+  const { notes } = await sprite(dir, 'skirt', 8, 8, { sway: [60, 60, 90, 60], lift: [80, 80, 80] }, ({ box }, i, key) => {
+    if (key !== 'sway' || i !== 2) box('#fff', 0, 1, 8, 5);
+  }, { margin: 1 });
+  assert.match(notes[0], /sway\[0\.\.1\].*sway\[3\].*lift\[0\.\.2\]/);
+  assert.ok(!notes[0].includes('more'));
+});
+
+test('a still reports the offending edge or shift without a clip name', async t => {
+  const dir = await folder(t);
+  const ink = p => p.box('#123', 3, 3, 4, 8);
+  const result = await still(path.join(dir, 'blocked.png'), 10, 10, ink, { margin: 2 });
+  assert.match(result.notes[0], /3 px at the bottom\./);
+  assert.doesNotMatch(result.notes[0], /undefined|frame/);
+  const shifted = await still(path.join(dir, 'shift.png'), 10, 14, p => p.dot('#fff', 0, 4), { margin: 2 });
+  assert.match(shifted.notes[0], /Shifted the drawing by \[2,0\]/);
+});
