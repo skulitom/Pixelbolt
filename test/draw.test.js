@@ -419,3 +419,62 @@ test('polar coordinates retain fractions until painted and arcs validate even of
   });
   assert.equal(pixel(await picture(dir, 'frames/dot-0.png'), 2, 3), 'cc00aaff');
 });
+
+test('sparse groups share no visible pixels and exposed arrays stay private', async t => {
+  const dir = await folder(t);
+  let saved;
+  await sprite(dir, 'postmark', 50, 42, { stamp: 100 }, p => {
+    p.layer(0, 0, '#fff', () => {
+      p.layer(0, 0, null, () => {
+        p.dot('#ff08', 3, 2);
+        saved = p.data;
+        saved.set([42, 76, 244, 255], 4 * (40 * 50 + 49));
+      });
+      p.layer(0, 0, null, () => {
+        saved.fill(0);
+        p.dot('#abc', 35, 37);
+      });
+    });
+    p.mirror(24.5, () => p.dot('#00f8', 12, 4));
+    p.layer(0, 0, null, () => {
+      p.dot('#9c4', 40, 19);
+      p.clip(() => p.data.set([255, 32, 8, 255], 4 * (19 * 50 + 40)));
+    });
+    p.layer(0, 0, ['#789', '#567'], () => p.dot('#00f8', 21, 36));
+    p.layer(0, 0, '#aaa', () => {});
+    p.layer(0, 0, null, () => p.dot('#fff', -4, 4));
+    p.layer(0, 0, null, () => p.dot('#fa0', 0, 0));
+  });
+  assert.ok(saved.every(byte => byte === 0));
+  const first = await picture(dir, 'frames/stamp-0.png');
+  const at = (x, y) => pixel(first, x, y);
+  assert.equal(at(49, 40), '2a4cf4ff');
+  assert.equal(at(48, 40), 'ffffffff');
+  assert.equal(at(3, 2), 'ffff0088');
+  assert.equal(at(35, 37), 'aabbccff');
+  assert.equal(at(40, 19), 'ff2008ff');
+  assert.equal(at(12, 4), '0000ff88');
+  assert.equal(at(37, 4), '0000ff88');
+  assert.equal(at(21, 36), '0000ff88');
+  assert.equal(at(21, 35), '778899ff');
+  assert.equal(at(22, 35), '556677ff');
+  assert.equal(at(0, 0), 'ffaa00ff');
+  assert.equal(at(0, 1), '00000000');
+  assert.equal(at(49, 39), 'ffffffff');
+});
+
+test('a narrow crop uses the light of the entire ellipse and box', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'edge', 8, 12, { test: [90, 90] }, ({ box, oval }, i) => {
+    const tones = ['#222', '#aaa', '#fff'];
+    if (i) oval(tones, -16380, 6, 16384, 8);
+    else box(tones, -16370, 0, 16384, 12);
+  });
+  const [wall, tip] = await Promise.all([0, 1].map(i => picture(dir, 'frames/test-' + i + '.png')));
+  assert.equal(pixel(wall, 0, 0), 'aaaaaaff');
+  assert.equal(pixel(wall, 7, 11), '222222ff');
+  assert.equal(pixel(tip, 0, 5), '00000000');
+  assert.equal(pixel(tip, 0, 6), '222222ff');
+  assert.equal(pixel(tip, 4, 6), '222222ff');
+  assert.equal(pixel(tip, 5, 6), '00000000');
+});

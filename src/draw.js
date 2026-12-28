@@ -4,6 +4,7 @@
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
+// Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // An optional clear margin moves the whole set together. Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE } from './core.js';
@@ -30,9 +31,30 @@ function canvas(width, height, pad) {
     if (!isObject(colors)) fail('ink', 'expected a map from names to hex colours');
     for (const [key, value] of Object.entries(colors)) palette.set(key, optionColor(value, {}, 'ink.' + key));
   }
+  // One inclusive rectangle per isolated group. Erasing may leave the bounds too large but never
+  // too small. All writes that can add a pixel to a group go through touch, except direct data access.
+  let bounds;
+  function touch(x, y) {
+    if (bounds) {
+      bounds.x0 = Math.min(bounds.x0, x); bounds.y0 = Math.min(bounds.y0, y);
+      bounds.x1 = Math.max(bounds.x1, x); bounds.y1 = Math.max(bounds.y1, y);
+    }
+  }
+  function put(x, y, rgba, strength = 1) {
+    touch(x, y);
+    blend(data, at(x, y), rgba, strength);
+  }
+  // A solid pixel, or any pixel against clear, is a copy. Avoid a four-byte view per sample.
+  function over(x, y, src, j) {
+    touch(x, y);
+    const i = at(x, y);
+    if (!data[i + 3] || src[j + 3] === 255) {
+      data[i] = src[j]; data[i + 1] = src[j + 1]; data[i + 2] = src[j + 2]; data[i + 3] = src[j + 3];
+    } else blend(data, i, src.subarray(j, j + 4));
+  }
   function paint(x, y, rgba, strength = 1) {
     x += left; y += top;
-    if (inside(x, y)) blend(data, at(x, y), rgba, strength);
+    if (inside(x, y)) put(x, y, rgba, strength);
   }
   function dot(c, x, y) { paint(coord(x), coord(y), color(c)); }
   function stamp(x, y, rows) {
@@ -51,9 +73,10 @@ function canvas(width, height, pad) {
     return Array.from(c, color);
   }
   // Measure the full shape, including off-canvas rows. Spans come in top to bottom order.
-  function fill(c, rows, keep) {
+  // Boxes and ovals can give the full vertical span directly, even for a narrow crop.
+  function fill(c, rows, column, keep) {
     const tones = shades(c), ramp = tones.length > 1, columns = new Map();
-    if (ramp) for (const [y, x0, x1] of rows) {
+    if (ramp && !column) for (const [y, x0, x1] of rows) {
       for (let x = Math.max(x0, -left); x <= Math.min(x1, width - 1 - left); x++) {
         const col = columns.get(x);
         if (col) col[1] = y; else columns.set(x, [y, y]);
@@ -64,7 +87,9 @@ function canvas(width, height, pad) {
       for (let x = Math.max(x0, -left); x <= Math.min(x1, width - 1 - left); x++) {
         if (keep && !keep(x, y)) continue;
         if (!ramp) { paint(x, y, tones[0]); continue; }
-        const [y0, y1] = columns.get(x), u = (x - x0 + .5) / (x1 - x0 + 1), v = (y - y0 + .5) / (y1 - y0 + 1);
+        let span = columns.get(x);
+        if (!span) columns.set(x, span = column(x));
+        const [y0, y1] = span, u = (x - x0 + .5) / (x1 - x0 + 1), v = (y - y0 + .5) / (y1 - y0 + 1);
         const depth = u * .42 + v * .58;
         paint(x, y, tones[depth < .30 ? 2 : depth > .61 ? 0 : 1]);
       }
@@ -73,16 +98,28 @@ function canvas(width, height, pad) {
   function box(c, x, y, w, h) {
     x = coord(x); y = coord(y); w = coord(w); h = coord(h);
     if (w < 0 || h < 0) fail('box', 'expected nonnegative width and height');
-    fill(c, Array.from({ length: h }, (_, i) => [y + i, x, x + w - 1]));
+    const rows = [], span = [y, y + h - 1];
+    for (let v = Math.max(y, -top); v <= Math.min(span[1], height - 1 - top); v++) rows.push([v, x, x + w - 1]);
+    fill(c, rows, () => span);
   }
   function ellipse(c, x, y, rx, ry, keep) {
     if (rx < 0 || ry < 0) fail('oval', 'expected nonnegative radii');
     const rows = [];
-    for (let i = -ry; i <= ry; i++) {
-      const dx = Math.floor((rx + .5) * Math.sqrt(1 - i * i / ((ry + .5) * (ry + .5))));
+    const extent = i => Math.floor((rx + .5) * Math.sqrt(1 - i * i / ((ry + .5) * (ry + .5))));
+    for (let i = Math.max(-ry, -top - y); i <= Math.min(ry, height - 1 - top - y); i++) {
+      const dx = extent(i);
       rows.push([y + i, x - dx, x + dx]);
     }
-    fill(c, rows, keep);
+    // Find the last row reaching this column with the very same rounding as the painted outline.
+    fill(c, rows, u => {
+      const dx = Math.abs(x - u);
+      let lo = 0, hi = ry + 1;
+      while (hi - lo > 1) {
+        const mid = (hi + lo) >> 1;
+        if (extent(mid) >= dx) lo = mid; else hi = mid;
+      }
+      return [y - lo, y + lo];
+    }, keep);
   }
   function oval(c, x, y, rx, ry = rx) {
     ellipse(c, coord(x), coord(y), coord(rx), coord(ry));
@@ -160,7 +197,7 @@ function canvas(width, height, pad) {
         const pos = k * 4;
         if (seen?.has(pos)) continue;
         seen?.add(pos);
-        blend(data, pos, rgba);
+        put(x + i, y + j, rgba);
       }
     }
     for (let i = 2; i < xy.length; i += 2) {
@@ -183,14 +220,23 @@ function canvas(width, height, pad) {
         if (!depth[p]) continue;
         const slope = step => depth[p + step] - depth[p - step];
         const light = slope(1) + 4 * slope(pitch) + 3 * slope(pitch + 1) + 2 * slope(pitch - 1);
-        blend(data, at(x + x0, y + y0), tones[light >= 16 ? 2 : light <= -12 ? 0 : 1]);
+        put(x + x0, y + y0, tones[light >= 16 ? 2 : light <= -12 ? 0 : 1]);
       }
     }
   }
+  // A frame reuses its private group buffers. A caller can retain or mutate the pixels reached
+  // through data at any later time, so a buffer it has seen must never go into the pool.
+  const spare = [];
+  function release({ src, x0, y0, x1, y1, exposed }) {
+    if (exposed) return;
+    for (let y = y0; y <= y1; y++) src.fill(0, at(x0, y), at(x1 + 1, y));
+    spare.push(src);
+  }
   // A group paints once in isolation. Even a failed or asynchronous callback must restore its parent.
   function isolate(dx, dy, draw, path) {
-    const dest = data, src = new Uint8ClampedArray(data.length);
-    left += dx; top += dy; data = src;
+    const parent = bounds, dest = data;
+    const group = { src: spare.pop() ?? new Uint8ClampedArray(data.length), exposed: false, x0: width, y0: height, x1: -1, y1: -1 };
+    left += dx; top += dy; data = group.src; bounds = group;
     try {
       const result = draw();
       if (typeof result?.then === 'function') {
@@ -198,15 +244,16 @@ function canvas(width, height, pad) {
         Promise.resolve(result).catch(() => {});
         fail(path, 'draw the group synchronously');
       }
-    } finally { data = dest; left -= dx; top -= dy; }
-    return src;
+    } finally { data = dest; bounds = parent; left -= dx; top -= dy; }
+    return group;
   }
   // Composite a group once against the existing paint. Clip keeps destination alpha
   // (source atop), and cut takes away the coverage of the drawn mask (destination out).
   function mask(draw, erase) {
-    const src = isolate(0, 0, draw, erase ? 'cut' : 'clip');
-    for (let i = 0; i < src.length; i += 4) {
-      const a = data[i + 3], coverage = src[i + 3];
+    const group = isolate(0, 0, draw, erase ? 'cut' : 'clip');
+    const { src, x0, y0, x1, y1 } = group;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = at(x, y), a = data[i + 3], coverage = src[i + 3];
       if (!a || !coverage) continue;
       if (erase) {
         data[i + 3] = Math.round(a * (255 - coverage) / 255);
@@ -217,39 +264,53 @@ function canvas(width, height, pad) {
         data[i + 3] = a;
       }
     }
+    release(group);
   }
   // Reflect the left half of the finished group across x. This mirrors stamps, contours and even-width
   // strokes exactly. A half-integer axis runs between columns. A pixel on the axis blends just once.
   function mirror(x, draw) {
     const twice = Math.round(number(x, 'mirror.x', -16384, 16384) * 2) + 2 * left;
-    const src = isolate(0, 0, draw, 'mirror');
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-      const from = Math.min(x, twice - x);
-      if (from < 0) continue;
-      const j = at(from, y);
-      if (src[j + 3]) blend(data, at(x, y), src.subarray(j, j + 4));
+    const group = isolate(0, 0, draw, 'mirror');
+    const { src, x0, y0, x1, y1 } = group;
+    const last = Math.min(x1, Math.floor(twice / 2));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= last; x++) {
+      const j = at(x, y);
+      if (!src[j + 3]) continue;
+      const other = twice - x;
+      over(x, y, src, j);
+      if (other !== x && other < width) over(other, y, src, j);
     }
+    release(group);
   }
   function layer(dx, dy, edge, draw) {
     const bands = edge == null ? [] : Array.isArray(edge) ? edge : [edge];
     if (bands.length > 255) fail('layer', 'at most 255 contour bands');
     const tones = Array.from(bands, color);
-    const src = isolate(coord(dx), coord(dy), draw, 'layer');
-    // Distance in horizontal and vertical steps from the union. Two sweeps, independent of band count.
-    const dist = tones.length ? new Uint16Array(width * height) : null;
+    const group = isolate(coord(dx), coord(dy), draw, 'layer');
+    if (group.x1 < 0) return release(group);
+    const { src } = group, reach = tones.length;
+    const x0 = Math.max(0, group.x0 - reach), x1 = Math.min(width - 1, group.x1 + reach);
+    const y0 = Math.max(0, group.y0 - reach), y1 = Math.min(height - 1, group.y1 + reach);
+    // Distance in horizontal and vertical steps from the union. The second sweep also composites.
+    const pitch = x1 - x0 + 1, far = reach + 1;
+    const dist = reach ? new Uint16Array(pitch * (y1 - y0 + 1)) : null;
     if (dist) {
-      const far = tones.length + 1;
-      for (let i = 0; i < dist.length; i++) if (!src[4 * i + 3]) {
-        dist[i] = Math.min(far, i % width ? dist[i - 1] + 1 : far, i >= width ? dist[i - width] + 1 : far);
-      }
-      for (let i = dist.length - 1; i >= 0; i--) if (dist[i]) {
-        dist[i] = Math.min(dist[i], (i + 1) % width ? dist[i + 1] + 1 : far, i + width < dist.length ? dist[i + width] + 1 : far);
+      let k = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++, k++) {
+        if (!src[at(x, y) + 3]) dist[k] = Math.min(far, x > x0 ? dist[k - 1] + 1 : far, y > y0 ? dist[k - pitch] + 1 : far);
       }
     }
-    for (let i = 0; i < src.length; i += 4) {
-      if (src[i + 3]) blend(data, i, src.subarray(i, i + 4));
-      else if (dist && dist[i / 4] <= tones.length) blend(data, i, tones[dist[i / 4] - 1]);
+    for (let y = y1; y >= y0; y--) for (let x = x1; x >= x0; x--) {
+      const i = at(x, y);
+      if (src[i + 3]) over(x, y, src, i);
+      else if (dist) {
+        const k = (y - y0) * pitch + x - x0;
+        const d = Math.min(dist[k], x < x1 ? dist[k + 1] + 1 : far, y < y1 ? dist[k + pitch] + 1 : far);
+        dist[k] = d;
+        if (d <= reach) put(x, y, tones[d - 1]);
+      }
     }
+    release(group);
   }
   function glow(c, x, y, radius, strength = .6) {
     x = coord(x); y = coord(y);
@@ -263,7 +324,17 @@ function canvas(width, height, pad) {
       }
     }
   }
-  return { ink, dot, stamp, box, oval, arc, polar, poly, line, layer, mirror, glow, clip: draw => mask(draw, false), cut: draw => mask(draw, true), get data() { return data; } };
+  return {
+    ink, dot, stamp, box, oval, arc, polar, poly, line, layer, mirror, glow,
+    clip: draw => mask(draw, false), cut: draw => mask(draw, true),
+    get data() {
+      if (bounds) {
+        bounds.x0 = bounds.y0 = 0; bounds.x1 = width - 1; bounds.y1 = height - 1;
+        bounds.exposed = true;
+      }
+      return data;
+    }
+  };
 }
 
 // Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes

@@ -4,6 +4,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Node drawing now processes the painted area of each group and its outline. Small layers on large canvases and cropped shaded shapes take less work.
 - Use `arc` for clean rings and highlights and `polar` to place orbiting details in `pixelbolt/draw`. Both take degrees clockwise from the right.
 - `help craft Sketch` shows a small runnable example of drawing and exporting a blinking sprite. For the same example over MCP use `pixel_help` with topic `craft` and name `Sketch`.
 
