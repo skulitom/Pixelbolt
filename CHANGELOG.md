@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `mcp --brief` sends a smaller tool list with every top-level option. Use `pixel_help` with `{"tool":"pixel_render","name":"gif"}` for the GIF settings or leave off `name` for the full definition. Independently, `pixel_render` takes `brief: true` for a shorter reply and a smaller review image.
+
 - `pixelbolt/draw` can leave a clear margin around a moving sprite. Pass `{margin:1}` to shift all frames together by the minimum needed. Read `notes` for the result. The exported README explains how to preserve faint colours on import into Godot 4 when the sheet has those pixels.
 
 - `presets --brief` lists names by kind without measuring them. With `--find` it returns up to four matches. Use `brief: true` with the `presets` topic in MCP.

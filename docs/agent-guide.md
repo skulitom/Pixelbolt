@@ -946,7 +946,7 @@ Shell `render` · MCP `pixel_render`
 | `--force` | flag | — | — | Refuse to replace existing files. |
 | `--expect` | JSON or file | `expect` | object | Skip requested-delivery checks. |
 | `--animation` | name | `animation` | string | Review the default selection and export every animation. |
-| `--brief` | flag | — | — | Include project details and a file list. |
+| `--brief` | flag | `brief` | boolean | Include project details and a file list. On MCP, also include frame names and times with the larger review image. |
 | `--list-files` | flag | `listFiles` | boolean | `false` |
 | `--embed-recipe` | flag | `embedRecipe` | boolean | `false` |
 | `--gif` | flag | `gif` | object | No GIFs unless a GIF copy is requested. |
@@ -1083,6 +1083,9 @@ Shell `mcp`
 | `--root` | directory | — | — | Current working directory. |
 | `--time-limit` | seconds | — | — | 50 |
 | `--no-skill` | flag | — | — | Expose the bundled pixel art skill. |
+| `--brief` | flag | — | — | Include option details in the tool list. |
+
+For clients that load the whole listing, add `"--brief"` after `"mcp"` in the server arguments. Each tool still lists its top-level options with types or enums, and keeps its annotations. Ask for details with `pixel_help {"tool":"pixel_render","name":"gif"}` or `pixel_help {"tool":"pixel_render"}` for the full tool. Use the standard listing for clients that build forms from nested fields. Separately, `pixel_render {"preset":"campfire","gif":{"scale":4},"brief":true}` shortens the reply and reduces preview magnification. All checks still run. Exported files keep their scale and timings.
 
 ### Compilation options
 
@@ -1188,6 +1191,7 @@ Shell `presets` · MCP `pixel_help`
 | `--brief` | flag | `brief` | boolean | `false`. Include measurements and detailed guidance. |
 | `--out` | JSON path | — | — | Print the source of a named preset. |
 | `--force` | flag | — | — | Refuse to replace existing files. |
+| — | — | `tool` | string | Use topic help. Give a tool name alone or with `name` for a single option. |
 | — | — | `topic` | guide, workflow, craft, schema, example, stack, poses, scenes, autotile, fx, fluid, wave, crystal, powder, bodies, normals, presets, preset | Read the quick start. |
 | — | — | `name` | string | Use the guide or schema outline, or supply the required preset name. |
 

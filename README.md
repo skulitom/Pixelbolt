@@ -439,6 +439,8 @@ Codex and other Agent Plugins 1.0.0 clients read the repository's root `plugin.j
 }
 ```
 
+If your client loads every tool definition up front, add `"--brief"` after `"mcp"` for a shorter list. All tools and option names stay available. Ask for one option with `pixel_help {"tool":"pixel_render","name":"gif"}` or omit `name` for the full tool. Use `pixel_render {"preset":"campfire","gif":{"scale":4},"brief":true}` for a short reply and smaller review. Keep the standard configuration for clients that build forms from schemas.
+
 For clients that use TOML:
 
 ```toml

@@ -15,11 +15,11 @@ const project = { version: 1, name: 'dot', width: 1, height: 1, palette: { k: '#
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 // The same stream client as mcp-protocol, with teardown registered before any assertions or worker calls.
-async function session(t) {
+async function session(t, options = {}) {
   const base = path.resolve(os.tmpdir()), directory = await mkdtemp(path.join(base, 'pixelbolt-discover-'));
   const input = new PassThrough(), output = new PassThrough(), received = [], waiting = new Map(); let buffer = '', next = 0;
   output.on('data', chunk => { buffer += chunk; for (let end; (end = buffer.indexOf('\n')) !== -1; buffer = buffer.slice(end + 1)) { const message = JSON.parse(buffer.slice(0, end)); received.push(message); waiting.get(message.id)?.(message); } });
-  const running = startMCP({ input, output, directory });
+  const running = startMCP({ input, output, directory, ...options });
   t.after(async () => { input.end(); await running; assert.ok(directory.startsWith(base + path.sep)); await rm(directory, { recursive: true, force: true }); });
   const send = message => input.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
   const request = (method, params) => { const id = ++next, answered = new Promise(resolve => waiting.set(id, resolve)); send({ id, method, params }); return { id, answered }; };
@@ -35,6 +35,18 @@ function complete(reply, cacheable = false) {
   else { assert.equal(Object.hasOwn(reply.result, 'ttlMs'), false); assert.equal(Object.hasOwn(reply.result, 'cacheScope'), false); }
   return reply.result;
 }
+
+test('the brief listing uses the same instructions before initialize and still advertises the viewer', async t => {
+  const mcp = await session(t, { brief: true });
+  const discovery = complete(await mcp.modern('server/discover'), true);
+  assert.match(discovery.instructions, /pixel_help.*"tool":"pixel_render"/);
+  assert.equal(discovery.instructions, (await mcp.init()).result.instructions);
+  const { tools } = complete(await mcp.modern('tools/list', {}, uiCapabilities), true);
+  const render = tools.find(o => o.name === 'pixel_render');
+  assert.equal(render._meta.ui.resourceUri, UI_URI);
+  assert.deepEqual(render.inputSchema.properties.gif, { type: 'object' });
+  assert.deepEqual((await mcp.request('tools/list').answered).result.tools, tools.map(({ _meta, ...rest }) => rest));
+});
 
 for (const ui of [false, true]) test(`MCP discover before initialize advertises tools and skills ${ui ? 'with' : 'without'} MCP Apps`, async t => {
   const mcp = await session(t), capabilities = ui ? uiCapabilities : {};

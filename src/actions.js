@@ -856,7 +856,7 @@ export async function renderAction(givenRecipe, { scale, columns, name, normal: 
   // The rows asked for show in the preview too, where they fit across it: this call's, or a set of stills' own (a crop to a row).
   const across = columns ?? (bundle.still ? recipe.sheet?.columns : undefined);
   const view = previewView ? inspectProject(bundle.project, { ...(animation !== undefined && { animation }), maxCells: 256,
-    ...(across !== undefined && across <= 256 && across * (bundle.project.width + 8) <= 1024 && { columns: across }) }) : null;
+    ...(across !== undefined && across <= 256 && across * (bundle.project.width + 8) <= 1024 && { columns: across }) }, { compact: previewView === 'brief' }) : null;
   if (columns !== undefined && columns > bundle.project.frames.length) {
     const count = bundle.project.frames.length;
     refuse(call, 'columns', call === 'cli'

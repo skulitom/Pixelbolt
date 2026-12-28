@@ -9,6 +9,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createToolRunner, startMCP, MAX_ARGUMENT_DEPTH } from '../src/mcp.js';
+import { tools } from '../src/mcp-stdio.js';
+import { mcpRequests } from '../scripts/check-cli.mjs';
 import { MAX_REQUEST_BYTES } from '../src/core.js';
 import { createBodiesSequence } from '../src/sequence.js';
 import { encodePNG } from '../src/png.js';
@@ -328,6 +330,46 @@ test('brief MCP discovery agrees with the CLI and distinguishes a colour match f
     assert.notEqual(bad.status, 0);
     assert.match(bad.stderr, /--brief/);
   }
+});
+
+test('mcp --brief defers field details but keeps tool names, option types, annotations and validation', async t => {
+  const dir = await temp(t, 'brief');
+  const call = (name, args) => ({ method: 'tools/call', params: { name, arguments: args } });
+  const help = args => call('pixel_help', args);
+  const [list, field, good, bad, unknown, ...rest] = mcpRequests([
+    { method: 'tools/list' },
+    help({ tool: 'pixel_render', name: 'gif' }),
+    call('pixel_render', { project: strip, gif: { scale: 2 } }),
+    call('pixel_render', { project: strip, gif: { scale: true } }),
+    call('pixel_render', { project: strip, wrong: true }),
+    ...tools.map(({ name }) => help({ tool: name })),
+    ...[{ tool: 'absent' }, { tool: 1 }, { tool: 'pixel_render', name: '__proto__' },
+        { tool: 'pixel_import', topic: 'guide' }, { tool: 'pixel_help', find: '' }].map(help)
+  ], dir, ['--brief', '--out', dir]);
+  assert.ok(Buffer.byteLength(JSON.stringify(list.result)) < 7000, 'keep details on demand');
+  assert.deepEqual(list.result.tools.map(o => o.name), tools.map(o => o.name));
+  const info = reply => JSON.parse(reply.result.content[0].text);
+  for (const [i, full] of tools.entries()) {
+    const short = list.result.tools[i];
+    assert.ok(short.description);
+    assert.deepEqual(short.annotations, full.annotations);
+    assert.deepEqual(short.inputSchema.required, full.inputSchema.required);
+    assert.equal(short.inputSchema.additionalProperties, false);
+    const options = short.inputSchema.properties;
+    assert.deepEqual(Object.keys(options), Object.keys(full.inputSchema.properties));
+    for (const [k, v] of Object.entries(options)) {
+      const real = full.inputSchema.properties[k];
+      assert.deepEqual(v.type, real.type);
+      assert.deepEqual(v.enum, real.enum);
+      assert.deepEqual(v.items?.type, real.items?.type);
+    }
+    assert.deepEqual(info(rest[i]), full);
+  }
+  assert.deepEqual(info(field), tools.find(o => o.name === 'pixel_render').inputSchema.properties.gif);
+  assert.equal(info(good).gifs.scale, 2);
+  assert.equal(info(bad).path, 'gif.scale');
+  assert.equal(unknown.error.code, -32602);
+  for (const reply of rest.slice(tools.length)) assert.equal(reply.result.isError, true);
 });
 
 test('MCP keeps what an agent reads small: brief tool schemas, a quick start, and the long documents as topics', async t => {

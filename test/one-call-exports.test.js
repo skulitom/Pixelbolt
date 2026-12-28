@@ -55,6 +55,36 @@ test('rendering a themed preset at a requested frame count matches compiling fir
   assert.equal(stale.info.path, 'base');
 });
 
+test('a brief MCP render keeps the files, checks, notes and native review pixels for every pose', async t => {
+  const tool = client(t, await folder(t));
+  const opts = { preset: 'campfire', size: '32x32', frames: 8, gif: { scale: 4 }, expect: { frames: 9 } };
+  const full = await tool('pixel_render', opts), reply = await tool('pixel_render', { ...opts, brief: true });
+  const a = full.info, b = reply.info;
+  assert.equal(b.check.ok, false);
+  for (const key of ['revision','sheet','atlas','frames','change','gifs','check','weak','next']) assert.deepEqual(b[key], a[key], key);
+  assert.ok(b.change.warnings.length);
+  assert.equal(b.files, undefined);
+  assert.equal(b.animations, undefined);
+  assert.ok(reply.content[0].text.length < full.content[0].text.length);
+  for (const file of ['campfire.png','campfire.atlas.json','campfire.tres','gifs/campfire.gif']) {
+    assert.deepEqual(await readFile(path.join(b.directory, file)), await readFile(path.join(a.directory, file)), file);
+  }
+  const view = decodePNG(Buffer.from(reply.content[1].data, 'base64'));
+  const { columns, gap, scale, width, height } = b.preview.sheet;
+  assert.deepEqual([view.width, view.height, b.preview.count], [width, height, 8]);
+  assert.ok(scale >= 1 && scale < a.preview.sheet.scale);
+  const recipe = JSON.parse(await readFile(path.join(b.directory, 'campfire.pixel.json'), 'utf8'));
+  for (const [i, { data }] of renderProject(recipe).frames.entries()) {
+    const x = gap + (i % columns) * (32 * scale + gap), y = gap + Math.floor(i / columns) * (32 * scale + gap);
+    for (let p = 0; p < data.length; p += 4) if (data[p + 3] === 255) {
+      const at = 4 * ((y + Math.floor(p / 128) * scale) * width + x + (p / 4 % 32) * scale);
+      for (let c = 0; c < 4; c++) assert.equal(view.data[at + c], data[p + c]);
+    }
+  }
+  const both = await tool('pixel_render', { ...opts, brief: true, listFiles: true });
+  assert.equal(both.info.path, 'brief');
+});
+
 test('render reports uneven preset loops and rejects frame or colour options without a suitable preset', async t => {
   const dir = await folder(t), run = cli(dir), tool = client(t, dir);
   await writeFile(path.join(dir, 'lamp.json'), JSON.stringify(sprite));
