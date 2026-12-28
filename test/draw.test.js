@@ -28,18 +28,22 @@ test('the short example draws the timed poses, game sheet and review sheet in on
   const reply = execFileSync(process.execPath, ['--input-type=module', '-e', script + '\nconsole.log(JSON.stringify(r.animations))', dir], {
     cwd: new URL('../', import.meta.url), encoding: 'utf8'
   });
-  assert.deepEqual(JSON.parse(reply.trim().split('\n').at(-1)), { idle: { frames: 2, duration: 220, loop: true } });
+  assert.deepEqual(JSON.parse(reply.trim().split('\n').at(-1)), { idle: { frames: 4, duration: 870, loop: true } });
   const gif = decodeGIF(await readFile(path.join(dir, 'gifs/idle.gif')));
-  assert.deepEqual([gif.width, gif.height], [128, 128]);
-  assert.deepEqual(gif.frames.map(f => f.delay), [120,100]);
-  const first = await picture(dir, 'frames/idle-0.png'), next = await picture(dir, 'frames/idle-1.png');
-  assert.equal(pixel(first, 14, 13), '22182eff');
-  assert.equal(pixel(first, 16, 13), 'eb6353ff');
-  assert.equal(pixel(first, 16, 8), 'ffdea0ff');
-  assert.equal(pixel(first, 16, 7), '22182eff');
-  assert.deepEqual(first.data.subarray(0, -128), next.data.subarray(128));
-  assert.ok((await picture(dir, 'look.png')).width > (await picture(dir, 'hero.png')).width);
-  await assert.rejects(sprite(dir, 'hero', 32, 32, { idle: 90 }, p => p.dot('#eee', 0, 0)), /already exists/i);
+  assert.deepEqual([gif.width, gif.height, gif.loop], [128, 128, 0]);
+  assert.deepEqual(gif.frames.map(f => f.delay), [420,180,90,180]);
+  const first = await picture(dir, 'frames/idle-0.png'), blink = await picture(dir, 'frames/idle-2.png');
+  assert.equal(pixel(first, 9, 14), 'fbd8ffff');
+  assert.equal(pixel(blink, 9, 14), 'b17cffff');
+  assert.equal(pixel(blink, 9, 15), '1c163aff');
+  assert.equal(pixel(first, 14, 6), '1c163aff');
+  assert.equal(pixel(await picture(dir, 'frames/idle-1.png'), 14, 4), '1c163aff');
+  assert.equal(pixel(first, 13, 20), '6433b0ff');
+  assert.ok((await picture(dir, 'look.png')).width > (await picture(dir, 'wisp.png')).width);
+  const atlas = JSON.parse(await readFile(path.join(dir, 'wisp.atlas.json')));
+  assert.equal(atlas.animations.idle.duration, 870);
+  assert.match(await readFile(path.join(dir, 'wisp.tres'), 'utf8'), /wisp\.png/);
+  await assert.rejects(sprite(dir, 'wisp', 32, 32, { idle: 90 }, p => p.dot('#eee', 0, 0)), /already exists/i);
   assert.deepEqual(await picture(dir, 'frames/idle-0.png'), first);
 });
 
@@ -96,6 +100,7 @@ test('malformed drawings and timing cannot publish part of a job', async t => {
   await assert.rejects(run(p => p.ink('a.','123456 234567')), /dots/);
   await assert.rejects(run(p => p.layer(0,0,Array(256).fill('#fff'),()=>{})), /contour bands/);
   await assert.rejects(run(p => p.mirror(0,async () => {})), /synchronously/);
+  await assert.rejects(run(p => p.line(['#222','#777'],2,1,1,1,2)), /shadow/);
   await assert.rejects(run(p => p.line('#fff',[3],1,1,1,2)), /one width/);
   await assert.rejects(run(p => p.line('#fff',[1,0],1,1,1,2)), /line.width/);
   await assert.rejects(run(p => p.dot('missing', 3, 3)), /unknown color/);
@@ -223,4 +228,33 @@ test('a full bleed effect keeps its native crop and GIF notes if the margin woul
   for (const file of ['frames/pulse-0.png','frames/pulse-1.png','gifs/pulse.gif']) {
     assert.deepEqual(await readFile(path.join(dir,'plain',file)), await readFile(path.join(dir,'guarded',file)));
   }
+});
+
+test('one rounded stroke has continuous bands across a joint and blends only once', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'wand', 17,15,{ icon:80 }, ({ line }) => {
+    line(['#3368','#5598','#bbf8'], 7, 4,7, 10,7, 12,7, 4,7);
+  });
+  const im = await picture(dir, 'frames/icon-0.png');
+  for (let x = 4; x <= 11; x++) {
+    assert.equal(pixel(im,x,4), 'bbbbff88');
+    assert.equal(pixel(im,x,7), '55559988');
+    assert.equal(pixel(im,x,10), '33336688');
+  }
+});
+
+test('shading respects the flat silhouette, clipping, reversal and even widths in local coordinates', async t => {
+  const dir = await folder(t);
+  await sprite(dir, 'tail', 24,21,{ turn:[80,80,80,80] }, ({ line, layer }, i) => {
+    const c = i === 3 ? '#fed' : ['#345','#78a','#def'];
+    layer(i === 2 ? -7 : 0, i === 2 ? -6 : 0, null, () => {
+      if (i === 1) line(c,[2,8,5,3], 21,12, 15,6, 5,15, 3,8);
+      else line(c,[3,5,8,2], 3,8, 5,15, 15,6, 21,12);
+      line(['#345','#78a','#def'],3,-11,5,-4,8);
+    });
+  });
+  const [a,b,c,d] = await Promise.all([0,1,2,3].map(i => picture(dir, `frames/turn-${i}.png`)));
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.data.filter((_,i) => i%4===3), d.data.filter((_,i) => i%4===3));
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 17; x++) assert.equal(pixel(a,x+7,y+6), pixel(c,x,y));
 });

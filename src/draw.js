@@ -2,7 +2,8 @@
 // callback paints one transparent native frame, then pack writes the finished buffers as a group.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
-// the finished left half, including the lighting. A stroke blends just once, even where its width changes.
+// the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
+// including one pixel beyond the crop.
 // An optional clear margin moves the whole set together. Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE } from './core.js';
 import { fields, integer, number, boolean } from './authoring.js';
@@ -42,12 +43,15 @@ function canvas(width, height, pad) {
     });
   }
 
-  // Three tones or one flat colour. Measure each visible column over the full shape, including
-  // off-canvas rows. Spans come in top to bottom order. Only visit pixels that could be visible.
+  // A solid colour or three tones from dark to light.
+  function shades(c) {
+    if (!Array.isArray(c)) return [color(c)];
+    if (c.length !== 3) fail('shade', 'expected [shadow, midtone, light]');
+    return Array.from(c, color);
+  }
+  // Measure the full shape, including off-canvas rows. Spans come in top to bottom order.
   function fill(c, rows) {
-    const ramp = Array.isArray(c), columns = new Map();
-    if (ramp && c.length !== 3) fail('shade', 'expected [shadow, midtone, light]');
-    const tones = ramp ? c.map(color) : [color(c)];
+    const tones = shades(c), ramp = tones.length > 1, columns = new Map();
     if (ramp) for (const [y, x0, x1] of rows) {
       for (let x = Math.max(x0, -left); x <= Math.min(x1, width - 1 - left); x++) {
         const col = columns.get(x);
@@ -95,13 +99,35 @@ function canvas(width, height, pad) {
       if (sizes.length * 2 !== xy.length) fail('line.width', 'give one width per x,y pair');
       for (const size of sizes) integer(size, 'line.width', 1, CANVAS_SIDE);
     } else integer(w, 'line.width', 1, CANVAS_SIDE);
-    const rgba = color(c), seen = rgba[3] < 255 ? new Set() : null;
+    const tones = shades(c), rgba = tones[0], ramp = tones.length > 1;
+    const seen = !ramp && rgba[3] < 255 ? new Set() : null;
+    // A shaded stroke is the union of round brush marks. Keep the deepest point at each pixel,
+    // with one extra pixel for the lighting across a crop. A flat opaque line needs no mask.
+    let x0 = 0, y0 = 0, pitch = width, tall = height;
+    if (ramp) {
+      // Only allocate and light the rectangle this stroke can cover, even on a large sheet.
+      const radius = Math.floor((sizes ? sizes.reduce((a, b) => Math.max(a, b)) : w) / 2);
+      let x1 = 0, y1 = 0;
+      x0 = width; y0 = height;
+      for (let i = 0; i < xy.length; i += 2) {
+        const x = xy[i] + left, y = xy[i + 1] + top;
+        x0 = Math.min(x0, x - radius); x1 = Math.max(x1, x + radius + 1);
+        y0 = Math.min(y0, y - radius); y1 = Math.max(y1, y + radius + 1);
+      }
+      x0 = Math.max(0, x0) - 1; y0 = Math.max(0, y0) - 1;
+      pitch = Math.min(width, x1) - x0 + 1; tall = Math.min(height, y1) - y0 + 1;
+      if (pitch <= 2 || tall <= 2) return;
+    }
+    const depth = ramp ? new Float32Array(pitch * tall) : null;
     function mark(x, y, w) {
       const r = (w - 1) / 2, offset = Math.floor(r);
-      x += left - offset; y += top - offset;
-      for (let j = Math.max(0, -y); j < Math.min(w, height - y); j++) for (let i = Math.max(0, -x); i < Math.min(w, width - x); i++) {
-        if ((i - r) * (i - r) + (j - r) * (j - r) > w * w / 4) continue;
-        const pos = at(x + i, y + j);
+      x += left - x0 - offset; y += top - y0 - offset;
+      for (let j = Math.max(0, -y); j < Math.min(w, tall - y); j++) for (let i = Math.max(0, -x); i < Math.min(w, pitch - x); i++) {
+        const dx = 2 * i - w + 1, dy = 2 * j - w + 1, z = w * w - dx * dx - dy * dy;
+        if (z < 0) continue;
+        const k = (y + j) * pitch + x + i;
+        if (depth) { if (z > depth[k]) depth[k] = z; continue; }
+        const pos = k * 4;
         if (seen?.has(pos)) continue;
         seen?.add(pos);
         blend(data, pos, rgba);
@@ -117,6 +143,18 @@ function canvas(width, height, pad) {
         const d = Math.max(Math.abs(u - x), Math.abs(v - y));
         mark(u, v, length ? Math.round((a * (length - d) + b * d) / length) : Math.max(a, b));
       });
+    }
+    if (depth) {
+      // The height in half pixels. A weighted difference across the eight neighbours lights the
+      // top left. Taking the slope after the whole stroke avoids seams at joints and tapers.
+      for (let i = 0; i < depth.length; i++) if (depth[i]) depth[i] = Math.sqrt(depth[i]);
+      for (let y = 1; y < tall - 1; y++) for (let x = 1; x < pitch - 1; x++) {
+        const p = y * pitch + x;
+        if (!depth[p]) continue;
+        const slope = step => depth[p + step] - depth[p - step];
+        const light = slope(1) + 4 * slope(pitch) + 3 * slope(pitch + 1) + 2 * slope(pitch - 1);
+        blend(data, at(x + x0, y + y0), tones[light >= 16 ? 2 : light <= -12 ? 0 : 1]);
+      }
     }
   }
   // A group paints once in isolation. Even a failed or asynchronous callback must restore its parent.

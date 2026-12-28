@@ -13,23 +13,23 @@ In the portable Pixelbolt Studio build, use `.\pixelbolt` or `./pixelbolt`.
 
 ## Original art with a shell
 
-At 1× carve gaps in the silhouette, exaggerate the face, group shadows and reserve peak contrast for the focal point. Change the whole pose, lag cloth and ears, hold the hit. Check the last-to-first step.
+At 1× separate limbs in silhouette. Save contrast for the focal point. Pose the whole body, lag ears, hold hits. Check last-to-first.
 
-Run `node draw.mjs` at the Pixelbolt checkout root or in a project with Pixelbolt installed. Get PNGs, sheet, atlas, Godot files and GIFs.
+Run `node draw.mjs` in the repo or with Pixelbolt installed for PNGs, atlas, GIFs and Godot.
 
 ```js
 import { sprite } from 'pixelbolt/draw'
-const r = await sprite('game','hero',32,32,{idle:[120,100]},({ink,layer,oval,stamp},i,key)=>{
-  ink('krh','22182e eb6353 ffdea0')
-  layer(0,i,'k',()=>{ // dx,dy,outline (bands inside out) or null
-    oval(['k','r','h'],16,15,9,7) // shadow,mid,light or one colour
-    stamp(14,13,'kk.kk kk.kk')
+const r=await sprite('game','wisp',32,32,{idle:[420,180,90,180]},({ink,layer,line,stamp},i,key)=>{
+  ink('kslh','1c163a 6433b0 b17cff fbd8ff')
+  layer(0,[0,-2,0,1][i],'k',()=>{ // dx,dy,outline or null
+    line(['s','l','h'],[19,2],14,16,27,17+i)
+    stamp(9,14,i===2?'. kk.....kk':'hk.....hk kk.....kk kk.....kk ...k.k ....k')
   })
-},{look:true,margin:1}) // allow a shared shift to clear the edges
+},{look:true,margin:1})
 console.log(r.notes??[])
 ```
 
-`i` starts at 0. Use milliseconds, one number for a still or `{ms:[80,120],loop:false}` for one play. Also `dot(c,x,y)`, `box(c,x,y,w,h)`, `poly(c,...xy)`, `line(c,width,...xy)` (or widths per point), `mirror(15.5,drawLeft)` (axis between columns), `glow(c,x,y,radius,strength)`. GIF drops alpha below half. Try `dither:true` for glows.
+`i` starts at 0. Give ms for a still or `{ms:[80,90],loop:false}` to play once. `line(c,width,...xy)` accepts widths per point. Use one colour or [shadow,mid,light] for line, `oval(c,x,y,rx,ry)`, `box(c,x,y,w,h)`, `poly(c,...xy)`. Also `dot(c,x,y)`, `mirror(15.5,drawLeft)`, `glow(c,x,y,r,strength)`. For GIF glows try `dither:true`.
 
 Or save same-size PNGs (`run_00.png`, `run_01.png`, `run_02.png`) and use `pack <folder> --out game --brief --look` with `--timing '{"run":[80,60,120]}'` or `--fps 12`, optionally `--gif-scale 4`. Use fresh destinations. Review playback, redraw the three weakest parts and deliver script, files and warnings.
 
