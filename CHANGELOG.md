@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Draw [just the game images](docs/agent-craft.md#brushes) with `sheet` from `pixelbolt/draw`. It writes a compact timed JSON atlas, a PNG sheet, native frame PNGs and GIFs. Each PNG uses an exact palette only when smaller. Use `sprite` for the full bundle with players and engine files.
+
 - Try `fit:1` for a [drawing](docs/agent-craft.md#drawing-tools) that just misses a clear border. After trying a shift it can remove up to two one-pixel seams per axis. The same path must have a duplicate neighbour across every pose. The existing `margin` option still only translates.
 
 - Get the drawing calls, animation clock and palette names in one short example with `help craft Brushes`. The offline drawing skill opens with the same example.

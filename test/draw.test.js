@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
-import { sprite as installed, still, gif, preset } from 'pixelbolt/draw';
+import { sprite as installed, still, gif, preset, sheet } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
@@ -876,7 +876,7 @@ test('direct GIF errors leave no file and do not turn into missing-file notes', 
   assert.deepEqual(await readdir(dir), []);
 });
 
-test('the Brushes card lists real drawing palettes and its single script writes a timed sprite', async t => {
+test('the Brushes card lists real drawing palettes and its single script writes a timed sheet', async t => {
   const dir = await folder(t), cwd = new URL('../', import.meta.url);
   const text = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Brushes'], { cwd, encoding: 'utf8' }).replaceAll('\r\n','\n');
   assert.equal(text, await helpText('craft', 'Brushes', 'mcp'));
@@ -965,4 +965,83 @@ test('fit translates first, respects the guard and rejects ambiguous inset optio
   const bad = () => assert.fail('should not draw');
   for (const fit of [3, -1, 1.2, true, null]) await assert.rejects(still(path.join(dir, 'bad.png'), 8, 6, bad, { fit }), /fit/);
   await assert.rejects(gif(path.join(dir, 'bad.gif'), 8, 6, [90], bad, { fit: 1, margin: 0 }), /either margin or fit/);
+});
+
+test('a direct drawing sheet keeps only the native frames, timed atlas and GIFs of a sprite', async t => {
+  const dir = await folder(t), timing = { fall: { ms: [40, 90, 80], loop: false }, wait: [250, 90], icon: 100 };
+  const draw = ({ ink, box, oval }, i, key) => {
+    ink('abc', 'blue');
+    box('abc', 1, 3, 23, 5);
+    oval(key === 'wait' ? '#ffa6' : 'a', 8 + 4 * i, 5, 3);
+  };
+  const options = { dither: true, scale: 2, margin: 1 };
+  const full = path.join(dir, 'all'), out = path.join(dir, 'small');
+  const a = await sprite(full, 'unit', 28, 12, timing, draw, options);
+  const b = await sheet(out, 'unit', 28, 12, timing, draw, options);
+  assert.deepEqual(b.animations, a.animations);
+  assert.deepEqual(b.notes, a.notes);
+  assert.deepEqual([b.name, b.width, b.height, b.frames], ['unit', 28, 12, 6]);
+  assert.deepEqual((await readdir(out)).sort(), ['frames', 'gifs', 'unit.atlas.json', 'unit.png']);
+  assert.deepEqual((await readdir(path.join(out, 'gifs'))).sort(), ['fall.gif', 'wait.gif']);
+  assert.equal(b.files.length, 10);
+  for (const file of b.files) {
+    const rel = path.relative(out, file);
+    const first = await readFile(path.join(full, rel)), other = await readFile(file);
+    if (rel.endsWith('.json')) {
+      assert.deepEqual(JSON.parse(other), JSON.parse(first));
+      assert.ok(other.length < first.length);
+    } else if (rel.endsWith('.png')) {
+      assert.ok(other.length <= first.length);
+      const src = decodePNG(first), dest = decodePNG(other);
+      assert.deepEqual([dest.width, dest.height, dest.data], [src.width, src.height, src.data]);
+    } else assert.deepEqual(other, first);
+  }
+});
+
+test('a sheet of stills has no flipbook and a single named play retains its clock', async t => {
+  const dir = await folder(t);
+  const draw = ({ dot }) => dot('#abc', 0, 0);
+  const result = await sheet(dir, 'tiles', 8, 8, { green: 90, blue: 160 }, draw, { fit: 1 });
+  assert.match(result.notes[0], /Shifted every frame by \[1,1\]/);
+  assert.deepEqual(result.animations, {});
+  const atlas = JSON.parse(await readFile(path.join(dir, 'tiles.atlas.json')));
+  assert.ok(!('animations' in atlas) && !('frameTags' in atlas.meta));
+  assert.equal(atlas.frames['blue-0'].duration, 160);
+  assert.equal(result.files.length, 4);
+  assert.equal(pixel(await picture(dir, 'frames/green-0.png'), 1, 1), 'aabbccff');
+  const once = await sheet(path.join(dir, 'one'), 'art', 4, 4, { hit: { ms: 91, loop: false } }, draw);
+  assert.deepEqual(once.animations, { hit: { frames: 1, duration: 91, loop: false } });
+  const gif = decodeGIF(await readFile(path.join(dir, 'one/gifs/hit.gif')));
+  assert.equal(gif.loop, null);
+  assert.equal(gif.frames[0].delay, 90);
+  assert.match(once.notes.join(), /gifs\/hit.gif/);
+});
+
+test('a sheet keeps all colours in the PNG and reports any GIF reduction, without a recipe warning', async t => {
+  const dir = await folder(t), data = new Uint8ClampedArray(24 * 16 * 4);
+  for (let i = 0; i < 24 * 16; i++) data.set([i & 255, i >> 8, 140, 255], 4 * i);
+  const r = await sheet(dir, 'many', 24, 16, { fade: [80, 90] }, p => p.data.set(data));
+  const frame = await picture(dir, 'frames/fade-0.png');
+  assert.deepEqual([...frame.data], [...data]);
+  assert.match(r.notes.join(), /shows close colours/);
+  assert.doesNotMatch(r.notes.join(), /recipe/);
+  assert.equal(decodeGIF(await readFile(path.join(dir, 'gifs/fade.gif'))).frames.length, 2);
+});
+
+test('a sheet checks output names and fails as a group on a late collision or GIF error', async t => {
+  const dir = await folder(t), out = path.join(dir, 'new');
+  const skipped = () => assert.fail('invalid options reached the callback');
+  await assert.rejects(sheet(out, '../name', 6, 6, { run: 80 }, skipped), /name/);
+  await assert.rejects(sheet(out, 'a', 6, 6, { run: 80 }, skipped, { look: true }), /look/);
+  await assert.rejects(sheet(out, 'a', 6, 6, { Run: 80, run: 90 }, skipped), /unique/);
+  const paint = ({ dot }, i) => dot('#123', i + 1, 1);
+  await assert.rejects(sheet(out, 'a', 6, 6, { run: [80, 90] }, paint, { background: '#fff0' }), /opaque/);
+  assert.deepEqual(await readdir(dir), []);
+  const existing = path.join(out, 'gifs/run.gif');
+  await gif(existing, 6, 6, 180, paint);
+  const before = await readFile(existing);
+  await assert.rejects(sheet(out, 'a', 6, 6, { run: [80, 90] }, paint), /already exists/);
+  assert.deepEqual(await readdir(out), ['gifs']);
+  assert.deepEqual(await readdir(path.dirname(existing)), ['run.gif']);
+  assert.deepEqual(await readFile(existing), before);
 });

@@ -7,11 +7,11 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { crc32 } from '../src/png.js';
+import { random } from '../src/craft.js';
+import { crc32, compactPNG, encodePNG } from '../src/png.js';
 import { decodePNG, importPNG } from '../src/import.js';
 import { importCutoutPNG } from '../src/cutout-import.js';
 import { renderProject } from '../src/core.js';
-import { encodePNG } from '../src/png.js';
 import { createBundle } from '../src/export.js';
 import { folderGIF } from '../src/frame-folder.js';
 import { startMCP } from '../src/mcp.js';
@@ -504,4 +504,36 @@ test('MCP pixel_import reports grid omissions once and keeps blank cells with fr
   const kept = await call({ frames: 4 });
   assert.equal(kept.frames, 4);
   assert.equal(Object.hasOwn(kept, 'notes'), false);
+});
+
+test('compact PNGs preserve hidden RGB, partial alpha and equal RGB at different alpha values', () => {
+  // An unaligned view with bytes outside it. Several entries share RGB and differ in alpha alone.
+  const width = 96, height = 68;
+  const pixels = new Uint8ClampedArray(new ArrayBuffer(4 * width * height + 7), 3, 4 * width * height);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const v = Math.floor(random(23, i) * 16);
+    pixels.set([v >> 2, 145, 207, [0, 1, 128, 255][v & 3]], i);
+  }
+  const full = encodePNG(pixels, width, height);
+  const small = compactPNG(pixels, width, height), decoded = decodePNG(small);
+  assert.ok(small.length < full.length);
+  assert.deepEqual(decoded.encoding, { colorType: 'indexed', bitDepth: 8, tRNS: true });
+  assert.deepEqual(Buffer.from(decoded.data), Buffer.from(pixels));
+  assert.deepEqual(compactPNG(pixels, width, height), small);
+  assert.deepEqual(encodePNG(pixels, width, height), full);
+});
+
+test('compact PNGs handle a full opaque palette and keep RGBA if a table would cost more or lose a colour', () => {
+  const width = 160, height = 128, data = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    const v = Math.floor(random(331, i) * 256);
+    data.set([v, v ^ 75, (v * 97) & 255, 255], i);
+  }
+  const decoded = decodePNG(compactPNG(data, width, height));
+  assert.deepEqual(decoded.encoding, { colorType: 'indexed', bitDepth: 8, tRNS: false });
+  assert.deepEqual(Buffer.from(decoded.data), data);
+  data[3] = 254;
+  assert.deepEqual(compactPNG(data, width, height), encodePNG(data, width, height));
+  const icon = data.subarray(0, 4);
+  assert.deepEqual(compactPNG(icon, 1, 1), encodePNG(icon, 1, 1));
 });

@@ -1,46 +1,17 @@
 // Finished frames, drawn by anything at all, into game files: `pixelbolt pack`. The files are those of any export. Frames an editable
 // recipe can hold (256 colours, 4,194,304 pixels in all) go through the ordinary import; others go to the bundle as they are.
-// The same packed GIF encoder draws a file on its own or as part of a sheet delivery.
+// pack-sheet.js owns the shared layout plan. The same packed GIF encoder draws a file on its own or as part of a sheet delivery.
 // Node side. What must stay true: a frame's visible pixels come out exactly as they went in; nothing is overwritten.
 import path from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
-import { PixelError, fail, renderProject, frameFits, frameTotalProblem } from './core.js';
-import { PNG_PIXELS } from './recipe.js';
+import { PixelError, fail, renderProject } from './core.js';
+import { listed, copyVisible, editableColors } from './pack-sheet.js';
 import { integer } from './authoring.js';
 import { decodePNG, importPNG } from './import.js';
 import { encodePNG } from './png.js';
 import { addLook, createBundle, writeBundle } from './export.js';
-import { checkClipNames, checkDither, packedGIF } from './pack-clip.js';
+import { checkDither, packedGIF } from './pack-clip.js';
 export { checkDither, packedGIF, timed } from './pack-clip.js';
-
-const FRAMES = 256;
-
-// Frame numbers are as wide as the last one, so a folder lists the frames in order.
-// animations: { idle: { frames: [{ width, height, data }], ms: 100 or [ms, …], loop: true } }; one frame is a still.
-function listed(name, animations) {
-  checkClipNames(animations);
-  const list = Object.entries(animations).flatMap(([key, a]) => a.frames.map((image, i) => ({ key, i, image, called: `${key}-${String(i).padStart(String(a.frames.length - 1).length, '0')}`, ms: Array.isArray(a.ms) ? a.ms[i] : a.ms ?? 100 })));
-  if (!list.length) fail('pack', 'no frames');
-  const { width, height } = list[0].image, shown = n => n.toLocaleString('en-US'), apart = Object.keys(animations).length > 1 ? 'pack some animations into a folder of their own' : 'use fewer frames or a smaller picture';
-  for (const { key, i, image } of list) if (image.width !== width || image.height !== height) fail('pack', `${image.file ?? `${key} frame ${i}`} is ${image.width}×${image.height}, but the first frame is ${width}×${height}; every frame has one size, so the figure stays in place`);
-  for (const { key, i, ms } of list) if (!Number.isInteger(ms) || ms < 1 || ms > 60000) fail('pack', `${key} frame ${i} has no time in whole milliseconds; ms is one number, or one for each of its ${animations[key].frames.length} frames`);
-  if (list.length > FRAMES) fail('pack', `${list.length} frames; one sheet holds at most ${FRAMES}, so ${apart}`);
-  const columns = Math.max(1, Math.min(list.length, Math.floor(16384 / width), Math.ceil(Math.sqrt(list.length * height / width)))), rows = Math.ceil(list.length / columns);
-  if (columns * width * rows * height > PNG_PIXELS) fail('pack', `${list.length} frames of ${width}×${height} make a sheet of ${shown(columns * width * rows * height)} pixels; one holds at most ${shown(PNG_PIXELS)}, so ${apart}`);
-  const played = Object.create(null);
-  for (const { key, called } of list) (played[key] ??= []).push(called);
-  const moving = Object.fromEntries(Object.entries(played).filter(([key, f]) => f.length > 1 || animations[key].loop !== undefined).map(([key, f]) => [key, { frames: f, loop: animations[key].loop ?? true }]));
-  return { name, list, width, height, columns, rows, moving };
-}
-
-const copyVisible = ({ data }) => { const out = new Uint8ClampedArray(data.length); for (let i = 0; i < data.length; i += 4) if (data[i + 3]) out.set(data.subarray(i, i + 4), i); return out; };
-// An editable recipe needs a palette and room for its frames; other pictures are packed as they are.
-function editable({ list, width, height }) {
-  if (!frameFits(width, height) && list.length > 1 || frameTotalProblem(list.length, width, height)) return false;
-  const colors = new Set();
-  for (const { image: { data } } of list) for (let i = 0; i < data.length; i += 4) if (data[i + 3]) { colors.add(((data[i] << 24 | data[i + 1] << 16 | data[i + 2] << 8 | data[i + 3]) >>> 0)); if (colors.size > 256) return false; }
-  return true;
-}
 
 function recipeOf({ name, list, width, height, columns, rows, moving }) {
   const sheet = new Uint8ClampedArray(columns * width * rows * height * 4), frames = {};
@@ -60,7 +31,7 @@ export const packRecipe = (name, animations) => recipeOf(listed(name, animations
 export async function savePack(directory, name, animations, { scale, autoScale = 3, background, dither = false, look = false, normals = false, force = false, inputs = [] } = {}) {
   integer(autoScale, 'autoScale', 1, 16);
   checkDither({ dither, background });
-  const plan = listed(name, animations), { list, width, height, columns, moving } = plan, whole = editable(plan);
+  const plan = listed(name, animations), { list, width, height, columns, moving } = plan, whole = editableColors(plan) !== null;
   if (normals && !whole) fail('normals', 'normal maps need frames an editable recipe holds: at most 256 colours and 4,194,304 pixels in all');
   let recipe, rendered;
   if (whole) recipe = recipeOf(plan);

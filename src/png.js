@@ -1,4 +1,4 @@
-// Lossless RGBA PNG and full-frame APNG exports. Row filtering and compression must preserve every channel.
+// Lossless RGBA or indexed PNG and full-frame APNG exports. Row filtering and compression must preserve every channel.
 import { deflate, deflateSync } from 'node:zlib';
 
 const table = Uint32Array.from({ length: 256 }, (_, n) => {
@@ -20,13 +20,13 @@ export function chunk(type, data = Buffer.alloc(0)) {
 // PNGs of one sequence share their dimensions. These private chunks are copied into every returned file.
 const endChunk = chunk('IEND');
 let previousHeader;
-function header(width, height) {
-  if (previousHeader && previousHeader.width === width && previousHeader.height === height) return previousHeader.bytes;
+function header(width, height, type = 6) {
+  if (type === 6 && previousHeader && previousHeader.width === width && previousHeader.height === height) return previousHeader.bytes;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width * height > 16777216) throw new Error('Invalid PNG dimensions');
   const data = Buffer.alloc(13);
-  data.writeUInt32BE(width, 0); data.writeUInt32BE(height, 4); data[8] = 8; data[9] = 6;
+  data.writeUInt32BE(width, 0); data.writeUInt32BE(height, 4); data[8] = 8; data[9] = type;
   const bytes = chunk('IHDR', data);
-  previousHeader = { width, height, bytes };
+  if (type === 6) previousHeader = { width, height, bytes };
   return bytes;
 }
 function frameRows(data, width, height, reuse) {
@@ -75,6 +75,41 @@ function png(ihdr, compressed) {
 export function encodePNG(data, width, height) {
   return png(header(width, height), compress(data, width, height));
 }
+
+// A standalone sprite image can use an exact 8-bit palette when it saves space.
+// Never approximate colours. Transparent pixels still have RGB and a repeated RGB
+// at a different alpha needs its own entry. Keep the ordinary RGBA stream on a tie.
+export function compactPNG(data, width, height) {
+  const rgba = encodePNG(data, width, height);
+  const pixels = Buffer.from(data.buffer, data.byteOffset, data.byteLength), palette = new Map();
+  for (let i = 0; i < pixels.length; i += 4) {
+    const color = pixels.readUInt32BE(i);
+    if (palette.has(color)) continue;
+    if (palette.size === 256) return rgba;
+    palette.set(color, 0);
+  }
+  // PNG omits trailing opaque alpha values, so put all opaque entries last.
+  const colors = [...palette.keys()].sort((a, b) => (a & 255) - (b & 255));
+  const table = Buffer.alloc(3 * colors.length), alpha = Buffer.alloc(colors.length);
+  let count = 0;
+  colors.forEach((color, i) => {
+    palette.set(color, i);
+    table.writeUIntBE(color >>> 8, 3 * i, 3);
+    alpha[i] = color & 255;
+    if (alpha[i] < 255) count = i + 1;
+  });
+  const stride = width + 1, rows = Buffer.alloc(stride * height);
+  for (let y = 0, at = 0; y < height; y++) {
+    const start = y * stride + 1;
+    for (let x = 0; x < width; x++, at += 4) rows[start + x] = palette.get(pixels.readUInt32BE(at));
+  }
+  const chunks = [signature, header(width, height, 3), chunk('PLTE', table)];
+  if (count) chunks.push(chunk('tRNS', alpha.subarray(0, count)));
+  chunks.push(chunk('IDAT', compressScanlines(rows, stride)), endChunk);
+  const indexed = Buffer.concat(chunks);
+  return indexed.length < rgba.length ? indexed : rgba;
+}
+
 // Each bundle owns its scanlines. Compression can apply Up in place, so the next
 // frame rewrites every filter byte and pixel before its PNG stream is produced.
 export function pngFrameEncoder(width, height) {

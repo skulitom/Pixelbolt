@@ -47,8 +47,8 @@ Take another route when you have only the MCP tools, or when the user wants an e
 ## Brushes
 
 ```js
-import {sprite,still,gif} from 'pixelbolt/draw'
-await sprite('out','sun',24,24,{idle:[80,120]},({ink,oval},i)=>{
+import {sheet,still,gif} from 'pixelbolt/draw'
+await sheet('out','sun',24,24,{idle:[80,120]},({ink,oval},i)=>{
   ink('abc','gold')
   oval('abc',12,11+i,8)
 },{margin:1})
@@ -141,6 +141,8 @@ Choose gold, copper, ember, ruby, rose, plum, navy, blue, ice, mint, leaf, steel
 For a single PNG, use `still(file,width,height,draw)` with a new path ending in `.png`. The callback gets the same drawing tools as `sprite`. An optional last argument `{margin:1}` can shift the drawing. The `notes` array is empty on a clean export, as with `sprite`. A still on its own can be up to 4096 pixels a side and 4,194,304 pixels in total. For a scene backdrop use smaller tiles with repeat or a tilemap.
 
 For just one [GIF](#gif), use `gif(file,width,height,timing,draw,options)` with a new `.gif` path. Give a list of times in ms or `{ms:[80,90],loop:false}`. The callback gets `(p,i,"gif",elapsedMs)`. Options are `margin`, `scale`, `background` and `dither`. The result gives the file, scaled width and height, scale, frame count (`frames`), rounded duration in ms, loop flag and notes. GIF delays use 10 ms steps with a 20 ms minimum.
+
+For a [compact sheet](#brushes) use `sheet(folder,name,width,height,timing,draw,options)`. It writes `<name>.png`, `<name>.atlas.json`, `frames/*.png` and `gifs/<clip>.gif` for clips with playback. The atlas uses the same format as `sprite`. PNGs can use a lossless indexed palette. A single frame with just a time is a still. Give it `{ms:90,loop:false}` for an explicit play. If any requested GIF fails, the group stays unwritten. Use `sprite` with the same arguments for extra files including a preview, engine resources and an editable copy when possible. Only `sprite` takes `look`.
 
 For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number, clip name and elapsed milliseconds. The first pose of each clip starts at zero. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
 

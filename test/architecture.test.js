@@ -4,7 +4,7 @@
 //   3. Exported scene player/ bundles contain the exact transitive JS modules of src/scene.js and studio/scene-player.js.
 //   4. Every relative static named import/re-export across src/, bin/, studio/ and scripts/ resolves to an existing file
 //      that actually exports that symbol (catches missing exports and typos in milliseconds before tests run).
-//   5. Single-file drawings stay independent of recipe compilation and game exports.
+//   5. Direct drawings and sheets stay independent of recipe compilation and game exports.
 //   6. The playground browser fixture can serve the full import graph of the local engine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -156,9 +156,10 @@ test('the local playground serves every module its worker and character page can
   assert.equal((await fetch(site.origin + '/src/server.js')).status, 404);
 });
 
-test('single-file drawing paths do not load the recipe renderer or game exporters', () => {
-  const reached = walkGraph(['src/draw.js', 'src/pack-clip.js'], resolveRelative);
+test('direct drawing paths do not load the recipe renderer or game exporters', () => {
+  const reached = walkGraph(['src/draw.js', 'src/pack-clip.js', 'src/pack-sheet.js'], resolveRelative);
   assert.ok(reached.has('src/raster.js'));
+  assert.ok(reached.has('src/atlas.js'));
   for (const file of ['core', 'recipe', 'authoring', 'inspect', 'import', 'export', 'pack']) {
     assert.ok(!reached.has('src/' + file + '.js'), file + ' loaded for a direct drawing');
   }
@@ -265,6 +266,7 @@ test('a scene with stable rims includes all live renderer modules in the offline
   scene.assets.skink.stableRims = true;
   const { files } = await createSceneBundle(scene);
   assert.ok(files.has('player/raster.js'));
+  assert.ok(files.has('player/atlas.js'));
   checkPlayerModules(files);
 });
 

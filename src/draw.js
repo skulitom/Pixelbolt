@@ -1,5 +1,5 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
-// callback paints one transparent native frame. Save one PNG, one timed GIF or a full set of game files.
+// callback paints one transparent native frame. Save one PNG, one timed GIF, a native sheet or a full set of game files.
 // The script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
@@ -411,11 +411,11 @@ export async function still(file, width, height, draw, options = {}) {
   return { file, width, height, notes: note ? [note] : [] };
 }
 
-// Draw the timeline just once. A direct GIF has one clip and no sheet or review options.
-async function drawClips(width, height, timing, draw, options, single) {
+// Draw the timeline just once. Only a full sprite bundle can include a review image.
+async function drawClips(width, height, timing, draw, options, review) {
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);
-  fields(options, ['scale', 'background', 'dither', 'margin', 'fit', ...(single ? [] : ['look'])], 'options');
+  fields(options, ['scale', 'background', 'dither', 'margin', 'fit', ...(review ? ['look'] : [])], 'options');
   const { margin, fit, ...pack } = options;
   const plan = framing(width, height, { margin, fit }), { pad } = plan;
   const { checkDither, timed } = await import('./pack-clip.js');
@@ -451,7 +451,7 @@ async function drawClips(width, height, timing, draw, options, single) {
 // A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
 export async function sprite(directory, name, width, height, timing, draw, options = {}) {
   portableName(name, 'name');
-  const { clips, pack, note } = await drawClips(width, height, timing, draw, options, false);
+  const { clips, pack, note } = await drawClips(width, height, timing, draw, options, true);
   const { savePack } = await import('./pack.js');
   const result = await savePack(directory, name, clips, pack);
   result.notes ??= [];
@@ -459,10 +459,20 @@ export async function sprite(directory, name, width, height, timing, draw, optio
   return result;
 }
 
+// Just the native PNG frames, sheet, timed atlas and GIFs. Share sprite's drawing clock.
+export async function sheet(directory, name, width, height, timing, draw, options = {}) {
+  portableName(name, 'name');
+  const { clips, pack, note } = await drawClips(width, height, timing, draw, options, false);
+  const { saveSheet } = await import('./pack-sheet.js');
+  const result = await saveSheet(directory, name, clips, pack);
+  if (note) result.notes.unshift(note);
+  return result;
+}
+
 // A single GIF uses the packed playback rules and the rounded clock of the file that was written.
 export async function gif(file, width, height, timing, draw, options = {}) {
   if (typeof file !== 'string' || !/\.gif$/i.test(file)) fail('file', 'expected a GIF path ending in .gif');
-  const { clips, pack, note } = await drawClips(width, height, { gif: timing }, draw, options, true);
+  const { clips, pack, note } = await drawClips(width, height, { gif: timing }, draw, options, false);
   const { frames, ms, loop = true } = clips.gif;
   const images = frames.map(({ data }, i) => ({ data, duration: Array.isArray(ms) ? ms[i] : ms }));
   const project = { width, height, frames: images, animations: { gif: { loop, frames: images.map((_, i) => i) } } };
