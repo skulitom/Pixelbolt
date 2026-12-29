@@ -4,27 +4,16 @@
 // Node side. What must stay true: a frame's visible pixels come out exactly as they went in; nothing is overwritten.
 import path from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
-import { PixelError, fail, renderProject, frameFits, frameTotalProblem, largestScale } from './core.js';
+import { PixelError, fail, renderProject, frameFits, frameTotalProblem } from './core.js';
 import { PNG_PIXELS } from './recipe.js';
-import { boolean, integer } from './authoring.js';
+import { integer } from './authoring.js';
 import { decodePNG, importPNG } from './import.js';
 import { encodePNG } from './png.js';
 import { addLook, createBundle, writeBundle } from './export.js';
-import { animationGIF, gifBackground } from './gif.js';
-import { packGIFColors } from './pack-colors.js';
-import { parseFrameRate } from './frame-rate.js';
+import { checkClipNames, checkDither, packedGIF } from './pack-clip.js';
+export { checkDither, packedGIF, timed } from './pack-clip.js';
 
-const GIF_PIXELS = 67108864, FRAMES = 256;
-
-// Import repairs duplicate names. Packing must preserve them to match each clip to its source.
-function checkClipNames(animations) {
-  const seen = new Map();
-  for (const key of Object.keys(animations)) {
-    const lower = key.toLowerCase();
-    if (seen.has(lower)) fail('pack', 'animation names must be unique ignoring case: ' + seen.get(lower) + ' and ' + key);
-    seen.set(lower, key);
-  }
-}
+const FRAMES = 256;
 
 // Frame numbers are as wide as the last one, so a folder lists the frames in order.
 // animations: { idle: { frames: [{ width, height, data }], ms: 100 or [ms, …], loop: true } }; one frame is a still.
@@ -65,27 +54,6 @@ function recipeOf({ name, list, width, height, columns, rows, moving }) {
   return recipe;
 }
 export const packRecipe = (name, animations) => recipeOf(listed(name, animations));
-
-export function checkDither({ dither = false, background }) {
-  boolean(dither, 'dither');
-  if (dither && background !== undefined && background !== 'transparent') fail('dither', 'choose GIF dithering or an opaque background, not both');
-}
-
-// The packed paths have one occurrence of each native frame. A single-file caller must
-// report any failure, while a bundle can keep its sheet and say which GIF was omitted.
-export function packedGIF(project, key, { scale, autoScale, background, dither = false, exact = false, bundled = false }) {
-  const { width, height } = project, { frames } = project.animations[key], notes = [];
-  const label = bundled ? `gifs/${key}.gif` : 'GIF';
-  const fits = scale ?? Math.max(1, largestScale(frames.length * width * height, GIF_PIXELS, autoScale + 1));
-  // A recipe with fewer than 256 colours has room for transparency or a background in every frame.
-  const prepared = dither || !exact
-    ? packGIFColors(project, project.animations[key], gifBackground(background, project.palette), dither) : null;
-  const gif = animationGIF(prepared?.project ?? project, key, { scale: fits, background: prepared ? undefined : background });
-  if (prepared?.dithered) notes.push(`${label} uses ordered dithering for ${prepared.dithered} partly transparent pixel${prepared.dithered === 1 ? '' : 's'} at native resolution.`);
-  if (prepared?.reduced) notes.push(`${label} shows close colours, at most 255, in ${prepared.reduced} of ${frames.length} frames.${bundled ? ' The sheet and frames keep every colour.' : ''}`);
-  for (const note of gif.notes) notes.push(`${label}: ${note}`);
-  return { ...gif, notes };
-}
 
 // Writes the bundle to `directory`, as `render` does, with a GIF at `scale` or up to `autoScale`. An existing file stops it
 // unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over.
@@ -169,21 +137,4 @@ export function readFrames(directory) {
   const usual = [...sizes].sort((a, b) => b[1] - a[1])[0][0];
   for (const [key, a] of Object.entries(animations)) if (a.frames.length === 1 && `${a.frames[0].width}x${a.frames[0].height}` !== usual) { notes.push(`${a.frames[0].file} was left out: it is ${a.frames[0].width}×${a.frames[0].height}, not ${usual.replace('x', '×')} like the frames`); delete animations[key]; }
   return { animations, files, notes };
-}
-
-// How long frames stay: `timing` is { walk: 90, attack: [80, 40, 120], jump: { ms: 80, loop: false } }, `fps` one rate for
-// the rest, 10 a second when neither says.
-export function timed(animations, { timing = {}, fps } = {}) {
-  checkClipNames(animations);
-  if (!timing || typeof timing !== 'object' || Array.isArray(timing)) fail('timing', 'expected { "walk": 90, "attack": [80, 40, 120], "jump": { "ms": 80, "loop": false } }, times in milliseconds');
-  for (const key of Object.keys(timing)) if (!Object.hasOwn(animations, key)) fail(`timing.${key}`, `the folder has no animation of that name; it has ${Object.keys(animations).join(', ')}`);
-  const rate = fps === undefined ? { numerator: 10, denominator: 1 } : parseFrameRate(fps, 'fps');
-  return Object.fromEntries(Object.entries(animations).map(([key, a]) => {
-    const own = timing[key], given = own && typeof own === 'object' && !Array.isArray(own) ? own : { ms: own };
-    for (const field of Object.keys(given)) if (field !== 'ms' && field !== 'loop') fail(`timing.${key}.${field}`, 'expected ms and loop only');
-    if (given.loop !== undefined && typeof given.loop !== 'boolean') fail(`timing.${key}.loop`, 'expected true or false');
-    if (Array.isArray(given.ms) && given.ms.length !== a.frames.length) fail(`timing.${key}`, `${given.ms.length} times for ${a.frames.length} frames; give one time for each, or one number for all`);
-    const start = i => Math.floor((2 * i * 1000 * rate.denominator + rate.numerator) / (2 * rate.numerator));
-    return [key, { ...a, ms: given.ms ?? a.frames.map((_, i) => start(i + 1) - start(i)), ...(given.loop !== undefined && { loop: given.loop }) }];
-  }));
 }

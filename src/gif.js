@@ -1,7 +1,8 @@
 // Browser-compatible GIF89a export for sharing an animation where APNG or CSS scaling is not an option. Colours are
 // exact: nothing is quantized or dithered, so a frame that needs more than 256 colours is refused rather than
 // approximated. GIF has no partial transparency and times frames in 10 ms steps; both conversions are reported.
-import { PixelError, optionColor, stillsHaveNoAnimation, largestScale, displayPixels, hasDrawing, displayScale } from './core.js';
+import { PixelError, optionColor, stillsHaveNoAnimation, largestScale, displayPixels, displayScale } from './raster.js';
+import { hasDrawing } from './detail.js';
 
 const MAX_PIXELS = 67108864;
 // Integer arithmetic only, so table sizes never depend on an engine's logarithm.

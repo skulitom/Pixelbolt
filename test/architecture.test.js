@@ -4,6 +4,8 @@
 //   3. Exported scene player/ bundles contain the exact transitive JS modules of src/scene.js and studio/scene-player.js.
 //   4. Every relative static named import/re-export across src/, bin/, studio/ and scripts/ resolves to an existing file
 //      that actually exports that symbol (catches missing exports and typos in milliseconds before tests run).
+//   5. Single-file drawings stay independent of recipe compilation and game exports.
+//   6. The playground browser fixture can serve the full import graph of the local engine.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -11,6 +13,8 @@ import { isBuiltin } from 'node:module';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ENGINE_MODULES } from '../playground/render.js';
+import { playgroundServer } from '../scripts/qa-playground.mjs';
 import { createSceneBundle } from '../src/scene-export.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -138,6 +142,28 @@ function walkGraph(seeds, resolveEdge, linksFor = file => parseModuleLinks(readM
   return reached;
 }
 
+test('the local playground serves every module its worker and character page can import', async t => {
+  const site = await playgroundServer(root, root);
+  t.after(site.close);
+  const entries = [...ENGINE_MODULES, 'wave', 'bodies', 'crystal', 'powder', 'godot', 'runtime'];
+  const modules = walkGraph(entries.map(name => 'src/' + name + '.js'), resolveRelative);
+  for (const file of modules) {
+    const response = await fetch(site.origin + '/' + file);
+    assert.equal(response.status, 200, file);
+    assert.match(response.headers.get('content-type'), /^text\/javascript/, file);
+    assert.equal(await response.text(), readModule(file), file);
+  }
+  assert.equal((await fetch(site.origin + '/src/server.js')).status, 404);
+});
+
+test('single-file drawing paths do not load the recipe renderer or game exporters', () => {
+  const reached = walkGraph(['src/draw.js', 'src/pack-clip.js'], resolveRelative);
+  assert.ok(reached.has('src/raster.js'));
+  for (const file of ['core', 'recipe', 'authoring', 'inspect', 'import', 'export', 'pack']) {
+    assert.ok(!reached.has('src/' + file + '.js'), file + ' loaded for a direct drawing');
+  }
+});
+
 test('src/ has no circular static imports or re-exports', () => {
   const files = readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.js')).sort().map(f => `src/${f}`);
   const edges = new Map();
@@ -221,9 +247,7 @@ test('browser-compatible modules reachable from studio/ or scene player/ import 
   assert.deepEqual(browserViolations(seeds), []);
 });
 
-test('exported scene player/ folder matches the exact transitive modules of scene.js and scene-player.js', async () => {
-  const scene = JSON.parse(readFileSync(path.join(root, 'examples', 'quality', 'stride.scene.json'), 'utf8'));
-  const { files } = await createSceneBundle(scene);
+function checkPlayerModules(files) {
   const resolvePlayer = (from, specifier) => {
     assert.ok(specifier.startsWith('.'), `${from} imports ${specifier} outside the offline player`);
     return path.posix.join(path.posix.dirname(from), specifier);
@@ -234,6 +258,20 @@ test('exported scene player/ folder matches the exact transitive modules of scen
   });
   const packedNames = [...files.keys()].filter(name => name.startsWith('player/') && name.endsWith('.js'));
   assert.deepEqual(packedNames.sort(), [...needed].sort());
+}
+
+test('a scene with stable rims includes all live renderer modules in the offline player', async () => {
+  const scene = JSON.parse(readFileSync(path.join(root, 'examples', 'quality', 'stride.scene.json'), 'utf8'));
+  scene.assets.skink.stableRims = true;
+  const { files } = await createSceneBundle(scene);
+  assert.ok(files.has('player/raster.js'));
+  checkPlayerModules(files);
+});
+
+test('exported scene player/ folder matches the exact transitive modules of scene.js and scene-player.js', async () => {
+  const scene = JSON.parse(readFileSync(path.join(root, 'examples', 'quality', 'stride.scene.json'), 'utf8'));
+  const { files } = await createSceneBundle(scene);
+  checkPlayerModules(files);
   // All eighteen offline viewer members, including the rewritten HTML, in the original export order.
   const player = entries => [...entries].filter(([name]) => name.startsWith('player/') || name === 'preview.html');
   const digest = entries => {
