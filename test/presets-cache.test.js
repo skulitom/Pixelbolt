@@ -233,3 +233,23 @@ test('the first listing uses intact shipped facts only for the matching engine a
   await appendFile(engineFile, '\n// changed under the running engine\n');
   assert.deepEqual((await list()).presets[0], actual);
 });
+
+test('a fresh process imports the compilers for a missing or edited preset but skips them on a cache hit', async t => {
+  const { pkg } = await small(t);
+  // Instrument only the private copy, before starting any child process.
+  await appendFile(path.join(pkg, 'src/presets.js'), "\nconsole.log('compilers');\n");
+  const script = `import { listPresets } from './src/preset-catalog.js';
+    const { presets } = await listPresets({ cache: 'cached', concurrency: 1, budget: Infinity });
+    if (!presets.length || presets.some(p => p.error || p.unmeasured)) throw new Error(JSON.stringify(presets));
+    console.log(presets.find(p => p.name === 'coin').size);`;
+  const run = () => execFileSync(process.execPath, ['--input-type=module', '-e', script],
+    { cwd: pkg, encoding: 'utf8' }).trim().split(/\r?\n/);
+  const file = path.join(pkg, 'examples/coin.json'), coin = JSON.parse(await readFile(file, 'utf8'));
+  const size = () => `${coin.width}x${coin.height}`;
+  assert.deepEqual(run(), ['compilers', size()]);
+  assert.deepEqual(run(), [size()]);
+  coin.width++;
+  await writeFile(file, JSON.stringify(coin));
+  assert.deepEqual(run(), ['compilers', size()]);
+  assert.deepEqual(run(), [size()]);
+});

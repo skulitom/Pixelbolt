@@ -128,7 +128,7 @@ const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)
 
 async function drawingFiles(version, preload) {
   const { helpText } = await import('./help.js');
-  const { presetReply } = await import('./presets.js');
+  const { presetReply } = await import('./preset-catalog.js');
   const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
   const brushes = (await section('Brushes')).replace(/^## Brushes\n+/, '');
   const more = await Promise.all(['Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));

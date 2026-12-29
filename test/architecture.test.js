@@ -7,6 +7,7 @@
 //   5. Direct drawings and sheets stay independent of recipe compilation and game exports.
 //   6. The playground browser fixture can serve the full import graph of the local engine.
 //   7. The CLI and text help start without the recipe engine or bundle writers.
+//   8. Looking up an indexed preset can avoid loading the renderer and compilers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -162,6 +163,15 @@ test('the CLI and drawing help can start without the renderer or game exporters'
   assert.ok(reached.has('src/format-json.js'));
   for (const file of ['core', 'recipe', 'inspect', 'resolve', 'validate', 'export', 'actions', 'presets']) {
     assert.ok(!reached.has('src/' + file + '.js'), file + ' loaded before choosing a command');
+  }
+});
+
+test('preset lookup loads names and themes independently of the compilers and renderer', () => {
+  const reached = walkGraph(['src/preset-catalog.js'], resolveRelative);
+  assert.ok(reached.has('src/resolve.js'));
+  assert.ok(reached.has('src/recolor-themes.js'));
+  for (const file of ['core', 'recipe', 'authoring', 'presets', 'recolor', 'actions', 'fluid', 'fx']) {
+    assert.ok(!reached.has('src/' + file + '.js'), file + ' loaded for an indexed lookup');
   }
 });
 

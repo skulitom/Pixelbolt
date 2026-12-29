@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Skip loading the preset compilers for a name search or a listing with verified measurements. Edited examples still get measured.
+
 - `help draw` shows the eye and orb brushes. The GIF and sheet scripts include timed motion and stars. Call `printNotes(result)` for one line per adjustment and silence on a clean export.
 
 - In a [drawing script](docs/agent-craft.md#drawing-tools), `tween(0,24)` moves by time even if poses have different durations. For a single play the move ends on the last pose. For a loop it ends at the wrap.

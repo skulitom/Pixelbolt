@@ -620,7 +620,7 @@ async function holdsScene(file) {
   try { return JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, '')).format === 'pixelforge-scene'; } catch { return false; }
 }
 async function presetsText(name, full, find, out, force, brief) {
-  const { presetReply, findPreset, loadPreset, presetNext, presetPart, effectSource } = await import('../src/presets.js');
+  const { presetReply, findPreset, loadPreset, presetNext, presetPart } = await import('../src/preset-catalog.js');
   if (out !== undefined && (name === undefined || find !== undefined)) throw new Error('--out saves one preset\'s source: pixelbolt presets <name> --out <new.json>');
   if (brief && (full || name !== undefined)) throw new Error('use --brief alone for names or with --find for short matches');
   if (find !== undefined && (name !== undefined || full)) throw new Error('--find goes on its own: pixelbolt presets --find "water splash" lists the presets those words match');
@@ -630,7 +630,7 @@ async function presetsText(name, full, find, out, force, brief) {
   if (full) throw new Error('--full goes with the listing (pixelbolt presets --full); pixelbolt presets <name> prints one preset\'s source');
   // ice-spells:impact is that one effect of the set, with the symbols and colours it uses: the piece to build on.
   const { name: whole, effect } = presetPart(name), entry = await findPreset(whole, 'name', effect === undefined), loaded = await loadPreset(entry), { inlined } = loaded;
-  const source = effect === undefined ? loaded.source : effectSource(entry, loaded.source, effect);
+  const source = effect === undefined ? loaded.source : (await import('../src/presets.js')).effectSource(entry, loaded.source, effect);
   // Saved, the source is the file alone, ready to edit: printed, it sits inside this reply and takes a script to lift out.
   if (out !== undefined) {
     sourceOutput(out);
