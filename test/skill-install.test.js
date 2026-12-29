@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, copyFile, cp, link, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, cp, link, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -352,6 +352,11 @@ test('preload saves native stamps with independent data and leaves custom work t
   assert.deepEqual(await readFile(file), saved.subarray(0, 128));
   await writeFile(file, saved);
   assert.ok((await damaged.preset('coin')).frames.length);
+  // Removing the snapshot should leave loaded engine files in place, even on systems
+  // that refuse to replace a module while another process is using it.
+  const loaded = path.join(skill, 'src', 'draw-library.js');
+  const original = await stat(loaded, { bigint: true });
   assert.ok(ok(install()).removed.includes('src/poses.bin'));
+  assert.equal((await stat(loaded, { bigint: true })).ino, original.ino);
   assert.equal(await exists(file), false);
 });

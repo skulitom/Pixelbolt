@@ -178,14 +178,14 @@ async function readManifest(folder) {
 // without --force. `missing` lists this version's files that aren't there; `kept`, the changed files this version no
 // longer ships, which even --force leaves alone (and stops listing as its own).
 async function changedSince(folder, manifest, hashes) {
-  const changed = [], missing = [], shipped = new Set(Object.keys(hashes).map(file => file.toLowerCase()));
+  const changed = [], missing = [], matching = new Set(), shipped = new Set(Object.keys(hashes).map(file => file.toLowerCase()));
   for (const file of new Set([...Object.keys(manifest.files), ...Object.keys(hashes)])) {
     const now = await hashOf(path.join(folder, ...file.split('/')));
     if (now === null) { if (Object.hasOwn(hashes, file)) missing.push(file); continue; }
-    if (now === hashes[file]) continue;
+    if (now === hashes[file]) { matching.add(file); continue; }
     if (!Object.hasOwn(manifest.files, file) || now !== manifest.files[file]) changed.push(file);
   }
-  return { changed: changed.sort(), missing, kept: changed.filter(file => !shipped.has(file.toLowerCase())).sort() };
+  return { changed: changed.sort(), missing, matching, kept: changed.filter(file => !shipped.has(file.toLowerCase())).sort() };
 }
 // Recognize temporary files from earlier versions that replaced each installed file separately.
 const leftover = (file, ours) => { const match = /^(.+)\.[0-9a-f]{12}\.tmp$/.exec(file); return match !== null && ours.has(match[1]); };
@@ -230,7 +230,7 @@ async function installFiles(folder, files, version, force, draw) {
     const inner = await lstatOrNull(path.join(folder, ...sub.split('/')));
     if (inner && !inner.isDirectory()) throw new Error(`${path.join(folder, ...sub.split('/'))} is ${inner.isSymbolicLink() ? 'a link' : 'not a folder'}; remove it and install again. Nothing was written.`);
   }
-  let changed = [], missing = [], kept = [], status = stats ? 'updated' : 'installed';
+  let changed = [], missing = [], matching = new Set(), kept = [], status = stats ? 'updated' : 'installed';
   const own = new Set([...list, ...previous, SKILL_MANIFEST]), present = stats ? await filesIn(folder) : [];
   const leftovers = (present ?? []).filter(file => leftover(file, own));
   if (stats && !manifest) {
@@ -242,7 +242,7 @@ async function installFiles(folder, files, version, force, draw) {
     else if (!force) throw new Error(`${folder} already holds files this command didn't write. ${usage}`);
     else { status = 'replaced'; changed = (differ ?? []).sort(); }
   } else if (manifest) {
-    ({ changed, missing, kept } = await changedSince(folder, manifest, hashes));
+    ({ changed, missing, matching, kept } = await changedSince(folder, manifest, hashes));
     if (changed.length && !force) throw new Error(`${folder} has changes since Pixelbolt ${manifest.version ?? 'an earlier version'} installed it (${changed.slice(0, 5).join(', ')}${changed.length > 5 ? `, and ${changed.length - 5} more` : ''}). ${usage}`);
     // --force replaces the changed files this version ships; the ones it no longer ships stay as they are.
     changed = changed.filter(file => !kept.includes(file));
@@ -261,9 +261,11 @@ async function installFiles(folder, files, version, force, draw) {
   // From a checkout, npx fetches the released version of the same number, which lacks the checkout's later changes.
   if (!draw && await lstatOrNull(path.join(ROOT, '.git'))) result.warning = `Installed from a Pixelbolt checkout: the copy runs ${command} from npm, which may lack this checkout's unreleased changes. For a released copy, run npx -y pixelbolt@latest skill install.`;
   if (same) return { status: 'unchanged', ...result };
-    const target = file => path.join(folder, ...file.split('/')), removed = [];
+  const target = file => path.join(folder, ...file.split('/')), removed = [];
   // Replace installed entries by name, including an edited link. Its destination belongs to its owner.
-  const writes = list.map(file => ({ file: target(file), data: files.get(file), replaceLink: true }));
+  // Keep exact matches in place. Windows can refuse to replace a loaded module even
+  // when an update only changes the guides or removes the preloaded library.
+  const writes = list.filter(file => !matching.has(file)).map(file => ({ file: target(file), data: files.get(file), replaceLink: true }));
   for (const file of stale) if (await lstatOrNull(target(file))) removed.push(file);
   for (const file of [...removed, ...leftovers]) writes.push({ file: target(file), remove: true });
   writes.push({ file: target(SKILL_MANIFEST), replaceLink: true,
