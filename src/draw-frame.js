@@ -1,17 +1,32 @@
-// Framing for freehand drawings. Always measure all clips in the padded window, never one pose
-// at a time. The margin option translates only. An explicit fit can also remove two narrow seams
-// per axis. A removed pixel matches the same neighbour across every pose. That preserves
-// every distinct sequence of colours in the measured area, even a single pixel of motion.
-// Change only a shared index map until the complete fit is possible. Otherwise keep the original crop.
+// Freehand framing. Margin translates the whole drawing. Fit can remove up to two shared
+// seams on each axis, with the same neighbour replacing each removed pixel across all poses.
+// Contain can also match either neighbour in each pose or adjust poses separately. These
+// alternatives must preserve the same distinct visible frames and holds. Commit all or none.
 import { fail } from './raster.js';
+import { frameKind } from './frame-match.js';
 import { integer } from './source-fields.js';
 
+// A wider step can sometimes keep a background fixed instead of trimming each
+// pose separately. At the middle column each pose must allow sliding one end
+// in by one without moving its alpha edge. Read the mask in native byte order.
+const alphaMask = new Uint32Array(Uint8Array.of(0, 0, 0, 255).buffer)[0];
+function bridge(images, map, i, dx, down) {
+  const j = i + dx, prev = j - down;
+  for (const p of images) {
+    if (((p[map[i]] ^ p[map[j]]) & alphaMask) &&
+        ((p[map[prev]] ^ p[map[prev + dx]]) & alphaMask)) return false;
+  }
+  return true;
+}
+
 // Find a top-to-bottom seam one pixel wide. Swap the strides to remove a horizontal seam.
-// Each step stays in its column or moves by one. Prefer runs of identical pixels to edges and
+// A step stays in its column or moves by one, with a last resort for contain. Prefer runs of identical pixels and
 // pay extra for bends to keep straight lines straight. No candidate may erase a whole run.
-function removeSeam(images, map, cols, rows, across, down) {
+function removeSeam(images, map, cols, rows, across, down, either) {
   if (cols < 3) return false;
   const steps = new Int8Array(cols * rows), bend = 4 * images.length;
+  // A path without wider steps must always win if one exists.
+  const wide = (bend + images.length) * rows + 1;
   let cost = new Float64Array(cols), next = new Float64Array(cols);
   cost[0] = cost[cols - 1] = next[0] = next[cols - 1] = Infinity;
   for (let y = 0; y < rows; y++) {
@@ -21,12 +36,20 @@ function removeSeam(images, map, cols, rows, across, down) {
       if (cost[x - 1] + bend < best) { best = cost[x - 1] + bend; step = -1; }
       if (cost[x + 1] + bend < best) { best = cost[x + 1] + bend; step = 1; }
       const i = x * across + y * down;
+      if (either && y > 0 && best > wide) {
+        if (x > 2 && cost[x - 2] + wide < best && bridge(images, map, i, -across, down)) {
+          best = cost[x - 2] + wide; step = -2;
+        }
+        if (x < cols - 3 && cost[x + 2] + wide < best && bridge(images, map, i, across, down)) {
+          best = cost[x + 2] + wide; step = 2;
+        }
+      }
       let left = true, right = true;
       for (const pixels of images) {
         const a = pixels[map[i - across]], b = pixels[map[i]], c = pixels[map[i + across]];
         if (b !== a) left = false;
         if (b !== c) right = false;
-        if (!left && !right) { best = Infinity; break; }
+        if (either ? b !== a && b !== c : !left && !right) { best = Infinity; break; }
         if (a !== c) best++;
       }
       if (best < Infinity) possible = true;
@@ -50,12 +73,12 @@ function removeSeam(images, map, cols, rows, across, down) {
 
 // Index native pixels as words for exact RGBA equality and copies. No channel interpretation.
 const words = data => new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
-function fitMap(frames, width, left, top, cols, rows, trimX, trimY) {
+function fitMap(frames, width, left, top, cols, rows, trimX, trimY, either) {
   if (trimX > 2 || trimY > 2) return;
   const map = new Uint32Array(cols * rows), images = frames.map(frame => words(frame.data));
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) map[y * cols + x] = (top + y) * width + left + x;
-  for (let i = 0; i < trimX; i++) if (!removeSeam(images, map, cols - i, rows, 1, cols)) return;
-  for (let i = 0; i < trimY; i++) if (!removeSeam(images, map, rows - i, cols - trimX, cols, 1)) return;
+  for (let i = 0; i < trimX; i++) if (!removeSeam(images, map, cols - i, rows, 1, cols, either)) return;
+  for (let i = 0; i < trimY; i++) if (!removeSeam(images, map, rows - i, cols - trimX, cols, 1, either)) return;
   return map;
 }
 
@@ -79,10 +102,36 @@ function missingSpace(bounds, width, height, inset) {
   return shown.join(', ') + (misses.length > 3 ? `, plus ${misses.length - 3} more` : '');
 }
 
-// Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes
+// First try to keep alignment with a single set of seams. Matching a different neighbour
+// in different poses can merge poses that differ by only one pixel, so check the result.
+// As a last resort, a jump may fit one frame at a time when it cannot fit as a set.
+function containFrames(frames, w, h, margin, pad, together) {
+  const trial = frames.map(({ data, pose }) => ({ data, pose }));
+  const plan = { margin, pad, fit: true, trial: true, either: together };
+  let note;
+  if (together) {
+    note = frameTogether(trial, w, h, plan);
+    if (!note) return;
+  } else {
+    const changes = [];
+    for (const frame of trial) {
+      const result = frameTogether([frame], w, h, plan);
+      if (result === false) return;
+      if (result) changes.push(`${frame.pose[0]}[${frame.pose[1]}]`);
+    }
+    const labels = changes.slice(0, 3).join(', ') + (changes.length > 3 ? ` and ${changes.length - 3} more` : '');
+    note = `Fitted ${labels} separately for a ${margin} px margin. Check alignment.`;
+  }
+  const before = frameKind(frames), after = frameKind(trial);
+  if (frames.some((_, i) => before(i) !== after(i))) return;
+  for (const [i, frame] of trial.entries()) frames[i].data = frame.data;
+  return note;
+}
+
+// The window includes a guard pixel on each side to catch a cut-off stroke. The union includes
 // translucent marks. Choose the smallest whole-pixel shift that leaves the requested space on all sides.
 // At the guard the full size is unknown. Even an explicit fit keeps the original window then.
-export function frameTogether(frames, w, h, { margin, pad, fit }) {
+export function frameTogether(frames, w, h, { margin, pad, fit, contain, trial, either }) {
   const width = w + 2 * pad, height = h + 2 * pad;
   const bounds = [];
   let left = width, top = height, right = -1, bottom = -1;
@@ -103,8 +152,14 @@ export function frameTogether(frames, w, h, { margin, pad, fit }) {
   const cols = right - left + 1, rows = bottom - top + 1;
   const trimX = Math.max(0, cols - (w - 2 * margin)), trimY = Math.max(0, rows - (h - 2 * margin));
   const oversized = trimX + trimY > 0;
-  const map = fit && oversized && !cut ? fitMap(frames, width, left, top, cols, rows, trimX, trimY) : null;
+  const map = fit && oversized && !cut ? fitMap(frames, width, left, top, cols, rows, trimX, trimY, either) : null;
   if (cut || (oversized && !map)) {
+    if (trial) return false;
+    if (contain && !cut && frames.length > 1) {
+      const common = trimX <= 2 && trimY <= 2 && containFrames(frames, w, h, margin, pad, true);
+      const fitted = common || containFrames(frames, w, h, margin, pad, false);
+      if (fitted) return fitted;
+    }
     note = `Could not leave a ${margin} px margin. Kept the original position. ` +
       `Need ${missingSpace(bounds, width, height, pad + margin)}. ` +
       (cut ? 'Move marks closer to the canvas.' : 'Reduce the drawing or its range of motion.');
@@ -137,10 +192,13 @@ export function frameTogether(frames, w, h, { margin, pad, fit }) {
   return note;
 }
 
-export function framing(width, height, { margin, fit }) {
+export function framing(width, height, { margin, fit, contain }) {
+  if (contain !== undefined && (fit !== undefined || margin !== undefined)) fail('options', 'use contain alone, without margin or fit');
   if (margin !== undefined && fit !== undefined) fail('options', 'use either margin or fit');
-  if (fit === undefined && margin === undefined) return { pad: 0 };
-  const value = fit !== undefined ? fit : margin;
-  integer(value, fit !== undefined ? 'fit' : 'margin', 0, Math.floor((Math.min(width, height) - 1) / 2));
-  return { pad: value ? value + 1 : 0, margin: value, fit: fit !== undefined };
+  if (fit === undefined && margin === undefined && contain === undefined) return { pad: 0 };
+  const [mode, value] = contain !== undefined ? ['contain', contain] : fit !== undefined ? ['fit', fit] : ['margin', margin];
+  integer(value, mode, 0, Math.floor((Math.min(width, height) - 1) / 2));
+  // Contain can pull in a mark three pixels beyond an edge, plus one guard pixel.
+  const pad = mode === 'contain' ? Math.max(4, value + 1) : value + 1;
+  return { pad: value ? pad : 0, margin: value, fit: mode !== 'margin', contain: mode === 'contain' };
 }

@@ -19,14 +19,16 @@
 // Tilted ovals keep narrow tips connected and light the unstretched surface.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // A negative polar distance projects a point back along the ray. Shape radii stay nonnegative.
-// Frame all clips together. The optional margin only translates. Fit can also remove shared seams.
-// Never shift poses independently or redraw a callback.
+// Measure all clips together. Only contain allows independent adjustments after a shared fit
+// fails. Never redraw a callback or turn distinct poses into a hold. If asked, report
+// repeated poses within each clip after framing and before GIF colour reduction.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
 import { paintLine, cosDeg, sinDeg, roundHalfAway } from './craft.js';
 import { encodePNG } from './png.js';
 import { framing, frameTogether } from './draw-frame.js';
+import { frameKind } from './frame-match.js';
 import { writeFileGroup } from './write-group.js';
 
 const position = n => number(n, 'coordinate', -16384, 16384);
@@ -591,7 +593,7 @@ export async function still(file, width, height, draw, options = {}) {
   integer(height, 'height', 1, STILL_SIDE);
   const problem = frameTotalProblem(1, width, height);
   if (problem) fail('size', problem);
-  fields(options, ['margin', 'fit'], 'options');
+  fields(options, ['margin', 'fit', 'contain'], 'options');
   const plan = framing(width, height, options), { pad } = plan;
   const p = canvas(width + 2 * pad, height + 2 * pad, pad);
   await draw(p);
@@ -602,12 +604,30 @@ export async function still(file, width, height, draw, options = {}) {
 }
 
 // Draw the timeline just once. Only a full sprite bundle can include a review image.
+function repeatedPoses(clips) {
+  const pairs = [];
+  let count = 0;
+  for (const [key, { frames }] of Object.entries(clips)) {
+    if (frames.length < 2) continue;
+    const kind = frameKind(frames);
+    for (let i = 0; i < frames.length; i++) {
+      const first = kind(i);
+      if (first === i) continue;
+      count++;
+      if (pairs.length < 3) pairs.push(`${key}[${i}] = [${first}]`);
+    }
+  }
+  if (count > pairs.length) pairs.push(`and ${count - pairs.length} more`);
+  if (count) return `Repeated poses in ${pairs.join(', ')}. Check for unintended holds.`;
+}
+
 async function drawClips(width, height, timing, draw, options, review) {
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);
-  fields(options, ['scale', 'background', 'dither', 'margin', 'fit', ...(review ? ['look'] : [])], 'options');
-  const { margin, fit, ...pack } = options;
-  const plan = framing(width, height, { margin, fit }), { pad } = plan;
+  fields(options, ['scale', 'background', 'dither', 'margin', 'fit', 'contain', 'distinct', ...(review ? ['look'] : [])], 'options');
+  const { margin, fit, contain, distinct, ...pack } = options;
+  if (distinct !== undefined) boolean(distinct, 'distinct');
+  const plan = framing(width, height, { margin, fit, contain }), { pad } = plan;
   const { checkDither, timed } = await import('./pack-clip.js');
   checkDither(options);
   if (options.look !== undefined) boolean(options.look, 'look');
@@ -635,42 +655,45 @@ async function drawClips(width, height, timing, draw, options, review) {
       if (pad) frames[i].pose = [key, i];
     }
   }
-  const note = pad && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, plan);
-  return { clips, pack: { ...pack, autoScale: 4 }, note };
+  const notes = [
+    pad && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, plan),
+    distinct && repeatedPoses(clips)
+  ].filter(Boolean);
+  return { clips, pack: { ...pack, autoScale: 4 }, notes };
 }
 
 // A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
 export async function sprite(directory, name, width, height, timing, draw, options = {}) {
   portableName(name, 'name');
-  const { clips, pack, note } = await drawClips(width, height, timing, draw, options, true);
+  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, timing, draw, options, true);
   const { savePack } = await import('./pack.js');
   const result = await savePack(directory, name, clips, pack);
   result.notes ??= [];
-  if (note) result.notes.unshift(note);
+  result.notes.unshift(...drawingNotes);
   return result;
 }
 
 // Just the native PNG frames, sheet, timed atlas and GIFs. Share sprite's drawing clock.
 export async function sheet(directory, name, width, height, timing, draw, options = {}) {
   portableName(name, 'name');
-  const { clips, pack, note } = await drawClips(width, height, timing, draw, options, false);
+  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, timing, draw, options, false);
   const { saveSheet } = await import('./pack-sheet.js');
   const result = await saveSheet(directory, name, clips, pack);
-  if (note) result.notes.unshift(note);
+  result.notes.unshift(...drawingNotes);
   return result;
 }
 
 // A single GIF uses the packed playback rules and the rounded clock of the file that was written.
 export async function gif(file, width, height, timing, draw, options = {}) {
   if (typeof file !== 'string' || !/\.gif$/i.test(file)) fail('file', 'expected a GIF path ending in .gif');
-  const { clips, pack, note } = await drawClips(width, height, { gif: timing }, draw, options, false);
+  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, { gif: timing }, draw, options, false);
   const { frames, ms, loop = true } = clips.gif;
   const images = frames.map(({ data }, i) => ({ data, duration: Array.isArray(ms) ? ms[i] : ms }));
   const project = { width, height, frames: images, animations: { gif: { loop, frames: images.map((_, i) => i) } } };
   const { packedGIF } = await import('./pack-clip.js');
   const encoded = packedGIF(project, 'gif', pack);
   const { scale, duration, notes } = encoded;
-  if (note) notes.unshift(note);
+  notes.unshift(...drawingNotes);
   await writeFileGroup([{ file, data: encoded.data }], false);
   return { file, width: encoded.width, height: encoded.height, scale, frames: frames.length, duration, loop, notes };
 }

@@ -1411,3 +1411,166 @@ test('the Footsteps example keeps a repeating ground and eight distinct poses', 
     for (let x = 0; x < 32; x++) assert.equal(pixels[104 * width + 4 * x] !== 'clear', (x + 3 * i) % 8 === 4);
   });
 });
+
+test('contain keeps a whole jump, the timing and intentional holds even across clips', async t => {
+  const dir = await folder(t), timing = { leap: { ms: [60, 100, 80, 110], loop: false }, still: 90 };
+  let calls = 0;
+  const draw = ({ box }, i, key) => {
+    calls++;
+    const y = key === 'still' ? 3 : [7, -2, -2, 6][i];
+    box('#39b', 2, y, 3, 2);
+  };
+  const result = await sheet(dir, 'jump', 10, 10, timing, draw, { contain: 1 });
+  assert.equal(calls, 5);
+  assert.deepEqual(result.notes, ['Fitted leap[1], leap[2] separately for a 1 px margin. Check alignment.']);
+  const atlas = JSON.parse(await readFile(path.join(dir, 'jump.atlas.json')));
+  assert.equal(atlas.animations.leap.loop, false);
+  assert.deepEqual(atlas.animations.leap.frames.map(name => atlas.frames[name].duration), timing.leap.ms);
+  for (const [i, top] of [7, 1, 1, 6, 3].entries()) {
+    const img = await picture(dir, i < 4 ? `frames/leap-${i}.png` : 'frames/still-0.png');
+    for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) {
+      const painted = y >= top && y < top + 2 && x >= 2 && x < 5;
+      assert.equal(pixel(img, x, y), painted ? '3399bbff' : '00000000');
+    }
+  }
+});
+
+test('contain matches either neighbour on a shared seam only if poses stay distinct', async t => {
+  const dir = await folder(t);
+  const draw = mark => ({ ink, stamp, dot }, i) => {
+    ink('abc', '#100 #200 #300');
+    stamp(0, 3, i ? 'abbc' : 'aabc');
+    if (mark) dot(i ? '#1f2' : '#32f', 0, 1);
+  };
+  const original = await sheet(dir, 'original', 5, 6, { walk: [80, 90] }, draw(false), { contain: 1 });
+  assert.match(original.notes[0], /Kept the original/);
+  for (let i = 0; i < 2; i++) assert.equal(pixel(await picture(dir, 'frames/walk-' + i + '.png'), 1, 3), i ? '220000ff' : '110000ff');
+  const dest = path.join(dir, 'marked');
+  const fitted = await sheet(dest, 'unit', 5, 6, { walk: [80, 90] }, draw(true), { contain: 1 });
+  assert.match(fitted.notes[0], /Removed 1 vertical seam/);
+  for (let i = 0; i < 2; i++) {
+    const img = await picture(dest, 'frames/walk-' + i + '.png');
+    assert.deepEqual([0,1,2,3,4].map(x => pixel(img, x, 3)), ['00000000', '110000ff', '220000ff', '330000ff', '00000000']);
+    assert.equal(pixel(img, 1, 1), i ? '11ff22ff' : '3322ffff');
+  }
+});
+
+test('contain trims the same columns in a fixed platform below moving stripes, in either orientation', async t => {
+  const dir = await folder(t);
+  for (const vertical of [true, false]) {
+    const dest = path.join(dir, String(vertical)), [w, h] = vertical ? [7, 6] : [6, 7];
+    const result = await sheet(dest, 'stripes', w, h, { move: [80, 100] }, ({ ink, dot }, i) => {
+      // To preserve every run, a common seam must take column 1 then
+      // column 3. Independent trims change the middle bands of row 2.
+      ink('abcde', '#100 #200 #300 #400 #500');
+      const rows = i ? ['abbcde', 'abcdde', 'abbccd', 'd'] : ['aabcde', 'abccde', 'abbccd', 'c'];
+      rows.forEach((row, y) => [...row].forEach((c, x) => vertical ? dot(c, x, y + 1) : dot(c, y + 1, x)));
+    }, { contain: 1 });
+    assert.match(result.notes[0], vertical ? /Removed 1 vertical seam/ : /Removed 1 horizontal seam/);
+    for (let i = 0; i < 2; i++) {
+      const image = await picture(dest, `frames/move-${i}.png`);
+      const at = (x, y) => vertical ? pixel(image, x, y) : pixel(image, y, x);
+      const expected = ['.......', '.12345.', '.12345.', '.12234.', i ? '.4.....' : '.3.....', '.......'];
+      expected.forEach((row, y) => [...row].forEach((c, x) =>
+        assert.equal(at(x, y), c === '.' ? '00000000' : c + c + '0000ff')));
+    }
+  }
+});
+
+test('a wider shared trim stops at an alpha edge on both ends of the step', async t => {
+  const dir = await folder(t);
+  const r = await sheet(dir, 'gap', 7, 6, { move: [80, 100] }, ({ ink, stamp }, i) => {
+    ink('abcde', '#100 #200 #300 #400 #500');
+    stamp(0, 1, i ? 'abbcde abcdde abbccd d.....' : 'aa.bc. abc..e abbccd c.....');
+  }, { contain: 1 });
+  assert.match(r.notes[0], /Kept the original/);
+  const image = await picture(dir, 'frames/move-0.png');
+  assert.equal(pixel(image, 0, 1), '110000ff');
+  assert.equal(pixel(image, 2, 1), '00000000');
+});
+
+test('contain keeps the original group if a late pose fails or two independent shifts would collide', async t => {
+  const dir = await folder(t);
+  for (const [name, wide] of [['collision', false], ['stripe', true]]) {
+    const draw = ({ dot }, i) => {
+      if (i < 2) dot('#c89', i === 0 ? -1 : 8, 4);
+      else if (!wide) dot('#c89', 1, 4);
+      else for (let x = 0; x < 9; x++) dot(x % 2 ? '#447' : '#3fa', x, 4);
+    };
+    const options = { scale: 1 };
+    const file = path.join(dir, name + '.gif'), original = path.join(dir, name + '-before.gif');
+    const r = await gif(file, 9, 9, [70, 80, 90], draw, { ...options, contain: 1 });
+    assert.match(r.notes[0], /Kept the original/);
+    await gif(original, 9, 9, [70, 80, 90], draw, options);
+    assert.deepEqual(await readFile(file), await readFile(original));
+  }
+});
+
+test('contain respects its guard, reports large groups and checks options before drawing', async t => {
+  const dir = await folder(t);
+  const file = path.join(dir, 'edge.png'), edge = (p, x) => p.box('#ff36', x, 2, 6, 1);
+  const r = await still(file, 9, 7, p => edge(p, -3), { contain: 1 });
+  assert.match(r.notes[0], /Shifted the drawing by \[4,0\]/);
+  const moved = await picture(dir, 'edge.png');
+  for (let x = 1; x < 7; x++) assert.equal(pixel(moved, x, 2), 'ffff3366');
+  const stopped = await still(path.join(dir, 'guard.png'), 9, 7, p => edge(p, -4), { contain: 1 });
+  assert.match(stopped.notes[0], /Kept the original.*5\+ px at the left/);
+  const changes = await gif(path.join(dir, 'five.gif'), 12, 10, Array(5).fill(90),
+    (p, i) => p.dot('#391', i % 2 ? -1 : 12, 2 + i), { contain: 1 });
+  assert.match(changes.notes[0], /gif\[0\], gif\[1\], gif\[2\] and 2 more separately/);
+  const fail = () => assert.fail('unreachable');
+  for (const contain of [-1, 4, true, null, 1.5]) await assert.rejects(still(file, 9, 7, fail, { contain }), /contain/);
+  for (const other of ['margin', 'fit']) await assert.rejects(sprite(dir, 'name', 9, 7, { run: [60] }, fail, { contain: 1, [other]: 0 }), /use contain alone/);
+});
+
+test('distinct reports a repeated loop end between framing and GIF notes without touching playback', async t => {
+  const dir = await folder(t), ms = [10, 80, 90], options = { contain: 1 };
+  const draw = ({ dot }, i) => dot('#fcc', i % 2, 3);
+  const one = await gif(path.join(dir, 'one.gif'), 8, 8, ms, draw, options);
+  const two = await gif(path.join(dir, 'two.gif'), 8, 8, ms, draw, { ...options, distinct: true });
+  assert.deepEqual(await readFile(one.file), await readFile(two.file));
+  assert.equal(two.frames, 3);
+  assert.match(one.notes[0], /Shifted every frame/);
+  assert.match(one.notes[1], /20 ms minimum/);
+  assert.deepEqual(two.notes, [one.notes[0], 'Repeated poses in gif[2] = [0]. Check for unintended holds.', one.notes[1]]);
+});
+
+test('distinct starts over per clip, ignores hidden RGB and limits its report', async t => {
+  const dir = await folder(t);
+  const draw = ({ dot, data }, i, key) => {
+    dot('ruby', 3, key === 'walk' ? 2 + i : 2 + i % 2);
+    data[0] = i;
+  };
+  const clips = { a: 60, walk: [50, 60], b: [80, 80], run: [80, 80, 80, 80, 80, 80], idle: [70, 80, 70] };
+  const r = await sheet(dir, 'unit', 8, 8, clips, draw, { distinct: true });
+  assert.deepEqual(r.notes, ['Repeated poses in run[2] = [0], run[3] = [1], run[4] = [0], and 2 more. Check for unintended holds.']);
+  const quiet = await sprite(path.join(dir, 'game'), 'unit', 8, 8, { a: 60, walk: [50, 60], b: [80, 80] }, draw, { distinct: true });
+  assert.deepEqual(quiet.notes, []);
+});
+
+test('distinct compares native frames, including low alpha and the final crop', async t => {
+  const dir = await folder(t), ms = [60, 70];
+  const tiny = ({ dot }, i) => {
+    dot('#bee', 2, 2);
+    dot(i ? '#abc1' : '#abc2', 3, 3);
+  };
+  const a = await gif(path.join(dir, 'tiny.gif'), 8, 8, ms, tiny, { distinct: true });
+  assert.ok(!a.notes.some(note => note.includes('Repeated poses')));
+  const r = await sprite(path.join(dir, 'game'), 'unit', 8, 8, { fall: ms }, ({ dot }, i) => {
+    dot('#bee', 2, 2);
+    dot('#abc', -1, i);
+    dot('#def', 8, 3);
+  }, { margin: 1, distinct: true });
+  assert.match(r.notes[0], /Kept the original position/);
+  assert.match(r.notes[1], /fall\[1\] = \[0\]/);
+});
+
+test('distinct is a boolean clip option checked before painting', async t => {
+  const dir = await folder(t), fail = () => assert.fail('unexpected paint');
+  for (const distinct of [0, 1, null, 'false']) {
+    await assert.rejects(gif(path.join(dir, 'x.gif'), 8, 8, [50, 60], fail, { distinct }), /distinct/);
+  }
+  await assert.rejects(still(path.join(dir, 'x.png'), 8, 8, fail, { distinct: true }), /distinct/);
+  const r = await sheet(dir, 'unit', 8, 8, { idle: [80, 80] }, ({ dot }) => dot('gold', 3, 3), { distinct: false });
+  assert.deepEqual(r.notes, []);
+});

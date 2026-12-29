@@ -4,6 +4,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Ask for `distinct:true` when drawing a GIF, sheet or sprite to flag repeated poses within each clip. Check the returned notes for frame numbers.
+
+- For a jump or free-floating loop that overshoots the canvas, try [`contain:1`](docs/agent-craft.md#drawing-tools). If a shared fit fails, Pixelbolt can fit poses separately. Check the returned notes for changes to alignment.
+
 - Start from a runnable drawing with `pixelbolt help draw png`. Choose `gif`, `sheet`, `walk` or `game` for animation. MCP `pixel_help` returns the same script with topic `draw` and the format as `name`.
 
 - Plant feet against a scrolling ground with `step` and `travel` in drawing scripts. Add a timed bob with `wave`. Try [the eight-pose walk](docs/agent-craft.md#footsteps).
