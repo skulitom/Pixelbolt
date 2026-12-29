@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Tilt a lit oval for a wing, leaf or lens with `oval('leaf',9,16,6,3,40)`. The last argument is a clockwise angle in degrees.
+
 - For repeated [offline drawing](docs/agent-guide.md#skill-installation-options), add `--preload` to `skill install --draw`. It renders the shipped clips at installation so later scripts can read their native pixels and timing directly.
 
 - For a [preset stamp](docs/agent-craft.md#drawing-with-a-preset), try `keyframes:1` for a highlight or `keyframes:4` for a short sequence of representative poses lasting the original time. The existing `frames` option still samples at even steps.

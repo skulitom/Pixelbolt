@@ -1264,3 +1264,54 @@ test('adaptive timing can omit a clear tail, retain a brief change and handle en
   assert.equal(blink.length, 2);
   assert.equal(new Set(blink.map(f => f.data[3])).size, 2);
 });
+
+test('tilting an oval keeps the full reflection across a crop and under equivalent turns', async t => {
+  const dir = await folder(t);
+  async function sample(name, x, y, ...shape) {
+    await still(path.join(dir, name), 25, 25, ({ oval }) => oval('gold', x, y, ...shape));
+    return picture(dir, name);
+  }
+  const tilted = await sample('tilt.png', 12, 12, 10, 3, 34);
+  assert.equal(pixel(tilted, 6, 7), 'fffbd8ff');
+  assert.equal(pixel(tilted, 12, 12), 'ffc940ff');
+  assert.equal(pixel(tilted, 18, 16), 'c45522ff');
+  assert.equal(pixel(tilted, 18, 7), '00000000');
+  assert.deepEqual(await sample('swap.png', 12, 12, 3, 10, 124), tilted);
+  assert.deepEqual(await sample('reverse.png', 12, 12, 10, 3, -146), tilted);
+  assert.deepEqual(await sample('quarter.png', 12, 12, 3, 10, 90), await sample('flat.png', 12, 12, 10, 3));
+  assert.deepEqual(await sample('round.png', 12, 12, 8, 8, -32.5), await sample('disk.png', 12, 12, 8));
+  const cropped = await sample('part.png', 3, 5, 10, 3, 34);
+  for (let y = 0; y < 18; y++) for (let x = 0; x < 16; x++) {
+    assert.equal(pixel(cropped, x, y), pixel(tilted, x + 9, y + 7));
+  }
+});
+
+test('tilted hairlines reach both tips with no skipped or double-painted pixels', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'hair.png'), 191, 191, p => {
+    const { oval, data } = p;
+    assert.throws(() => oval('#fff', 1, 2, 1, 2, NaN), /angle/);
+    assert.throws(() => oval('#fff', 1, 2, 1, -2, 24), /radii/);
+    for (const r of [0, 1]) for (const angle of [7, 17.5, 34, 55, 81, 96, 102.5, 135, 164]) {
+      data.fill(0);
+      oval('#fee8', 95, 95, 92, r, angle);
+      const across = angle < 45 || angle > 135;
+      let last, slices = 0;
+      for (let i = 0; i < 191; i++) {
+        let start, end;
+        for (let j = 0; j < 191; j++) {
+          const a = data[4 * (across ? i + j * 191 : j + i * 191) + 3];
+          if (!a) continue;
+          assert.equal(a, 136);
+          start ??= j;
+          end = j;
+        }
+        if (start === undefined) continue;
+        if (last) assert.ok(i === last.i + 1 && start <= last.end + 1 && end >= last.start - 1);
+        last = { i, start, end };
+        slices++;
+      }
+      assert.ok(slices >= 131);
+    }
+  });
+});

@@ -14,6 +14,7 @@
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
+// Tilted ovals keep narrow tips connected and light the unstretched surface.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // Frame all clips together. The optional margin only translates. Fit can also remove shared seams.
 // Never shift poses independently or redraw a callback.
@@ -68,6 +69,17 @@ function metalFace(depth) {
   if (depth < .57) return 4;
   if (depth < .72) return 3;
   return depth < .87 ? 2 : 3;
+}
+
+// The signed distance across one chord of the unit disk, as a fraction of its half-width.
+// An extra pixel at a thin tip can be just outside the disk. Keep its lighting at the rim.
+function chord(u, v) {
+  const r = Math.sqrt(Math.max(0, 1 - v * v));
+  return Math.abs(u) >= r ? Math.sign(u) : u / r;
+}
+
+function faceTone(tones, depth) {
+  return tones[tones.length === 7 ? metalFace(depth) : depth < .30 ? 2 : depth > .61 ? 0 : 1];
 }
 
 // Intermediate bands soften the change as a turning stroke crosses the highlight.
@@ -247,8 +259,7 @@ function canvas(width, height, pad) {
         if (!span) columns.set(x, span = column(x));
         const [y0, y1] = span, u = (x - x0 + .5) / (x1 - x0 + 1), v = (y - y0 + .5) / (y1 - y0 + 1);
         const depth = u * .42 + v * .58;
-        const tone = tones.length === 7 ? metalFace(depth) : depth < .30 ? 2 : depth > .61 ? 0 : 1;
-        paint(x, y, tones[tone]);
+        paint(x, y, faceTone(tones, depth));
       }
     }
   }
@@ -278,8 +289,38 @@ function canvas(width, height, pad) {
       return [y - lo, y + lo];
     }, keep);
   }
-  function oval(c, x, y, rx, ry = rx) {
-    ellipse(c, coord(x), coord(y), coord(rx), coord(ry));
+  // Scan the longer screen axis. Where a narrow end fits between two pixels, pick its
+  // nearest pixel. The centre moves at most one step between slices, keeping tips joined.
+  function oval(c, x, y, rx, ry = rx, angle = 0) {
+    x = coord(x); y = coord(y); rx = coord(rx); ry = coord(ry);
+    let turn = degrees(angle) % 180;
+    if (turn < 0) turn += 180;
+    if (turn >= 90) { [rx, ry] = [ry, rx]; turn -= 90; }
+    if (!turn || rx === ry) return ellipse(c, x, y, rx, ry);
+    if (rx < 0 || ry < 0) fail('oval', 'expected nonnegative radii');
+    const tones = shades(c), s = sinDeg(turn), t = cosDeg(turn);
+    const a = (rx + .5) * (rx + .5), b = (ry + .5) * (ry + .5);
+    const xx = a * t * t + b * s * s, xy = (a - b) * s * t, yy = b * t * t + a * s * s;
+    const across = xx > yy, major = Math.max(xx, yy), reach = Math.floor(Math.sqrt(major));
+    const x0 = -left - x, y0 = -top - y, x1 = x0 + width - 1, y1 = y0 + height - 1;
+    const start = Math.max(-reach, across ? x0 : y0), end = Math.min(reach, across ? x1 : y1);
+    for (let i = start; i <= end; i++) {
+      const centre = xy * i / major, half = Math.sqrt(a * b * Math.max(0, major - i * i)) / major;
+      let lo = Math.ceil(centre - half), hi = Math.floor(centre + half);
+      if (lo > hi) lo = hi = Math.sign(centre) * Math.round(Math.abs(centre));
+      lo = Math.max(lo, across ? y0 : x0);
+      hi = Math.min(hi, across ? y1 : x1);
+      for (let j = lo; j <= hi; j++) {
+        const dx = across ? i : j, dy = across ? j : i;
+        if (tones.length === 1) { paint(x + dx, y + dy, tones[0]); continue; }
+        // Undo the stretch before measuring light from the top left. Screen-aligned
+        // shading alone loses the reflection on a narrow shape pointing down and right.
+        const u = rx ? (t * dx + s * dy) / (rx + .5) : 0, v = ry ? (t * dy - s * dx) / (ry + .5) : 0;
+        const nx = t * u - s * v, ny = s * u + t * v;
+        const depth = .5 + .21 * chord(nx, ny) + .29 * chord(ny, nx);
+        paint(x + dx, y + dy, faceTone(tones, depth));
+      }
+    }
   }
   const degrees = n => number(n, 'angle', -3600000, 3600000);
   function polar(x, y, r, angle) {
