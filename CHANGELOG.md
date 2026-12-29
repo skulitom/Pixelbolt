@@ -4,6 +4,14 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Use `node bin/draw.mjs --help stamp` or the offline launcher to add motion and details to a preset. The example creates a floating pickup.
+
+- The offline drawing kit includes the same clip examples as the checkout. The starter shows a complete preset command and the preset help lists the switches in three lines.
+
+- Mirror a preset with `--flip-x` or `flipX: true` and keep attachment points aligned. Change an effect palette in the same drawing command with `--recolor`.
+
+- Drawing searches flag opaque clips. Use `--transparent` or `preset(name, {transparent:true})` to leave out declared backgrounds while keeping the foreground colours. Full preset listings include `opaque` for clips with no transparency.
+
 - Choose how a preset plays with `--once`, `--loop` or `--ping-pong`. Set delays with `--ms` and enlarge the GIF with `--scale`. Game PNGs and landmarks stay at their native resolution.
 
 - Ask for a projectile by direction with `--find fireball right` or `--find ice projectile down-left`. The drawing launcher also accepts directions in place of these clip names.

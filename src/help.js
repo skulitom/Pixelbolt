@@ -2,7 +2,8 @@
 // guides, the recipe schema, a complete example, then the schema of each source format. The presets topics are built
 // from examples/ when asked (presets.js), so they are listed here but served by the caller.
 // The draw topic and local launchers use the same runnable examples from the craft notes.
-// The launcher has a short card for individual icons as well as full PNG and animation examples.
+// The launcher has short examples for individual icons and for drawing over an existing clip.
+// Copy the complete stamp example from the guide. The launcher accepts its function export.
 // Keep clean runs silent. A shifted crop or a rounded delay must still reach the caller.
 import { readFile } from 'node:fs/promises';
 import { PixelError } from './raster.js';
@@ -315,7 +316,11 @@ function drawingExample(text, name, asArray = false) {
 // for a checkout or resolve the package name. The checkout reads the same source on demand.
 export async function drawingScripts() {
   const text = (await readFile(new URL(HELP_TOPICS.draw, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
-  return Object.fromEntries(['png', 'icon', 'gif', 'apng', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
+  const examples = Object.fromEntries(['png', 'icon', 'gif', 'apng', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
+  const section = helpDocument('craft', text, 'Drawing over a clip');
+  const stamp = /^```js\n(export default async[\s\S]+?)\n```$/m.exec(section)?.[1];
+  if (!stamp) throw new Error('Missing stamp example in the craft notes');
+  return { ...examples, stamp };
 }
 
 // A document topic as text: the quick start without a topic, a guide (its opening and sections, one section, or what

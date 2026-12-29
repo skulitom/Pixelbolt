@@ -1,10 +1,14 @@
 // Native preset stamps for the drawing API. Select one clip through the usual compiler,
 // retaining playback order and contact metadata. A prepared drawing skill can supply a saved
 // native clip. Both paths use the same validation, pose reduction and runtime clock.
+// Mirror only selected frames, including their runtime pivots, marker offsets
+// and measured horizontal travel. Never modify the original data.
 // Keep the animation choices useful from JavaScript and the drawing command.
+// Omit only declared backgrounds on request. Never turn a foreground colour
+// transparent. Check the result after choosing poses.
 // Build the search listing while the source's complete project is in memory.
-import { fail } from './raster.js';
-import { fields, integer } from './source-fields.js';
+import { fail, isObject } from './raster.js';
+import { boolean, fields, integer } from './source-fields.js';
 import { frameAt } from './runtime.js';
 
 // Only use measured steps. The sidecar fitter checks against the final rendered points, rejects
@@ -21,7 +25,37 @@ async function travelOf(project, metadata, key) {
   return x;
 }
 
-async function compile(name, { animation, frames, keyframes, size, recolor }) {
+// Body backgrounds sit under the simulation. Powder can inherit an opaque
+// backdrop from its starter table. In recipes an artist can paint the sky in
+// several colours. Hide only whole, explicitly named background layers.
+function withoutBackdrop(source) {
+  if (source?.format === 'pixelforge-bodies' && isObject(source.effects)) {
+    const effects = Object.entries(source.effects).map(([name, effect]) => {
+      if (!isObject(effect)) return [name, effect];
+      const { background, ...rest } = effect;
+      return [name, rest];
+    });
+    return { ...source, effects: Object.fromEntries(effects) };
+  }
+  if (source?.format === 'pixelforge-powder') return { ...source, background: 'transparent' };
+  if (source?.format === undefined && Array.isArray(source?.frames)) {
+    const frames = source.frames.map(frame => {
+      if (!Array.isArray(frame?.layers)) return frame;
+      const layers = frame.layers.map(layer => /^(background|sky|backdrop)$/i.test(layer?.name)
+        ? { ...layer, visible: false } : layer);
+      return { ...frame, layers };
+    });
+    return { ...source, background: 'transparent', frames };
+  }
+  return source;
+}
+
+function hasClearPixel({ data }) {
+  for (let i = 3; i < data.length; i += 4) if (data[i] === 0) return true;
+  return false;
+}
+
+async function compile(name, { animation, frames, keyframes, size, recolor, transparent }) {
   const { findPreset, loadPreset, presetPart, effectSource } = await import('./presets.js');
   const { compileAction } = await import('./actions.js');
   const { name: whole, effect } = presetPart(name), entry = await findPreset(whole);
@@ -30,7 +64,7 @@ async function compile(name, { animation, frames, keyframes, size, recolor }) {
   if (keyframes !== undefined && document.format === 'pixelforge-autotile') {
     fail('keyframes', 'expected an animation. The frames of a tile set are its tiles');
   }
-  const result = compileAction(document, {
+  const result = compileAction(transparent ? withoutBackdrop(document) : document, {
     preset: name, frames, size, recolor, animation: animation === undefined ? undefined : [animation]
   });
   return nativeClip(name, result, keyframes);
@@ -52,25 +86,48 @@ async function nativeClip(name, { project, warnings, projectWarnings, metadata }
   };
 }
 
+// Match the canvas player. The left edge of pixel x moves to the right
+// edge of pixel width - 1 - x, so world coordinates reflect about width / 2.
+// Mirror each shared pose once, including any repeated holds.
+function mirrored(poses, width) {
+  const seen = new Map(), reflect = ([x, y]) => [width - x, y];
+  return poses.map(pose => {
+    if (seen.has(pose)) return seen.get(pose);
+    const next = { ...pose, data: new Uint8ClampedArray(pose.data) };
+    const pixels = new Uint32Array(next.data.buffer);
+    for (let i = 0; i < pixels.length; i += width) pixels.subarray(i, i + width).reverse();
+    if (pose.anchor) next.anchor = reflect(pose.anchor);
+    if (pose.points) next.points = Object.fromEntries(Object.entries(pose.points).map(([name, p]) => [name, reflect(p)]));
+    seen.set(pose, next);
+    return next;
+  });
+}
+
 // Read a single clip in playback order, retaining its native pixels and clock. Use the same
 // resolver, compiler and playback rules as the CLI and game runtime, without writing a sheet.
 export async function readPreset(name, options = {}, load) {
-  fields(options, ['animation', 'frames', 'keyframes', 'size', 'recolor'], 'preset');
-  const { animation, frames, keyframes, size, recolor } = options;
+  fields(options, ['animation', 'frames', 'keyframes', 'size', 'recolor', 'transparent', 'flipX'], 'preset');
+  const { animation, frames, keyframes, size, recolor, transparent, flipX } = options;
+  if (flipX !== undefined) boolean(flipX, 'flipX');
+  if (transparent !== undefined) boolean(transparent, 'transparent');
   if (keyframes !== undefined) {
     integer(keyframes, 'keyframes', 1, 256);
     if (frames !== undefined) fail('keyframes', 'choose frames or keyframes');
   }
   if (animation !== undefined && (typeof animation !== 'string' || !animation)) fail('animation', 'expected one animation name');
-  const saved = load && typeof name === 'string' && frames === undefined && size === undefined && recolor === undefined
+  const saved = load && typeof name === 'string' && frames === undefined && size === undefined && recolor === undefined && !transparent
     ? await load(name, animation) : undefined;
   const { width, height, animation: key, frames: poses, loop, travel: motion, notes } =
-    saved ?? await compile(name, { animation, frames, keyframes, size, recolor });
+    saved ?? await compile(name, { animation, frames, keyframes, size, recolor, transparent });
   const duration = poses.reduce((t, f) => t + f.duration, 0);
   const shorten = keyframes !== undefined && keyframes < poses.length;
-  const ordered = shorten ? (await import('./draw-poses.js')).keyPoses(poses, keyframes, loop) : poses;
+  const chosen = shorten ? (await import('./draw-poses.js')).keyPoses(poses, keyframes, loop) : poses;
+  const ordered = flipX ? mirrored(chosen, width) : chosen;
+  if (transparent && !ordered.every(hasClearPixel)) {
+    fail('transparent', 'a frame still fills the canvas after removing declared backgrounds');
+  }
   const timing = { ms: ordered.map(image => image.duration), loop };
-  const travel = shorten ? undefined : motion;
+  const travel = shorten ? undefined : flipX ? motion?.map(x => x ? -x : 0) : motion;
   const atlas = { frames: ordered, animations: { [key]: { loop, duration, frames: ordered.map((_, i) => i) } } };
   return {
     width, height, animation: key, duration, timing, frames: ordered, ...(travel && { travel }),

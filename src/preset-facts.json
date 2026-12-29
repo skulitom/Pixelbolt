@@ -1,6 +1,6 @@
 {
-  "engine": "a085bcdbbb526da8ec1c4199744c4bc29e7701d0df00a09dd9b7042b29e84d9c",
-  "checksum": "eb2d08bc8888da075ccfde2e9e2de6ccf9ba18311f82c461cd499069851188b6",
+  "engine": "a6b4ffb5ffb6662d09ec9ae1cd4d7300ef98b8d3df87bde8e5d231c8e4bd6276",
+  "checksum": "e811a4abd42f08560b77900709ce0aa567ea0cbd516f57a0e633f5fd72027282",
   "facts": {
     "9e44c140dd2998cf729a6fa008908a2762882a20f8f82e62c2acb4f72f779ff2": {
       "for": "Aquarium bubbles: bubbles. A liquid, not a character.",
@@ -39,7 +39,10 @@
       },
       "durations": {
         "blade-bloom": 9600
-      }
+      },
+      "opaque": [
+        "blade-bloom"
+      ]
     },
     "18fdf623241fdf7d12b1e59541eef03dcdfd6bdf3c49fed8a43ffc0a1b2a4a89": {
       "for": "Boiling pot: heat, vapour. A liquid, not a character.",
@@ -182,7 +185,10 @@
       },
       "durations": {
         "crate-smash": 6080
-      }
+      },
+      "opaque": [
+        "crate-smash"
+      ]
     },
     "9ee989bff94ee61c3d557dc4a98671be9e7d5c7b5ab6fcf896d64a17f62928f5": {
       "for": "Crate splash: bodies in water. A liquid, not a character.",
@@ -453,7 +459,10 @@
       },
       "durations": {
         "flag": 960
-      }
+      },
+      "opaque": [
+        "flag"
+      ]
     },
     "d88159b3a94d56568255153f155fc2a2b9c2f42005f3cf95416ef529b80a6750": {
       "for": "Particles and effect shapes: blast.",
@@ -870,7 +879,10 @@
       },
       "durations": {
         "hut-fire": 12450
-      }
+      },
+      "opaque": [
+        "hut-fire"
+      ]
     },
     "748141297d65e5004203ffc6015036522ea9c829ea96a8cce505b01c4e9ff78c": {
       "for": "Ice crystal: a cluster with a pulse of cold light.",
@@ -1271,7 +1283,10 @@
       },
       "durations": {
         "lava-falls": 8040
-      }
+      },
+      "opaque": [
+        "lava-falls"
+      ]
     },
     "854c3289fed92bb397470e443d18a890510d73c3a42c9522ad302efad532f03e": {
       "for": "Level up: a column of light, a ring and rising stars.",
@@ -1533,7 +1548,10 @@
       },
       "durations": {
         "quarry-blast": 1600
-      }
+      },
+      "opaque": [
+        "quarry-blast"
+      ]
     },
     "46b49693f255553d9f3074e2f2cb4acf4071cff392ae1f1c54f9c1b1fcbfc82b": {
       "for": "Crystals that grow and come to rest: 11 prisms.",
@@ -1572,7 +1590,10 @@
       },
       "durations": {
         "rain-on-fire": 8040
-      }
+      },
+      "opaque": [
+        "rain-on-fire"
+      ]
     },
     "de51180e17b92a86ed7b867c5e95de48bdbcd468ac8a4700cb8c726e193d6b8f": {
       "for": "Rain splash: drops landing in a puddle with crowns and ripples.",
@@ -1615,7 +1636,10 @@
       },
       "durations": {
         "ring-escape": 10240
-      }
+      },
+      "opaque": [
+        "ring-escape"
+      ]
     },
     "c1a2f34603d7261ef4bfd312bd1c9c6e49afbd2cd6729e4e50df9cbf7445af00": {
       "for": "Snow off a roof: smooth obstacle. A liquid, not a character.",
@@ -1749,7 +1773,10 @@
       },
       "durations": {
         "pulse": 640
-      }
+      },
+      "opaque": [
+        "pulse"
+      ]
     },
     "2a9c92d8092c38a67e2fbe7e2b324f2caca315ed6e471ff1cd593dcba98ee279": {
       "for": "Slash hit: crescent and sparks.",
@@ -1900,7 +1927,10 @@
       },
       "durations": {
         "stilt-hut": 6030
-      }
+      },
+      "opaque": [
+        "stilt-hut"
+      ]
     },
     "0ff12dae440def44447cf272f4850ff27a5b9bb13ba575112697d8acfd0c88fc": {
       "for": "Stone portal: an arch lit by its portal.",
@@ -1978,7 +2008,10 @@
       },
       "durations": {
         "territory": 8704
-      }
+      },
+      "opaque": [
+        "territory"
+      ]
     },
     "08907761839fcd1d0a64f213c8c18e036ceec6ba2f0fcd4a65e1a9ad061da462": {
       "for": "Torch: a bare flame on a wooden torch (no bracket, smoke or wall light); for a torch on a wall, use wall-torch.",

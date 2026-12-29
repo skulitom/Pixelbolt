@@ -168,6 +168,20 @@ test('short clip names reach their measured owner even when another preset match
   }
 });
 
+test('the catalog distinguishes fully opaque clips from mixed and partly transparent ones', async () => {
+  const { projectFacts } = await import('../src/presets.js');
+  const { isFacts } = await import('../src/preset-catalog.js');
+  const entry = { name: 'test', kind: 'recipe' };
+  const clip = frames => ({ frames, loop: true, duration: 80 * frames.length });
+  const animations = { solid: clip([1]), partial: clip([2]), open: clip([0, 1]) };
+  const frames = [0, 255, 254].map(a => ({ data: Uint8ClampedArray.of(20, 30, 40, a) }));
+  const facts = projectFacts(entry, {}, { width: 1, height: 1, frames, animations });
+  assert.deepEqual(facts.opaque, ['solid']);
+  assert.ok(isFacts(facts));
+  assert.ok(!isFacts({ ...facts, opaque: ['missing'] }));
+  assert.ok(!isFacts({ ...facts, opaque: true }));
+});
+
 test('a movement or weak mention in a brief query cannot stand in for the subject', () => {
   const presets = ['faceted-crane', 'sprite-walk', 'slime-idle', 'slime', 'potion', 'wall-torch']
     .map(name => ({ name, kind: 'poses', unmeasured: true }));

@@ -59,9 +59,30 @@ Give the local drawing launcher a new path followed by `--preset`, the preset na
 - Choose one of `--loop`, `--once` or `--ping-pong` after the clip name to change playback. Looping repeats the existing clip. Check where its ends meet. Without a switch the original playback stays in place.
 - For an animation or atlas, `node bin/draw.mjs spin.apng --preset coin --ms 80` shows every output pose for 80 ms. A list like `node bin/draw.mjs spin.apng --preset coin --ms 90,80,70,80,90,100` sets the delays in playback order, one per output frame, from 1 to 60000 ms. GIF delays round to hundredths of a second.
 - For `node bin/draw.mjs loot.gif --preset coin --once --scale 4` the coin plays once at four times its size. Use `--scale` from 1 to 16 on a GIF or atlas. In a game folder this enlarges just the GIF preview. The PNGs and the game coordinates stay at native size.
+- If a search says `opaque`, the native clip has no transparency. Try `node bin/draw.mjs flag.apng --preset flag --transparent` or `await preset('flag',{transparent:true})`. This compiles from the source even in a preloaded kit. It omits the background of a body simulation, the empty space fill of a powder simulation, or a recipe's background and layers named `sky`, `background` or `backdrop`. It never erases by colour. A frame with no fully transparent pixel stops the export.
+- To face the other way, try `node bin/draw.mjs left.gif --preset fox walk --flip-x`. This also reflects anchors and attachment points on a game sheet. In a script use `await preset('fox',{animation:'walk',flipX:true})`. Any measured travel changes sign.
+- To change an effect's palette, try `node bin/draw.mjs frost.apng --preset fireball right --recolor frost`. Use a theme or a six-digit hex colour with an effect, fluid, crystal or wave. Recolouring compiles from source and keeps the original clock.
 - For `flash.png --preset fire-explosion` the PNG picks a bright pose. Use a [drawing script](#drawing-with-a-preset) to pick a specific frame or add custom details.
 
 Tile sets are collections of tiles. Use the tile workflow for those. The compact atlas records playback and landmarks. For extra resources such as engine files use a full render.
+
+## Drawing over a clip
+
+Use `node bin/draw.mjs --help stamp` or the offline launcher's `run.mjs --help stamp`. Save the reply as a new `draw.mjs`. This pickup bobs over a shadow. A glint passes in front of the coin.
+
+```js
+export default async({preset,apng})=>{
+  const a=await preset('coin',{animation:'spin'})
+  const r=await apng('loot.apng',24,32,a.timing,(p,i,key,ms)=>{
+    p.oval('plum0',12,27,7,2)
+    p.stamp(0,2+Math.round(p.wave(2)),a.frameAt(ms))
+    if(i===1)p.star('snow',16,10,4,4)
+  })
+  return {notes:[...a.notes,...r.notes]}
+}
+```
+
+For new timing use an array of delays in place of `a.timing`. Use `a.frameAt(ms)` for independent clocks, or `a.frames[i]` for one pose per output frame. Use more than one clip by loading each once before painting. Set `keyframes` to reduce poses, `flipX` to mirror or `recolor` for effects. To save a GIF use `gif` in place of `apng` in the function, the file extension and the export call.
 
 ## Simple PNG
 
@@ -74,7 +95,7 @@ Give the checkout’s `bin/draw.mjs` or the offline skill’s `run.mjs` a fresh 
 
 ## Local drawing scripts
 
-The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `icon`, `png`, `gif`, `apng` or `sheet` to either launcher. Use `icon` for a small transparent PNG with mirrored details or holes. Use `png` for rounded panels or a tile. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.
+The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `icon`, `png`, `gif`, `apng`, `stamp` or `sheet` to either launcher. Use `icon` for a small transparent PNG with mirrored details or holes. Use `png` for rounded panels or a tile. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.
 
 ```js
 export default ['coin.png',16,16,p=>p.layer('gold0',()=>p.oval('gold',7,7,5,3,-30))]

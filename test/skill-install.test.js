@@ -265,7 +265,10 @@ test('skill install --draw works after a move with Node alone, including presets
   const skillText = await readFile(path.join(skill, 'SKILL.md'), 'utf8');
   const guide = await readFile(path.join(skill, 'DRAWING.md'), 'utf8');
   assert.match(skillText, /^---\nname: pixelbolt-draw\ndescription: .+\n---\n/);
-  assert.ok(Buffer.byteLength(skillText) < 750);
+  assert.ok(Buffer.byteLength(skillText) < 650);
+  assert.match(skillText, /fox\.gif --preset fox walk/);
+  assert.match(guide, /node "<skill-folder>\/run\.mjs" pendulum\.apng --preset lantern --ping-pong/);
+  assert.match(guide, /--preset fireball right --recolor frost/);
   assert.match(skillText, /gold copper.*slate/);
   assert.doesNotMatch(skillText + guide, /npx|npm |node bin|checkout/);
   assert.match(await readFile(path.join(skill, 'PRESETS.txt'), 'utf8'), /\bcampfire\b/);
@@ -284,7 +287,7 @@ test('skill install --draw works after a move with Node alone, including presets
   await rename(skill, moved);
   // Parse fenced examples as separate Markdown blocks, including the one in SKILL.md.
   const scripts = [skillText, guide].flatMap(text => [...text.matchAll(/^```js\n([\s\S]*?)^```$/gm)]);
-  const expected = ['out/gifs/idle.gif', 'out/gifs/idle.gif', 'game/gifs/idle.gif', 'coin.png', 'sun.gif', 'march.gif', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
+  const expected = ['out/gifs/idle.gif', 'loot.apng', 'out/gifs/idle.gif', 'game/gifs/idle.gif', 'coin.png', 'sun.gif', 'march.gif', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
   assert.equal(scripts.length, expected.length);
   for (const [i, [, script]] of scripts.entries()) {
     const cwd = path.join(where.dir, 'job ' + i);
@@ -335,7 +338,7 @@ test('search in both drawing launchers locates a clip, lists choices and never r
     assert.deepEqual(search('fox walk 18 fps'), fox);
     assert.deepEqual(search('fox').fox.clips, ['idle', 'walk', 'trot', 'run', 'jump', 'hurt']);
     assert.deepEqual(search('swinging lantern'), { lantern: { lantern: '48x64, 76 frames, one-shot, 3040 ms' } });
-    assert.deepEqual(search('waving flag'), { flag: { flag: '64x48, 24 frames, loop, 960 ms' } });
+    assert.deepEqual(search('waving flag'), { flag: { flag: '64x48, 24 frames, loop, 960 ms, opaque (try --transparent)' } });
     assert.deepEqual(search('fireball', 'right'), { fireball: { 'fireball-0': '56x56, 8 frames, loop, 480 ms' } });
     assert.ok(search('water splash').matches.includes('splash'));
     assert.match(search('jumping frog').guide, /--help png/);
@@ -364,6 +367,9 @@ test('a preset command exports only one native clip, including landmarks and pla
   const hint = run(tool, cwd, '--help', 'preset');
   assert.equal(hint.status, 0, hint.stderr);
   assert.match(hint.stdout, /^out\.gif --preset fox walk\n/);
+  assert.ok(Buffer.byteLength(hint.stdout) <= 165);
+  for (const word of ['.apng', '.atlas.json', '--keyframes', '--transparent', '--flip-x',
+    '--recolor', '--once|--loop|--ping-pong', '--ms', '--scale']) assert.ok(hint.stdout.includes(word));
   assert.equal(run(installed, cwd, '--help', 'preset').stdout, hint.stdout);
   const deliver = (file, ...tail) => {
     const written = run(file.endsWith('.gif') || file.endsWith('.apng') ? installed : tool, cwd, file, ...args, ...tail);
@@ -475,6 +481,47 @@ test('one preset timeline drives APNG, the game files and the scaled GIF', async
   }
 });
 
+test('launchers can recolor effects and mirror their output, with the same clock', async t => {
+  const { where, installed, tool, run } = await drawingLaunchers(t);
+  const { preset } = await import('../src/draw.js');
+  const { encodeAPNG } = await import('../src/png.js');
+  const cast = await preset('fireball', { animation: 'fireball-0', flipX: true, recolor: 'frost' });
+  const expected = encodeAPNG(cast.frames, cast.width, cast.height, cast.timing.loop);
+  for (const [file, launcher] of [['a.apng', installed], ['b.apng', tool]]) {
+    const p = run(launcher, where.project, file, '--preset', 'fireball', 'right', '--recolor', 'frost', '--flip-x');
+    assert.equal(p.status, 0, p.stderr);
+    assert.deepEqual(await readFile(path.join(where.project, file)), expected);
+  }
+  for (const args of [['--recolor'], ['--recolor', '--flip-x'], ['--recolor', 'frost'], ['--flip-x', '--flip-x']]) {
+    const r = run(tool, where.project, 'bad.gif', '--preset', 'coin', ...args);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /recolor|flip-x/);
+  }
+  assert.ok(!await exists(path.join(where.project, 'bad.gif')));
+});
+
+test('a transparent preset uses declared backdrops only and rejects an opaque painted frame', async t => {
+  const { where, installed, moved, run } = await drawingLaunchers(t);
+  const { decodePNG } = await import('../src/import.js');
+  const here = where.project;
+  const launch = (...args) => run(installed, here, ...args);
+  const result = launch('flag.png', '--preset', 'flag', '--transparent');
+  assert.equal(result.status, 0, result.stderr);
+  const frame = decodePNG(await readFile(path.join(here, 'flag.png')));
+  assert.equal(frame.data[3], 0);
+  assert.ok(frame.data.some((v, i) => i % 4 === 3 && v));
+  const custom = { version: 1, name: 'coin', width: 2, height: 2, palette: { a: '#d69f64', b: '#dbd3a0' },
+    frames: ['idle', 'flash'].map((name, i) => ({ name,
+      ops: [{ op: 'rect', x: 0, y: 0, w: 2, h: 2, color: i ? 'b' : 'a' }] })),
+    animations: { spin: { frames: ['idle', 'flash'], loop: true } } };
+  await writeFile(path.join(moved, 'examples/coin.json'), JSON.stringify(custom));
+  assert.match(ok(launch('--find', 'coin')).coin.spin, /opaque/);
+  const blocked = launch('solid.png', '--preset', 'coin', '--transparent');
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /^transparent: a frame still fills/);
+  assert.ok(!await exists(path.join(here, 'solid.png')));
+});
+
 test('shape commands guard output paths, run after a move and match the script brushes', async t => {
   const { where, tool, moved, installed, run, script } = await drawingLaunchers(t);
   await writeFile(path.join(where.project, script), "throw Error('must not run')");
@@ -535,15 +582,19 @@ test('the local launcher and a moved drawing skill give the same examples, image
     assert.match(run(file, where.project).stderr, /Pass a drawing script/);
     assert.equal(run(file, where.project, '--help').stdout, run(file, where.project, '--help', 'sheet').stdout);
   }
-  for (const [kind, image] of [['png', 'coin.png'], ['icon', 'gem.png'], ['gif', 'sun.gif'], ['apng', 'ice.apng'], ['sheet', 'out/sun.atlas.json']]) {
+  for (const [kind, image] of [['png', 'coin.png'], ['icon', 'gem.png'], ['gif', 'sun.gif'], ['apng', 'ice.apng'], ['stamp', 'loot.apng'], ['sheet', 'out/sun.atlas.json']]) {
     const direct = run(tool, where.project, '--help', kind), copy = run(installed, where.project, '--help', kind);
     assert.equal(direct.status, 0, direct.stderr);
     assert.equal(copy.status, 0, copy.stderr);
-    assert.ok(direct.stdout.startsWith('// node bin/draw.mjs draw.mjs\nexport default ['));
+    const start = kind === 'stamp' ? 'async' : '[';
+    assert.ok(direct.stdout.startsWith('// node bin/draw.mjs draw.mjs\nexport default ' + start));
     assert.ok(copy.stdout.startsWith('// node "<skill-folder>/run.mjs" draw.mjs\n'));
     assert.equal(copy.stdout.slice(copy.stdout.indexOf('\n')), direct.stdout.slice(direct.stdout.indexOf('\n')));
-    assert.match(copy.stdout, /gold copper .*snow/);
-    if (kind === 'icon') {
+    if (kind !== 'stamp') assert.match(copy.stdout, /gold copper .*snow/);
+    if (kind === 'stamp') {
+      assert.ok(copy.stdout.includes('a.frameAt(ms)'));
+      assert.ok(copy.stdout.includes('...a.notes,...r.notes'));
+    } else if (kind === 'icon') {
       assert.ok(copy.stdout.includes('seal(c,fn) fills holes. cut(fn) last. rim(c,fn) mirror(x,fn)'));
       assert.ok(Buffer.byteLength(direct.stdout) < 300);
     } else if (kind === 'png') {
@@ -645,6 +696,8 @@ test('preload saves native stamps with independent data and leaves custom work t
   assert.equal(atlas.animations.attack.duration, hero.duration);
   assert.equal(atlas.animations.attack.frames.length, hero.frames.length);
   assert.ok(new Set(hero.frames).size < hero.frames.length);
+  await compare('fox', { animation: 'walk', flipX: true });
+  await compare('hero', { animation: 'attack', flipX: true });
   const walk = await compare('fox', { animation: 'walk' });
   walk.frames[0].data.fill(0);
   walk.frames[0].anchor[0]++;

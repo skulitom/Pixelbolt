@@ -2,6 +2,7 @@
 // The catalog is usable on its own for name searches and verified listings. It loads this
 // module to measure missing facts or deliberately refresh the whole index.
 // A preloaded drawing skill measures its own compiled frames with the same rules.
+// Mark a clip opaque only when every pixel of every displayed pose is solid.
 import { PixelError, isObject, renderProject } from './core.js';
 import { SCENE_RULES } from './resolve.js';
 import { lowerScene } from './scene-plan.js';
@@ -182,13 +183,22 @@ export function measured(entry, source) {
 
 export function projectFacts(entry, source, project) {
   const colors = new Set();
-  for (const frame of project.frames) for (let i = 0; i < frame.data.length; i += 4) if (frame.data[i + 3]) colors.add(((frame.data[i] << 24) | (frame.data[i + 1] << 16) | (frame.data[i + 2] << 8) | frame.data[i + 3]) >>> 0);
+  const solid = project.frames.map(({ data }) => {
+    let full = true;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] !== 255) full = false;
+      if (data[i + 3]) colors.add(((data[i] << 24) | (data[i + 1] << 16) | (data[i + 2] << 8) | data[i + 3]) >>> 0);
+    }
+    return full;
+  });
   const animations = Object.entries(project.animations), shown = animations.slice(0, 20);
+  const opaque = entry.kind === 'autotile' ? [] : shown.filter(([, a]) => a.frames.every(i => solid[i])).map(([name]) => name);
   return {
     for: about(entry, source, animations),
     size: `${project.width}x${project.height}`, frames: project.frames.length, plays: plays(animations), colors: colors.size,
     animations: Object.fromEntries(shown.map(([name, item]) => [name, `${item.frames.length} frames, ${item.loop ? 'loop' : 'one-shot'}`])),
     ...(entry.kind !== 'autotile' && { durations: Object.fromEntries(shown.map(([name, item]) => [name, item.duration])) }),
+    ...(opaque.length && { opaque }),
     ...(animations.length > shown.length && { moreAnimations: animations.length - shown.length })
   };
 }

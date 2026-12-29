@@ -1464,6 +1464,59 @@ test('curves reject incomplete coordinates and invalid brush sizes before writin
   assert.deepEqual(await readdir(dir), []);
 });
 
+test('flipped clips reflect pixels, attachment points and travel about the runtime pivot', async () => {
+  await assert.rejects(preset('coin', { flipX: 1 }), /flipX.*true or false/);
+  for (const [name, options] of [
+    ['hero', { animation: 'walk' }], ['fox', { animation: 'trot' }],
+    ['hero', { animation: 'attack', keyframes: 3 }], ['coin', {}]
+  ]) {
+    const a = await preset(name, options), b = await preset(name, { ...options, flipX: true });
+    assert.deepEqual(b.timing, a.timing);
+    assert.deepEqual(b.travel, a.travel?.map(x => x ? -x : 0));
+    const w = a.width;
+    let start = 0;
+    for (const [index, pose] of a.frames.entries()) {
+      const frame = b.frameAt(start);
+      start += pose.duration;
+      assert.equal(b.frames[index], frame);
+      assert.equal(frame.name, pose.name);
+      if (pose.anchor) assert.deepEqual(frame.anchor, [w - pose.anchor[0], pose.anchor[1]]);
+      for (const [point, [x, y]] of Object.entries(pose.points ?? {})) {
+        assert.deepEqual(frame.points[point], [w - x, y]);
+        assert.equal(frame.points[point][0] - frame.anchor[0], pose.anchor[0] - x);
+      }
+      for (let y = 0; y < a.height; y++) for (let x = 0; x < w; x++) {
+        const i = (w * y + x) * 4, j = (w * y + w - 1 - x) * 4;
+        for (let k = 0; k < 4; k++) assert.equal(frame.data[i + k], pose.data[j + k]);
+      }
+    }
+  }
+});
+
+test('transparent preset frames preserve the foreground, even with a painted sky or simulated background', async () => {
+  await assert.rejects(preset('flag', { transparent: 'true' }), /transparent.*true or false/);
+  for (const name of ['flag', 'quarry-blast', 'shrine', 'coin']) {
+    const source = await preset(name), cutout = await preset(name, { transparent: true });
+    assert.deepEqual(cutout.timing, source.timing);
+    assert.equal(cutout.duration, source.duration);
+    for (const [index, frame] of cutout.frames.entries()) {
+      const original = source.frames[index];
+      assert.equal(frame.name, original.name);
+      let blank = 0, visible = 0;
+      for (let i = 0; i < frame.data.length; i += 4) {
+        if (!frame.data[i + 3]) blank++;
+        else {
+          visible++;
+          for (let k = i; k < i + 4; k++) assert.equal(frame.data[k], original.data[k]);
+        }
+      }
+      assert.ok(blank && visible);
+      if (name === 'coin') assert.deepEqual(frame.data, original.data);
+      else assert.ok(original.data.every((v, i) => i % 4 !== 3 || v === 255));
+    }
+  }
+});
+
 test('a single preset keyframe keeps the flare with the whole clock, leaving frames:1 on the opening pose', async () => {
   const name = 'frost-nova';
   const all = await preset(name), first = await preset(name, { frames: 1 }), still = await preset(name, { keyframes: 1 });

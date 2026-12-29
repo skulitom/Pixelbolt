@@ -2,6 +2,8 @@
 // paths from the caller. Keep script execution outside the server and MCP.
 // --find reads the local catalog. Never load a caller's module on a search.
 // The launcher also accepts projectile directions confirmed by that same catalog.
+// Recolour effects and remove declared backgrounds at compilation. Reflect
+// finished poses and their landmarks together.
 // The array form has exactly the default writer's argument order.
 // Preserve the source clock unless explicitly overridden. Play the same frames
 // and times in an atlas as in a single animation. Only scale the GIF.
@@ -52,10 +54,15 @@ function playback(words, ext, atlas) {
   for (let i = names.length; i < words.length; i++) {
     const flag = words[i];
     const mode = ['--loop', '--once', '--ping-pong'].includes(flag);
-    if (!mode && !['--keyframes', '--ms', '--scale'].includes(flag)) fail('preset', 'unknown option. Use --help preset');
+    if (!mode && !['--keyframes', '--ms', '--scale', '--transparent', '--flip-x', '--recolor'].includes(flag)) fail('preset', 'unknown option. Use --help preset');
     const key = mode ? 'playback' : flag.slice(2);
     if (Object.hasOwn(options, key)) fail(key, 'choose one value');
-    if (key === 'scale') {
+    if (key === 'transparent' || key === 'flip-x') options[key] = true;
+    else if (key === 'recolor') {
+      const value = words[++i];
+      if (!value || value.startsWith('--')) fail(key, 'expected a theme or colour');
+      options.recolor = value;
+    } else if (key === 'scale') {
       if (!atlas && ext !== '.gif') fail(key, 'only the GIF can be enlarged');
       options.scale = amount(words[++i], key, 16);
     } else if (ext === '.png') fail(key, 'choose a GIF, APNG or atlas for playback');
@@ -89,12 +96,12 @@ async function fromPreset(api, file, words) {
   if (!atlas && !['.gif', '.apng', '.png'].includes(ext)) fail('file', 'choose .png, .gif, .apng or .atlas.json');
   const name = atlas ? portableName(path.basename(file, '.atlas.json'), 'name') : null;
   const options = playback(words, ext, atlas);
-  const { names: [preset, requested], keyframes, scale = 1 } = options;
+  const { names: [preset, requested], keyframes, transparent, recolor, scale = 1 } = options;
   const animation = requested && !/\d$/.test(requested) && (preset === 'fireball' || preset.endsWith('-spells'))
     ? await (await import('./preset-catalog.js')).aimedAnimation(preset, requested, api.search)
     : requested;
   // A pose budget rules out autotile collections, whose tiles are not poses.
-  const clip = await api.preset(preset, { animation, keyframes });
+  const clip = await api.preset(preset, { animation, keyframes, transparent, recolor, flipX: options['flip-x'] });
   const { width, height, notes } = clip;
   const { frames, timing } = timeline(clip, options);
   let result;
@@ -123,12 +130,12 @@ export async function runDrawing(command, load, samples) {
     return;
   }
   if (file === '--help' && kind === 'preset' && !rest.length) {
-    console.log('out.gif --preset fox walk\n# .png pose or .gif .apng .atlas.json --preset NAME [CLIP] [--keyframes N] [--once|--loop|--ping-pong] [--ms N,...] [--scale N for GIF]');
+    console.log('out.gif --preset fox walk\n# or .png .apng .atlas.json\n# --flip-x --transparent --recolor frost --keyframes N --once|--loop|--ping-pong --ms N --scale N (GIF)');
     return;
   }
   if (file === '--help') {
     const key = kind ?? 'sheet', examples = await samples();
-    if (!Object.hasOwn(examples, key) || rest.length) return error('Use --help png, icon, glyph, gif, apng, sheet or preset.');
+    if (!Object.hasOwn(examples, key) || rest.length) return error('Use --help png, icon, glyph, gif, apng, sheet, stamp or preset.');
     console.log('// ' + command + '\n' + examples[key]);
     return;
   }

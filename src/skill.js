@@ -3,6 +3,8 @@
 // package's version, and the guides, schemas and examples it names copied beside it. No checkout, no MCP server.
 // --draw uses a separate skill with a short drawing example and the local engine. Both use the same protected installer.
 // Both launchers share a script loader, shape command, clip search and single-clip exporter.
+// Keep one starter on the first page. Move detailed options and examples
+// into the offline guide, using the same clip instructions as the checkout.
 // Optional preloading builds a snapshot before any writes. Leave plain installs free of pre-rendered data.
 import { createHash } from 'node:crypto';
 import { writeFailure, writeFileGroup } from './write-group.js';
@@ -129,19 +131,24 @@ async function drawingFiles(version, preload) {
   const { presetReply, drawingFacts } = await import('./preset-catalog.js');
   const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
   const scripts = await drawingScripts();
+  const starter = scripts.sheet.replace(/^\/\/ once .+\n/m, '');
+  const clips = [await section('One preset clip'), await section('Drawing over a clip')].join('\n\n')
+    .replace(" or the offline launcher's `run.mjs --help stamp`", '')
+    .replace(" or the offline launcher's `run.mjs --find walking fox`", '')
+    .replaceAll('node bin/draw.mjs', LAUNCHER);
   const more = await Promise.all(['Brushes', 'Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Saving a drawing', 'Drawing tools', 'Drawing with a preset'].map(section));
   const skill = `---
 name: ${DRAW_SKILL}
-description: Draw still pixel art and animated game sprites offline with Node 20+.
+description: Pixel art and animated sprites offline with Node 20+.
 ---
 
 Use fresh paths. Run \`${DRAW_COMMAND}\`.
 
 \`\`\`js
-${scripts.sheet}
+${starter}
 \`\`\`
 
-Use \`[80,120]\` for \`.gif\` or \`.apng\`. Omit timing for \`.png\`. Try \`--help glyph\`, \`--help preset\` or \`--find fox walk\`.
+GIF/APNG take \`[80,120]\`. Omit timing for PNG. Try \`--help glyph\` or \`--find walking fox\` then \`fox.gif --preset fox walk\`.
 
 [Examples](DRAWING.md) · [Presets](PRESETS.txt)
 `;
@@ -150,7 +157,7 @@ Use \`[80,120]\` for \`.gif\` or \`.apng\`. Omit timing for \`.png\`. Try \`--he
   const out = new Map([
     ['SKILL.md', Buffer.from(skill)],
     ['run.mjs', Buffer.from(launcher(preload ? 'draw-library' : 'draw', scripts))],
-    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\nFor a simple PNG try \`${LAUNCHER} badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3\`. Use \`--help glyph\` for the argument order.\n\nTo find a clip use \`${LAUNCHER} --find walking fox\`. Read the size and native clock. For several matches repeat with one name.\n\nTo export one preset clip try \`${LAUNCHER} fox.atlas.json --preset fox walk\`. A GIF plays it at native size. An APNG also keeps partial transparency and exact milliseconds. A PNG picks one pose. Add \`--keyframes 4\` to a GIF, APNG or atlas for at most four poses in the same time. Use a fresh folder for the atlas.\n\n${more.join('\n\n')}\n`)],
+    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\nFor a simple PNG try \`${LAUNCHER} badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3\`. Use \`--help glyph\` for the argument order.\n\n${clips}\n\n${more.join('\n\n')}\n`)],
     ['PRESETS.txt', Buffer.from(names + '\n')],
     ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
   ]);

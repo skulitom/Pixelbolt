@@ -9,6 +9,7 @@
 // matching motion alone as a subject match. Never infer a clip from unmeasured names.
 // For the projectile families, measure headings in screen coordinates. Never
 // turn a direction into an angle for a pose or an isometric turntable.
+// Warn of fully opaque native animations before drawing them.
 // Requested dimensions and rates are search context. Always return the measured native clock.
 // A shipped scene's stills and normal maps also resolve by exact filename.
 // The catalog can resolve a plain source or reuse a verified summary without importing
@@ -159,11 +160,13 @@ export function presetPart(name) {
 // Everything but the name, kind and file depends only on the engine and the preset's resolved source, so a cache
 // (`store`, from openCache) keeps those facts under a key of both, and `fresh` marks facts to add to the local cache.
 // With `measuring` false (past the listing's budget) only cached facts are used; `summary` is null without them.
-const FACTS = ['for', 'size', 'frames', 'plays', 'colors', 'animations', 'durations', 'moreAnimations'];
+const FACTS = ['for', 'size', 'frames', 'plays', 'colors', 'animations', 'durations', 'opaque', 'moreAnimations'];
 export const isFacts = value => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => FACTS.includes(key))
   && typeof value.for === 'string' && typeof value.size === 'string' && Number.isInteger(value.frames) && typeof value.plays === 'string'
   && Number.isInteger(value.colors) && value.animations !== null && typeof value.animations === 'object' && !Array.isArray(value.animations)
-  && (value.durations === undefined || isObject(value.durations));
+  && (value.durations === undefined || isObject(value.durations))
+  && (value.opaque === undefined || Array.isArray(value.opaque)
+    && value.opaque.every(key => typeof key === 'string' && Object.hasOwn(value.animations, key)));
 async function summarize(entry, store, measuring, shipped) {
   const { source, id, known, included } = await prepare(entry, store, shipped), hit = known !== undefined;
   if (!hit && !measuring) return { summary: null };
@@ -628,9 +631,10 @@ export async function drawSearch(find, prepared) {
   const keys = Object.keys(entry.animations);
   const key = reply.animation ?? (keys.length === 1 && !entry.moreAnimations ? keys[0] : undefined);
   if (key && entry.durations[key]) {
-    return { [name]: { [key]: `${entry.size}, ${entry.animations[key]}, ${entry.durations[key]} ms` } };
+    const hint = entry.opaque?.includes(key) ? ', opaque (try --transparent)' : '';
+    return { [name]: { [key]: `${entry.size}, ${entry.animations[key]}, ${entry.durations[key]} ms${hint}` } };
   }
-  return { [name]: { size: entry.size, clips: keys, ...(entry.moreAnimations && { more: entry.moreAnimations }) } };
+  return { [name]: { size: entry.size, clips: keys, ...(entry.opaque && { opaque: entry.opaque }), ...(entry.moreAnimations && { more: entry.moreAnimations }) } };
 }
 
 // Discover names without compiling. Both interfaces use the same names and measurements, including
