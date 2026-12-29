@@ -111,13 +111,13 @@ export async function skillFiles(version) {
 const DRAW_COMMAND = 'node "<skill-folder>/run.mjs" draw.mjs';
 const launcher = engine => `// Run a local drawing script as a module, passing it the installed drawing API.
 import {pathToFileURL} from 'node:url'
-import {sprite,sheet,still,gif,preset} from ${JSON.stringify('./src/' + engine + '.js')}
+import {sprite,sheet,still,gif,preset,printNotes} from ${JSON.stringify('./src/' + engine + '.js')}
 const file=process.argv[2]
 if (!file) throw new Error('Pass a drawing script. Example: node run.mjs draw.mjs')
 const {default:draw}=await import(pathToFileURL(file))
 if (typeof draw!=='function') throw new Error('Export the drawing function with export default')
 const result=await draw({sprite,sheet,still,gif,preset})
-if (result?.notes?.length) console.log(result.notes)
+if (result?.notes?.length) printNotes(result)
 `;
 // Replace just the script. The closing Markdown fence must start on its own line.
 const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)

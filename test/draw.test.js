@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
-import { sprite as installed, still, gif, preset, sheet } from 'pixelbolt/draw';
+import { sprite as installed, still, gif, preset, sheet, printNotes } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
@@ -876,6 +876,14 @@ test('a GIF on its own reports palette reduction without promising a sheet', asy
   assert.doesNotMatch(result.notes[0], /sheet|keep every/);
   assert.equal(decodeGIF(await readFile(file)).frames.length, 2);
   assert.deepEqual(await readdir(dir), ['many.gif']);
+});
+
+test('printNotes logs each note once and hands back the drawing result', t => {
+  const log = t.mock.method(console, 'log', () => {});
+  const result = { notes: ['First adjustment', 'Second adjustment'] };
+  printNotes({ notes: [] });
+  assert.equal(printNotes(result), result);
+  assert.deepEqual(log.mock.calls.map(call => call.arguments), [['First adjustment'], ['Second adjustment']]);
 });
 
 test('direct GIF errors leave no file and do not turn into missing-file notes', async t => {
@@ -1788,4 +1796,56 @@ test('an eye and an orb respect custom inks, clipping and single coverage even a
   assert.equal(pixel(image, 1, 2), 'ffffff88');
   assert.equal(pixel(image, 2, 3), '55220088');
   assert.equal(pixel(image, 6, 3), '55220088');
+});
+
+test('tween follows native frame onsets and only lands before a final hold on a single play', async t => {
+  const dir = await folder(t), ms = [40, 10, 60, 90], shots = [];
+  await sheet(dir, 'chase', 25, 4, { run: ms, land: { ms, loop: false } }, ({ tween, dot }, i, key, elapsed) => {
+    const x = tween(0, key === 'run' ? 20 : 22);
+    shots.push([elapsed, x, tween(-2, 12, 'linear', 1, 3)]);
+    dot('#ff5', x + 1, 2);
+  });
+  assert.deepEqual(shots, [
+    [0, 0, -2], [40, 4, -2], [50, 5, 0], [110, 11, 12],
+    [0, 0, -2], [40, 8, -2], [50, 10, 0], [110, 22, 12]
+  ]);
+  for (const [key, x] of [['run', 12], ['land', 23]]) {
+    assert.equal(pixel(await picture(dir, 'frames/' + key + '-3.png'), x, 2), 'ffff55ff');
+  }
+  const phase = [];
+  await gif(path.join(dir, 'timed.gif'), 5, 5, { ms: [15, 85, 910], loop: false }, ({ tween, dot }, i) => {
+    phase.push(tween());
+    dot('#ff5', 2, i + 1);
+  });
+  assert.deepEqual(phase, [0, .15, 1]);
+});
+
+test('tween clamps its time window, keeps fractional positions and shares the easing presets', async t => {
+  const dir = await folder(t), values = [], modes = ['linear', 'in', 'out', 'inOut', 'hold', 'overshoot', 'bounce'];
+  await gif(path.join(dir, 'turn.gif'), 6, 2, [70, 40, 120, 80, 80, 90], ({ tween, dot }, i) => {
+    values.push(modes.map(mode => tween(0, 32, mode, 1, 4)));
+    assert.equal(tween(3, 0, 'linear', 2, 4), [3, 3, 3, 1.2, 0, 0][i]);
+    for (const [args, error] of [
+      [[NaN, 3], /tween.from/], [[3, null], /tween.to/], [[3, 4, 'fast'], /tween.mode/],
+      [[1, 2, 'in', .1], /tween.start/], [[1, 2, 'in', 0, 7], /tween.end/],
+      [[1, 2, 'in', 4, 3], /after/], [[3, 2, 'in', 1, 1], /after/]
+    ]) assert.throws(() => tween(...args), error);
+    dot('#fff', i, 0);
+  });
+  assert.deepEqual(values[0], modes.map(() => 0));
+  assert.deepEqual(values[1], values[0]);
+  assert.deepEqual(values[4], modes.map(() => 32));
+  assert.deepEqual(values[5], values[4]);
+  assert.equal(values[2][0], 32 / 6);
+  assert.equal(values[3][4], 0);
+  assert.ok(values[2][1] < values[2][0] && values[2][0] < values[2][2]);
+  assert.ok(values[3][3] > values[3][0]);
+  assert.ok(values[3][5] > 32);
+  assert.ok(values[3][6] > 0 && values[3][6] < 32);
+  const pose = ({ tween, dot }) => {
+    assert.equal(tween(3, 7), 3);
+    dot('#f00', 1, 1);
+  };
+  await still(path.join(dir, 'single.png'), 3, 3, pose);
+  await gif(path.join(dir, 'single.gif'), 3, 3, { ms: 90, loop: false }, pose);
 });

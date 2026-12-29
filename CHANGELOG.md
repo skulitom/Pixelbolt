@@ -4,6 +4,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `help draw` shows the eye and orb brushes. The GIF and sheet scripts include timed motion and stars. Call `printNotes(result)` for one line per adjustment and silence on a clean export.
+
+- In a [drawing script](docs/agent-craft.md#drawing-tools), `tween(0,24)` moves by time even if poses have different durations. For a single play the move ends on the last pose. For a loop it ends at the wrap.
+
 - In [drawing scripts](docs/agent-craft.md#drawing-tools) use `eye('blue',9,8,2,3)` for an iris with a reflection and `eye('blue',9,8,2,0)` to blink. Use `orb('ice',9,8,4)` for glass.
 
 - Add `--brief` to `gif` and `gif-frames` to keep paths, playback, notes and warnings in a short reply. GIF exports skip preparing review pixels unless you ask for a contact sheet.

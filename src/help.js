@@ -267,20 +267,22 @@ function drawingExample(text, name) {
   const heading = examples[key], selected = helpDocument('craft', text, heading);
   const script = /^```js\n([\s\S]+?)\n```$/m.exec(selected)?.[1];
   const ramps = /^Ramps `([^`]+)`/m.exec(helpDocument('craft', text, 'Brushes'))?.[1];
-  if (!script || !ramps) throw new Error(`Missing drawing example or ramps in the craft notes for ${heading}`);
-  // Some craft examples return the drawing directly for the offline launcher. In a
-  // standalone script show the same notes, one per line, without logging empty arrays.
-  const drawing = script.replace(/^await /m, 'const r=await ')
-    .replace(/ \/\/ May trim$/, '').replace(/\nconsole\.log\(r\.notes\)$/, '');
+  // Reuse the guide's call. In a standalone script print each adjustment once
+  // and skip the blank line for an empty notes array.
+  const body = script?.replace(/ \/\/ May trim$/, '').replace(/\nconsole\.log\(r\.notes\)$/, '');
+  const draw = body && /^import \{([^}]+)\} from 'pixelbolt\/draw'\n(?:const r=)?(await [\s\S]+)$/.exec(body);
+  if (!draw || !ramps) throw new Error(`Missing drawing call or ramps in the craft notes for ${heading}`);
+  const drawing = `import {${draw[1].trim()},printNotes} from 'pixelbolt/draw'\nprintNotes(${draw[2]})`;
+  const detail = heading === 'Still' ? '' : ' star(c,x,y,r,tips)';
+  const animation = '{ms,loop:false} once. Fit can trim. tween(from,to)';
   const more = {
-    GIF: '{ms,loop:false} plays once. Fit can trim.',
-    Brushes: '{ms,loop:false} plays once. Fit can trim.',
+    GIF: animation, Brushes: animation,
     Footsteps: 'step(x,y,distance,lift,offset,stance) uses turns for offset and stance. Sample each lift.',
     'Drawing in Node': 'oval(c,x,y,rx,ry) mirror(x,leftFn) clip(fn) cut(fn)'
   }[heading];
   return [
-    '// node draw.mjs', drawing, 'r.notes.forEach(n=>console.log(n))',
-    '// dot(c,x,y) box(c,x,y,w,h) poly(c,...xy) line/curve(c,w,...xy)',
+    '// node draw.mjs', drawing,
+    '// dot(c,x,y) box(c,x,y,w,h) poly(c,...xy) line/curve(c,w,...xy) eye/orb(c,x,y,rx,ry)' + detail,
     `// Ramps ${ramps}. Add 0–6.`,
     ...(more ? ['// ' + more] : [])
   ].join('\n') + '\n';

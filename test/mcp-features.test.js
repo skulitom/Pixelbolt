@@ -320,6 +320,11 @@ test('draw help returns a complete Node module for just the requested delivery',
     assert.equal(reply.content[0].text, script);
     assert.match(script, /^\/\/ node draw\.mjs\nimport .+ from 'pixelbolt\/draw'/);
     assert.match(script, /Ramps gold copper .*slate/);
+    assert.ok(script.includes('eye/orb(c,x,y,rx,ry)'));
+    if (name === 'gif' || name === 'sheet') {
+      assert.ok(script.includes('star(c,x,y,r,tips)'));
+      assert.ok(script.includes('tween(from,to)'));
+    }
     assert.ok(Buffer.byteLength(script) < limit);
     assert.doesNotMatch(script, /```/);
     if (name === 'sheet') assert.equal((await draw()).content[0].text, script);
@@ -331,6 +336,13 @@ test('draw help returns a complete Node module for just the requested delivery',
     assert.equal(run.stdout, '', name);
     assert.ok((await readFile(path.join(dest, output))).length > 0);
     if (name === 'png' || name === 'gif' || name === 'walk') assert.deepEqual(await readdir(dest), [output]);
+    if (name === 'png') for (const [x, note] of [[5, 'Shifted the drawing'], [2, 'Could not leave']]) {
+      const shifted = script.replace('coin.png', `rim${x}.png`).replace('7,7,5,3', `${x},7,5,3`);
+      const edit = cli(['--input-type=module', '-e', 'process.chdir(process.argv[1]);\n' + shifted, dest], root);
+      assert.equal(edit.status, 0, edit.stderr);
+      assert.ok(edit.stdout.startsWith(note), edit.stdout);
+      assert.equal(edit.stdout.trim().split('\n').length, 1);
+    }
   }
   for (const [word, key] of [['icon', 'png'], ['still', 'png'], ['sprite', 'sheet'], ['sprite sheet', 'sheet'], ['spritesheet', 'sheet']])
     assert.deepEqual((await draw(word)).content, (await draw(key)).content);

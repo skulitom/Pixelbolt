@@ -1,8 +1,11 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
 // callback paints one transparent native frame. Save one PNG, one timed GIF, a native sheet or a full set of game files.
-// The script entry points always return iterable notes, including on clean draws.
+// The drawing functions return iterable notes even on clean draws. Only an explicit
+// call to printNotes writes to the console. Keep the result available to its caller.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Keyframes condense playback after compilation. They never change the original frame-selection rules.
+// Tweens reach their endpoint on the final pose of a single play. For a loop the
+// endpoint falls at the wrap, outside the sampled poses. Always use native milliseconds.
 // Every drawing clock starts at zero. Sample motion at native frame onsets. Orbit offsets
 // round opposite points away from zero at half pixels. A foot planted in
 // world space must subtract the exact same travel as a scrolling ground, even across a loop.
@@ -29,7 +32,7 @@
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
-import { paintLine, cosDeg, sinDeg, atan2Deg, roundHalfAway } from './craft.js';
+import { paintLine, cosDeg, sinDeg, atan2Deg, roundHalfAway, ease, EASINGS } from './craft.js';
 import { encodePNG } from './png.js';
 import { framing, frameTogether } from './draw-frame.js';
 import { frameKind } from './frame-match.js';
@@ -169,7 +172,23 @@ function bezier(xy, widths, mark) {
 // Advance a fraction of one turn per clip, using milliseconds before any GIF rounding.
 // Keep calculations in native pixels. Offsets are fractions of a cycle, so .5 gives
 // the opposite leg even when one half has more frames than the other.
-function motion(elapsed, duration) {
+function motion(elapsed, duration, starts) {
+  // Pick the window by pose number, interpolate by time. For whole endpoints the
+  // weighted sum keeps an exact half pixel on the same side when reversing a move.
+  function tween(from = 0, to = 1, mode = 'linear', start = 0, end = starts.length - 1) {
+    number(from, 'tween.from', -3600000, 3600000);
+    number(to, 'tween.to', -3600000, 3600000);
+    if (!EASINGS.includes(mode)) fail('tween.mode', 'choose ' + EASINGS.join(', '));
+    integer(start, 'tween.start', 0, starts.length - 1);
+    integer(end, 'tween.end', 0, starts.length - 1);
+    if (starts.length === 1) return from;
+    if (end <= start) fail('tween.end', 'choose a pose after tween.start');
+    const a = starts[start], b = starts[end];
+    if (elapsed <= a) return from;
+    if (elapsed >= b) return to;
+    if (mode === 'linear') return ((b - elapsed) * from + (elapsed - a) * to) / (b - a);
+    return from + (to - from) * ease(mode, (elapsed - a) / (b - a));
+  }
   function angle(cycles, offset, path) {
     number(cycles, path + '.cycles', -1024, 1024);
     number(offset, path + '.offset', -1024, 1024);
@@ -216,10 +235,10 @@ function motion(elapsed, duration) {
     const peak = .5 - .4 * flight, rise = Math.min(u / peak, (1 - u) / (1 - peak));
     return [x + plant + advance - shift, y - Math.max(1, snap(lift * rise * (2 - rise)))];
   }
-  return { wave, orbit, travel, step };
+  return { tween, wave, orbit, travel, step };
 }
 
-function canvas(width, height, pad, elapsed = 0, duration = 1) {
+function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
   let data = new Uint8ClampedArray(width * height * 4), left = pad, top = pad;
   const palette = new Map(), color = c => palette.get(c) ?? solid.get(c) ?? optionColor(c);
   const at = (x, y) => (y * width + x) * 4;
@@ -701,7 +720,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
   }
   return {
     ink, dot, stamp, box, oval, eye, orb, arc, star, polar, poly, line, curve, layer, mirror, glow,
-    ...motion(elapsed, duration),
+    ...motion(elapsed, duration, starts),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {
       if (bounds) {
@@ -711,6 +730,11 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
       return data;
     }
   };
+}
+
+export function printNotes(result) {
+  for (const note of result.notes) console.log(note);
+  return result;
 }
 
 // A single native PNG, with the same brushes and optional margin as a sprite. No atlas or game files.
@@ -771,13 +795,14 @@ async function drawClips(width, height, timing, draw, options, review) {
     return [key, { frames: new Array(n) }];
   }));
   const clips = timed(animations, { timing });
-  for (const [key, { frames, ms }] of Object.entries(clips)) {
-    const duration = Array.isArray(ms) ? ms.reduce((sum, delay) => sum + delay, 0) : ms;
-    let elapsed = 0;
+  for (const [key, { frames, ms, loop }] of Object.entries(clips)) {
+    const starts = [0];
+    for (let i = 0; i < frames.length; i++) starts.push(starts[i] + (Array.isArray(ms) ? ms[i] : ms));
+    const duration = starts.at(-1);
+    if (loop === false) starts.pop();
     for (let i = 0; i < frames.length; i++) {
-      const p = canvas(width + 2 * pad, height + 2 * pad, pad, elapsed, duration);
-      await draw(p, i, key, elapsed);
-      elapsed += Array.isArray(ms) ? ms[i] : ms;
+      const p = canvas(width + 2 * pad, height + 2 * pad, pad, starts[i], duration, starts);
+      await draw(p, i, key, starts[i]);
       frames[i] = { data: p.data, width, height };
       if (pad) frames[i].pose = [key, i];
     }
