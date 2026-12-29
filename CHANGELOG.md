@@ -4,6 +4,12 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- `box` takes an optional corner radius. A single call draws a shaded rounded panel, pill or pocket, keeping its full lighting when partly off screen.
+
+- Frame-sized PNG drawings can use the same lossless palette as sprite sheets when it produces a smaller file. Palette lookup now runs once per colour run and preserves all four channels, including RGB in fully transparent pixels.
+
+- Rotate a path around a pivot in a [drawing script](docs/agent-craft.md#drawing-tools). Use `const at=turn(x,y,degrees)` and pass `...at(0,0,8,0)` to a line or `...at(8)` to the detail at its tip.
+
 - [Run a drawing script](docs/agent-craft.md#local-drawing-scripts) from any folder. The checkout launcher and the offline drawing skill take a local JavaScript file that exports the drawing arguments as one array. Both give runnable examples for PNGs, GIFs and game sheets.
 
 - [Draw by filename](docs/agent-craft.md#drawing-by-filename). The default import from `pixelbolt/draw` sends a PNG, GIF or `.atlas.json` path to the corresponding writer, tries to leave a one-pixel margin and reports adjustments or repeated poses. The named writers keep their defaults.

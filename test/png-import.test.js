@@ -523,6 +523,19 @@ test('compact PNGs preserve hidden RGB, partial alpha and equal RGB at different
   assert.deepEqual(encodePNG(pixels, width, height), full);
 });
 
+test('sorting the palette moves the first colour without remapping the filter bytes or breaking a run', () => {
+  const width = 113, height = 73, pixels = Buffer.alloc(4 * width * height);
+  // Opaque white starts at index zero. A later transparent entry pushes it to
+  // the end. Some runs of white straddle a row boundary.
+  for (let i = 0; i < width * height; i++) {
+    const x = i % width, k = x < 2 || x > width - 3 ? 0 : Math.floor(random(47, i) * 12);
+    pixels.set([255, 255 - k, 255, 255 - (k % 4) * 85], 4 * i);
+  }
+  const result = decodePNG(compactPNG(pixels, width, height));
+  assert.deepEqual(result.encoding, { colorType: 'indexed', bitDepth: 8, tRNS: true });
+  assert.deepEqual(Buffer.from(result.data), pixels);
+});
+
 test('compact PNGs handle a full opaque palette and keep RGBA if a table would cost more or lose a colour', () => {
   const width = 160, height = 128, data = Buffer.alloc(width * height * 4);
   for (let i = 0; i < data.length; i += 4) {

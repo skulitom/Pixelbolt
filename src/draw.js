@@ -1,5 +1,6 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
 // callback paints one transparent native frame. Save one PNG, one timed GIF, a native sheet or a full set of game files.
+// For a frame-sized PNG keep the smaller lossless encoding, including any paint under zero alpha.
 // The drawing functions return iterable notes even on clean draws. The default import chooses a writer by
 // filename and prints its notes. Named writers leave reporting to the caller.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
@@ -21,20 +22,22 @@
 // An opaque span covers every pixel between its two clipped ends. Mark both ends in the group.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
+// Rounded boxes use the same inset on rows and columns, even when clipped.
 // A star paints its whole silhouette once and lights the facets around each tip.
 // A glass surface catches the light above the centre. An eye closes at zero height.
 // Tilted ovals keep narrow tips connected and light the unstretched surface.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
+// Turn paths around a shared pivot, keeping local offsets fractional until painted.
 // A negative polar distance projects a point back along the ray. Shape radii stay nonnegative.
 // Measure all clips together. Only contain allows independent adjustments after a shared fit
 // fails. Never redraw a callback or turn distinct poses into a hold. If asked, report
 // repeated poses within each clip after framing and before GIF colour reduction.
 import path from 'node:path';
-import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
+import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameFits, frameTotalProblem,
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
 import { paintLine, cosDeg, sinDeg, atan2Deg, roundHalfAway, ease, EASINGS } from './craft.js';
-import { encodePNG } from './png.js';
+import { compactPNG, encodePNG } from './png.js';
 import { framing, frameTogether } from './draw-frame.js';
 import { frameKind } from './frame-match.js';
 import { writeFileGroup } from './write-group.js';
@@ -365,12 +368,29 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
       }
     }
   }
-  function box(c, x, y, w, h) {
+  function box(c, x, y, w, h, radius = 0) {
     x = coord(x); y = coord(y); w = coord(w); h = coord(h);
     if (w < 0 || h < 0) fail('box', 'expected nonnegative width and height');
-    const rows = [], span = [y, y + h - 1];
-    for (let v = Math.max(y, -top); v <= Math.min(span[1], height - 1 - top); v++) rows.push([v, x, x + w - 1]);
-    fill(c, rows, () => span);
+    const limit = Math.max(0, Math.floor((Math.min(w, h) - 1) / 2));
+    const r = Math.min(limit, Math.round(number(radius, 'box.radius', 0, 16384)));
+    const rows = [], span = [y, y + h - 1], end = x + w - 1;
+    const first = Math.max(y, -top), last = Math.min(span[1], height - 1 - top);
+    if (!r) {
+      for (let v = first; v <= last; v++) rows.push([v, x, end]);
+      return fill(c, rows, () => span);
+    }
+    // At one pixel the usual disk covers its entire 3×3 square. Cut just
+    // the corners. Keep at least one pixel between opposite arcs.
+    const reach = ellipseExtent(r, r);
+    const inset = d => d >= r ? 0 : r === 1 ? 1 : r - reach(r - d);
+    for (let v = first; v <= last; v++) {
+      const dx = inset(Math.min(v - y, span[1] - v));
+      rows.push([v, x + dx, end - dx]);
+    }
+    fill(c, rows, u => {
+      const dy = inset(Math.min(u - x, end - u));
+      return [y + dy, span[1] - dy];
+    });
   }
   // Horizontal reach at a row relative to the centre. The row past the tip has no pixels.
   function ellipseExtent(rx, ry) {
@@ -462,6 +482,31 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     number(x, 'polar.x', -16384, 16384); number(y, 'polar.y', -16384, 16384);
     number(r, 'polar.radius', -16384, 16384); degrees(angle);
     return [x + r * cosDeg(angle), y + r * sinDeg(angle)];
+  }
+  // A single local axis for all the marks on a moving part. Keep fractional offsets
+  // until each brush uses them. On a 45° diagonal both components must be identical
+  // in magnitude, or a point on a half-pixel pivot can wobble by a pixel. Likewise
+  // the short side at 30° must be exactly half the length.
+  function component(angle) {
+    const value = sinDeg(angle);
+    if (angle % 90 === 0) return value;
+    if (angle % 45 === 0) return value < 0 ? -Math.sqrt(.5) : Math.sqrt(.5);
+    if (angle % 30 === 0 && angle % 60 !== 0) return value < 0 ? -.5 : .5;
+    return value;
+  }
+  function turn(x, y, angle) {
+    number(x, 'turn.x', -16384, 16384); number(y, 'turn.y', -16384, 16384);
+    const a = degrees(angle) % 360, c = component(a + 90), s = component(a);
+    return (...xy) => {
+      if (xy.length === 1) xy.push(0);
+      if (!xy.length || xy.length % 2) fail('turn', 'expected a distance or one or more x,y pairs');
+      for (let i = 0; i < xy.length; i += 2) {
+        const u = position(xy[i]), v = position(xy[i + 1]);
+        xy[i] = x + (c * u - s * v);
+        xy[i + 1] = y + (s * u + c * v);
+      }
+      return xy;
+    };
   }
   // One polygon for all rays, including thin glints with zero inner radius. Match
   // each covered pixel to a tip, light that facet and lift the centre of the star.
@@ -720,7 +765,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     }
   }
   return {
-    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, poly, line, curve, layer, mirror, glow,
+    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, turn, poly, line, curve, layer, mirror, glow,
     ...motion(elapsed, duration, starts),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {
@@ -778,11 +823,12 @@ export async function still(file, width, height, draw, options = {}) {
   await draw(p);
   const image = { data: p.data };
   const note = pad && frameTogether([image], width, height, plan);
-  await writeFileGroup([{ file, data: encodePNG(image.data, width, height) }], false);
+  // Compare two lossless encodings for sprites. Larger stills pay for just one compression.
+  const encode = frameFits(width, height) ? compactPNG : encodePNG;
+  await writeFileGroup([{ file, data: encode(image.data, width, height) }], false);
   return { file, width, height, notes: note ? [note] : [] };
 }
 
-// Draw the timeline just once. Only a full sprite bundle can include a review image.
 function repeatedPoses(clips) {
   const pairs = [];
   let count = 0;
@@ -800,6 +846,7 @@ function repeatedPoses(clips) {
   if (count) return `Repeated poses in ${pairs.join(', ')}. Check for unintended holds.`;
 }
 
+// Draw the timeline just once. Only a full sprite bundle can include a review image.
 async function drawClips(width, height, timing, draw, options, review) {
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);

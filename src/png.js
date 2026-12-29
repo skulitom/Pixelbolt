@@ -1,4 +1,5 @@
 // Lossless RGBA or indexed PNG and full-frame APNG exports. Row filtering and compression must preserve every channel.
+// Index each distinct RGBA value on first use. A later palette reorder must skip the row filter bytes.
 import { deflate, deflateSync } from 'node:zlib';
 
 const table = Uint32Array.from({ length: 256 }, (_, n) => {
@@ -82,26 +83,43 @@ export function encodePNG(data, width, height) {
 export function compactPNG(data, width, height) {
   const rgba = encodePNG(data, width, height);
   const pixels = Buffer.from(data.buffer, data.byteOffset, data.byteLength), palette = new Map();
-  for (let i = 0; i < pixels.length; i += 4) {
-    const color = pixels.readUInt32BE(i);
-    if (palette.has(color)) continue;
-    if (palette.size === 256) return rgba;
-    palette.set(color, 0);
+  // Index runs while collecting colours. Keep the first index for each colour so we
+  // never have to look up a full RGBA word twice for one pixel.
+  const stride = width + 1, rows = Buffer.alloc(stride * height);
+  let last = -1, index;
+  for (let y = 0, at = 0; y < height; y++) {
+    const start = y * stride + 1;
+    for (let x = 0; x < width; x++, at += 4) {
+      const color = pixels.readUInt32BE(at);
+      if (color !== last) {
+        index = palette.get(color);
+        if (index === undefined) {
+          if (palette.size === 256) return rgba;
+          index = palette.size;
+          palette.set(color, index);
+        }
+        last = color;
+      }
+      rows[start + x] = index;
+    }
   }
-  // PNG omits trailing opaque alpha values, so put all opaque entries last.
+  // PNG omits trailing opaque alpha values. Sort only the palette, then translate
+  // the rows through a byte table if any indices moved.
   const colors = [...palette.keys()].sort((a, b) => (a & 255) - (b & 255));
+  const order = new Uint8Array(palette.size);
   const table = Buffer.alloc(3 * colors.length), alpha = Buffer.alloc(colors.length);
-  let count = 0;
+  let count = 0, remap = false;
   colors.forEach((color, i) => {
-    palette.set(color, i);
+    const from = palette.get(color);
+    order[from] = i;
+    if (from !== i) remap = true;
     table.writeUIntBE(color >>> 8, 3 * i, 3);
     alpha[i] = color & 255;
     if (alpha[i] < 255) count = i + 1;
   });
-  const stride = width + 1, rows = Buffer.alloc(stride * height);
-  for (let y = 0, at = 0; y < height; y++) {
-    const start = y * stride + 1;
-    for (let x = 0; x < width; x++, at += 4) rows[start + x] = palette.get(pixels.readUInt32BE(at));
+  if (remap) for (let y = 0; y < height; y++) {
+    const end = (y + 1) * stride;
+    for (let i = y * stride + 1; i < end; i++) rows[i] = order[rows[i]];
   }
   const chunks = [signature, header(width, height, 3), chunk('PLTE', table)];
   if (count) chunks.push(chunk('tRNS', alpha.subarray(0, count)));

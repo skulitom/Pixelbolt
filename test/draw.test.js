@@ -9,6 +9,7 @@ import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
 import drawFile, { sprite as installed, still, gif, preset, sheet, printNotes } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
+import { encodePNG, compactPNG } from '../src/png.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
 async function folder(t) {
@@ -404,6 +405,40 @@ test('arcs sweep clockwise, keep both end rays, and cross zero in local coordina
   assert.equal(pixel(frames[1], 8, 15), 'ff000088');
 });
 
+test('turn keeps one pivot and angle for a whole path, including half-pixel ties', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'turn.png'), 14, 14, ({ turn, dot, line, poly, layer }) => {
+    const right = turn(1.25, 2.5, 450);
+    assert.deepEqual(right(-3), [1.25, -.5]);
+    assert.deepEqual(right(0, 0, 2, -3, -.5, .25), [1.25, 2.5, 4.25, 4.5, 1, 2]);
+    assert.deepEqual(turn(2, 5, -90)(3, -1), [1, 2]);
+    for (const angle of [45, 135, 225, 315]) {
+      const p = turn(5.5, 4.5, angle);
+      for (const d of [-16384, -6.5, 23, 16384]) {
+        const [x, y] = p(d, d), [a, b] = p(d, -d);
+        assert.deepEqual(angle % 180 === 45 ? [x, b] : [a, y], [5.5, 4.5]);
+      }
+    }
+    assert.equal(turn(0, 0, 30)(3)[1], 1.5);
+    assert.equal(turn(0, 0, -120)(7)[0], -3.5);
+    const pivot = turn(5.5, 5.5, 45);
+    layer(1, -1, null, () => dot('#fff', ...pivot(4, 4)));
+    const blade = turn(5, 3, 90);
+    poly('#e33', ...blade(0, -2, 4, 0, 0, 2));
+    line('#03c', 1, ...blade(0, 0, 4, 0));
+    assert.throws(() => right(), /turn/);
+    assert.throws(() => right(1, 2, 3), /turn/);
+    assert.throws(() => right(1, 2, 3, Infinity), /coordinate/);
+    assert.throws(() => turn('1', 2, 3), /turn.x/);
+    assert.throws(() => turn(0, -16385, 0), /turn.y/);
+    assert.throws(() => turn(2, 3, NaN), /angle/);
+  });
+  const im = await picture(dir, 'turn.png');
+  assert.equal(pixel(im, 7, 10), 'ffffffff');
+  assert.equal(pixel(im, 5, 7), '0033ccff');
+  assert.equal(pixel(im, 6, 3), 'ee3333ff');
+});
+
 test('polar coordinates retain fractions until painted and arcs validate even off canvas', async t => {
   const dir = await folder(t);
   await sprite(dir, 'point', 5, 6, { dot: 50 }, ({ arc, polar }) => {
@@ -464,6 +499,44 @@ test('sparse groups share no visible pixels and exposed arrays stay private', as
   assert.equal(at(0, 0), 'ffaa00ff');
   assert.equal(at(0, 1), '00000000');
   assert.equal(at(49, 39), 'ffffffff');
+});
+
+test('rounded boxes stay inside the requested size, share corner steps and blend each pixel once', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'corners.png'), 36, 24, p => {
+    const at = (x, y) => p.data[(36 * y + x) * 4 + 3];
+    for (const [w, h, r] of [[0, 5, 2], [1, 6, 5], [2, 2, 2], [3, 3, 1], [6, 4, 1],
+      [11, 9, 4], [14, 8, 16384], [28, 17, 6.5], [25, 18, 0]]) {
+      p.data.fill(0);
+      p.layer(1, 2, null, () => p.box('88aaff80', 1, 1, w, h, r));
+      const radius = Math.max(0, Math.min(Math.round(r), Math.floor((Math.min(w, h) - 1) / 2)));
+      for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+        const dx = Math.max(0, radius - x, x + radius + 1 - w);
+        const dy = Math.max(0, radius - y, y + radius + 1 - h);
+        const covered = dx * dx + dy * dy <= (radius === 1 ? 1 : radius * (radius + 1));
+        assert.equal(at(x + 2, y + 3), covered ? 128 : 0, [w, h, r, x, y].join(','));
+      }
+    }
+    for (const r of [-.1, 16385, Infinity, '1']) assert.throws(() => p.box('#fff', 0, 0, 8, 6, r), /box.radius/);
+  });
+});
+
+test('a clipped rounded box keeps the lighting of the complete pill', async t => {
+  const dir = await folder(t);
+  const draw = (p, x, y) => {
+    p.box('gold', x, y, 26, 11, 5);
+    p.box('leaf', x + 3, y + 2, 20, 7, 3);
+  };
+  await still(path.join(dir, 'pill.png'), 28, 13, p => draw(p, 1, 1));
+  const pill = await picture(dir, 'pill.png');
+  for (const [x, y] of [[0, 0], [16, 4], [18, 6]]) {
+    const name = x + '.png';
+    await still(path.join(dir, name), 10, 7, p => draw(p, 1 - x, 1 - y));
+    const crop = await picture(dir, name);
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 10; i++) {
+      assert.equal(pixel(crop, i, j), pixel(pill, x + i, y + j));
+    }
+  }
 });
 
 test('a narrow crop uses the light of the entire ellipse and box', async t => {
@@ -532,7 +605,26 @@ test('a single PNG shares the drawing tools and complete margin with a packed po
   assert.deepEqual([r.file, r.width, r.height], [file, 16, 13]);
   assert.match(r.notes[0], /\[2,0\]/);
   await sprite(path.join(dir, 'set'), 'test', 16, 13, { orb: 80 }, draw, { margin: 1 });
-  assert.deepEqual(await picture(dir, 'blue.PNG'), await picture(dir, 'set/frames/orb-0.png'));
+  const single = await picture(dir, 'blue.PNG'), frame = await picture(dir, 'set/frames/orb-0.png');
+  assert.deepEqual([single.width, single.height, single.data], [frame.width, frame.height, frame.data]);
+});
+
+test('frame-sized drawings try an exact PNG palette while larger stills compress just once', async t => {
+  const dir = await folder(t);
+  for (const [width, height, spriteSize] of [[49, 47, true], [512, 512, true], [513, 512, false], [1025, 10, false]]) {
+    const file = path.join(dir, width + '.png');
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      const k = (i * 71 ^ i >> 4 ^ i >> 7) & 7;
+      pixels.set([k * 31, 30 + k, k * 25, [255, 207, 0, 78][k % 4]], 4 * i);
+    }
+    await still(file, width, height, p => p.data.set(pixels));
+    const bytes = await readFile(file), rgba = encodePNG(pixels, width, height);
+    const compact = compactPNG(pixels, width, height);
+    assert.ok(compact.length < rgba.length);
+    assert.deepEqual(bytes, spriteSize ? compact : rgba);
+    assert.deepEqual(decodePNG(bytes).data, pixels);
+  }
 });
 
 test('large stills honor the recipe area limit and failed draws leave no files', async t => {
