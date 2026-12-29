@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Drawing scripts fill opaque rows at once and copy solid brush marks directly. Translucent paint, arcs and soft glows keep their per-pixel coverage.
+
 - Use `layer(...orbit(2,1),'navy0',draw)` to float a drawing around an ellipse. Orbit follows the clip clock and starts again on each animation.
 
 - Use `star('gold',12,12,8)` for a faceted star, or give four tips and zero inner radius for a thin glint.

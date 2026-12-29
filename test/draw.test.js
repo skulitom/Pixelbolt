@@ -1687,3 +1687,41 @@ test('orbit rounds half steps symmetrically and accepts a fixed position on a st
     dot('ruby', ...orbit(4,4,0,.125));
   });
 });
+
+
+test('opaque rows keep both clipped ends, clear reused groups and respect alpha and masks', async t => {
+  const dir = await folder(t), w = 20, h = 13, seen = [];
+  await sheet(dir, 'rows', w, h, { a: [90,110] }, (p, pose) => {
+    const box = pose ? (c,x,y,width,height) => {
+      for (let v = 0; v < height; v++) for (let u = 0; u < width; u++) p.dot(c, x + u, y + v);
+    } : p.box;
+    p.ink('ab', 'af321d 1d32af');
+    p.layer(-3,2,'navy0',() => {
+      box('a', 1,-1,13,4);
+      box('b', 11,1,16,3);
+      box('gold6', 8,2,1,1);
+      box('snow6', 7,7,0,4);
+      box('#fff', -7,2,3,5);
+      box('#fff', 30,0,4,6);
+      p.layer(1,-1,null,()=>box('a',5,4,1,6));
+    });
+    // Marks at opposite corners would expose any paint left in a pooled buffer.
+    p.layer(null,() => {
+      box('b',0,0,1,1);
+      box('b',19,12,1,1);
+      p.clip(()=>box('#69f8', 17,9,3,4));
+    });
+    p.cut(()=>box('a',12,0,2,13));
+    box('#60de7a80',6,2,4,2);
+    p.glow('a',13,10,2,.5);
+    seen.push(p.data.slice());
+  });
+  assert.deepEqual(seen[0], seen[1]);
+  const at = (x,y) => Array.from(seen[0].subarray((y*w+x)*4,(y*w+x)*4+4));
+  assert.deepEqual(at(0,1), [175,50,29,255]);
+  assert.deepEqual(at(19,5), [29,50,175,255]);
+  assert.deepEqual(at(12,3), [0,0,0,0]);
+  assert.deepEqual(at(13,10), [175,50,29,128]);
+  assert.deepEqual(at(4,9), [11,6,32,255]);
+  assert.deepEqual(at(5,9), [0,0,0,0]);
+});

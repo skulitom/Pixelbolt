@@ -15,6 +15,7 @@
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
+// An opaque span covers every pixel between its two clipped ends. Mark both ends in the group.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
 // A star paints its whole silhouette once and lights the facets around each tip.
@@ -248,7 +249,10 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
   }
   function put(x, y, rgba, strength = 1) {
     touch(x, y);
-    blend(data, at(x, y), rgba, strength);
+    const i = at(x, y);
+    if (strength === 1 && rgba[3] === 255) {
+      data[i] = rgba[0]; data[i + 1] = rgba[1]; data[i + 2] = rgba[2]; data[i + 3] = 255;
+    } else blend(data, i, rgba, strength);
   }
   // A solid pixel, or any pixel against clear, is a copy. Avoid a four-byte view per sample.
   function over(x, y, src, j) {
@@ -302,10 +306,24 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
     if (c.length !== 3) fail('shade', 'expected [shadow, midtone, light]');
     return Array.from(c, color);
   }
+  // For solid, unmasked rows use the same native byte order to read and write RGBA.
+  // Each canvas or isolated group owns the entire buffer, starting at byte zero.
+  function flat(rgba, rows) {
+    const color = new Uint32Array(Uint8ClampedArray.from(rgba).buffer)[0];
+    const pixels = new Uint32Array(data.buffer);
+    for (const [y, x0, x1] of rows) {
+      const row = y + top, lo = Math.max(x0 + left, 0), hi = Math.min(x1 + left, width - 1);
+      if (row < 0 || row >= height || lo > hi) continue;
+      touch(lo, row); touch(hi, row);
+      pixels.fill(color, row * width + lo, row * width + hi + 1);
+    }
+  }
   // Measure the full shape, including off-canvas rows. Spans come in top to bottom order.
   // Boxes and ovals can give the full vertical span directly, even for a narrow crop.
   function fill(c, rows, column, keep) {
-    const tones = shades(c), ramp = tones.length > 1, columns = new Map();
+    const tones = shades(c), ramp = tones.length > 1;
+    if (!ramp && !keep && tones[0][3] === 255) return flat(tones[0], rows);
+    const columns = new Map();
     if (ramp && !column) for (const [y, x0, x1] of rows) {
       for (let x = Math.max(x0, -left); x <= Math.min(x1, width - 1 - left); x++) {
         const col = columns.get(x);

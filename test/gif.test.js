@@ -82,6 +82,28 @@ test('GIF frames, colours, timing and loop flag are read back exactly by a separ
   const once = decodeGIF(encodeGIF([{ data: rgba(RED, BLUE), duration: 40 }], 2, 1, { loop: false }).data);
   assert.deepEqual([once.loop, once.frames[0].disposal, once.frames[0].transparent, once.frames[0].pixels], [null, 1, null, ['ff0000', '0000ff']]);
 });
+test('a scaled GIF repeats complete rows inside an offset update at every supported scale', () => {
+  const frames = [
+    { data: rgba(RED, BLUE, RED, BLUE, RED, BLUE, RED, BLUE, RED, BLUE, RED, BLUE), duration: 70 },
+    { data: rgba(RED, BLUE, RED, BLUE, RED, RED, BLUE, BLUE, RED, BLUE, RED, BLUE), duration: 110 },
+    { data: rgba(RED, BLUE, RED, BLUE, RED, RED, CLEAR, BLUE, RED, BLUE, RED, BLUE), duration: 90 }
+  ];
+  for (let scale = 1; scale <= 16; scale++) {
+    const decoded = decodeGIF(encodeGIF(frames, 4, 3, { scale }).data);
+    assert.deepEqual([decoded.width, decoded.height], [4 * scale, 3 * scale]);
+    assert.equal(decoded.frames.length, frames.length);
+    decoded.frames.forEach(({ pixels, delay }, i) => {
+      const { data, duration } = frames[i];
+      assert.equal(delay, duration);
+      for (let y = 0; y < decoded.height; y++) for (let x = 0; x < decoded.width; x++) {
+        const at = (Math.floor(y / scale) * 4 + Math.floor(x / scale)) * 4;
+        const expected = !data[at + 3] ? 'clear' : data[at] ? 'ff0000' : '0000ff';
+        assert.equal(pixels[y * decoded.width + x], expected);
+      }
+    });
+  }
+});
+
 test('GIF blends onto a background instead of thresholding, and keeps a sequence\'s length when rounding delays', () => {
   const blended = encodeGIF([{ data: rgba([255, 0, 0, 128], CLEAR), duration: 100 }], 2, 1, { background: [0, 0, 255] });
   assert.deepEqual([blended.transparent, blended.partialAlpha], [false, 0]);
