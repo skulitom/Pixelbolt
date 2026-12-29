@@ -4,6 +4,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- [Run a drawing script](docs/agent-craft.md#local-drawing-scripts) from any folder. The checkout launcher and the offline drawing skill take a local JavaScript file that exports the drawing arguments as one array. Both give runnable examples for PNGs, GIFs and game sheets.
+
+- [Draw by filename](docs/agent-craft.md#drawing-by-filename). The default import from `pixelbolt/draw` sends a PNG, GIF or `.atlas.json` path to the corresponding writer, tries to leave a one-pixel margin and reports adjustments or repeated poses. The named writers keep their defaults.
+
 - Skip loading the preset compilers for a name search or a listing with verified measurements. Edited examples still get measured.
 
 - `help draw` shows the eye and orb brushes. The GIF and sheet scripts include timed motion and stars. Call `printNotes(result)` for one line per adjustment and silence on a clean export.

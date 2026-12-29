@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib';
 import { FRAME_AREA, fail } from './raster.js';
 import { nativePresets, readPreset } from './draw-preset.js';
-export { sprite, still, gif, sheet, printNotes } from './draw.js';
+export { default, sprite, still, gif, sheet, printNotes } from './draw.js';
 
 // Both the library and each clip have a length-prefixed JSON header and binary data.
 // Store each distinct frame once, with a separate list of occurrences for holds.

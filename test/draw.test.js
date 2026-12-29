@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
-import { sprite as installed, still, gif, preset, sheet, printNotes } from 'pixelbolt/draw';
+import drawFile, { sprite as installed, still, gif, preset, sheet, printNotes } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
@@ -1848,4 +1848,78 @@ test('tween clamps its time window, keeps fractional positions and shares the ea
   };
   await still(path.join(dir, 'single.png'), 3, 3, pose);
   await gif(path.join(dir, 'single.gif'), 3, 3, { ms: 90, loop: false }, pose);
+});
+
+test('the default drawing writer delivers the requested path and reports adjustments once', async t => {
+  const dir = await folder(t), log = t.mock.method(console, 'log', () => {});
+  assert.equal((await import('../src/draw-library.js')).default, drawFile);
+  const stillFile = path.join(dir, 'snow.PNG'), mark = p => p.dot('snow6', 0, 1);
+  const saved = await drawFile(stillFile, 5, 5, mark);
+  assert.equal(saved.file, stillFile);
+  assert.match(saved.notes[0], /Shifted the drawing/);
+  const plain = path.join(dir, 'plain.png');
+  await still(plain, 5, 5, mark, { contain: 1 });
+  assert.deepEqual(await readFile(stillFile), await readFile(plain));
+  await assert.rejects(drawFile(stillFile, 5, 5, mark), /already exists/);
+  assert.deepEqual(await readFile(stillFile), await readFile(plain));
+  const onEdge = path.join(dir, 'tile.png'), options = Object.freeze({ fit: 0 });
+  await drawFile(onEdge, 5, 5, mark, options);
+  assert.equal(pixel(await picture(dir, 'tile.png'), 0, 1), pixel(await picture(dir, 'plain.png'), 1, 1));
+  assert.deepEqual((await drawFile(path.join(dir, 'thin.png'), 2, 3, mark)).notes, []);
+  const clock = { ms: [70, 120, 80], loop: false };
+  const route = path.join(dir, 'pass.GIF'), before = path.join(dir, 'before.gif');
+  const paint = (p, i) => p.dot('gold', i === 1 ? 2 : 1, 2);
+  const playback = await drawFile(route, 5, 5, clock, paint, Object.freeze({ scale: 2 }));
+  assert.equal(playback.loop, false);
+  assert.equal(playback.scale, 2);
+  assert.equal(playback.duration, 270);
+  assert.match(playback.notes[0], /Repeated poses.*gif\[2\] = \[0\]/);
+  await gif(before, 5, 5, clock, paint, { scale: 2 });
+  assert.deepEqual(await readFile(route), await readFile(before));
+  const hold = await drawFile(path.join(dir, 'hold.gif'), 5, 5, clock, paint, { distinct: false });
+  assert.deepEqual(hold.notes, []);
+  assert.deepEqual(log.mock.calls.map(call => call.arguments), [[saved.notes[0]], [playback.notes[0]]]);
+});
+
+test('an atlas filename routes its clips to the named sheet writer with identical timings and files', async t => {
+  const dir = await folder(t), log = t.mock.method(console, 'log', () => {});
+  const first = path.join(dir, 'in a folder'), file = path.join(first, 'pet.atlas.json');
+  const explicit = path.join(dir, 'named');
+  const clock = { idle: [60, 80], leap: { ms: [90, 50, 110], loop: false } }, calls = [];
+  const paint = async (p, i, key, ms) => {
+    await Promise.resolve();
+    calls.push([key, i, ms]);
+    p.oval('ice', 4 + i, key === 'idle' ? 4 : 6, 1);
+  };
+  const result = await drawFile(file, 12, 10, clock, paint);
+  assert.equal(result.name, 'pet');
+  assert.deepEqual(calls, [['idle', 0, 0], ['idle', 1, 60], ['leap', 0, 0], ['leap', 1, 90], ['leap', 2, 140]]);
+  assert.ok(result.files.includes(file));
+  const other = await sheet(explicit, 'pet', 12, 10, clock, paint, { contain: 1, distinct: true });
+  assert.equal(result.files.length, other.files.length);
+  for (const f of result.files) {
+    const from = path.join(explicit, path.relative(first, f));
+    assert.deepEqual(await readFile(f), await readFile(from));
+  }
+  assert.equal(log.mock.calls.length, 0);
+  await assert.rejects(drawFile(file, 12, 10, clock, paint), /already exists/);
+  assert.deepEqual(await readFile(file), await readFile(path.join(explicit, 'pet.atlas.json')));
+});
+
+test('drawing by filename rejects ambiguous paths and misplaced arguments before painting', async t => {
+  const dir = await folder(t), file = suffix => path.join(dir, 'art' + suffix);
+  const paint = () => assert.fail('unexpected drawing');
+  for (const target of [undefined, 5, {}, file(''), file('.apng'), file('.json'), file('.ATLAS.JSON')]) {
+    await assert.rejects(drawFile(target, 8, 8, paint), /output path/);
+  }
+  await assert.rejects(drawFile(file('.png'), 8, 8, [80], paint), /drawing function/);
+  await assert.rejects(drawFile(file('.gif'), 8, 8, paint), /timing/);
+  await assert.rejects(drawFile(file('.gif'), 8, 8, 60, paint, null), /options/);
+  await assert.rejects(drawFile(file('.png'), 8, 8, paint, {}, 'extra'), /drawing function/);
+  await assert.rejects(drawFile(file('.atlas.json'), 8, 8, [70], paint), /timing/);
+  await assert.rejects(drawFile(file(' ?.atlas.json'), 8, 8, { run: [60] }, paint), /letters/);
+  await assert.rejects(drawFile(file('.png'), 8, 8, paint, { distinct: true }), /options.distinct/);
+  await assert.rejects(drawFile(file('.gif'), 8, 8, 60, paint, { fit: 0, margin: 1 }), /either margin or fit/);
+  await assert.rejects(drawFile(file('.png'), 8, 8, async () => { throw new Error('paint failed'); }), /paint failed/);
+  assert.deepEqual(await readdir(dir), []);
 });

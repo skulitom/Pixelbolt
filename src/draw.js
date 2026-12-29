@@ -1,7 +1,7 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
 // callback paints one transparent native frame. Save one PNG, one timed GIF, a native sheet or a full set of game files.
-// The drawing functions return iterable notes even on clean draws. Only an explicit
-// call to printNotes writes to the console. Keep the result available to its caller.
+// The drawing functions return iterable notes even on clean draws. The default import chooses a writer by
+// filename and prints its notes. Named writers leave reporting to the caller.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Keyframes condense playback after compilation. They never change the original frame-selection rules.
 // Tweens reach their endpoint on the final pose of a single play. For a loop the
@@ -29,6 +29,7 @@
 // Measure all clips together. Only contain allows independent adjustments after a shared fit
 // fails. Never redraw a callback or turn distinct poses into a hold. If asked, report
 // repeated poses within each clip after framing and before GIF colour reduction.
+import path from 'node:path';
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
@@ -736,6 +737,33 @@ export function printNotes(result) {
   for (const note of result.notes) console.log(note);
   return result;
 }
+
+// Script entry point. Require the path of an actual file in every mode. Try a
+// common placement before adjusting poses. Report every adjustment.
+// Keep all encoders, limits, checks and file publication in the named functions.
+async function draw(file, width, height, ...args) {
+  const extension = typeof file === 'string' ? path.extname(file).toLowerCase() : '';
+  const png = extension === '.png', animated = extension === '.gif';
+  if (!png && !animated && !(extension === '.json' && file.endsWith('.atlas.json'))) {
+    fail('file', 'use a .png, .gif or .atlas.json output path');
+  }
+  const timing = png ? undefined : args.shift();
+  const [paint, options = {}] = args;
+  if (typeof paint !== 'function' || args.length > 2) fail('draw', png
+    ? 'expected a drawing function and optional settings after the size'
+    : 'expected timing, a drawing function and optional settings after the size');
+  if (!isObject(options)) fail('options', 'expected an object');
+  const settings = { ...options };
+  if (settings.margin === undefined && settings.fit === undefined && settings.contain === undefined) {
+    settings.contain = [width, height].some(n => n === 1 || n === 2) ? 0 : 1;
+  }
+  if (png) return printNotes(await still(file, width, height, paint, settings));
+  if (settings.distinct === undefined) settings.distinct = true;
+  if (animated) return printNotes(await gif(file, width, height, timing, paint, settings));
+  return printNotes(await sheet(path.dirname(file), path.basename(file, '.atlas.json'), width, height, timing, paint, settings));
+}
+
+export { draw as default };
 
 // A single native PNG, with the same brushes and optional margin as a sprite. No atlas or game files.
 export async function still(file, width, height, draw, options = {}) {

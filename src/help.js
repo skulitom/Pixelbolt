@@ -1,7 +1,7 @@
 // Node-side help topics, shared by MCP pixel_help and `pixelbolt help <topic> [section]`: the quick start, the three
 // guides, the recipe schema, a complete example, then the schema of each source format. The presets topics are built
 // from examples/ when asked (presets.js), so they are listed here but served by the caller.
-// The draw topic returns one runnable Node example from the same craft notes on either interface.
+// The draw topic and local launchers use the same runnable examples from the craft notes.
 // Keep clean runs silent. A shifted crop or a rounded delay must still reach the caller.
 import { readFile } from 'node:fs/promises';
 import { PixelError } from './raster.js';
@@ -254,38 +254,56 @@ export function quickStart(text, via = 'mcp') {
   return lines.join('\n');
 }
 
-// A shell can save the whole reply as draw.mjs. Include only the requested example,
-// plus the same palette and brush names for each format. Never copy caller text into code.
-function drawingExample(text, name) {
+// Save the entire reply as draw.mjs. Source and selectors come from the guide
+// and the fixed menu. Never interpolate a caller's words into executable text.
+function drawingExample(text, name, asArray = false) {
   const key = name === undefined ? 'sheet' : name.trim().toLowerCase();
   const examples = {
-    png: 'Still', still: 'Still', icon: 'Still', gif: 'GIF', walk: 'Footsteps',
-    sheet: 'Brushes', sprite: 'Brushes', 'sprite sheet': 'Brushes', spritesheet: 'Brushes',
-    game: 'Drawing in Node'
+    png: '.png', still: '.png', icon: '.png', gif: '.gif', walk: 'Footsteps', game: 'Drawing in Node',
+    sheet: '.atlas.json', sprite: '.atlas.json', 'sprite sheet': '.atlas.json', spritesheet: '.atlas.json'
   };
   if (!Object.hasOwn(examples, key)) throw new PixelError('name', 'choose png, gif, sheet, walk or game for a Node drawing example');
-  const heading = examples[key], selected = helpDocument('craft', text, heading);
-  const script = /^```js\n([\s\S]+?)\n```$/m.exec(selected)?.[1];
+  const item = examples[key], file = item.startsWith('.');
+  const selected = helpDocument('craft', text, file ? 'Drawing by filename' : item);
   const ramps = /^Ramps `([^`]+)`/m.exec(helpDocument('craft', text, 'Brushes'))?.[1];
-  // Reuse the guide's call. In a standalone script print each adjustment once
-  // and skip the blank line for an empty notes array.
-  const body = script?.replace(/ \/\/ May trim$/, '').replace(/\nconsole\.log\(r\.notes\)$/, '');
-  const draw = body && /^import \{([^}]+)\} from 'pixelbolt\/draw'\n(?:const r=)?(await [\s\S]+)$/.exec(body);
-  if (!draw || !ramps) throw new Error(`Missing drawing call or ramps in the craft notes for ${heading}`);
-  const drawing = `import {${draw[1].trim()},printNotes} from 'pixelbolt/draw'\nprintNotes(${draw[2]})`;
-  const detail = heading === 'Still' ? '' : ' star(c,x,y,r,tips)';
-  const animation = '{ms,loop:false} once. Fit can trim. tween(from,to)';
-  const more = {
-    GIF: animation, Brushes: animation,
-    Footsteps: 'step(x,y,distance,lift,offset,stance) uses turns for offset and stance. Sample each lift.',
-    'Drawing in Node': 'oval(c,x,y,rx,ry) mirror(x,leftFn) clip(fn) cut(fn)'
-  }[heading];
-  return [
-    '// node draw.mjs', drawing,
-    '// dot(c,x,y) box(c,x,y,w,h) poly(c,...xy) line/curve(c,w,...xy) eye/orb(c,x,y,rx,ry)' + detail,
-    `// Ramps ${ramps}. Add 0–6.`,
-    ...(more ? ['// ' + more] : [])
-  ].join('\n') + '\n';
+  const script = [...selected.matchAll(/^```js\n([\s\S]+?)\n```$/gm)].find(([, code]) => !file || code.includes(item + "'"))?.[1];
+  if (!script || !ramps) throw new Error(`Missing drawing example or ramps in the craft notes for ${item}`);
+  if (asArray) {
+    const call = /^import draw from 'pixelbolt\/draw'\nawait draw\(([\s\S]+)\)$/.exec(script);
+    if (!call) throw new Error(`Expected a draw call in the craft notes for ${item}`);
+    return [
+      'export default [' + call[1] + ']',
+      '// dot box poly eye orb line/curve(c,w,...xy)',
+      ...(item === '.png' ? [] : ['// once {ms,loop:false} star(c,x,y,r,tips) tween(a,b)']),
+      `// ${ramps} +0–6. Tiles {fit:0}`
+    ].join('\n');
+  }
+  const lines = ['// node draw.mjs'];
+  if (file) {
+    lines.push(script,
+      '// dot box poly line/curve(c,w,...xy) eye/orb(c,x,y,rx,ry)',
+      `// Ramps ${ramps} +0–6. Auto inset. {fit:0} off.`);
+    if (item !== '.png') lines.push('// {ms,loop:false} once. star(c,x,y,r,tips) tween(from,to). Vary poses.');
+  } else {
+    // The longer walk and game examples use the named writers. Their results
+    // need an explicit printNotes in a standalone script.
+    const body = script.replace(/\nconsole\.log\(r\.notes\)$/, '');
+    const call = /^import \{([^}]+)\} from 'pixelbolt\/draw'\n(?:const r=)?(await [\s\S]+)$/.exec(body);
+    if (!call) throw new Error(`Missing drawing call in the craft notes for ${item}`);
+    lines.push(`import {${call[1].trim()},printNotes} from 'pixelbolt/draw'`, `printNotes(${call[2]})`,
+      '// dot(c,x,y) box(c,x,y,w,h) poly(c,...xy) line/curve(c,w,...xy) eye/orb(c,x,y,rx,ry) star(c,x,y,r,tips)',
+      `// Ramps ${ramps}. Add 0–6.`,
+      item === 'Footsteps' ? '// step(x,y,distance,lift,offset,stance) uses turns for offset and stance. Sample each lift.'
+        : '// oval(c,x,y,rx,ry) mirror(x,leftFn) clip(fn) cut(fn)');
+  }
+  return lines.join('\n') + '\n';
+}
+
+// Bake these three examples during installation so the offline launcher never has to look
+// for a checkout or resolve the package name. The checkout reads the same source on demand.
+export async function drawingScripts() {
+  const text = (await readFile(new URL(HELP_TOPICS.draw, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+  return Object.fromEntries(['png', 'gif', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
 }
 
 // A document topic as text: the quick start without a topic, a guide (its opening and sections, one section, or what

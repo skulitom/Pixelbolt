@@ -284,7 +284,7 @@ test('skill install --draw works after a move with Node alone, including presets
   await rename(skill, moved);
   // Parse fenced examples as separate Markdown blocks, including the one in SKILL.md.
   const scripts = [skillText, guide].flatMap(text => [...text.matchAll(/^```js\n([\s\S]*?)^```$/gm)]);
-  const expected = ['out/gifs/idle.gif', 'game/gifs/idle.gif', 'coin.png', 'sun.gif', 'march.gif', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
+  const expected = ['out/gifs/idle.gif', 'out/gifs/idle.gif', 'game/gifs/idle.gif', 'coin.png', 'sun.gif', 'march.gif', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
   assert.equal(scripts.length, expected.length);
   for (const [i, [, script]] of scripts.entries()) {
     const cwd = path.join(where.dir, 'job ' + i);
@@ -309,6 +309,66 @@ test('skill install --draw works after a move with Node alone, including presets
   const before = await readFile(png);
   assert.match(run(file).stderr, /already exists/);
   assert.deepEqual(await readFile(png), before);
+});
+
+test('the local launcher and a moved drawing skill give the same examples, images and notes', async t => {
+  const where = await temp(t);
+  const tool = path.join(root, 'bin', 'draw.mjs');
+  const { skill } = ok(cli(['skill', 'install', '--project', '--draw'], where));
+  const moved = path.join(where.dir, 'kit #1');
+  await rename(skill, moved);
+  const installed = path.join(moved, 'run.mjs');
+  const run = (file, cwd, ...args) => spawnSync(process.execPath, [file, ...args], { cwd, encoding: 'utf8' });
+  const script = "coin #1 é 10%.mjs";
+  // Both launchers run trusted local code, even outside a checkout. A help request never imports it.
+  await writeFile(path.join(where.project, script), "throw Error('must not run')");
+  for (const file of [tool, installed]) {
+    assert.match(run(file, where.project, '--help', script).stderr, /Use --help png/);
+    assert.match(run(file, where.project, '--help', 'constructor').stderr, /Use --help png/);
+    assert.match(run(file, where.project).stderr, /Pass a drawing script/);
+    assert.equal(run(file, where.project, '--help').stdout, run(file, where.project, '--help', 'sheet').stdout);
+  }
+  for (const [kind, image] of [['png', 'coin.png'], ['gif', 'sun.gif'], ['sheet', 'out/sun.atlas.json']]) {
+    const direct = run(tool, where.project, '--help', kind), copy = run(installed, where.project, '--help', kind);
+    assert.equal(direct.status, 0, direct.stderr);
+    assert.equal(copy.status, 0, copy.stderr);
+    assert.ok(direct.stdout.startsWith('// node bin/draw.mjs draw.mjs\nexport default ['));
+    assert.ok(copy.stdout.startsWith('// node "<skill-folder>/run.mjs" draw.mjs\n'));
+    assert.equal(copy.stdout.slice(copy.stdout.indexOf('\n')), direct.stdout.slice(direct.stdout.indexOf('\n')));
+    assert.match(copy.stdout, /gold copper .*snow/);
+    const draw = async (file, example, folder) => {
+      const cwd = path.join(where.dir, kind + folder);
+      await mkdir(cwd);
+      await writeFile(path.join(cwd, script), example);
+      const result = run(file, cwd, path.resolve(cwd, script));
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, '');
+      const contents = await readFile(path.join(cwd, image));
+      assert.ok(contents.length);
+      return contents;
+    };
+    assert.deepEqual(await draw(tool, direct.stdout, ' a'), await draw(installed, copy.stdout, ' b'));
+  }
+  const file = path.join(where.project, script);
+  await writeFile(file, "export default ['test.png',8,8,p=>p.dot('ice',0,4)]");
+  const shifted = run(tool, where.project, script);
+  assert.equal(shifted.status, 0, shifted.stderr);
+  assert.equal(shifted.stdout.match(/Shifted the drawing/g)?.length, 1);
+  const png = path.join(where.project, 'test.png'), first = await readFile(png);
+  const occupied = run(installed, where.project, script);
+  assert.equal(occupied.status, 1);
+  assert.match(occupied.stderr, /already exists/);
+  assert.deepEqual(await readFile(png), first);
+  await writeFile(file, "export default ['test.unknown',8,8,()=>{}]");
+  const bad = run(tool, where.project, script);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /^file: use a \.png, \.gif or \.atlas\.json output path\r?\n$/);
+  await writeFile(file, "export default ['bad.png',8,8,()=>{ throw Error('bug in drawing') }]");
+  const bug = run(tool, where.project, script);
+  assert.equal(bug.status, 1);
+  assert.match(bug.stderr, /Error: bug in drawing/);
+  assert.match(bug.stderr, /\.mjs:1:/);
+  assert.ok(!await exists(path.join(where.project, 'bad.png')));
 });
 
 // Run the real installer on a small shipped catalog so the suite needn't bake every simulation.

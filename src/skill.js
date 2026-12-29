@@ -2,6 +2,7 @@
 // ~/.claude/skills, or a project's .claude/skills) gets SKILL.md with every command run through npx at this
 // package's version, and the guides, schemas and examples it names copied beside it. No checkout, no MCP server.
 // --draw uses a separate skill with a short drawing example and the local engine. Both use the same protected installer.
+// The checkout and installed launchers use one script loader with their own drawing API.
 // Optional preloading builds a snapshot before any writes. Leave plain installs free of pre-rendered data.
 import { createHash } from 'node:crypto';
 import { writeFailure, writeFileGroup } from './write-group.js';
@@ -109,15 +110,11 @@ export async function skillFiles(version) {
 // Keep the offline copy relocatable. The launcher resolves the script from the caller's
 // working directory and the engine from its own folder. Scripts need no imports or globals.
 const DRAW_COMMAND = 'node "<skill-folder>/run.mjs" draw.mjs';
-const launcher = engine => `// Run a local drawing script as a module, passing it the installed drawing API.
-import {pathToFileURL} from 'node:url'
-import {sprite,sheet,still,gif,preset,printNotes} from ${JSON.stringify('./src/' + engine + '.js')}
-const file=process.argv[2]
-if (!file) throw new Error('Pass a drawing script. Example: node run.mjs draw.mjs')
-const {default:draw}=await import(pathToFileURL(file))
-if (typeof draw!=='function') throw new Error('Export the drawing function with export default')
-const result=await draw({sprite,sheet,still,gif,preset})
-if (result?.notes?.length) printNotes(result)
+const enginePath = name => JSON.stringify('./src/' + name + '.js');
+const launcher = (engine, scripts) => `// Run a trusted local drawing script against this copy of the engine.
+import {runDrawing} from ${enginePath('draw-script')}
+await runDrawing(${JSON.stringify(DRAW_COMMAND)}, () => import(${enginePath(engine)}),
+  () => (${JSON.stringify(scripts, null, 2)}))
 `;
 // Replace just the script. The closing Markdown fence must start on its own line.
 const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)
@@ -127,11 +124,11 @@ const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)
       : `export default async (${names})=>{\n${body.replace(/^/gm, '  ')}\n}`);
 
 async function drawingFiles(version, preload) {
-  const { helpText } = await import('./help.js');
+  const { helpText, drawingScripts } = await import('./help.js');
   const { presetReply } = await import('./preset-catalog.js');
   const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
-  const brushes = (await section('Brushes')).replace(/^## Brushes\n+/, '');
-  const more = await Promise.all(['Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
+  const scripts = await drawingScripts();
+  const more = await Promise.all(['Brushes', 'Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
   const skill = `---
 name: ${DRAW_SKILL}
 description: Draw still pixel art and animated game sprites offline with Node 20+.
@@ -139,7 +136,11 @@ description: Draw still pixel art and animated game sprites offline with Node 20
 
 Use fresh paths. Run \`${DRAW_COMMAND}\`.
 
-${brushes}
+\`\`\`js
+${scripts.sheet}
+\`\`\`
+
+For a GIF use \`'sun.gif'\` and \`[80,120]\`. For a PNG use \`'sun.png'\` and omit the timing.
 
 [Examples](DRAWING.md) · [Presets](PRESETS.txt)
 `;
@@ -147,8 +148,8 @@ ${brushes}
   const names = Object.entries(kinds).map(([kind, list]) => `${kind}: ${list.join(' ')}`).join('\n');
   const out = new Map([
     ['SKILL.md', Buffer.from(skill)],
-    ['run.mjs', Buffer.from(launcher(preload ? 'draw-library' : 'draw'))],
-    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Its default function receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\n${more.join('\n\n')}\n`)],
+    ['run.mjs', Buffer.from(launcher(preload ? 'draw-library' : 'draw', scripts))],
+    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\n${more.join('\n\n')}\n`)],
     ['PRESETS.txt', Buffer.from(names + '\n')],
     ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
   ]);

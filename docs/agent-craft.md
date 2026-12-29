@@ -44,6 +44,39 @@ How to draw a character, a creature, a portrait, icons, a prop, a building, tile
 
 Take another route when you have only the MCP tools, or when the user wants an editable recipe or a change to one: then [Drawing by hand](#drawing-by-hand), [Characters](#characters) and [New effects](#new-effects).
 
+## Local drawing scripts
+
+The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `png`, `gif` or `sheet` to either launcher. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.
+
+```js
+export default ['coin.png',16,16,p=>p.layer('gold0',()=>p.oval('gold',7,7,5,3,-30))]
+```
+
+The array contains the arguments of the default drawing function below. Both launchers also take a function as the default export. It receives `{sprite,sheet,still,gif,preset}` from the local engine. Return the result to print its notes.
+
+## Drawing by filename
+
+For a short Node script in a checkout or a local install, save one of these examples as `draw.mjs` and run `node draw.mjs`. Use a new path. The default import picks a writer from the filename and prints each adjustment once. The named writers below return notes for your own handling.
+
+```js
+import draw from 'pixelbolt/draw'
+await draw('coin.png',16,16,p=>p.layer('gold0',()=>p.oval('gold',7,7,5,3,-30)))
+```
+
+```js
+import draw from 'pixelbolt/draw'
+await draw('sun.gif',16,16,[120,180],p=>p.layer(...p.orbit(1,2),'navy0',()=>p.oval('gold',7,7,4,3)))
+```
+
+```js
+import draw from 'pixelbolt/draw'
+await draw('out/sun.atlas.json',24,24,{idle:[80,120]},(p,i,key)=>p.layer('navy0',()=>p.oval('gold',12,11+i,8,5)))
+```
+
+A PNG takes the function right after the size. A GIF takes one clock before the function. An `.atlas.json` path takes named clips and also writes the sheet, native frames and GIFs in the same folder as `sheet`. The atlas suffix must be lower case. Use `{ms:[80,120],loop:false}` for one play. The callback receives `(brushes,index,clip,elapsedMs)` for animation.
+
+The shortcut tries `contain:1`, which can shift a drawing, trim shared seams or fit individual poses. Check the notes and watch planted feet. The shortcut skips the inset below three pixels on either axis. Pass `{fit:0}` last for edge-to-edge art, `{fit:1}` for shared placement only or `{margin:1}` for translation alone. It also flags repeated poses within an animation. Pass `{distinct:false}` for intentional holds. Other options and the returned result are the same as for the named writer.
+
 ## Brushes
 
 ```js

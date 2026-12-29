@@ -308,7 +308,7 @@ test('draw help returns a complete Node module for just the requested delivery',
   const cli = (args, cwd = dir) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
   const draw = async name => (await mcp.request('tools/call', { name: 'pixel_help', arguments: { topic: 'draw', name } })).result;
   const plans = [
-    ['png', 360, 'coin.png'], ['gif', 460, 'sun.gif'], ['sheet', 480, 'out/sun.atlas.json'],
+    ['png', 330, 'coin.png'], ['gif', 420, 'sun.gif'], ['sheet', 435, 'out/sun.atlas.json'],
     ['walk', 950, 'march.gif'], ['game', 760, 'game/wisp.atlas.json']
   ];
   for (const [name, limit, output] of plans) {
@@ -320,6 +320,10 @@ test('draw help returns a complete Node module for just the requested delivery',
     assert.equal(reply.content[0].text, script);
     assert.match(script, /^\/\/ node draw\.mjs\nimport .+ from 'pixelbolt\/draw'/);
     assert.match(script, /Ramps gold copper .*slate/);
+    if (['png', 'gif', 'sheet'].includes(name)) {
+      assert.ok(script.includes("import draw from 'pixelbolt/draw'"));
+      assert.ok(script.includes('{fit:0}'));
+    }
     assert.ok(script.includes('eye/orb(c,x,y,rx,ry)'));
     if (name === 'gif' || name === 'sheet') {
       assert.ok(script.includes('star(c,x,y,r,tips)'));
@@ -336,7 +340,7 @@ test('draw help returns a complete Node module for just the requested delivery',
     assert.equal(run.stdout, '', name);
     assert.ok((await readFile(path.join(dest, output))).length > 0);
     if (name === 'png' || name === 'gif' || name === 'walk') assert.deepEqual(await readdir(dest), [output]);
-    if (name === 'png') for (const [x, note] of [[5, 'Shifted the drawing'], [2, 'Could not leave']]) {
+    if (name === 'png') for (const [x, note] of [[5, 'Shifted the drawing'], [1, 'Could not leave']]) {
       const shifted = script.replace('coin.png', `rim${x}.png`).replace('7,7,5,3', `${x},7,5,3`);
       const edit = cli(['--input-type=module', '-e', 'process.chdir(process.argv[1]);\n' + shifted, dest], root);
       assert.equal(edit.status, 0, edit.stderr);
@@ -490,7 +494,7 @@ test('MCP keeps what an agent reads small: brief tool schemas, a quick start, an
     const topics = listed.find(tool => tool.name === 'pixel_help').inputSchema.properties.topic.enum;
     assert.deepEqual(topics, ['guide', 'workflow', 'craft', 'draw', 'schema', 'example', 'stack', 'poses', 'scenes', 'autotile', 'fx', 'fluid', 'wave', 'crystal', 'powder', 'bodies', 'normals', 'presets', 'preset']);
     for (const topic of topics) assert.ok(quick.includes(`\`${topic}\``), `the quick start names topic ${topic}`);
-    assert.match((await help('draw'))[0], /^\/\/ node draw\.mjs\nimport \{sheet/);
+    assert.match((await help('draw'))[0], /^\/\/ node draw\.mjs\nimport draw from/);
     assert.match((await help('guide'))[0], /^# Pixelbolt agent authoring guide/);
     assert.match((await help('workflow'))[0], /^# Deliberate pixel art/);
     // No reply is a whole long document unless it is asked for. Without a name, a document is its opening and the list
