@@ -7,11 +7,14 @@
 // A short search for a preset and one exact animation reports the clock of that clip.
 // Try exact names first, then common file descriptions and motion verbs. Do not treat a
 // matching motion alone as a subject match. Never infer a clip from unmeasured names.
+// For the projectile families, measure headings in screen coordinates. Never
+// turn a direction into an angle for a pose or an isometric turntable.
 // Requested dimensions and rates are search context. Always return the measured native clock.
 // A shipped scene's stills and normal maps also resolve by exact filename.
 // The catalog can resolve a plain source or reuse a verified summary without importing
 // any compiler. On a miss, load the registry after module initialization. Always hash
-// the entire engine, including the lazily loaded modules.
+// the entire engine, including the lazily loaded modules. Reuse facts in a private
+// drawing skill only for identical engine files and index them for its own package.
 import { SUBJECTS, isSubject } from './help.js';
 import { readdir, readFile, writeFile, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
@@ -193,14 +196,17 @@ export function frameShape(width, height, data) {
 // change, released or not. It is hashed when this module loads, which is when the running code was read, and again for
 // each listing: if the files changed since (an update under a running server), this process runs the old code, so it
 // neither reads nor writes the cache. Null when the files can't be read, which turns the cache off.
-const ENGINE_FILES = [new URL('../package.json', import.meta.url), new URL('../studio/effects-controls.js', import.meta.url), new URL('../studio/fluid-controls.js', import.meta.url), new URL('../studio/powder-controls.js', import.meta.url)];
-async function engineFingerprint() {
+const ENGINE_FOLDER = fileURLToPath(new URL('..', import.meta.url));
+const ENGINE_FILES = ['package.json', 'studio/effects-controls.js', 'studio/fluid-controls.js', 'studio/powder-controls.js'];
+async function engineFingerprint(copy) {
   try {
-    const src = fileURLToPath(new URL('./', import.meta.url)), files = (await readdir(src)).filter(name => name.endsWith('.js') && name !== 'server.js').sort().map(name => path.join(src, name));
+    const src = copy ? [...copy.keys()].filter(file => /^src\/[^/]+$/.test(file))
+      : (await readdir(path.join(ENGINE_FOLDER, 'src'))).map(name => 'src/' + name);
+    const files = src.filter(file => file.endsWith('.js') && file !== 'src/server.js').sort();
     const hash = createHash('sha256');
-    for (const file of [...ENGINE_FILES.map(url => fileURLToPath(url)), ...files]) {
+    for (const file of [...ENGINE_FILES, ...files]) {
       // MCP bundles store LF text even when the source checkout uses CRLF.
-      const bytes = await readFile(file);
+      const bytes = copy ? copy.get(file) : await readFile(path.join(ENGINE_FOLDER, file));
       const content = bytes.includes(13) ? bytes.toString('utf8').replace(/\r\n/g, '\n') : bytes;
       hash.update(`${path.basename(file)}\0`).update(content).update('\0');
     }
@@ -245,6 +251,20 @@ async function shippedFacts(fingerprint) {
     const { engine, checksum, facts } = JSON.parse(await readFile(new URL('./preset-facts.json', import.meta.url), 'utf8'));
     if (engine === fingerprint && isObject(facts) && checksum === digest(JSON.stringify(facts))) return facts;
   } catch { /* An installation without shipped facts measures the sources itself. */ }
+}
+
+// A plain drawing skill has a private package.json. Confirm every copied engine
+// file against the original package before indexing that exact copy. Each lookup
+// still checks the installed engine and the resolved source. No draft approvals.
+export async function drawingFacts(copy) {
+  const loaded = await LOADED_ENGINE;
+  const facts = await shippedFacts(loaded);
+  if (!facts) return;
+  const original = new Map(copy);
+  original.set('package.json', await readFile(path.join(ENGINE_FOLDER, 'package.json')));
+  if (await engineFingerprint(original) !== loaded) return;
+  const engine = await engineFingerprint(copy);
+  if (engine) return { engine, checksum: digest(JSON.stringify(facts)), facts };
 }
 
 // The cache a listing reads and writes in `directory` (the MCP server's export directory gives `.presets` in it): one
@@ -581,6 +601,38 @@ export function findParts(words) {
 // The presets to measure for a search that names alone settle; none when lines are needed, or nothing is found.
 export const namedLike = (entries, words) => { const { found, settled } = search(entries, words); return settled ? found : []; };
 
+// A clip can also name some other preset. Measure every possible owner even
+// when the keyword search would have measured only those other names.
+function toMeasure(all, words, find, brief) {
+  const { subject, pairs } = brief ? briefQuery(all, words, find) : { subject: words };
+  const named = new Set(namedLike(all, subject));
+  if (!named.size) return;
+  if (brief) for (const candidates of pairs) for (const [entry] of candidates) named.add(entry);
+  return entry => named.has(entry);
+}
+
+// A launcher needs the names to pass to --preset. Only suggest animations
+// present in this installation. A prepared archive has its own measurements.
+export async function drawSearch(find, prepared) {
+  const words = presetWords(find, '--find');
+  const all = prepared ?? (await presetEntries()).filter(entry => entry.kind !== 'autotile');
+  const listing = prepared ? { presets: all } : await measureListing(all, { only: toMeasure(all, words, find, true) });
+  const reply = findListing(listing, find, '--find', all, { brief: true });
+  if (!reply.presets) return { guide: 'No match. Try --help png, gif, apng or sheet.' };
+  const names = Object.keys(reply.presets), name = names[0];
+  if (names.length > 1 && wordsOf(name).join('-') !== briefQuery(all, words, find).subject.join('-')) {
+    return { matches: names, ...(reply.more && { more: reply.more }) };
+  }
+  const entry = listing.presets.find(e => e.name === name);
+  if (!entry.durations || entry.unmeasured || entry.error) return reply.presets;
+  const keys = Object.keys(entry.animations);
+  const key = reply.animation ?? (keys.length === 1 && !entry.moreAnimations ? keys[0] : undefined);
+  if (key && entry.durations[key]) {
+    return { [name]: { [key]: `${entry.size}, ${entry.animations[key]}, ${entry.durations[key]} ms` } };
+  }
+  return { [name]: { size: entry.size, clips: keys, ...(entry.moreAnimations && { more: entry.moreAnimations }) } };
+}
+
 // Discover names without compiling. Both interfaces use the same names and measurements, including
 // the fallback MCP can send at its deadline. A query settled by names needs only those entries.
 export async function presetReply({ find, full, brief }, { where = 'find', onCatalog, ...options } = {}) {
@@ -588,14 +640,8 @@ export async function presetReply({ find, full, brief }, { where = 'find', onCat
   const all = await presetEntries();
   if (brief && !words) return presetNames(all);
   if (words && (brief || where === '--find')) {
-    const { subject, pairs } = brief ? briefQuery(all, words, find) : { subject: words };
-    const named = new Set(namedLike(all, subject));
-    // A clip can also name some other preset. Include its possible owners even
-    // when ordinary keyword search would have measured only those other names.
-    if (named.size && brief) {
-      for (const candidates of pairs) for (const [entry] of candidates) named.add(entry);
-    }
-    if (named.size) options.only = entry => named.has(entry);
+    const only = toMeasure(all, words, find, brief);
+    if (only) options.only = only;
   }
   const reply = listing => {
     const body = words ? findListing(listing, find, where, all, { brief }) : full ? listing : briefListing(listing);
@@ -616,6 +662,7 @@ function presetNames(entries) {
 // exact names first (including custom ones), and try the simpler forms in order.
 const DELIVERY = new Set('a an the of gif png apng animated animation animations cycle loop looping icon icons atlas json spritesheet transparent'.split(' '));
 const VERBS = new Map([
+  ['wave', 'waving'], ['swing', 'swinging'], ['fall', 'falling'], ['bounce', 'bouncing'],
   ['walk', 'walking'], ['run', 'running'], ['trot', 'trotting'], ['jump', 'jumping'], ['spin', 'spinning'],
   ['idle', 'idling'], ['stand', 'standing'], ['fly', 'flying'], ['glow', 'glowing'], ['sparkle', 'sparkling'],
   ['smile', 'smiling'], ['float', 'floating'], ['aim', 'aiming'], ['cast', 'casting'], ['attack', 'attacking']
@@ -643,7 +690,9 @@ function withoutSpecs(query) {
     .replace(/\b(?:at )?\d+ ?(?:frames?|fps|ms|px|pixels?|x(?: scale)?)\b/g, ' ')
     .replace(/\b(?:frames|fps) \d+\b/g, ' ')
     .replace(/\b(\d+) ?(?:deg|degrees?)\b/g, '$1')
-    .replace(/\b(?:in place|native resolution|to the (?=left\b|right\b))\b/g, ' '));
+    .replace(/\b(?:in place|native resolution|to the (?=left\b|right\b))\b/g, ' ')
+    .replace(/^(?:please )?(?:i (?:want|need)|draw|make|create) (?:me )?/, '')
+    .replace(/\bfor (?:a |my )?game$/, ''));
 }
 function briefQuery(entries, words, query) {
   const names = new Set(entries.map(entry => wordsOf(entry.name).join('-')));
@@ -667,6 +716,8 @@ function briefQuery(entries, words, query) {
   if (normalized.some((word, i) => word !== plain[i])) pairs.push(clipQueries(entries, normalized));
   // Omit a style word only when a full animation still matches one owner.
   pairs.push(clipQueries(entries, normalized, true));
+  const aimed = projectiles(entries, normalized);
+  if (aimed.length) pairs.push(aimed);
   // Keep both terms in "idle slime" because slime-idle is itself a preset.
   if (core.length === 2 && names.has(core[1] + '-' + core[0])) return { subject: [core[1], core[0]], pairs };
   // "Frog walk" cannot be answered by a different character's walk. A search
@@ -679,6 +730,47 @@ function briefQuery(entries, words, query) {
   const focus = (action || stop >= 0) && head.some(word => !STOP.has(word)
     && (names.has(word) || meanings(word) || themeOf(word) === undefined)) ? head : undefined;
   return { subject: focus ? nouns : core, pairs, focus };
+}
+
+// The fireball and the spell projectiles begin facing right. Their FX turns
+// go clockwise. Resolve a direction only after the literal names. An alias
+// can propose an owner but only clipReply can confirm its animation.
+const HEADINGS = new Map([
+  'right east e', 'down-right southeast se', 'down south s', 'down-left southwest sw',
+  'left west w', 'up-left northwest nw', 'up north n', 'up-right northeast ne'
+].flatMap((row, i) => row.split(' ').map(word => [word, i * 45])));
+
+// A launcher can take a short heading in the clip position. Require both the
+// alias and the measured answer for that exact preset. In particular, a
+// one-clip preset is never a reason to ignore an unknown animation.
+export async function aimedAnimation(name, clip, find = drawSearch) {
+  const spell = name.endsWith('-spells') && clip.startsWith('projectile-');
+  if (!spell && name !== 'fireball') return clip;
+  const angle = HEADINGS.get(spell ? clip.slice('projectile-'.length) : clip);
+  if (angle === undefined) return clip;
+  const key = (spell ? 'projectile-' : 'fireball-') + angle;
+  const answer = await find(name + ' ' + clip);
+  return answer[name]?.[key] ? key : clip;
+}
+
+function projectiles(entries, words) {
+  const matches = [];
+  if (!HEADINGS.has(words.at(-1)) && !HEADINGS.has(words[0])) return matches;
+  const query = words.filter(word => word !== 'fly' && word !== 'facing').join('-');
+  for (const entry of entries) {
+    if (entry.kind !== 'fx') continue;
+    const name = wordsOf(entry.name).join('-');
+    const spell = name.endsWith('-spells');
+    if (!spell && name !== 'fireball') continue;
+    for (const owner of spell ? [name, name.slice(0, -7)] : [name]) {
+      const base = spell ? 'projectile' : name;
+      const prefix = spell ? owner + '-projectile' : owner;
+      const rest = query.startsWith(prefix + '-') ? query.slice(prefix.length + 1)
+        : query.endsWith('-' + prefix) ? query.slice(0, -prefix.length - 1) : undefined;
+      if (HEADINGS.has(rest)) matches.push([entry, [base + '-' + HEADINGS.get(rest)]]);
+    }
+  }
+  return matches;
 }
 
 // Match the whole preset and the whole clip in either order, treating a space,

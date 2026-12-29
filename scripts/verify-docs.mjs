@@ -1,5 +1,5 @@
 // Execute the fenced shell walkthroughs, cutout tutorial, quick-start command templates, inline help commands,
-// local drawing help, shape and preset commands (never user drawing scripts), and
+// local drawing help, lookups, shape and preset commands (never user drawing scripts), and
 // literal MCP calls against this checkout. Each call starts in a fresh folder with its inputs.
 // Run one guide with `node scripts/verify-docs.mjs docs/agent-quick-start.md` or omit it for all.
 import assert from 'node:assert/strict';
@@ -874,7 +874,7 @@ function examples(page, text) {
           }
           continue;
         }
-        if (/^node bin\/draw\.mjs (?:--help|(?:out\/)?[\w-]+\.(?:png|gif|apng|atlas\.json))(?: |$)/.test(span)) {
+        if (/^node bin\/draw\.mjs (?:--help|--find|(?:out\/)?[\w-]+\.(?:png|gif|apng|atlas\.json))(?: |$)/.test(span)) {
           found.push({ line: i + 1, command: span, drawing: words(span).slice(2) });
           continue;
         }
@@ -2096,9 +2096,22 @@ export async function runPage(page, text, tmp, skipsSeen) {
       const cwd = await mkdtemp(path.join(tmp, 'call-'));
       if (item.drawing) {
         const [file, w, h] = item.drawing;
-        assert.match(file, /^(?:--help|(?:out\/)?[\w-]+\.(?:png|gif|apng|atlas\.json))$/);
+        assert.match(file, /^(?:--help|--find|(?:out\/)?[\w-]+\.(?:png|gif|apng|atlas\.json))$/);
         const reply = execFileSync(process.execPath, [path.join(root, 'bin/draw.mjs'), ...item.drawing], { cwd, encoding: 'utf8' });
-        if (file === '--help') {
+        if (file === '--find') {
+          const targets = new Map([
+            ['walking fox', ['fox', 'walk']],
+            ['fireball right', ['fireball', 'fireball-0']],
+            ['ice projectile down-left', ['ice-spells', 'projectile-135']]
+          ]);
+          const target = targets.get(item.drawing.slice(1).join(' '));
+          assert.ok(target, 'name the expected clip for ' + item.command);
+          const [name, animation] = target;
+          const { preset } = await import('../src/draw.js');
+          const { width, height, frames, duration, timing } = await preset(name, { animation });
+          const clock = `${width}x${height}, ${frames.length} frames, ${timing.loop ? 'loop' : 'one-shot'}, ${duration} ms`;
+          assert.deepEqual(JSON.parse(reply), { [name]: { [animation]: clock } });
+        } else if (file === '--help') {
           if (w === 'glyph') assert.match(reply, /^out\.png W H /);
           else if (w === 'preset') assert.match(reply, /^out\.gif --preset /);
           else assert.match(reply, /\nexport default \[/);

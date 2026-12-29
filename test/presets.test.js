@@ -124,6 +124,38 @@ test('brief search preserves measured timing, names with numbers, and ambiguous 
   assert.equal(lookup('cat sleeping on a window', item('frost-window', 'loop')).presets, undefined);
 });
 
+test('brief projectile headings use measured screen angles after literal names', async () => {
+  const { aimedAnimation, drawSearch } = await import('../src/preset-catalog.js');
+  const item = (name, base, kind = 'fx') => {
+    const keys = Array.from({ length: 8 }, (_, i) => base + '-' + i * 45);
+    return { name, kind, size: '64x64', frames: 64, plays: 'loop', colors: 5,
+      animations: Object.fromEntries(keys.map(key => [key, '8 frames, loop'])),
+      durations: Object.fromEntries(keys.map(key => [key, 480])) };
+  };
+  const fire = item('fireball', 'fireball'), ice = item('ice-spells', 'projectile');
+  const custom = item('fireball', 'fireball', 'poses');
+  const search = (text, all = [fire, ice]) => findListing({ presets: all }, text, '--find', all, { brief: true });
+  const dirs = ['right', 'southeast', 'down', 'down-left', 'west', 'nw', 'up', 'northeast'];
+  for (const [i, dir] of dirs.entries()) {
+    assert.equal(search('fireball flying ' + dir).animation, 'fireball-' + i * 45);
+    assert.equal(search(dir + ' ice projectile').animation, 'projectile-' + i * 45);
+    assert.equal(search('ice spell projectile ' + dir + '.apng').animation, 'projectile-' + i * 45);
+  }
+  assert.equal(search('fireball right', [custom]).animation, undefined);
+  assert.equal(search('fireball right up').animation, undefined);
+  assert.equal(search('fireball 30').animation, undefined);
+  assert.equal(search('fireball left', [fire, item('fireball-left', 'flash')]).animation, undefined);
+  const clipped = { ...fire, animations: { 'fireball-0': '8 frames, loop' } };
+  const ask = q => drawSearch(q, [clipped]);
+  assert.equal(await aimedAnimation('fireball', 'right', ask), 'fireball-0');
+  assert.equal(await aimedAnimation('fireball', 'left', ask), 'left');
+  assert.equal(await aimedAnimation('fireball', 'rightward', ask), 'rightward');
+  const literal = { ...fire, animations: { ...fire.animations, right: '2 frames, loop' },
+    durations: { ...fire.durations, right: 140 } };
+  assert.equal(search('fireball right', [literal]).animation, 'right');
+  assert.equal(await aimedAnimation('fireball', 'right', q => drawSearch(q, [literal])), 'right');
+});
+
 test('short clip names reach their measured owner even when another preset matches by keyword', async () => {
   for (const [find, owner, key] of [
     ['ice spell impact', 'ice-spells', 'impact'], ['isometric cannon fire 90 degrees', 'iso-cannon', 'fire-90'],

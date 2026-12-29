@@ -234,6 +234,40 @@ test('the first listing uses intact shipped facts only for the matching engine a
   assert.deepEqual((await list()).presets[0], actual);
 });
 
+test('plain drawing copies reuse measurements only with a matching engine and source', async t => {
+  const { pkg, listPresets, drawingFacts } = await small(t);
+  const cache = await temp(t);
+  await listPresets({ budget: Infinity, cache, concurrency: 1 });
+  const file = await cacheFile(cache), facts = JSON.parse(await readFile(file, 'utf8'));
+  for (const fact of Object.values(facts)) fact.size = 'cached';
+  const index = { engine: path.basename(file, '.json'), checksum: createHash('sha256').update(JSON.stringify(facts)).digest('hex'), facts };
+  const original = path.join(pkg, 'src/preset-facts.json');
+  const files = new Map([['package.json', Buffer.from('{"private":true,"type":"module"}')]]);
+  for (const dir of ['src', 'studio']) for (const name of await readdir(path.join(pkg, dir))) {
+    if (name.endsWith('.js') && name !== 'server.js') files.set(dir + '/' + name, await readFile(path.join(pkg, dir, name)));
+  }
+  assert.equal(await drawingFacts(files), undefined);
+  await writeFile(original, JSON.stringify({ ...index, checksum: 'broken' }));
+  assert.equal(await drawingFacts(files), undefined);
+  await writeFile(original, JSON.stringify(index));
+  const changed = new Map(files);
+  changed.set('src/draw.js', Buffer.from('// different engine'));
+  assert.equal(await drawingFacts(changed), undefined);
+  const ready = await drawingFacts(files);
+  assert.notEqual(ready.engine, index.engine);
+  assert.deepEqual(ready.facts, facts);
+  await writeFile(path.join(pkg, 'package.json'), files.get('package.json'));
+  await writeFile(original, JSON.stringify(ready));
+  const lookup = () => execFileSync(process.execPath, ['--input-type=module', '-e',
+    "import {drawSearch} from './src/preset-catalog.js';console.log((await drawSearch('coin spin')).coin.spin)"],
+    { cwd: pkg, encoding: 'utf8' });
+  assert.match(lookup(), /^cached,/);
+  const coinFile = path.join(pkg, 'examples/coin.json'), coin = JSON.parse(await readFile(coinFile, 'utf8'));
+  coin.width++;
+  await writeFile(coinFile, JSON.stringify(coin));
+  assert.ok(lookup().startsWith(`${coin.width}x${coin.height},`));
+});
+
 test('a fresh process imports the compilers for a missing or edited preset but skips them on a cache hit', async t => {
   const { pkg } = await small(t);
   // Instrument only the private copy, before starting any child process.

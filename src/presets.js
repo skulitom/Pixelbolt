@@ -1,6 +1,7 @@
 // Compilation of shipped examples. The CLI, workers and MCP use one compiler table.
 // The catalog is usable on its own for name searches and verified listings. It loads this
 // module to measure missing facts or deliberately refresh the whole index.
+// A preloaded drawing skill measures its own compiled frames with the same rules.
 import { PixelError, isObject, renderProject } from './core.js';
 import { SCENE_RULES } from './resolve.js';
 import { lowerScene } from './scene-plan.js';
@@ -175,14 +176,19 @@ export function measurePreset(entry, source, indexed) {
   return measured(entry, source).facts;
 }
 export function measured(entry, source) {
-  const recipe = compilePreset(source).recipe, project = renderProject(recipe), colors = new Set();
+  const project = renderProject(compilePreset(source).recipe);
+  return { project, facts: projectFacts(entry, source, project) };
+}
+
+export function projectFacts(entry, source, project) {
+  const colors = new Set();
   for (const frame of project.frames) for (let i = 0; i < frame.data.length; i += 4) if (frame.data[i + 3]) colors.add(((frame.data[i] << 24) | (frame.data[i + 1] << 16) | (frame.data[i + 2] << 8) | frame.data[i + 3]) >>> 0);
   const animations = Object.entries(project.animations), shown = animations.slice(0, 20);
-  return { project, facts: {
+  return {
     for: about(entry, source, animations),
     size: `${project.width}x${project.height}`, frames: project.frames.length, plays: plays(animations), colors: colors.size,
     animations: Object.fromEntries(shown.map(([name, item]) => [name, `${item.frames.length} frames, ${item.loop ? 'loop' : 'one-shot'}`])),
     ...(entry.kind !== 'autotile' && { durations: Object.fromEntries(shown.map(([name, item]) => [name, item.duration])) }),
     ...(animations.length > shown.length && { moreAnimations: animations.length - shown.length })
-  } };
+  };
 }

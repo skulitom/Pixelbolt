@@ -46,11 +46,19 @@ Take another route when you have only the MCP tools, or when the user wants an e
 
 ## One preset clip
 
+Search with `node bin/draw.mjs --find walking fox` or the offline launcher's `run.mjs --find walking fox`. Read the preset name and clip name, then the native size and timing. If you get `matches`, repeat the search with one of those names. For `clips` choose the action you need. An empty search result points to the drawing examples.
+
+For a fireball or spell projectile you can search by direction. Try `node bin/draw.mjs --find fireball right` or `node bin/draw.mjs --find ice projectile down-left`. The angles run clockwise on screen, starting at zero for right. The launcher also takes these directions directly, as in `node bin/draw.mjs bolt.apng --preset fireball up-right` or `node bin/draw.mjs shard.gif --preset ice-spells projectile-left`. The Node API takes the measured clip names, here `fireball-315` and `projectile-180`.
+
 Give the local drawing launcher a new path followed by `--preset`, the preset name and the animation if it has more than one. Use `--help preset` for the argument order. For a campfire the name alone works. For a fox choose an action like `walk` or `run`.
 
 - For `out/fox.atlas.json --preset fox walk` use a fresh folder. The atlas has just the walk, its original anchor and point coordinates, and the time spent on each pose. It comes with a native sheet, separate numbered frames and one GIF.
 - For `fire.gif --preset campfire --keyframes 8` the GIF plays at native resolution. The optional limit keeps up to eight representative poses with the combined time of each group. Use this for an atlas too. GIF delays round to 10 ms steps with a 20 ms floor.
 - For `blast.apng --preset fireball-explosion` the APNG keeps partial transparency and exact millisecond timing. It also takes `--keyframes`.
+- For `node bin/draw.mjs pendulum.apng --preset lantern --ping-pong --keyframes 32 --ms 75` the lamp swings out and back in 2.4 seconds. The return trip plays the interior poses backwards, without repeating either endpoint. The limit counts both legs. An odd limit can leave one slot unused.
+- Choose one of `--loop`, `--once` or `--ping-pong` after the clip name to change playback. Looping repeats the existing clip. Check where its ends meet. Without a switch the original playback stays in place.
+- For an animation or atlas, `node bin/draw.mjs spin.apng --preset coin --ms 80` shows every output pose for 80 ms. A list like `node bin/draw.mjs spin.apng --preset coin --ms 90,80,70,80,90,100` sets the delays in playback order, one per output frame, from 1 to 60000 ms. GIF delays round to hundredths of a second.
+- For `node bin/draw.mjs loot.gif --preset coin --once --scale 4` the coin plays once at four times its size. Use `--scale` from 1 to 16 on a GIF or atlas. In a game folder this enlarges just the GIF preview. The PNGs and the game coordinates stay at native size.
 - For `flash.png --preset fire-explosion` the PNG picks a bright pose. Use a [drawing script](#drawing-with-a-preset) to pick a specific frame or add custom details.
 
 Tile sets are collections of tiles. Use the tile workflow for those. The compact atlas records playback and landmarks. For extra resources such as engine files use a full render.

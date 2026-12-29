@@ -2,7 +2,7 @@
 // ~/.claude/skills, or a project's .claude/skills) gets SKILL.md with every command run through npx at this
 // package's version, and the guides, schemas and examples it names copied beside it. No checkout, no MCP server.
 // --draw uses a separate skill with a short drawing example and the local engine. Both use the same protected installer.
-// Both launchers share a script loader, shape command and single-clip exporter.
+// Both launchers share a script loader, shape command, clip search and single-clip exporter.
 // Optional preloading builds a snapshot before any writes. Leave plain installs free of pre-rendered data.
 import { createHash } from 'node:crypto';
 import { writeFailure, writeFileGroup } from './write-group.js';
@@ -126,7 +126,7 @@ const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)
 
 async function drawingFiles(version, preload) {
   const { helpText, drawingScripts } = await import('./help.js');
-  const { presetReply } = await import('./preset-catalog.js');
+  const { presetReply, drawingFacts } = await import('./preset-catalog.js');
   const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
   const scripts = await drawingScripts();
   const more = await Promise.all(['Brushes', 'Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Saving a drawing', 'Drawing tools', 'Drawing with a preset'].map(section));
@@ -141,7 +141,7 @@ Use fresh paths. Run \`${DRAW_COMMAND}\`.
 ${scripts.sheet}
 \`\`\`
 
-Use \`[80,120]\` for \`.gif\` or \`.apng\`. Omit timing for \`.png\`. See \`--help glyph\` or \`--help preset\`.
+Use \`[80,120]\` for \`.gif\` or \`.apng\`. Omit timing for \`.png\`. Try \`--help glyph\`, \`--help preset\` or \`--find fox walk\`.
 
 [Examples](DRAWING.md) · [Presets](PRESETS.txt)
 `;
@@ -150,7 +150,7 @@ Use \`[80,120]\` for \`.gif\` or \`.apng\`. Omit timing for \`.png\`. See \`--he
   const out = new Map([
     ['SKILL.md', Buffer.from(skill)],
     ['run.mjs', Buffer.from(launcher(preload ? 'draw-library' : 'draw', scripts))],
-    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\nFor a simple PNG try \`${LAUNCHER} badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3\`. Use \`--help glyph\` for the argument order.\n\nTo export one preset clip try \`${LAUNCHER} fox.atlas.json --preset fox walk\`. A GIF plays it at native size. An APNG also keeps partial transparency and exact milliseconds. A PNG picks one pose. Add \`--keyframes 4\` to a GIF, APNG or atlas for at most four poses in the same time. Use a fresh folder for the atlas.\n\n${more.join('\n\n')}\n`)],
+    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\nFor a simple PNG try \`${LAUNCHER} badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3\`. Use \`--help glyph\` for the argument order.\n\nTo find a clip use \`${LAUNCHER} --find walking fox\`. Read the size and native clock. For several matches repeat with one name.\n\nTo export one preset clip try \`${LAUNCHER} fox.atlas.json --preset fox walk\`. A GIF plays it at native size. An APNG also keeps partial transparency and exact milliseconds. A PNG picks one pose. Add \`--keyframes 4\` to a GIF, APNG or atlas for at most four poses in the same time. Use a fresh folder for the atlas.\n\n${more.join('\n\n')}\n`)],
     ['PRESETS.txt', Buffer.from(names + '\n')],
     ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
   ]);
@@ -167,6 +167,10 @@ Use \`[80,120]\` for \`.gif\` or \`.apng\`. Omit timing for \`.png\`. See \`--he
   for (const file of sources.sort()) {
     if (!plainPath(file)) throw new Error(`Unsupported drawing skill file: ${file}. Nothing was written.`);
     out.set(file, await readFile(path.join(ROOT, file)));
+  }
+  if (!preload) {
+    const listing = await drawingFacts(out);
+    if (listing) out.set('src/preset-facts.json', Buffer.from(JSON.stringify(listing) + '\n'));
   }
   return out;
 }

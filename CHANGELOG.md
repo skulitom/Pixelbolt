@@ -4,6 +4,12 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Choose how a preset plays with `--once`, `--loop` or `--ping-pong`. Set delays with `--ms` and enlarge the GIF with `--scale`. Game PNGs and landmarks stay at their native resolution.
+
+- Ask for a projectile by direction with `--find fireball right` or `--find ice projectile down-left`. The drawing launcher also accepts directions in place of these clip names.
+
+- Find a playable clip or list choices with `node bin/draw.mjs --find walking fox`. Both offline drawing kits have the same search. The preloaded kit can search even if the original examples move.
+
 - Save a single `.apng` from a script or a preset clip. It keeps native pixels, partial transparency, loop mode and millisecond timing.
 
 - Look up one clip by subject and action, even with size, frame count or rate in the search. The brief reply gives its native size and timing.

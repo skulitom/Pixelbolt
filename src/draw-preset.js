@@ -2,6 +2,7 @@
 // retaining playback order and contact metadata. A prepared drawing skill can supply a saved
 // native clip. Both paths use the same validation, pose reduction and runtime clock.
 // Keep the animation choices useful from JavaScript and the drawing command.
+// Build the search listing while the source's complete project is in memory.
 import { fail } from './raster.js';
 import { fields, integer } from './source-fields.js';
 import { frameAt } from './runtime.js';
@@ -83,13 +84,14 @@ export async function readPreset(name, options = {}, load) {
 
 // Prepare one source at a time. Multi-clip sources go through the same named selection
 // as a direct call, including its warnings and foot contacts. Skip tiles and scenes.
-export async function* nativePresets() {
-  const { presetEntries, loadPreset } = await import('./presets.js');
+export async function* nativePresets(catalog = []) {
+  const { presetEntries, loadPreset, projectFacts } = await import('./presets.js');
   const { compileAction } = await import('./actions.js');
   for (const entry of await presetEntries()) {
     if (entry.kind === 'autotile') continue;
     const { name } = entry, { source } = await loadPreset(entry);
     const all = compileAction(source, { preset: name });
+    catalog.push({ name, kind: entry.kind, ...projectFacts(entry, source, all.project) });
     const keys = Object.keys(all.project.animations);
     for (const key of keys) {
       const result = keys.length === 1 ? all : compileAction(source, { preset: name, animation: [key] });

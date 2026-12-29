@@ -1,6 +1,7 @@
 // Optional drawing skill entry point. An install prepares native clips once. Load only this
 // file's sibling archive, check its contents before looking anything up and inflate a single
-// clip per call. A miss goes to the usual compiler. Never share mutable poses between calls.
+// clip per call. Search only the archived clips, even when sources move. A miss goes to
+// the usual compiler. Never share mutable poses between calls.
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib';
@@ -23,9 +24,9 @@ function unpack(bytes) {
 const digest = bytes => createHash('sha256').update(bytes).digest();
 const limit = FRAME_AREA * 4 + 4 * 1024 * 1024;
 export async function prepareLibrary() {
-  const index = Object.create(null), parts = [];
+  const index = Object.create(null), catalog = [], parts = [];
   let offset = 0;
-  for await (const [name, { frames, ...clip }] of nativePresets()) {
+  for await (const [name, { frames, ...clip }] of nativePresets(catalog)) {
     const poses = [...new Set(frames)], positions = new Map(poses.map((f, i) => [f, i]));
     const order = frames.map(f => positions.get(f));
     const metadata = poses.map(({ name, duration, anchor, points }) => ({ name, duration, anchor, points }));
@@ -37,7 +38,7 @@ export async function prepareLibrary() {
     parts.push(part);
     offset += part.length;
   }
-  const data = pack(index, parts);
+  const data = pack({ index, catalog }, parts);
   return Buffer.concat([digest(data), data]);
 }
 
@@ -52,9 +53,18 @@ async function open() {
 }
 
 let library;
+function archive() {
+  return library ??= open().catch(error => { library = undefined; throw error; });
+}
+
+export async function search(find) {
+  const [{ catalog }] = await archive();
+  const { drawSearch } = await import('./preset-catalog.js');
+  return drawSearch(find, catalog);
+}
+
 async function lookup(name, animation) {
-  library ??= open().catch(error => { library = undefined; throw error; });
-  const [index, bytes] = await library;
+  const [{ index }, bytes] = await archive();
   if (!Object.hasOwn(index, name)) return;
   const clips = index[name];
   if (animation === undefined) {

@@ -206,6 +206,8 @@ The fourteen presets are in [examples/](examples/) (`*.bodies.json`); agents com
 
 ## Your own drawings, packed
 
+Find an animation with `node bin/draw.mjs --find walking fox`. If you have the offline drawing skill, use its `run.mjs` in place of `bin/draw.mjs`.
+
 To [export one preset clip](docs/agent-craft.md#one-preset-clip) in a checkout, try `node bin/draw.mjs out/fox.atlas.json --preset fox walk` with a fresh output folder or `node bin/draw.mjs fox.gif --preset fox walk` for the GIF alone. For exact timing and partial transparency try `node bin/draw.mjs blast.apng --preset fireball-explosion`. A PNG picks a representative pose. `node bin/draw.mjs --help preset` shows the arguments.
 
 For a [simple PNG](docs/agent-craft.md#simple-png) in a checkout, try `node bin/draw.mjs badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3`. This paints a rounded blue badge and cuts a hole. Use a new path. `node bin/draw.mjs --help glyph` shows the arguments. The offline drawing skill’s `run.mjs` accepts them too.

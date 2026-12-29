@@ -1,13 +1,17 @@
 // Both launchers take a trusted script, shapes or one preset clip. Resolve
 // paths from the caller. Keep script execution outside the server and MCP.
+// --find reads the local catalog. Never load a caller's module on a search.
+// The launcher also accepts projectile directions confirmed by that same catalog.
 // The array form has exactly the default writer's argument order.
-// Both single animation formats share the preset's native grid. APNG keeps partial alpha.
+// Preserve the source clock unless explicitly overridden. Play the same frames
+// and times in an atlas as in a single animation. Only scale the GIF.
 // For a PNG without --preset, read a short list of brushes. Never import the output path,
 // evaluate instructions or dispatch a method outside the list of shapes below.
 // For function exports preserve the named helpers and print returned notes just once.
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { PixelError, fail, portableName } from './raster.js';
+import { integer } from './source-fields.js';
 
 // Numeric arguments end at the next brush. Variable-length brushes already check
 // their point counts. Reject extra coordinates for the fixed signatures here.
@@ -32,37 +36,78 @@ function glyph(file, w, [h, ...words]) {
   }];
 }
 
+// Keep the name and optional animation first. Reject repeated options and
+// requests that would silently have no effect on the chosen file type.
+function playback(words, ext, atlas) {
+  const start = words.findIndex(word => word.startsWith('-'));
+  const names = start < 0 ? words : words.slice(0, start);
+  if (!names.length || names.length > 2 || names.some(word => !word)) {
+    fail('preset', 'give a preset name and optionally an animation. Use --help preset');
+  }
+  const options = {};
+  const amount = (s, key, max) => {
+    if (!/^\d+$/.test(s)) fail(key, 'expected a whole number');
+    return integer(Number(s), key, 1, max);
+  };
+  for (let i = names.length; i < words.length; i++) {
+    const flag = words[i];
+    const mode = ['--loop', '--once', '--ping-pong'].includes(flag);
+    if (!mode && !['--keyframes', '--ms', '--scale'].includes(flag)) fail('preset', 'unknown option. Use --help preset');
+    const key = mode ? 'playback' : flag.slice(2);
+    if (Object.hasOwn(options, key)) fail(key, 'choose one value');
+    if (key === 'scale') {
+      if (!atlas && ext !== '.gif') fail(key, 'only the GIF can be enlarged');
+      options.scale = amount(words[++i], key, 16);
+    } else if (ext === '.png') fail(key, 'choose a GIF, APNG or atlas for playback');
+    else if (mode) options.playback = flag;
+    else if (key === 'keyframes') options.keyframes = amount(words[++i], key, 256);
+    else {
+      const times = (words[++i] ?? '').split(',', 257);
+      if (times.length > 256) fail(key, 'expected at most 256 delays');
+      options.ms = times.map(n => amount(n, key, 60000));
+    }
+  }
+  const bounce = options.playback === '--ping-pong';
+  const cap = options.keyframes ?? 256;
+  // The return trip reuses only interior poses. Count them toward the same cap.
+  const keyframes = ext === '.png' ? 1 : bounce ? Math.floor(cap / 2) + 1 : cap;
+  return { ...options, keyframes, bounce, names };
+}
+
+function timeline(clip, { playback, bounce, ms }) {
+  const frames = bounce ? [...clip.frames, ...clip.frames.slice(1, -1).reverse()] : clip.frames;
+  const loop = playback === undefined ? clip.timing.loop : playback !== '--once';
+  if (ms && ms.length > 1 && ms.length !== frames.length) fail('ms', 'give one delay or one per output frame (' + frames.length + ')');
+  const times = ms?.length === 1 ? frames.map(() => ms[0]) : ms ?? frames.map(f => f.duration);
+  return { frames, timing: { ms: times, loop } };
+}
+
 // Select one named preset clip, keeping the native pixel grid. A still takes a
 // representative pose. An atlas keeps playback order and the compiler's landmarks.
 async function fromPreset(api, file, words) {
   const ext = path.extname(file).toLowerCase(), atlas = file.endsWith('.atlas.json');
   if (!atlas && !['.gif', '.apng', '.png'].includes(ext)) fail('file', 'choose .png, .gif, .apng or .atlas.json');
   const name = atlas ? portableName(path.basename(file, '.atlas.json'), 'name') : null;
-  let keyframes;
-  if (words.at(-2) === '--keyframes') {
-    if (ext === '.png' || !/^\d+$/.test(words.at(-1))) fail('keyframes', 'give a frame limit for a GIF, APNG or atlas');
-    keyframes = Number(words.at(-1));
-    words = words.slice(0, -2);
-  }
-  if (!words.length || words.length > 2 || words.some(word => !word || word.startsWith('-'))) {
-    fail('preset', 'give a preset name and optionally an animation. Use --help preset');
-  }
-  const [preset, animation] = words;
-  // Use the sheet's frame limit for full clips. A pose budget also rules out
-  // autotile collections, whose tiles are not consecutive poses.
-  const clip = await api.preset(preset, { animation, keyframes: ext === '.png' ? 1 : keyframes ?? 256 });
-  const { width, height, frames, timing, notes } = clip;
+  const options = playback(words, ext, atlas);
+  const { names: [preset, requested], keyframes, scale = 1 } = options;
+  const animation = requested && !/\d$/.test(requested) && (preset === 'fireball' || preset.endsWith('-spells'))
+    ? await (await import('./preset-catalog.js')).aimedAnimation(preset, requested, api.search)
+    : requested;
+  // A pose budget rules out autotile collections, whose tiles are not poses.
+  const clip = await api.preset(preset, { animation, keyframes });
+  const { width, height, notes } = clip;
+  const { frames, timing } = timeline(clip, options);
   let result;
   if (atlas) {
     const { saveSheet } = await import('./pack-sheet.js');
     const key = portableName(clip.animation, 'animation');
-    result = await saveSheet(path.dirname(file), name, { [key]: { ...timing, frames } }, { scale: 1 });
+    result = await saveSheet(path.dirname(file), name, { [key]: { ...timing, frames } }, { scale });
   } else if (ext === '.png') {
     result = await api.still(file, width, height, p => p.stamp(0, 0, frames[0]));
   } else {
     const paint = (p, i) => p.stamp(0, 0, frames[i]);
     result = ext === '.apng' ? await api.apng(file, width, height, timing, paint)
-      : await api.gif(file, width, height, timing, paint, { scale: 1 });
+      : await api.gif(file, width, height, timing, paint, { scale });
   }
   api.printNotes({ notes: [...notes, ...result.notes] });
 }
@@ -78,7 +123,7 @@ export async function runDrawing(command, load, samples) {
     return;
   }
   if (file === '--help' && kind === 'preset' && !rest.length) {
-    console.log('out.gif --preset fox walk\n# .png picks one pose. .gif, .apng or .atlas.json uses --preset NAME [CLIP] [--keyframes N]');
+    console.log('out.gif --preset fox walk\n# .png pose or .gif .apng .atlas.json --preset NAME [CLIP] [--keyframes N] [--once|--loop|--ping-pong] [--ms N,...] [--scale N for GIF]');
     return;
   }
   if (file === '--help') {
@@ -87,16 +132,20 @@ export async function runDrawing(command, load, samples) {
     console.log('// ' + command + '\n' + examples[key]);
     return;
   }
-  if (!file || file.startsWith('-')) return error('Pass a drawing script. Example: ' + command);
+  const searching = file === '--find';
+  if (!file || !searching && file.startsWith('-')) return error('Pass a drawing script. Example: ' + command);
   const png = /\.png$/i.test(file), selected = kind === '--preset';
-  if (!selected && !png && (kind !== undefined || /\.(?:gif|apng|atlas\.json)$/i.test(file))) {
+  if (!selected && !searching && !png && (kind !== undefined || /\.(?:gif|apng|atlas\.json)$/i.test(file))) {
     return error('Pass a script alone or use --help glyph or --help preset.');
   }
   const api = await load();
-  const script = png || selected ? null : (await import(pathToFileURL(file))).default;
+  const script = png || selected || searching ? null : (await import(pathToFileURL(file))).default;
   // Keep validation messages short. Preserve the stack and source location of script errors.
   try {
-    if (selected) {
+    if (searching) {
+      const find = api.search ?? (await import('./preset-catalog.js')).drawSearch;
+      console.log(JSON.stringify(await find([kind, ...rest].join(' '))));
+    } else if (selected) {
       await fromPreset(api, file, rest);
     } else if (png) {
       await api.default(...glyph(file, kind, rest));

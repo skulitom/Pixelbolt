@@ -323,6 +323,41 @@ async function drawingLaunchers(t) {
   return { where, tool, moved, installed, run, script };
 }
 
+test('search in both drawing launchers locates a clip, lists choices and never runs a query', async t => {
+  const { where, tool, installed, run, script } = await drawingLaunchers(t);
+  const here = where.project;
+  await writeFile(path.join(here, script), "throw Error('never execute a search')");
+  const before = await listed(here);
+  const fox = { fox: { walk: '48x32, 12 frames, loop, 840 ms' } };
+  for (const launcher of [tool, installed]) {
+    const search = (...query) => ok(run(launcher, here, '--find', ...query));
+    assert.deepEqual(search('walking', 'fox', '48x32'), fox);
+    assert.deepEqual(search('fox walk 18 fps'), fox);
+    assert.deepEqual(search('fox').fox.clips, ['idle', 'walk', 'trot', 'run', 'jump', 'hurt']);
+    assert.deepEqual(search('swinging lantern'), { lantern: { lantern: '48x64, 76 frames, one-shot, 3040 ms' } });
+    assert.deepEqual(search('waving flag'), { flag: { flag: '64x48, 24 frames, loop, 960 ms' } });
+    assert.deepEqual(search('fireball', 'right'), { fireball: { 'fireball-0': '56x56, 8 frames, loop, 480 ms' } });
+    assert.ok(search('water splash').matches.includes('splash'));
+    assert.match(search('jumping frog').guide, /--help png/);
+    assert.ok(search(script));
+    assert.match(run(launcher, here, '--find').stderr, /^--find: expected words/);
+  }
+  assert.deepEqual(await listed(here), before);
+});
+
+test('the launcher can take a projectile direction in place of its angle', async t => {
+  const { where, tool, installed, run } = await drawingLaunchers(t);
+  for (const [launcher, file, clip] of [[tool, 'angle', 'fireball-315'], [installed, 'dir', 'up-right']]) {
+    const result = run(launcher, where.project, file + '.apng', '--preset', 'fireball', clip);
+    assert.equal(result.status, 0, result.stderr);
+  }
+  const read = name => readFile(path.join(where.project, name + '.apng'));
+  assert.deepEqual(await read('dir'), await read('angle'));
+  const bad = run(installed, where.project, 'no.gif', '--preset', 'fireball', 'forward');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /no animation "forward"/);
+});
+
 test('a preset command exports only one native clip, including landmarks and play times', async t => {
   const { where, tool, installed, run, script } = await drawingLaunchers(t);
   const args = ['--preset', 'fox', 'walk'], cwd = where.project;
@@ -382,6 +417,62 @@ test('a preset command exports only one native clip, including landmarks and pla
   assert.match(run(tool, cwd, 'bad.png', ...args, ...cap).stderr, /^keyframes:/);
   assert.match(run(tool, cwd, 'bad.gif', ...args, '--extra').stderr, /^preset:/);
   assert.ok(!await exists(path.join(cwd, 'bad.gif')) && !await exists(path.join(cwd, 'bad.png')));
+});
+
+test('one preset timeline drives APNG, the game files and the scaled GIF', async t => {
+  const { where, tool, installed, run } = await drawingLaunchers(t);
+  const cwd = where.project, read = file => readFile(path.join(cwd, file));
+  const { preset } = await import('../src/draw.js');
+  const { encodeAPNG } = await import('../src/png.js');
+  const { decodePNG } = await import('../src/import.js');
+  const fox = await preset('fox', { animation: 'walk', keyframes: 4 });
+  const delays = [120, 90, 70, 60, 80, 130], order = [0, 1, 2, 3, 2, 1];
+  const frames = order.map((index, i) => ({ ...fox.frames[index], duration: delays[i] }));
+  const args = ['--preset', 'fox', 'walk', '--ping-pong', '--ms', delays.join(','), '--keyframes', '7'];
+  const deliver = (launcher, ...file) => {
+    const result = run(launcher, cwd, ...file);
+    assert.equal(result.status, 0, result.stderr);
+  };
+  deliver(installed, 'fox.apng', ...args);
+  assert.deepEqual(await read('fox.apng'), encodeAPNG(frames, fox.width, fox.height, true));
+  deliver(tool, 'fox.gif', ...args, '--scale', '4');
+  const large = await read('fox.gif');
+  assert.deepEqual([large.readUInt16LE(6), large.readUInt16LE(8)], [fox.width * 4, fox.height * 4]);
+  deliver(installed, 'game/fox.atlas.json', ...args, '--scale', '4');
+  assert.deepEqual(await read('game/gifs/walk.gif'), large);
+  const atlas = JSON.parse(await read('game/fox.atlas.json'));
+  const walk = atlas.animations.walk;
+  assert.equal(walk.loop, true);
+  assert.equal(walk.duration, delays.reduce((a, b) => a + b));
+  assert.equal(walk.frames.length, frames.length);
+  for (const [i, id] of walk.frames.entries()) {
+    const record = atlas.frames[id], expected = frames[i];
+    assert.equal(record.duration, delays[i]);
+    assert.deepEqual(record.anchorPx, { x: expected.anchor[0], y: expected.anchor[1] });
+    assert.deepEqual([...decodePNG(await read('game/frames/' + id + '.png')).data], [...expected.data]);
+  }
+  for (const [name, loop] of [['coin', false], ['dust-puff', true]]) {
+    const clip = await preset(name), file = name + '.apng';
+    const expected = clip.frames.map(f => ({ ...f, duration: 81 }));
+    deliver(tool, file, '--preset', name, '--ms', '81', loop ? '--loop' : '--once');
+    assert.deepEqual(await read(file), encodeAPNG(expected, clip.width, clip.height, loop));
+  }
+  const coin = await preset('coin');
+  deliver(tool, 'back.apng', '--preset', 'coin', '--ping-pong');
+  const round = [...coin.frames, ...coin.frames.slice(1, -1).reverse()];
+  assert.deepEqual(await read('back.apng'), encodeAPNG(round, coin.width, coin.height, true));
+  for (const [file, field, ...words] of [
+    ['bad.gif', 'playback', '--loop', '--once'], ['bad.gif', 'playback', '--ping-pong', '--loop'],
+    ['bad.gif', 'scale', '--scale', '17'], ['bad.apng', 'scale', '--scale', '2'],
+    ['bad.gif', 'ms', '--ms', '1,,2'], ['bad.gif', 'ms', '--ms', '30,50'],
+    ['bad.gif', 'ms', '--ms', '60001'], ['bad.png', 'playback', '--once'],
+    ['bad.gif', 'keyframes', '--keyframes', '8', '--keyframes', '7']
+  ]) {
+    const bad = run(tool, cwd, file, '--preset', 'coin', ...words);
+    assert.equal(bad.status, 1);
+    assert.ok(bad.stderr.startsWith(field + ':'), bad.stderr);
+    assert.ok(!await exists(path.join(cwd, file)));
+  }
 });
 
 test('shape commands guard output paths, run after a move and match the script brushes', async t => {
@@ -535,6 +626,16 @@ test('preload saves native stamps with independent data and leaves custom work t
   // With the installed examples out of reach, the saved data must be sufficient.
   await rename(path.join(skill, 'examples'), path.join(where.dir, 'sources'));
   await compare('coin');
+  const fromArchive = spawnSync(process.execPath, [path.join(skill, 'run.mjs'), '--find', 'fox', 'walk'],
+    { cwd: where.project, encoding: 'utf8' });
+  assert.deepEqual(ok(fromArchive), { fox: { walk: '48x32, 12 frames, loop, 840 ms' } });
+  const angled = spawnSync(process.execPath, [path.join(skill, 'run.mjs'), 'aim.apng', '--preset',
+    'holy-spells', 'projectile-down-left'], { cwd: where.project, encoding: 'utf8' });
+  assert.equal(angled.status, 0, angled.stderr);
+  const arrow = await compare('holy-spells', { animation: 'projectile-135' });
+  const { encodeAPNG } = await import('../src/png.js');
+  assert.deepEqual(await readFile(path.join(where.project, 'aim.apng')),
+    encodeAPNG(arrow.frames, arrow.width, arrow.height, arrow.timing.loop));
   const savedClip = spawnSync(process.execPath, [path.join(skill, 'run.mjs'), 'strike.atlas.json',
     '--preset', 'hero', 'attack'], { cwd: where.project, encoding: 'utf8' });
   assert.equal(savedClip.status, 0, savedClip.stderr);
@@ -555,6 +656,7 @@ test('preload saves native stamps with independent data and leaves custom work t
   await writeFile(file, saved.subarray(0, 128));
   const damaged = await import(pathToFileURL(path.join(skill, 'src', 'draw-library.js')).href + '?damaged');
   await assert.rejects(damaged.preset('coin'), /damaged preset library/);
+  await assert.rejects(damaged.search('coin'), /damaged preset library/);
   refused(install('--preload'), /poses\.bin/);
   assert.deepEqual(await readFile(file), saved.subarray(0, 128));
   await writeFile(file, saved);
