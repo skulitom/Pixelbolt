@@ -1,6 +1,7 @@
 // Native preset stamps for the drawing API. Select one clip through the usual compiler,
 // retaining playback order and contact metadata. A prepared drawing skill can supply a saved
 // native clip. Both paths use the same validation, pose reduction and runtime clock.
+// On request fit one native timeline to a common grid, including its landmarks.
 // Mirror only selected frames, including their runtime pivots, marker offsets
 // and measured horizontal travel. Never modify the original data.
 // Keep the animation choices useful from JavaScript and the drawing command.
@@ -106,8 +107,11 @@ function mirrored(poses, width) {
 // Read a single clip in playback order, retaining its native pixels and clock. Use the same
 // resolver, compiler and playback rules as the CLI and game runtime, without writing a sheet.
 export async function readPreset(name, options = {}, load) {
-  fields(options, ['animation', 'frames', 'keyframes', 'size', 'recolor', 'transparent', 'flipX'], 'preset');
-  const { animation, frames, keyframes, size, recolor, transparent, flipX } = options;
+  fields(options, ['animation', 'frames', 'keyframes', 'size', 'fit', 'recolor', 'transparent', 'flipX'], 'preset');
+  const { animation, frames, keyframes, size, fit, recolor, transparent, flipX } = options;
+  if (fit !== undefined && size !== undefined) fail('fit', 'choose fit or size');
+  const fitter = fit === undefined ? null : await import('./draw-fit.js');
+  const target = fitter && await fitter.fitSize(fit);
   if (flipX !== undefined) boolean(flipX, 'flipX');
   if (transparent !== undefined) boolean(transparent, 'transparent');
   if (keyframes !== undefined) {
@@ -117,17 +121,23 @@ export async function readPreset(name, options = {}, load) {
   if (animation !== undefined && (typeof animation !== 'string' || !animation)) fail('animation', 'expected one animation name');
   const saved = load && typeof name === 'string' && frames === undefined && size === undefined && recolor === undefined && !transparent
     ? await load(name, animation) : undefined;
-  const { width, height, animation: key, frames: poses, loop, travel: motion, notes } =
+  const { animation: key, frames: poses, loop, travel: motion, notes } =
     saved ?? await compile(name, { animation, frames, keyframes, size, recolor, transparent });
   const duration = poses.reduce((t, f) => t + f.duration, 0);
   const shorten = keyframes !== undefined && keyframes < poses.length;
   const chosen = shorten ? (await import('./draw-poses.js')).keyPoses(poses, keyframes, loop) : poses;
-  const ordered = flipX ? mirrored(chosen, width) : chosen;
-  if (transparent && !ordered.every(hasClearPixel)) {
+  if (transparent && !chosen.every(hasClearPixel)) {
     fail('transparent', 'a frame still fills the canvas after removing declared backgrounds');
   }
+  const path = shorten ? undefined : motion;
+  const fitted = fitter ? fitter.fitClip(chosen, path, target) : { frames: chosen, travel: path };
+  const { width, height } = fitted.frames[0];
+  if (transparent && fitted.frames !== chosen && !fitted.frames.every(hasClearPixel)) {
+    fail('fit', 'a smaller frame has no clear pixel. Try a larger canvas');
+  }
+  const ordered = flipX ? mirrored(fitted.frames, width) : fitted.frames;
   const timing = { ms: ordered.map(image => image.duration), loop };
-  const travel = shorten ? undefined : flipX ? motion?.map(x => x ? -x : 0) : motion;
+  const travel = flipX ? fitted.travel?.map(x => x ? -x : 0) : fitted.travel;
   const atlas = { frames: ordered, animations: { [key]: { loop, duration, frames: ordered.map((_, i) => i) } } };
   return {
     width, height, animation: key, duration, timing, frames: ordered, ...(travel && { travel }),

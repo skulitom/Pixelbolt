@@ -3,7 +3,7 @@
 // --find reads the local catalog. Never load a caller's module on a search.
 // The launcher also accepts projectile directions confirmed by that same catalog.
 // Recolour effects and remove declared backgrounds at compilation. Reflect
-// finished poses and their landmarks together.
+// finished poses and their landmarks together, after any requested fit.
 // The array form has the default writer's argument order. A single animation
 // can take its clock and a stamp for each pose from the same preset. Resolve it
 // once and keep one-shot playback unless a script asks for a different mode.
@@ -56,11 +56,15 @@ function playback(words, ext, atlas) {
   for (let i = names.length; i < words.length; i++) {
     const flag = words[i];
     const mode = ['--loop', '--once', '--ping-pong'].includes(flag);
-    if (!mode && !['--keyframes', '--ms', '--scale', '--transparent', '--flip-x', '--recolor'].includes(flag)) fail('preset', 'unknown option. Use --help preset');
+    if (!mode && !['--keyframes', '--ms', '--scale', '--transparent', '--flip-x', '--recolor', '--fit'].includes(flag)) fail('preset', 'unknown option. Use --help preset');
     const key = mode ? 'playback' : flag.slice(2);
     if (Object.hasOwn(options, key)) fail(key, 'choose one value');
     if (key === 'transparent' || key === 'flip-x') options[key] = true;
-    else if (key === 'recolor') {
+    else if (key === 'fit') {
+      const value = words[++i];
+      if (!value || value.startsWith('--')) fail(key, 'expected a side limit or WxH');
+      options.fit = /^\d+$/.test(value) ? Number(value) : value;
+    } else if (key === 'recolor') {
       const value = words[++i];
       if (!value || value.startsWith('--')) fail(key, 'expected a theme or colour');
       options.recolor = value;
@@ -103,7 +107,7 @@ async function fromPreset(api, file, words) {
     ? await (await import('./preset-catalog.js')).aimedAnimation(preset, requested, api.search)
     : requested;
   // A pose budget rules out autotile collections, whose tiles are not poses.
-  const clip = await api.preset(preset, { animation, keyframes, transparent, recolor, flipX: options['flip-x'] });
+  const clip = await api.preset(preset, { animation, keyframes, transparent, recolor, fit: options.fit, flipX: options['flip-x'] });
   const { width, height, notes } = clip;
   const { frames, timing } = timeline(clip, options);
   let result;
@@ -129,7 +133,7 @@ async function fromArray(api, args) {
   if (typeof file !== 'string' || !/\.(gif|apng)$/i.test(file) || !isObject(clock) || !Object.hasOwn(clock, 'preset')) {
     return api.default(...args);
   }
-  fields(clock, ['preset', 'animation', 'recolor', 'transparent', 'flipX', 'ms', 'loop', 'keyframes'], 'timing');
+  fields(clock, ['preset', 'animation', 'recolor', 'transparent', 'flipX', 'ms', 'loop', 'keyframes', 'fit'], 'timing');
   const { preset, ms, loop, keyframes, ...options } = clock;
   if (typeof preset !== 'string' || !preset) fail('preset', 'expected a preset name');
   if (typeof paint !== 'function' || rest.length > 1) fail('draw', 'expected a drawing function and optional settings');
@@ -163,7 +167,7 @@ export async function runDrawing(command, load, samples) {
     return;
   }
   if (file === '--help' && kind === 'preset' && !rest.length) {
-    console.log('out.gif --preset fox walk\n# or .png .apng .atlas.json\n# --flip-x --transparent --recolor frost --keyframes N --once|--loop|--ping-pong --ms N --scale N (GIF)');
+    console.log('out.gif --preset fox walk\n# .png .apng .atlas.json\n# --fit WxH --flip-x --transparent --recolor frost --keyframes N --once|--loop|--ping-pong --ms N --scale N (GIF)');
     return;
   }
   if (file === '--help') {

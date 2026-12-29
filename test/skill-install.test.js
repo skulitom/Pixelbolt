@@ -368,7 +368,7 @@ test('a preset command exports only one native clip, including landmarks and pla
   assert.equal(hint.status, 0, hint.stderr);
   assert.match(hint.stdout, /^out\.gif --preset fox walk\n/);
   assert.ok(Buffer.byteLength(hint.stdout) <= 165);
-  for (const word of ['.apng', '.atlas.json', '--keyframes', '--transparent', '--flip-x',
+  for (const word of ['.apng', '.atlas.json', '--fit', '--keyframes', '--transparent', '--flip-x',
     '--recolor', '--once|--loop|--ping-pong', '--ms', '--scale']) assert.ok(hint.stdout.includes(word));
   assert.equal(run(installed, cwd, '--help', 'preset').stdout, hint.stdout);
   const deliver = (file, ...tail) => {
@@ -481,6 +481,45 @@ test('one preset timeline drives APNG, the game files and the scaled GIF', async
   }
 });
 
+test('the preset launcher fits complete poses to a side or an exact canvas before exporting', async t => {
+  const { where, tool, installed, run, script } = await drawingLaunchers(t);
+  const cwd = where.project, read = name => readFile(path.join(cwd, name));
+  const { preset } = await import('../src/draw.js');
+  const { encodeAPNG } = await import('../src/png.js');
+  const { decodePNG } = await import('../src/import.js');
+  const args = ['--preset', 'fox', 'walk', '--flip-x', '--fit'];
+  const fitted = await preset('fox', { animation: 'walk', fit: 24, flipX: true });
+  const apng = run(installed, cwd, 'a.apng', ...args, '24');
+  assert.equal(apng.status, 0, apng.stderr);
+  assert.deepEqual(await read('a.apng'), encodeAPNG(fitted.frames, 24, 16, true));
+  const png = run(tool, cwd, 'a.png', ...args, '18x19');
+  assert.equal(png.status, 0, png.stderr);
+  const still = decodePNG(await read('a.png'));
+  assert.deepEqual([still.width, still.height], [18, 19]);
+  const exact = await preset('fox', { animation: 'walk', fit: [24, 21], flipX: true });
+  const sheet = run(tool, cwd, 'g/b.atlas.json', ...args, '24x21', '--scale', '3');
+  assert.equal(sheet.status, 0, sheet.stderr);
+  const atlas = JSON.parse(await read('g/b.atlas.json'));
+  for (const [i, key] of atlas.animations.walk.frames.entries()) {
+    const f = atlas.frames[key], pose = exact.frames[i];
+    assert.deepEqual(f.anchorPx, { x: pose.anchor[0], y: pose.anchor[1] });
+    for (const [point, [x, y]] of Object.entries(pose.points)) assert.deepEqual(f.points[point], { x, y });
+    assert.deepEqual([...decodePNG(await read('g/frames/' + key + '.png')).data], [...pose.data]);
+  }
+  const gif = await read('g/gifs/walk.gif');
+  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [72, 63]);
+  await writeFile(path.join(cwd, script), "export default ['st.apng',24,21,{preset:'fox',animation:'walk',flipX:true,fit:[24,21]},p=>p.stamp(0,0,p.frame),{fit:0}]");
+  const composed = run(installed, cwd, script);
+  assert.equal(composed.status, 0, composed.stderr);
+  assert.deepEqual(await read('st.apng'), encodeAPNG(exact.frames, 24, 21, true));
+  for (const tail of [[], ['24', '--fit', '30'], ['--loop'], ['0'], ['4x0'], ['xy'], ['4.5']]) {
+    const bad = run(tool, cwd, 'no.png', ...args, ...tail);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /^fit:/);
+  }
+  assert.equal(await exists(path.join(cwd, 'no.png')), false);
+});
+
 test('a stamp script keeps one clip clock or retimes the poses to the requested delays', async t => {
   const { where, tool, installed, run, script } = await drawingLaunchers(t);
   const { preset } = await import('../src/draw.js');
@@ -566,6 +605,7 @@ test('a transparent preset uses declared backdrops only and rejects an opaque pa
   const blocked = launch('solid.png', '--preset', 'coin', '--transparent');
   assert.equal(blocked.status, 1);
   assert.match(blocked.stderr, /^transparent: a frame still fills/);
+  assert.match(launch('solid.png', '--preset', 'coin', '--transparent', '--fit', '8x8').stderr, /^transparent: a frame still fills/);
   assert.ok(!await exists(path.join(here, 'solid.png')));
 });
 
@@ -750,6 +790,7 @@ test('preload saves native stamps with independent data and leaves custom work t
   assert.equal(atlas.animations.attack.frames.length, hero.frames.length);
   assert.ok(new Set(hero.frames).size < hero.frames.length);
   await compare('fox', { animation: 'walk', flipX: true });
+  await compare('fox', { animation: 'walk', flipX: true, fit: [24, 21] });
   await compare('hero', { animation: 'attack', flipX: true });
   const walk = await compare('fox', { animation: 'walk' });
   walk.frames[0].data.fill(0);

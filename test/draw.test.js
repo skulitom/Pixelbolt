@@ -922,6 +922,69 @@ test('a stamp selects one shipped clip and rejects ambiguous or malformed reques
   await assert.rejects(preset('coin', { scale: 2 }), /preset.scale/);
 });
 
+test('fitting a preset keeps its native clock, shared poses and moving landmarks', async () => {
+  const options = { animation: 'walk' };
+  const full = await preset('fox', options);
+  const half = await preset('fox', { ...options, fit: 24 });
+  const box = await preset('fox', { ...options, fit: '24x21', flipX: true });
+  assert.deepEqual([half.width, half.height, box.width, box.height], [24, 16, 24, 21]);
+  assert.deepEqual(half.timing, full.timing);
+  assert.deepEqual(box.timing, full.timing);
+  assert.ok(full.travel?.some(x => x > 0));
+  assert.deepEqual(half.travel, full.travel.map(n => n / 2));
+  assert.deepEqual(box.travel, full.travel.map(n => n ? -n / 2 : 0));
+  let ms = 0;
+  for (const [i, old] of full.frames.entries()) {
+    const f = half.frames[i], g = box.frames[i];
+    assert.equal(box.frameAt(ms), g);
+    ms += old.duration;
+    assert.equal(g.duration, old.duration);
+    assert.deepEqual(f.anchor, old.anchor.map(n => n / 2));
+    const transform = ([x, y]) => [24 - x / 2, 2 + y / 2];
+    assert.deepEqual(g.anchor, transform(old.anchor));
+    for (const [name, point] of Object.entries(old.points)) assert.deepEqual(g.points[name], transform(point));
+    for (let y = 0; y < g.height; y++) for (let x = 0; x < g.width; x++) {
+      assert.equal(pixel(g, x, y), y >= 2 && y < 18 ? pixel(f, 23 - x, y - 2) : '00000000');
+    }
+  }
+  const hero = await preset('hero', { animation: 'attack', fit: [64, 73] });
+  assert.equal(hero.width, 64);
+  assert.equal(hero.height, 73);
+  assert.ok(new Set(hero.frames).size < hero.frames.length);
+  assert.equal(hero.timing.loop, false);
+  const coin = await preset('coin'), limit = await preset('coin', { fit: 40 });
+  const padded = await preset('coin', { fit: [40, 30] });
+  assert.deepEqual(limit.frames, coin.frames);
+  for (const [i, f] of padded.frames.entries()) for (let y = 0; y < 30; y++) for (let x = 0; x < 40; x++) {
+    assert.equal(pixel(f, x, y), x >= 8 && x < 32 && y >= 3 && y < 27 ? pixel(coin.frames[i], x - 8, y - 3) : '00000000');
+  }
+  for (const fit of [0, -1, 4.5, 1025, null, [0, 2], '32x', [513, 512], [1, '2'], Array(2)]) {
+    await assert.rejects(preset('coin', { fit }), /fit/);
+  }
+  await assert.rejects(preset('coin', { fit: 10, size: [12, 12] }), /choose fit or size/);
+  await assert.rejects(preset('coin', { fit: 1, transparent: true }), /fit:.*no clear pixel/);
+});
+
+test('fit samples the local palette, preserves an isolated spark and leaves blank pauses clear', async () => {
+  const { fitClip } = await import('../src/draw-fit.js');
+  const frame = { width: 8, height: 6, data: new Uint8ClampedArray(8 * 6 * 4) };
+  const empty = { ...frame, data: frame.data.slice() };
+  empty.data.set([9, 9, 9, 0], 4);
+  const red = [230, 2, 1, 200], blue = [1, 2, 200, 200], star = [255, 240, 130, 120];
+  for (const i of [0, 1, 8]) frame.data.set(red, i * 4);
+  frame.data.set(blue, 9 * 4);
+  frame.data.set(star, (4 * 8 + 6) * 4);
+  const before = frame.data.slice();
+  const fitted = fitClip([frame, empty, frame], undefined, 4).frames;
+  assert.equal(fitted[0], fitted[2]);
+  assert.equal(pixel(fitted[0], 0, 0), 'e60201c8');
+  assert.equal(pixel(fitted[0], 3, 2), 'fff08278');
+  assert.equal(fitted[1].data.some(Boolean), false);
+  assert.equal(pixel(fitClip([frame], undefined, 1).frames[0], 0, 0), 'e60201c8');
+  assert.deepEqual(frame.data, before);
+  assert.throws(() => fitClip(Array(17).fill(frame), undefined, [512, 512]), /fit:.*17 frames/);
+});
+
 test('RGBA stamps respect local bounds, clipping, outlines, transparent pixels and overlap', async t => {
   const dir = await folder(t);
   const pixels = new Uint8Array([20, 30, 40, 0, 255, 0, 0, 128, 0, 255, 0, 255]);

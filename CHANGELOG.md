@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Fit a preset inside a smaller grid with `--fit 32` or request an exact canvas with `--fit 32x24`. One scale applies to every pose, including its attachment points.
+
 - A GIF or APNG script can take a preset as its clock. Draw the current pose with `p.stamp(x,y,p.frame)`. A list of delays sets the output count and the clip keeps its playback mode by default.
 
 - Attach props to a moving subject with the bounds returned by `stamp`. Both text and RGBA images report the centre and edges they paint inside the canvas.
