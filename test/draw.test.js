@@ -1203,3 +1203,64 @@ test('curves reject incomplete coordinates and invalid brush sizes before writin
   }
   assert.deepEqual(await readdir(dir), []);
 });
+
+test('a single preset keyframe keeps the flare with the whole clock, leaving frames:1 on the opening pose', async () => {
+  const name = 'frost-nova';
+  const all = await preset(name), first = await preset(name, { frames: 1 }), still = await preset(name, { keyframes: 1 });
+  assert.deepEqual(first.frames[0].data, all.frames[0].data);
+  assert.deepEqual(still.timing, { ms: [all.duration], loop: false });
+  const lit = f => f.data.reduce((total, x, i) => total + (i % 4 === 3 ? x : 0), 0);
+  assert.ok(lit(still.frames[0]) > 5 * lit(first.frames[0]));
+  const source = all.frames.find(f => f.name === still.frames[0].name);
+  assert.deepEqual(still.frames[0], { ...source, duration: all.duration });
+  assert.equal(still.frameAt(1e7), still.frames[0]);
+  assert.equal(still.frameAt(-1), still.frames[0]);
+});
+
+test('adaptive preset timing groups whole occurrences, retaining the selected pose and the one-shot end state', async () => {
+  for (const [name, animation, count] of [['fox', 'walk', 4], ['hero', 'attack', 3], ['sprite-walk', 'idle', 2]]) {
+    const full = await preset(name, { animation }), cut = await preset(name, { animation, keyframes: count });
+    assert.equal(cut.frames.length, count);
+    assert.equal(cut.duration, full.duration);
+    assert.equal(cut.timing.loop, full.timing.loop);
+    assert.equal(cut.travel, undefined);
+    assert.notDeepEqual(cut.frames[0].data, cut.frames[1].data);
+    let elapsed = 0, source = 0;
+    for (const [i, f] of cut.frames.entries()) {
+      const start = source;
+      let time = 0;
+      while (time < f.duration) time += full.frames[source++].duration;
+      assert.equal(time, cut.timing.ms[i]);
+      const kept = full.frames.slice(start, source).find(original => original.name === f.name);
+      assert.deepEqual(f, { ...kept, duration: time });
+      assert.equal(cut.frameAt(elapsed), f);
+      elapsed += time;
+      assert.equal(cut.frameAt(elapsed - .01), f);
+    }
+    assert.equal(elapsed, full.duration);
+    assert.equal(cut.frameAt(elapsed), cut.frames[cut.timing.loop ? 0 : count - 1]);
+    if (!full.timing.loop) assert.deepEqual(cut.frames.at(-1).data, full.frames.at(-1).data);
+  }
+  const fox = await preset('fox', { animation: 'walk', keyframes: 20 });
+  assert.equal(fox.frames.length, 12);
+  assert.equal(fox.travel.length, 13);
+  await assert.rejects(preset('coin', { frames: 4, keyframes: 2 }), /choose frames or keyframes/);
+  await assert.rejects(preset('ground', { keyframes: 3 }), /keyframes.*tile set/);
+  for (const keyframes of [false, 0, 3.5, 257]) await assert.rejects(preset('coin', { keyframes }), /keyframes/);
+});
+
+test('adaptive timing can omit a clear tail, retain a brief change and handle entirely clear crops', async () => {
+  const { keyPoses } = await import('../src/draw-poses.js');
+  const frame = (a, duration = 60) => ({ width: 1, height: 1, duration, data: Uint8Array.of(255, 0, 0, a) });
+  const fade = [frame(255), frame(128), frame(50), frame(0), frame(0)];
+  const three = keyPoses(fade, 3, false);
+  assert.deepEqual(three, [frame(255), frame(128), frame(50, 180)]);
+  const four = keyPoses(fade, 4, false);
+  assert.equal(four.filter(f => f.data[3]).length, 3);
+  const blank = keyPoses([frame(0), frame(0), frame(0)], 2, true);
+  assert.equal(blank.length, 2);
+  assert.equal(blank[0].duration + blank[1].duration, 180);
+  const blink = keyPoses([frame(128, 200), frame(255, 50), frame(128, 200), frame(128, 200)], 2, true);
+  assert.equal(blink.length, 2);
+  assert.equal(new Set(blink.map(f => f.data[3])).size, 2);
+});

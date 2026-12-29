@@ -161,7 +161,7 @@ Light surfaces facing the source. Keep glints short on metal. Make the brightest
 
 ## Drawing with a preset
 
-`node draw.mjs` → PNGs, atlas, GIF. Stamp a built-in clip.
+`node draw.mjs` → PNGs, atlas, GIF.
 
 ```js
 import {preset,sprite} from 'pixelbolt/draw'
@@ -175,8 +175,8 @@ const r=await sprite('game','rest',64,48,{idle:fire.timing},({ink,box,oval,stamp
 console.log([...fire.notes,...r.notes])
 ```
 
-Use `(p,i,key,ms)` and `fire.frameAt(ms)` on another clock. `{ms:[80,90],loop:false}` plays once. For `'fox'` choose `{animation:'walk'}` and scroll by `-fox.travel[i]`. Effects take `recolor:'frost'`. `size:[32,32]` crops or pads.
-`dot(c,x,y) poly(c,...xy) line(c,width,...xy) layer(dx,dy,outline,fn) mirror(x,leftFn) arc(c,x,y,r,width,start,end)`. Three keys shade dark to light.
+For even steps use `frames`. Use `keyframes:4` for varied holds or `keyframes:1` for a highlight. Sample by `(p,i,key,ms)` and `fire.frameAt(ms)`. For `'fox'` use `{animation:'walk'}` and scroll by `-fox.travel[i]`. Effects take `recolor:'frost'`. `size:[32,32]` crops or pads.
+`dot(c,x,y) poly(c,...xy) line(c,width,...xy) layer(dx,dy,outline,fn) mirror(x,leftFn) arc(c,x,y,r,width,start,end)`. Three keys shade.
 
 ## Packing drawings
 

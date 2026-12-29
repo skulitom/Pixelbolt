@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- For a [preset stamp](docs/agent-craft.md#drawing-with-a-preset), try `keyframes:1` for a highlight or `keyframes:4` for a short sequence of representative poses lasting the original time. The existing `frames` option still samples at even steps.
+
 - Draw [curved strokes](docs/agent-craft.md#drawing-tools) with `curve` in `pixelbolt/draw`. Try `curve('gold',[5,1],3,11,6,1,15,8)` for a lit taper. One or two controls steer the bend.
 
 - Use [palette names](docs/agent-craft.md#ink) directly on shapes and strokes in drawing scripts. Try `oval('gold',8,8,5)` for a lit disk, `gold0` for a dark edge or `gold6` for a highlight. Gold, copper and steel catch a narrow highlight on shaded brushes. Existing ink names and three-key ramps keep their meaning.

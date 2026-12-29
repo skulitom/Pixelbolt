@@ -2,6 +2,7 @@
 // callback paints one transparent native frame. Save one PNG, one timed GIF, a native sheet or a full set of game files.
 // The script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
+// Keyframes condense playback after compilation. They never change the original frame-selection rules.
 // Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
 // Named palettes choose complete swatches. Use a name for a ramp, a suffix for a single
 // swatch and a dot to skip a slot when assigning keys. Existing custom inks take priority.
@@ -602,8 +603,12 @@ async function travelOf(project, metadata, key) {
 // Read a single clip in playback order, retaining its native pixels and clock. Use the same
 // resolver, compiler and playback rules as the CLI and game runtime, without writing a sheet.
 export async function preset(name, options = {}) {
-  fields(options, ['animation', 'frames', 'size', 'recolor'], 'preset');
-  const { animation, frames, size, recolor } = options;
+  fields(options, ['animation', 'frames', 'keyframes', 'size', 'recolor'], 'preset');
+  const { animation, frames, keyframes, size, recolor } = options;
+  if (keyframes !== undefined) {
+    integer(keyframes, 'keyframes', 1, 256);
+    if (frames !== undefined) fail('keyframes', 'choose frames or keyframes');
+  }
   if (animation !== undefined && (typeof animation !== 'string' || !animation)) fail('animation', 'expected one animation name');
   const { findPreset, loadPreset, presetPart, effectSource } = await import('./presets.js');
   const { compileAction } = await import('./actions.js');
@@ -611,6 +616,9 @@ export async function preset(name, options = {}) {
   const { name: whole, effect } = presetPart(name), entry = await findPreset(whole);
   const { source } = await loadPreset(entry);
   const document = effect === undefined ? source : effectSource(entry, source, effect, 'preset');
+  if (keyframes !== undefined && document.format === 'pixelforge-autotile') {
+    fail('keyframes', 'expected an animation. The frames of a tile set are its tiles');
+  }
   const { project, warnings, projectWarnings, metadata } = compileAction(document, {
     preset: name, frames, size, recolor, animation: animation === undefined ? undefined : [animation]
   });
@@ -621,15 +629,17 @@ export async function preset(name, options = {}) {
   const images = project.frames.map(({ name, data, duration, anchor, points }) => ({
     name, width, height, data, duration, ...(anchor && { anchor }), ...(points && { points })
   }));
-  const ordered = clip.frames.map(index => images[index]);
+  const poses = clip.frames.map(index => images[index]);
+  const shorten = keyframes !== undefined && keyframes < poses.length;
+  const ordered = shorten ? (await import('./draw-poses.js')).keyPoses(poses, keyframes, clip.loop) : poses;
   const timing = { ms: ordered.map(image => image.duration), loop: clip.loop };
-  const travel = await travelOf(project, metadata, key);
-  const atlas = { frames: images, animations };
+  const travel = shorten ? undefined : await travelOf(project, metadata, key);
+  const atlas = { frames: ordered, animations: { [key]: { ...clip, frames: ordered.map((_, i) => i) } } };
   return {
     width, height, animation: key, duration: clip.duration, timing, frames: ordered, ...(travel && { travel }),
     frameAt(ms) {
       if (!Number.isFinite(ms)) fail('time', 'expected milliseconds');
-      return images[frameAt(atlas, key, ms)];
+      return ordered[frameAt(atlas, key, ms)];
     },
     notes: [...warnings, ...projectWarnings]
   };
