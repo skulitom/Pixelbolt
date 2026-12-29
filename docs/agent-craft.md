@@ -54,7 +54,7 @@ await sheet('out','sun',24,24,{idle:[80,120]},({layer,oval},i)=>{
 ```
 
 `still(file,w,h,fn) gif(file,w,h,ms,fn)`. Once `{ms,loop:false}`.
-`dot(c,x,y) line(c,w,...xy) poly(c,...xy) box(c,x,y,w,h) mirror(x,fn)`.
+`dot(c,x,y) line(c,w,...xy) curve(c,w,...xy) poly(c,...xy) box(c,x,y,w,h) mirror(x,fn)`.
 Ramps `gold copper ember ruby rose plum navy blue ice mint leaf steel wood slate`. Add 0–6 for solids. Fit can trim. Check `notes`.
 
 ## Still
@@ -63,14 +63,10 @@ Ramps `gold copper ember ruby rose plum navy blue ice mint leaf steel wood slate
 
 ```js
 import {still} from 'pixelbolt/draw'
-await still('pea.png',14,12,({layer,oval,dot})=>{
-  layer('#213',()=>oval('leaf',6,5,5,3))
-  for(let x of [4,8])dot('#213',x,4)
-  dot('#213',6,5)
-})
+await still('coin.png',16,16,p=>p.layer('gold0',()=>p.oval('gold',7,7,5,3,-30)))
 ```
 
-`box(c,x,y,w,h) line(c,w,...xy) poly(c,...xy)`.
+`dot(c,x,y) box(c,x,y,w,h) line(c,w,...xy) curve(c,w,...xy) poly(c,...xy)`. Try leaf, steel, ice.
 
 ## GIF
 
@@ -85,6 +81,35 @@ console.log(r.notes)
 ```
 
 Once `{ms,loop:false}`. Use `scale:4` for 4×.
+`dot(c,x,y) line(c,w,...xy) curve(c,w,...xy) poly(c,...xy) mirror(x,fn)`.
+
+## Footsteps
+
+`node draw.mjs` makes a walker. The dots on the ground move left by 24 pixels per loop.
+
+```js
+import {gif} from 'pixelbolt/draw'
+await gif('march.gif',32,28,Array(8).fill(90),({step,wave,travel,layer,oval,line,dot})=>{
+  for(let x=4-travel(24);x<32;x+=8)dot('steel4',x,26)
+  const y=11+wave(1,2)
+  layer('navy0',()=>{
+    for(const d of [.5,0]){
+      const [x,b]=step(15,22,24,4,d)
+      line(d?'steel2':'steel',3,15,y+4,x,b)
+      oval(d?'wood':'gold',x+1,b,4,2)
+    }
+    line('steel',1,10,y-4,8,y-7)
+    oval('ruby',8,y-7,1)
+    oval('copper',15,y,9,6)
+    oval('navy',18,y,5,4)
+    for(const x of [17,21])line('ice5',1,x,y-1,x,y+1)
+  })
+})
+```
+
+- `step(x,y,distance,lift,offset=0,stance=.5)` returns a foot point. Use signed whole pixels of travel per cycle and a positive whole lift. Offset by half a turn for the other foot. Use a shorter stance for a run, as in `step(16,24,32,6,.5,.25)`. Stance is the fraction of the cycle spent on the ground, strictly between 0 and 1.
+- Scroll scenery by `-travel(distance)` on each pose. The planted foot stays fixed against it. Check that the timeline samples both lifts. A long hold can skip one.
+- `wave(amount=1,cycles=1,offset=0)` gives a sine wave. Offset by .25 turns to start at the crest. All three tools follow elapsed milliseconds in the native clip, before GIF rounding.
 
 ## Sketch
 
@@ -146,13 +171,14 @@ For a sprite, use a new output folder each time. The callback receives a fresh t
 - `stamp(x,y,image)` places the top left of a native RGBA image. It takes `{width,height,data}` with four straight RGBA bytes per pixel in a `Uint8Array` or `Uint8ClampedArray`. Preset frames fit directly. Use a transparent stamp for an overlay.
 - `await preset('fire-spells:impact')` from `pixelbolt/draw` returns one compiled clip without writing files. It has `width`, `height`, `animation`, `duration` in ms, `timing` for `sprite`, `notes`, and `frames` in playback order. Treat image data as read-only because holds can share pixels. Use `frameAt(ms)` to sample a loop or hold the end of a single play. The `frames` option thins a longer clip, keeping its duration.
 - Use `(p,i,key,ms)=>p.stamp(0,0,fire.frameAt(ms))` to play a fire on a different drawing clock. Some frames have `anchor` and named `points`, both in the final canvas coordinates. For `const fox=await preset('fox',{animation:'walk'})`, stamp every pose at the same height. The anchor bobs, the planted feet stay level.
+- For a freehand walk use `step(x,y,distance,lift)` with `travel(distance)` for scrolling and `wave(1,2)` for two bobs per cycle. See [Footsteps](#footsteps).
 - For the fox and other walks with measured foot contacts, `fox.travel[i]` gives horizontal distance in native pixels at each pose. Scroll the path by `-fox.travel[i]` to keep planted paws still. `fox.travel.at(-1)` is the distance over the whole loop, 12 pixels here. Leftward travel is negative. A shortened clip, or one without a reliable fit, has no `travel` array.
 - `mirror(15.5,()=>stamp(8,9,'kh kh kk'))` draws the left half once and reflects it across the gap between columns 15 and 16. Use 16 to include a single centre column. For a stationary group, `layer('k',draw)` omits the two zero offsets. For a contour and aura, pass colours to `layer` from the inside out, as in `['k','r','h']`.
 - `line('r',[5,3,1],9,8,6,12,3,11)` tapers a stroke. Replace `'r'` with `['k','r','h']` to light a rounded stroke from the top left. The three tones follow the bend. A stroke blends only once where it crosses itself.
 - `curve('gold',[5,1],3,11,6,1,15,8)` draws a tapered Bézier from (3,11) to (15,8) bending towards (6,1). For an S bend use two controls, as in `curve('blue5',1,8,5,15,9,1,15,8,19)`. Give one width, two end widths or one per pair. The inner points steer the curve and its width without having to lie on it.
 - Tilt a leaf with `oval('leaf',9,16,6,3,40)`. Give the centre, horizontal and vertical radii, then a clockwise angle in degrees. A circle looks the same at every angle. For an unlit solid use a numbered swatch or hex colour.
 - `arc('a',12,10,8)` draws the inside rim of a circle one pixel wide. For a three-pixel band from the top to the right use `arc('a',12,10,8,3,270,360)`. Use one ink or the same three shades as an oval. A width greater than the radius fills the sector. The end can wrap past zero. Equal angles draw nothing, a difference of 360° or more draws a complete ring.
-- Aim a hand with `line('k',1,12,10,...polar(12,10,6,angle))`. Zero degrees points right and 90 points down. The point keeps its fractions until drawn.
+- Aim a hand with `line('k',1,12,10,...polar(12,10,6,angle))`. Zero degrees points right and 90 points down. A negative distance goes the other way. For example, `polar(9,8,-2,90)` gives `[9,6]`. The point keeps its fractions until drawn.
 - Use `clip(()=>box('a',0,12,32,20))` after an oval to fill just its lower part. It keeps the alpha of every pixel in the current group. Use `cut(()=>oval('k',8,9,2))` to punch a hole, where the colour sets only the opacity. Both see marks made in this layer and leave its parent alone. Apply contours afterwards with the enclosing `layer`.
 - Optional `margin:1` reserves a clear pixel on every side. It moves all clips together by the smallest whole-pixel shift that fits. It sees up to one margin beyond the canvas, including glows. A stroke reaching the next pixel or an oversized set keeps its original crop. Read `notes` for the shift or the three worst poses or ranges, numbered from zero. A range like `walk[2..5]` includes both ends. In `3+ px at the bottom in walk[2]`, the third pose needs at least three more pixels there. Marks wholly beyond the guard are invisible to this check. Omit this for fixed anchors or full backgrounds.
 - For a tight sprite try `{fit:1}` in place of `{margin:1}`. It tries the same shift first. If necessary it can remove up to two one-pixel paths (seams) in each direction. Every removed pixel must match the same neighbour in all poses, including its alpha. This preserves the colours and distinct poses, but can change proportions and spacing. Check the result in motion. If the fit fails, all frames keep their original crop. Read `notes` either way. Both options work with `still` and `gif` too.

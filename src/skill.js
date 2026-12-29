@@ -106,27 +106,38 @@ export async function skillFiles(version) {
   return out;
 }
 
-// Keep the offline copy relocatable. The drawing script receives the folder as a path, never
-// interpolated into shell or JavaScript. Omit it in a project with pixelbolt/draw installed.
-const DRAW_COMMAND = 'node draw.mjs "<skill-folder>"';
-const localExample = (text, engine) => text.replaceAll('node draw.mjs', DRAW_COMMAND)
+// Keep the offline copy relocatable. The launcher resolves the script from the caller's
+// working directory and the engine from its own folder. Scripts need no imports or globals.
+const DRAW_COMMAND = 'node "<skill-folder>/run.mjs" draw.mjs';
+const launcher = engine => `// Run a local drawing script as a module, passing it the installed drawing API.
+import {pathToFileURL} from 'node:url'
+import {sprite,sheet,still,gif,preset} from ${JSON.stringify('./src/' + engine + '.js')}
+const file=process.argv[2]
+if (!file) throw new Error('Pass a drawing script. Example: node run.mjs draw.mjs')
+const {default:draw}=await import(pathToFileURL(file))
+if (typeof draw!=='function') throw new Error('Export the drawing function with export default')
+const result=await draw({sprite,sheet,still,gif,preset})
+if (result?.notes?.length) console.log(result.notes)
+`;
+// Replace just the script. The closing Markdown fence must start on its own line.
+const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)
   .replaceAll(' in a checkout or local install', '')
-  .replace(/^import (\{[^\n]+\}) from 'pixelbolt\/draw'$/gm, (_, names) =>
-    `import {pathToFileURL} from 'node:url'
-const ${names}=await import(process.argv[2]?pathToFileURL(process.argv[2]+'/src/${engine}.js'):'pixelbolt/draw')`);
+  .replace(/^import (\{[^\n]+\}) from 'pixelbolt\/draw'\n([\s\S]+?)(?=\n```$)/gm, (_, names, body) =>
+    body.startsWith('await ') ? `export default (${names})=>${body.slice(6)}`
+      : `export default async (${names})=>{\n${body.replace(/^/gm, '  ')}\n}`);
 
 async function drawingFiles(version, preload) {
   const { helpText } = await import('./help.js');
   const { presetReply } = await import('./presets.js');
-  const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim(), preload ? 'draw-library' : 'draw');
-  const brushes = await section('Brushes');
-  const more = await Promise.all(['Sketch', 'Still', 'GIF', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
+  const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
+  const brushes = (await section('Brushes')).replace(/^## Brushes\n+/, '');
+  const more = await Promise.all(['Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
   const skill = `---
 name: ${DRAW_SKILL}
 description: Draw still pixel art and animated game sprites offline with Node 20+.
 ---
 
-Run \`${DRAW_COMMAND}\` with this folder. Use fresh paths and check \`notes\`.
+Use fresh paths. Run \`${DRAW_COMMAND}\`.
 
 ${brushes}
 
@@ -136,7 +147,8 @@ ${brushes}
   const names = Object.entries(kinds).map(([kind, list]) => `${kind}: ${list.join(' ')}`).join('\n');
   const out = new Map([
     ['SKILL.md', Buffer.from(skill)],
-    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nPass the folder containing SKILL.md as the argument to each script. In projects with \`pixelbolt/draw\` installed, omit it. Use a fresh output path.\n\n${more.join('\n\n')}\n`)],
+    ['run.mjs', Buffer.from(launcher(preload ? 'draw-library' : 'draw'))],
+    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Its default function receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\n${more.join('\n\n')}\n`)],
     ['PRESETS.txt', Buffer.from(names + '\n')],
     ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
   ]);

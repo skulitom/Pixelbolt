@@ -257,7 +257,7 @@ test('skill install --draw works after a move with Node alone, including presets
   assert.equal(skill, path.join(path.dirname(full.skill), 'pixelbolt-draw'));
   assert.equal(installed.status, 'installed');
   assert.equal(installed.warning, undefined);
-  assert.equal(installed.command, 'node draw.mjs "<skill-folder>"');
+  assert.equal(installed.command, 'node "<skill-folder>/run.mjs" draw.mjs');
   assert.equal(ok(cli(args, where)).status, 'unchanged');
   const manifest = JSON.parse(await readFile(path.join(skill, SKILL_MANIFEST), 'utf8'));
   assert.equal(manifest.command, installed.command);
@@ -265,7 +265,7 @@ test('skill install --draw works after a move with Node alone, including presets
   const skillText = await readFile(path.join(skill, 'SKILL.md'), 'utf8');
   const guide = await readFile(path.join(skill, 'DRAWING.md'), 'utf8');
   assert.match(skillText, /^---\nname: pixelbolt-draw\ndescription: .+\n---\n/);
-  assert.ok(Buffer.byteLength(skillText) < 850);
+  assert.ok(Buffer.byteLength(skillText) < 750);
   assert.match(skillText, /gold copper.*slate/);
   assert.doesNotMatch(skillText + guide, /npx|npm |node bin|checkout/);
   assert.match(await readFile(path.join(skill, 'PRESETS.txt'), 'utf8'), /\bcampfire\b/);
@@ -282,17 +282,33 @@ test('skill install --draw works after a move with Node alone, including presets
   // Moving the entire installed folder must not leave a path into the checkout or its first home.
   const moved = path.join(where.dir, "spaces #é 10% ' & +");
   await rename(skill, moved);
-  const scripts = [...(skillText + guide).matchAll(/```js\n([\s\S]*?)```/g)];
-  const expected = ['out/gifs/idle.gif', 'game/gifs/idle.gif', 'pea.png', 'sun.gif', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
+  // Parse fenced examples as separate Markdown blocks, including the one in SKILL.md.
+  const scripts = [skillText, guide].flatMap(text => [...text.matchAll(/^```js\n([\s\S]*?)^```$/gm)]);
+  const expected = ['out/gifs/idle.gif', 'game/gifs/idle.gif', 'coin.png', 'sun.gif', 'march.gif', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
   assert.equal(scripts.length, expected.length);
   for (const [i, [, script]] of scripts.entries()) {
     const cwd = path.join(where.dir, 'job ' + i);
     await mkdir(cwd);
-    await writeFile(path.join(cwd, 'draw.mjs'), script);
-    const result = spawnSync(process.execPath, ['draw.mjs', path.relative(cwd, moved)], { cwd, encoding: 'utf8' });
+    const name = "test #é 35% ' & +.mjs";
+    assert.match(script, /^export default /);
+    await writeFile(path.join(cwd, name), script);
+    const result = spawnSync(process.execPath, [path.relative(cwd, path.join(moved, 'run.mjs')), name], { cwd, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.ok(await exists(path.join(cwd, expected[i])), expected[i]);
   }
+  const run = (...args) => spawnSync(process.execPath, [path.join(moved, 'run.mjs'), ...args],
+    { cwd: where.project, encoding: 'utf8' });
+  assert.match(run().stderr, /Pass a drawing script/);
+  const file = path.join(where.project, 'draw.mjs');
+  await writeFile(file, 'export const value = 0');
+  assert.match(run(file).stderr, /export default/);
+  await writeFile(file, "export default ({still})=>still('a.png',7,7,p=>p.dot('leaf',0,3),{fit:1})");
+  const first = run(file), png = path.join(where.project, 'a.png');
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /Shifted the drawing/);
+  const before = await readFile(png);
+  assert.match(run(file).stderr, /already exists/);
+  assert.deepEqual(await readFile(png), before);
 });
 
 // Run the real installer on a small shipped catalog so the suite needn't bake every simulation.
@@ -312,7 +328,7 @@ test('preload saves native stamps with independent data and leaves custom work t
   const saved = await readFile(file);
   const manifest = JSON.parse(await readFile(path.join(skill, SKILL_MANIFEST), 'utf8'));
   assert.equal(manifest.files['src/poses.bin'], createHash('sha256').update(saved).digest('hex'));
-  assert.match(await readFile(path.join(skill, 'SKILL.md'), 'utf8'), /src\/draw-library\.js/);
+  assert.match(await readFile(path.join(skill, 'run.mjs'), 'utf8'), /src\/draw-library\.js/);
   assert.equal(ok(install('--preload')).status, 'unchanged');
   const { preset } = await import(pathToFileURL(path.join(skill, 'src', 'draw-library.js')));
   const { preset: source } = await import('../src/draw.js');

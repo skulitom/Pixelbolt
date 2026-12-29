@@ -409,7 +409,10 @@ test('polar coordinates retain fractions until painted and arcs validate even of
   await sprite(dir, 'point', 5, 6, { dot: 50 }, ({ arc, polar }) => {
     assert.deepEqual(polar(1.25, 2.5, .5, 90), [1.25, 3]);
     assert.deepEqual(polar(1.25, 2.5, .5, -90), [1.25, 2]);
-    assert.throws(() => polar(4, 7, -1, 0), /radius/);
+    assert.deepEqual(polar(4, 7, -1, 0), [3, 7]);
+    assert.deepEqual(polar(...polar(4, 7, -1.75, 90), -2.5, 180), [6.5, 5.25]);
+    assert.deepEqual(polar(0, 0, -16384, 0), [-16384, 0]);
+    for (const r of [-16385, 16385, NaN, '-2']) assert.throws(() => polar(4, 7, r, 0), /radius/);
     assert.throws(() => polar(0, 0, 2, Infinity), /angle/);
     assert.throws(() => arc('#fff', 40, 3, 2, 0), /width/);
     assert.throws(() => arc('#fff', 40, 3, -1), /radius/);
@@ -483,20 +486,24 @@ test('the short still guide delivers one native PNG in a new folder', async t =>
   const dir = await folder(t), cwd = new URL('../', import.meta.url);
   const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Still'], { cwd, encoding: 'utf8' }).replaceAll('\r\n', '\n');
   assert.equal(guide, await helpText('craft', 'Still', 'mcp'));
-  assert.ok(Buffer.byteLength(guide) < 400);
-  const script = guide.split('```js\n')[1].split('```')[0].replace("'pea.png'", 'process.argv[1]');
-  const file = path.join(dir, 'my art', 'pea.png');
+  assert.ok(Buffer.byteLength(guide) < 280);
+  const script = guide.split('```js\n')[1].split('```')[0].replace("'coin.png'", 'process.argv[1]');
+  const file = path.join(dir, 'my art', 'coin.png');
   execFileSync(process.execPath, ['--input-type=module', '-e', script, file], { cwd });
-  assert.deepEqual(await readdir(path.dirname(file)), ['pea.png']);
-  const image = await picture(dir, 'my art/pea.png');
-  assert.deepEqual([image.width, image.height], [14, 12]);
-  assert.equal(pixel(image, 0, 0), '00000000');
-  assert.equal(pixel(image, 6, 1), '221133ff');
-  assert.equal(pixel(image, 4, 4), '221133ff');
-  assert.equal(pixel(image, 5, 5), '589e46ff'); // midtone of the named leaf ramp
+  assert.deepEqual(await readdir(path.dirname(file)), ['coin.png']);
+  const image = await picture(dir, 'my art/coin.png');
+  assert.deepEqual([image.width, image.height], [16, 16]);
+  for (let i = 0; i < 16; i++) for (const edge of [0, 15]) {
+    assert.equal(pixel(image, i, edge), '00000000');
+    assert.equal(pixel(image, edge, i), '00000000');
+  }
+  assert.equal(pixel(image, 9, 2), '571435ff'); // outline
+  assert.equal(pixel(image, 7, 4), 'fffbd8ff'); // reflection
+  assert.equal(pixel(image, 7, 7), 'ffc940ff');
+  assert.equal(pixel(image, 11, 7), 'c45522ff');
   await assert.rejects(still(file, 16, 16, () => {}), /already exists/);
-  assert.deepEqual(await picture(dir, 'my art/pea.png'), image);
-  assert.deepEqual(await readdir(path.dirname(file)), ['pea.png']);
+  assert.deepEqual(await picture(dir, 'my art/coin.png'), image);
+  assert.deepEqual(await readdir(path.dirname(file)), ['coin.png']);
 });
 
 test('a single PNG shares the drawing tools and complete margin with a packed pose', async t => {
@@ -1313,5 +1320,94 @@ test('tilted hairlines reach both tips with no skipped or double-painted pixels'
       }
       assert.ok(slices >= 131);
     }
+  });
+});
+
+test('a procedural walk plants both feet against signed travel on an uneven native clock', async t => {
+  const file = path.join(await folder(t), 'walk.gif');
+  const ms = [85, 70, 95, 75, 40, 95, 60, 80], poses = [];
+  await gif(file, 32, 20, ms, ({ dot, step, travel, wave }, i, key, at) => {
+    assert.equal(at, ms.slice(0, i).reduce((a, b) => a + b, 0));
+    const dx = travel(19);
+    assert.equal(dx, Math.round(at * 19 / 600));
+    assert.equal(travel(-19), -dx + 0);
+    const feet = [0, .5].map(offset => {
+      const [x, y] = step(15, 16, 19, 4, offset);
+      assert.deepEqual(step(15, 16, -19, 4, offset), [30 - x, y]);
+      assert.deepEqual(step(15, 16, 19, 4, offset - 1), [x, y]);
+      dot('steel', x, y);
+      return [x + dx, y];
+    });
+    poses.push(feet);
+    if (!i) assert.equal(wave(2, 1, .25), 2);
+    dot('copper', 15, 8 + wave(2, 2));
+  });
+  assert.equal(poses.length, 8);
+  for (const [i, feet] of poses.entries()) {
+    const front = i < 4 ? 0 : 1;
+    assert.equal(feet[front][1], 16);
+    assert.equal(feet[front][0], 20 + 9 * front);
+    if (i) assert.ok(feet[1 - front][1] < 16);
+  }
+  assert.equal(poses[0][1][0] + 19, poses.at(-1)[1][0]);
+  assert.deepEqual(decodeGIF(await readFile(file)).frames.map(f => f.delay), [90, 70, 90, 80, 40, 90, 60, 80]);
+});
+
+test('a fraction of a turn preserves contact and half-pixel rounding on either side of zero', async t => {
+  const dir = await folder(t);
+  const timing = { thirds: [110, 110, 110], tenths: [44, 22, 484] };
+  await sheet(dir, 'feet', 16, 16, timing, ({ step, dot }, i, key) => {
+    if (key === 'thirds') {
+      for (const off of [0, -1, 1]) {
+        if (i === 0) assert.deepEqual(step(8, 12, 15, 3, 1 / 3 + off, 1 / 3), [5, 12]);
+        if (i === 1) assert.deepEqual(step(8, 12, 5, 3, 2 / 3 + off, 1 / 3), [8, 12]);
+      }
+    } else {
+      // At 44 ms the foot has completed exactly .08 + .14 turns.
+      const foot = step(8, 12, 5, 3, .14, .22);
+      assert.equal(foot[1] === 12, i < 2);
+    }
+    dot('navy', 5 + i, 5);
+  });
+});
+
+test('short stances have flight, motion restarts by clip and a still samples time zero', async t => {
+  const dir = await folder(t), timing = { run: Array(8).fill(60), wait: 500 };
+  const seen = [];
+  await sheet(dir, 'test', 32, 19, timing, ({ dot, step, travel, wave }, i, name) => {
+    if (!i) assert.deepEqual([wave(), travel(16)], [0, 0]);
+    const a = step(14, 15, 16, 4, 0, .25), b = step(14, 15, 16, 4, .5, .25);
+    if (name === 'run') seen.push([wave(1, 2), a[1] === 15 || b[1] === 15]);
+    dot('ruby', ...a);
+    dot('blue', ...b);
+  });
+  assert.deepEqual(seen, [[0,true], [1,true], [0,true], [-1,false], [0,true], [1,true], [0,true], [-1,false]]);
+  await still(path.join(dir, 'start.png'), 32, 19, ({ dot, wave, travel, step }) => {
+    assert.equal(wave(2, 1, -.25), -2);
+    assert.equal(travel(-7), 0);
+    assert.deepEqual(step(12, 10, 16, 2), [16, 10]);
+    for (const bad of [Infinity, '0', null]) {
+      assert.throws(() => wave(2, bad), /wave.cycles/);
+      assert.throws(() => step(0, 0, 16, 2, bad), /step.offset/);
+    }
+    for (const stance of [0, 1, -1, 1.1]) assert.throws(() => step(0, 0, 2, 1, 0, stance), /stance/);
+    assert.throws(() => step(0, 0, 24, 0), /lift/);
+    assert.throws(() => step(0, 0, 1.5, 1), /distance/);
+    assert.throws(() => travel(NaN), /distance/);
+    dot('steel', ...step(12, 10, 16, 2));
+  });
+});
+
+test('the Footsteps example keeps a repeating ground and eight distinct poses', async t => {
+  const guide = await helpText('craft', 'Footsteps', 'cli');
+  const file = path.join(await folder(t), 'march.gif');
+  const example = guide.split('```js\n')[1].split('```')[0].replace("'march.gif'", 'process.argv[1]');
+  execFileSync(process.execPath, ['--input-type=module', '-e', example, file], { cwd: new URL('../', import.meta.url) });
+  const { width, height, frames, loop } = decodeGIF(await readFile(file));
+  assert.deepEqual([width, height, loop], [128, 112, 0]);
+  assert.deepEqual(frames.map(f => f.delay), Array(8).fill(90));
+  assert.equal(new Set(frames.map(f => f.pixels.slice(0, width * 100).join())).size, 8);
+  frames.forEach(({ pixels }, i) => {
+    for (let x = 0; x < 32; x++) assert.equal(pixels[104 * width + 4 * x] !== 'clear', (x + 3 * i) % 8 === 4);
   });
 });

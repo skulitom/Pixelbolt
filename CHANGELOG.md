@@ -4,6 +4,12 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Plant feet against a scrolling ground with `step` and `travel` in drawing scripts. Add a timed bob with `wave`. Try [the eight-pose walk](docs/agent-craft.md#footsteps).
+
+- [Draw in a rotated frame](docs/agent-craft.md#drawing-tools) with signed distances in `polar(x,y,distance,degrees)`. Negative values go backwards along the same line.
+
+- The offline drawing skill now runs scripts with `node "<skill-folder>/run.mjs" draw.mjs`. Its examples export one function that receives the brushes. Older scripts that import the engine themselves still work with the folder argument. Try a tilted gold coin in the [one-file example](docs/agent-craft.md#still).
+
 - Tilt a lit oval for a wing, leaf or lens with `oval('leaf',9,16,6,3,40)`. The last argument is a clockwise angle in degrees.
 
 - For repeated [offline drawing](docs/agent-guide.md#skill-installation-options), add `--preload` to `skill install --draw`. It renders the shipped clips at installation so later scripts can read their native pixels and timing directly.

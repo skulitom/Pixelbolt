@@ -3,7 +3,9 @@
 // The script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Keyframes condense playback after compilation. They never change the original frame-selection rules.
-// Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
+// Every drawing clock starts at zero. Sample motion at native frame onsets. A foot planted in
+// world space must subtract the exact same travel as a scrolling ground, even across a loop.
+// Only intact preset pose loops with fitted contacts supply a measured travel track.
 // Named palettes choose complete swatches. Use a name for a ramp, a suffix for a single
 // swatch and a dot to skip a slot when assigning keys. Existing custom inks take priority.
 // Named metal paints have a narrow highlight. Custom ramps keep their three bands.
@@ -16,12 +18,13 @@
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
 // Tilted ovals keep narrow tips connected and light the unstretched surface.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
+// A negative polar distance projects a point back along the ray. Shape radii stay nonnegative.
 // Frame all clips together. The optional margin only translates. Fit can also remove shared seams.
 // Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
-import { paintLine, cosDeg, sinDeg } from './craft.js';
+import { paintLine, cosDeg, sinDeg, roundHalfAway } from './craft.js';
 import { encodePNG } from './png.js';
 import { framing, frameTogether } from './draw-frame.js';
 import { writeFileGroup } from './write-group.js';
@@ -154,7 +157,50 @@ function bezier(xy, widths, mark) {
   mark(x, y, w);
 }
 
-function canvas(width, height, pad) {
+// Advance a fraction of one turn per clip, using milliseconds before any GIF rounding.
+// Keep calculations in native pixels. Offsets are fractions of a cycle, so .5 gives
+// the opposite leg even when one half has more frames than the other.
+function motion(elapsed, duration) {
+  function wave(amount = 1, cycles = 1, offset = 0) {
+    number(amount, 'wave.amount', -16384, 16384);
+    number(cycles, 'wave.cycles', -1024, 1024);
+    number(offset, 'wave.offset', -1024, 1024);
+    return amount * sinDeg(360 * (elapsed * cycles / duration + offset)) + 0;
+  }
+  // Remove sub-millionth pixel noise before rounding an exact half step.
+  const snap = n => roundHalfAway(Math.round(n * 1e7) / 1e7);
+  function travel(distance) {
+    integer(distance, 'travel.distance', -16384, 16384);
+    return roundHalfAway(distance * elapsed / duration);
+  }
+  function step(x, y, distance, lift, offset = 0, stance = .5) {
+    position(x); position(y);
+    integer(lift, 'step.lift', 1, 16384);
+    number(offset, 'step.offset', -1024, 1024);
+    number(stance, 'step.stance', 0, 1);
+    if (!stance || stance === 1) fail('step.stance', 'use a fraction strictly between 0 and 1');
+    // Offsets such as 1/3 and 1 + 1/3 must land on the same side of a
+    // contact. The tolerance is below one millisecond even on the longest clip.
+    const shift = travel(distance), start = offset - Math.floor(offset);
+    const time = elapsed / duration + start, lap = time >= 1 - 1e-12 ? 1 : 0;
+    // Centre the stance under x. Advance to the next print with
+    // zero horizontal speed at both contacts. Only the grounded foot touches y.
+    const plant = snap(distance * (stance / 2 - start)) + lap * distance;
+    const airborne = time - lap - stance;
+    if (airborne <= 1e-12) return [x + plant - shift, y];
+    const u = airborne / (1 - stance);
+    // A run spends part of each half-cycle airborne. Delay the passing pose
+    // to keep the feet apart through flight, lifting the heel a little earlier.
+    const flight = Math.max(0, .5 - stance);
+    const v = Math.max(0, Math.min(1, (u - flight / 2) / (1 - flight)));
+    const advance = snap(distance * v * v * (3 - 2 * v));
+    const peak = .5 - .4 * flight, rise = Math.min(u / peak, (1 - u) / (1 - peak));
+    return [x + plant + advance - shift, y - Math.max(1, snap(lift * rise * (2 - rise)))];
+  }
+  return { wave, travel, step };
+}
+
+function canvas(width, height, pad, elapsed = 0, duration = 1) {
   let data = new Uint8ClampedArray(width * height * 4), left = pad, top = pad;
   const palette = new Map(), color = c => palette.get(c) ?? solid.get(c) ?? optionColor(c);
   const at = (x, y) => (y * width + x) * 4;
@@ -325,7 +371,7 @@ function canvas(width, height, pad) {
   const degrees = n => number(n, 'angle', -3600000, 3600000);
   function polar(x, y, r, angle) {
     number(x, 'polar.x', -16384, 16384); number(y, 'polar.y', -16384, 16384);
-    number(r, 'polar.radius', 0, 16384); degrees(angle);
+    number(r, 'polar.radius', -16384, 16384); degrees(angle);
     return [x + r * cosDeg(angle), y + r * sinDeg(angle)];
   }
   function arc(c, x, y, radius, w = 1, from = 0, to = 360) {
@@ -526,6 +572,7 @@ function canvas(width, height, pad) {
   }
   return {
     ink, dot, stamp, box, oval, arc, polar, poly, line, curve, layer, mirror, glow,
+    ...motion(elapsed, duration),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {
       if (bounds) {
@@ -578,9 +625,10 @@ async function drawClips(width, height, timing, draw, options, review) {
   }));
   const clips = timed(animations, { timing });
   for (const [key, { frames, ms }] of Object.entries(clips)) {
+    const duration = Array.isArray(ms) ? ms.reduce((sum, delay) => sum + delay, 0) : ms;
     let elapsed = 0;
     for (let i = 0; i < frames.length; i++) {
-      const p = canvas(width + 2 * pad, height + 2 * pad, pad);
+      const p = canvas(width + 2 * pad, height + 2 * pad, pad, elapsed, duration);
       await draw(p, i, key, elapsed);
       elapsed += Array.isArray(ms) ? ms[i] : ms;
       frames[i] = { data: p.data, width, height };
