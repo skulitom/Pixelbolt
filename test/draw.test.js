@@ -501,6 +501,13 @@ test('the short still guide delivers one native PNG in a new folder', async t =>
   assert.equal(pixel(image, 7, 4), 'fffbd8ff'); // reflection
   assert.equal(pixel(image, 7, 7), 'ffc940ff');
   assert.equal(pixel(image, 11, 7), 'c45522ff');
+  // The runnable example leaves room for the whole outline after an edit near the edge.
+  const edit = (await helpText('draw', 'png', 'mcp')).replace("'coin.png'", 'process.argv[1]')
+    .replace('7,7,5,3,-30', '11,7,4,3,0');
+  execFileSync(process.execPath, ['--input-type=module', '-e', edit, path.join(dir, 'edit.png')], { cwd });
+  const changed = await picture(dir, 'edit.png');
+  assert.equal(pixel(changed, 14, 7), '571435ff');
+  for (let i = 0; i < 16; i++) assert.equal(pixel(changed, 15, i), '00000000');
   await assert.rejects(still(file, 16, 16, () => {}), /already exists/);
   assert.deepEqual(await picture(dir, 'my art/coin.png'), image);
   assert.deepEqual(await readdir(path.dirname(file)), ['coin.png']);
@@ -755,12 +762,12 @@ test('a walk gives signed distance from planted feet and final points after padd
   assert.equal((await preset('fox', { animation: 'jump' })).travel, undefined);
 });
 
-test('Ink lists all fourteen ordered drawing palettes and each shorter call selects real swatches', async t => {
+test('Ink lists all sixteen ordered drawing palettes and each shorter call selects real swatches', async t => {
   const dir = await folder(t), cwd = new URL('../', import.meta.url);
   const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Ink'], { cwd, encoding: 'utf8' }).replaceAll('\r\n', '\n');
   assert.equal(guide, await helpText('craft', 'Ink', 'mcp'));
   assert.ok(Buffer.byteLength(guide) < 420);
-  const inks = ['gold', 'copper', 'ember', 'ruby', 'rose', 'plum', 'navy', 'blue', 'ice', 'mint', 'leaf', 'steel', 'wood', 'slate'];
+  const inks = ['gold', 'copper', 'ember', 'ruby', 'rose', 'plum', 'navy', 'blue', 'ice', 'mint', 'leaf', 'steel', 'wood', 'slate', 'coal', 'snow'];
   const file = path.join(dir, 'swatches.png');
   const keys = 'abcdefg';
   await still(file, 28, inks.length, ({ ink, stamp }) => {
@@ -775,6 +782,8 @@ test('Ink lists all fourteen ordered drawing palettes and each shorter call sele
     }
   });
   const image = await picture(dir, 'swatches.png');
+  assert.equal(pixel(image, 0, inks.indexOf('coal')), '000000ff');
+  assert.equal(pixel(image, 6, inks.indexOf('snow')), 'ffffffff');
   const brightness = hex => {
     const [r, g, b, a] = Buffer.from(hex, 'hex');
     assert.equal(a, 255);
@@ -1573,4 +1582,108 @@ test('distinct is a boolean clip option checked before painting', async t => {
   await assert.rejects(still(path.join(dir, 'x.png'), 8, 8, fail, { distinct: true }), /distinct/);
   const r = await sheet(dir, 'unit', 8, 8, { idle: [80, 80] }, ({ dot }) => dot('gold', 3, 3), { distinct: false });
   assert.deepEqual(r.notes, []);
+});
+
+test('four-point glints and zero-radius stars blend just once, including the centre', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'glint.png'), 11, 9, ({ star }) => {
+    star('#fe68', 4, 4, 3, 4, 0);
+    star('steel', 9, 1, 0);
+  });
+  const image = await picture(dir, 'glint.png');
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 11; x++) {
+    const cross = (x === 4 || y === 4) && Math.abs(x - 4) + Math.abs(y - 4) <= 3;
+    const expected = cross ? 'ffee6688' : x === 9 && y === 1 ? 'fffff1ff' : '00000000';
+    assert.equal(pixel(image, x, y), expected);
+  }
+});
+
+test('star facets survive one sector of rotation, a layer shift and cropping on either side', async t => {
+  const dir = await folder(t);
+  for (const [tips, r, angle, color] of [[5, 10, -90, 'gold'], [4, 8, 22.5, 'ice'], [7, 11, 12, ['#a41','#f94','#ffc']]]) {
+    const file = n => path.join(dir, tips + '-' + n + '.png');
+    const full = turn => ({ star }) => star(color, 13, 13, r, tips, r * .45, turn);
+    await still(file(0), 27, 27, full(angle));
+    await still(file(1), 27, 27, full(angle + 360 / tips));
+    assert.deepEqual(await readFile(file(1)), await readFile(file(0)));
+    const original = decodePNG(await readFile(file(0)));
+    assert.ok(new Set(Array.from({ length: 27 * 27 }, (_, i) => pixel(original, i % 27, Math.floor(i / 27)))).size >= 4);
+    for (const offset of [1, 10]) {
+      await still(file(offset + 1), 15, 12, p => p.layer(-offset, -offset, null, () => full(angle)(p)));
+      const cropped = decodePNG(await readFile(file(offset + 1)));
+      for (let y = 0; y < 12; y++) for (let x = 0; x < 15; x++) {
+        assert.equal(pixel(cropped, x, y), pixel(original, x + offset, y + offset));
+      }
+    }
+  }
+});
+
+test('an even star has the same outline on opposite rays, with quarter turns on multiples of four', async t => {
+  const dir = await folder(t), size = 35;
+  const cases = [[6,7,7,9],[8,9,9,15],[10,6,2.7,45],[20,11.5,5,22.5],[32,6.5,2.9,0]];
+  for (const [tips, r, inner, angle] of cases) {
+    const file = path.join(dir, tips + '.png');
+    await still(file, size, size, ({ star }) => star('#9eb9', 17, 17, r, tips, inner, angle));
+    const im = decodePNG(await readFile(file));
+    assert.equal(pixel(im, 17, 17), '99eebb99');
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const ink = pixel(im, x, y);
+      assert.ok(ink === '00000000' || ink === '99eebb99');
+      assert.equal(pixel(im, 34 - x, 34 - y), ink);
+      if (tips % 4 === 0) assert.equal(pixel(im, y, 34 - x), ink);
+    }
+  }
+});
+
+test('star validates the rays and angles even outside the canvas', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'star.png'), 5, 5, ({ star }) => {
+    for (const [args, error] of [[[-1], /radius/], [[1,2], /tips/], [[1,33], /tips/], [[1,3.5], /tips/],
+      [[2,5,3], /inner/], [[2,5,-1], /inner/], [[3,5,1,NaN], /angle/]]) {
+      assert.throws(() => star('rose', -20, 15, ...args), error);
+    }
+    star('rose', 2, 2, 2);
+  });
+});
+
+test('orbit samples native frame times and restarts each clip at its right edge', async t => {
+  const dir = await folder(t);
+  const timing = { lap: Array(12).fill(50), unequal: [75, 225, 150, 150] };
+  const lap = [[2,0], [2,1], [1,2], [0,2], [-1,2], [-2,1], [-2,0], [-2,-1], [-1,-2], [0,-2], [1,-2], [2,-1]];
+  const other = [[3,0], [2,1], [-3,0], [0,-1]];
+  const result = await sheet(dir, 'float', 12, 12, timing, ({ layer, dot, orbit }, i, key) => {
+    const [x,y] = key === 'lap' ? orbit(2) : orbit(3,1);
+    assert.deepEqual([x,y], (key === 'lap' ? lap : other)[i]);
+    if (key === 'unequal' && i === 1) assert.deepEqual(orbit(8), [6,6]); // native onset at 75 ms
+    if (key === 'lap') {
+      assert.deepEqual(orbit(2,2,-1), lap[(12 - i) % 12]);
+      assert.deepEqual(orbit(2,2,1,1.25), lap[(i + 3) % 12]);
+      assert.deepEqual(orbit(2,0,2), [lap[2 * i % 12][0], 0]);
+      assert.deepEqual(orbit(2,2,1,-.5), lap[(i + 6) % 12]);
+    }
+    layer(x,y,null,()=>dot('gold',6,6));
+  }, { distinct: true });
+  assert.equal(result.notes.length, 1);
+  assert.match(result.notes[0], /unequal.*75→80/);
+  const { frames } = decodeGIF(await readFile(path.join(dir,'gifs/lap.gif')));
+  for (const [i,[x,y]] of lap.entries()) {
+    assert.notEqual(frames[i].pixels[(y + 6) * 4 * 48 + (x + 6) * 4], 'clear');
+  }
+});
+
+test('orbit rounds half steps symmetrically and accepts a fixed position on a still', async t => {
+  await still(path.join(await folder(t), 'fixed.png'), 8, 8, ({ orbit, dot }) => {
+    assert.deepEqual(orbit(), [1,0]);
+    assert.deepEqual(orbit(.5,.5,0,-.25), [0,-1]);
+    assert.deepEqual(orbit(1,1,0,1/12), [1,1]);
+    assert.deepEqual(orbit(1,1,0,7/12), [-1,-1]);
+    assert.deepEqual(orbit(0), [0,0]);
+    for (const n of [-1, 16385, NaN, null]) {
+      assert.throws(() => orbit(n), /orbit.rx/);
+      assert.throws(() => orbit(1,n), /orbit.ry/);
+    }
+    assert.throws(() => orbit(1,1,1025), /orbit.cycles/);
+    assert.throws(() => orbit(1,1,0,Infinity), /orbit.offset/);
+    dot('ruby', ...orbit(4,4,0,.125));
+  });
 });

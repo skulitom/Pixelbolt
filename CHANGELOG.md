@@ -4,6 +4,12 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Use `layer(...orbit(2,1),'navy0',draw)` to float a drawing around an ellipse. Orbit follows the clip clock and starts again on each animation.
+
+- Use `star('gold',12,12,8)` for a faceted star, or give four tips and zero inner radius for a thin glint.
+
+- Shade dark and light fabrics with `coal` and `snow`. Their outer swatches `coal0` and `snow6` give solid black and white.
+
 - Ask for `distinct:true` when drawing a GIF, sheet or sprite to flag repeated poses within each clip. Check the returned notes for frame numbers.
 
 - For a jump or free-floating loop that overshoots the canvas, try [`contain:1`](docs/agent-craft.md#drawing-tools). If a shared fit fails, Pixelbolt can fit poses separately. Check the returned notes for changes to alignment.

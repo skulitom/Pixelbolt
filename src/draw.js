@@ -3,7 +3,8 @@
 // The script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Keyframes condense playback after compilation. They never change the original frame-selection rules.
-// Every drawing clock starts at zero. Sample motion at native frame onsets. A foot planted in
+// Every drawing clock starts at zero. Sample motion at native frame onsets. Orbit offsets
+// round opposite points away from zero at half pixels. A foot planted in
 // world space must subtract the exact same travel as a scrolling ground, even across a loop.
 // Only intact preset pose loops with fitted contacts supply a measured travel track.
 // Named palettes choose complete swatches. Use a name for a ramp, a suffix for a single
@@ -16,6 +17,7 @@
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
+// A star paints its whole silhouette once and lights the facets around each tip.
 // Tilted ovals keep narrow tips connected and light the unstretched surface.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // A negative polar distance projects a point back along the ray. Shape radii stay nonnegative.
@@ -25,7 +27,7 @@
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
-import { paintLine, cosDeg, sinDeg, roundHalfAway } from './craft.js';
+import { paintLine, cosDeg, sinDeg, atan2Deg, roundHalfAway } from './craft.js';
 import { encodePNG } from './png.js';
 import { framing, frameTogether } from './draw-frame.js';
 import { frameKind } from './frame-match.js';
@@ -50,7 +52,9 @@ const INKS = {
   leaf:   '18132e 16384b 226351 589e46 9ddd54 e2f777 fffacf',
   steel:  '1a112d 3e3350 6b6d90 829dc0 aed1df d4e4da fffff1',
   wood:   '1c102e 52213e 81383b 9f553d cb8051 e9b373 ffe0ac',
-  slate:  '160c2a 382651 59426f 82638d a783a0 d9b7b2 fff1d6'
+  slate:  '160c2a 382651 59426f 82638d a783a0 d9b7b2 fff1d6',
+  coal:   '000000 11152b 242b45 364161 4d5b76 657e94 acbfcd',
+  snow:   '202149 435987 778ec7 b2c6e6 cfdcec e7edf9 ffffff'
 };
 const SWATCHES = ['', '3', '24', '235', '1245', '12345', '012456', '0123456'];
 
@@ -163,14 +167,24 @@ function bezier(xy, widths, mark) {
 // Keep calculations in native pixels. Offsets are fractions of a cycle, so .5 gives
 // the opposite leg even when one half has more frames than the other.
 function motion(elapsed, duration) {
+  function angle(cycles, offset, path) {
+    number(cycles, path + '.cycles', -1024, 1024);
+    number(offset, path + '.offset', -1024, 1024);
+    return 360 * (elapsed * cycles / duration + offset);
+  }
   function wave(amount = 1, cycles = 1, offset = 0) {
     number(amount, 'wave.amount', -16384, 16384);
-    number(cycles, 'wave.cycles', -1024, 1024);
-    number(offset, 'wave.offset', -1024, 1024);
-    return amount * sinDeg(360 * (elapsed * cycles / duration + offset)) + 0;
+    return amount * sinDeg(angle(cycles, offset, 'wave')) + 0;
   }
   // Remove sub-millionth pixel noise before rounding an exact half step.
   const snap = n => roundHalfAway(Math.round(n * 1e7) / 1e7);
+  // Whole offsets for layer, starting at the right and moving clockwise.
+  function orbit(rx = 1, ry = rx, cycles = 1, offset = 0) {
+    number(rx, 'orbit.rx', 0, 16384);
+    number(ry, 'orbit.ry', 0, 16384);
+    const a = angle(cycles, offset, 'orbit');
+    return [snap(rx * cosDeg(a)), snap(ry * sinDeg(a))];
+  }
   function travel(distance) {
     integer(distance, 'travel.distance', -16384, 16384);
     return roundHalfAway(distance * elapsed / duration);
@@ -199,7 +213,7 @@ function motion(elapsed, duration) {
     const peak = .5 - .4 * flight, rise = Math.min(u / peak, (1 - u) / (1 - peak));
     return [x + plant + advance - shift, y - Math.max(1, snap(lift * rise * (2 - rise)))];
   }
-  return { wave, travel, step };
+  return { wave, orbit, travel, step };
 }
 
 function canvas(width, height, pad, elapsed = 0, duration = 1) {
@@ -375,6 +389,66 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
     number(x, 'polar.x', -16384, 16384); number(y, 'polar.y', -16384, 16384);
     number(r, 'polar.radius', -16384, 16384); degrees(angle);
     return [x + r * cosDeg(angle), y + r * sinDeg(angle)];
+  }
+  // One polygon for all rays, including thin glints with zero inner radius. Match
+  // each covered pixel to a tip, light that facet and lift the centre of the star.
+  function star(c, x, y, r, tips = 5, inner, angle = -90) {
+    x = coord(x); y = coord(y);
+    number(r, 'star.radius', 0, 16384);
+    integer(tips, 'star.tips', 3, 32);
+    if (inner === undefined) inner = r * (tips === 4 ? .25 : .45);
+    number(inner, 'star.inner', 0, r);
+    const tones = shades(c), step = 360 / tips, start = degrees(angle) % 360;
+    const points = [], rays = [];
+    for (let i = 0; i < 2 * tips; i++) {
+      const a = start + i * step / 2, u = cosDeg(a), v = sinDeg(a);
+      const d = (i % 2 ? inner : r) * (1 + 1e-10);
+      if (i % 2 === 0) rays.push([u, v]);
+      // Resolve exact half-pixel projections the same way on opposite rays.
+      points.push([d * u, d * v]);
+    }
+    // In a tip's coordinates the two edge normals are (rise, ±run).
+    const rise = inner * sinDeg(step / 2), run = r - inner * cosDeg(step / 2);
+    const length = Math.sqrt(rise * rise + run * run);
+    function tone(dx, dy) {
+      if (tones.length === 1) return tones[0];
+      if (!dx && !dy) return tones.at(-1);
+      const k = Math.floor((atan2Deg(dy, dx) - start + 360) / step + .5 + 1e-10) % tips;
+      const [u, v] = rays[k], along = dx * u + dy * v, across = dy * u - dx * v;
+      const side = across < -1e-10 ? -run : run;
+      const light = (-.47 * (rise * u - side * v) - .88 * (rise * v + side * u)) / length;
+      const depth = along + (rise ? Math.abs(across) * run / rise : 0);
+      const value = .61 * light + .78 * Math.max(0, 1 - depth / r) - .12;
+      return tones.length === 7 ? tones[value > .82 ? 6 : value > .47 ? 5 : value > 0 ? 4 : value > -.66 ? 3 : 2]
+        : tones[value > .47 ? 2 : value > -.25 ? 1 : 0];
+    }
+    const x0 = -x - left, x1 = x0 + width - 1, y0 = -y - top, y1 = y0 + height - 1;
+    function span(at, lo, hi, vertical = false) {
+      if (at < (vertical ? x0 : y0) || at > (vertical ? x1 : y1)) return;
+      const end = Math.min(hi, vertical ? y1 : x1);
+      for (let i = Math.max(lo, vertical ? y0 : x0); i <= end; i++) {
+        const dx = vertical ? at : i, dy = vertical ? i : at;
+        paint(x + dx, y + dy, tone(dx, dy));
+      }
+    }
+    // Reuse the same pixel staircase on opposite tips and quarter turns.
+    // Each axis belongs to just one sector. Paint the centre exactly once.
+    polygonSpans(points, true, () => {}, (dy, lo, hi) => {
+      if (tips % 2) return span(dy, lo, hi);
+      if (dy > 0) return;
+      if (tips % 4 === 0) {
+        if (!dy) {
+          if (lo <= 0 && hi >= 0) span(0, 0, 0);
+          return;
+        }
+        lo = Math.max(0, lo);
+        span(-dy, lo, hi, true);
+        span(dy, -hi, -lo, true);
+      }
+      if (!dy) lo = Math.max(0, lo);
+      span(dy, lo, hi);
+      span(-dy, -hi, dy ? -lo : Math.min(-1, -lo));
+    });
   }
   function arc(c, x, y, radius, w = 1, from = 0, to = 360) {
     x = coord(x); y = coord(y);
@@ -573,7 +647,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
     }
   }
   return {
-    ink, dot, stamp, box, oval, arc, polar, poly, line, curve, layer, mirror, glow,
+    ink, dot, stamp, box, oval, arc, star, polar, poly, line, curve, layer, mirror, glow,
     ...motion(elapsed, duration),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {
