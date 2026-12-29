@@ -13,7 +13,7 @@ export async function runDrawing(command, load, samples) {
   };
   if (file === '--help') {
     const key = kind ?? 'sheet', examples = await samples();
-    if (!Object.hasOwn(examples, key) || rest.length) return error('Use --help png, gif or sheet.');
+    if (!Object.hasOwn(examples, key) || rest.length) return error('Use --help png, icon, gif or sheet.');
     console.log('// ' + command + '\n' + examples[key]);
     return;
   }

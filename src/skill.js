@@ -128,7 +128,7 @@ async function drawingFiles(version, preload) {
   const { presetReply } = await import('./preset-catalog.js');
   const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
   const scripts = await drawingScripts();
-  const more = await Promise.all(['Brushes', 'Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
+  const more = await Promise.all(['Brushes', 'Sketch', 'Still', 'GIF', 'Footsteps', 'Drawing in Node', 'Ink', 'Saving a drawing', 'Drawing tools', 'Drawing with a preset'].map(section));
   const skill = `---
 name: ${DRAW_SKILL}
 description: Draw still pixel art and animated game sprites offline with Node 20+.

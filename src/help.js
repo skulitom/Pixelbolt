@@ -2,7 +2,7 @@
 // guides, the recipe schema, a complete example, then the schema of each source format. The presets topics are built
 // from examples/ when asked (presets.js), so they are listed here but served by the caller.
 // The draw topic and local launchers use the same runnable examples from the craft notes.
-// In the local launcher mention finishing details for icons and moving parts for animations.
+// The launcher has a short card for individual icons as well as full PNG and animation examples.
 // Keep clean runs silent. A shifted crop or a rounded delay must still reach the caller.
 import { readFile } from 'node:fs/promises';
 import { PixelError } from './raster.js';
@@ -264,16 +264,25 @@ function drawingExample(text, name, asArray = false) {
     sheet: '.atlas.json', sprite: '.atlas.json', 'sprite sheet': '.atlas.json', spritesheet: '.atlas.json'
   };
   if (!Object.hasOwn(examples, key)) throw new PixelError('name', 'choose png, gif, sheet, walk or game for a Node drawing example');
+  const icon = asArray && key === 'icon';
   const item = examples[key], file = item.startsWith('.');
+  const match = icon ? 'gem.png' : item;
   const selected = helpDocument('craft', text, file ? 'Drawing by filename' : item);
   const ramps = /^Ramps `([^`]+)`/m.exec(helpDocument('craft', text, 'Brushes'))?.[1];
-  const script = [...selected.matchAll(/^```js\n([\s\S]+?)\n```$/gm)].find(([, code]) => !file || code.includes(item + "'"))?.[1];
+  const script = [...selected.matchAll(/^```js\n([\s\S]+?)\n```$/gm)].find(([, code]) => !file || code.includes(match + "'"))?.[1];
   if (!script || !ramps) throw new Error(`Missing drawing example or ramps in the craft notes for ${item}`);
   if (asArray) {
     const call = /^import draw from 'pixelbolt\/draw'\nawait draw\(([\s\S]+)\)$/.exec(script);
     if (!call) throw new Error(`Expected a draw call in the craft notes for ${item}`);
+    const array = 'export default [' + call[1] + ']';
+    if (icon) return [
+      array,
+      '// dot box oval poly eye star line/curve(c,w,...xy)',
+      '// seal(c,fn) fills holes. cut(fn) last. rim(c,fn) mirror(x,fn)',
+      `// ${ramps} +0–6`
+    ].join('\n');
     return [
-      'export default [' + call[1] + ']',
+      array,
       ...(item === '.png'
         ? ['// dot poly eye orb box(c,x,y,w,h,r=0) rim(c,fn) 2px line/curve(c,w,...xy)']
         : ['// dot box poly eye orb line/curve(c,w,...xy)',
@@ -302,11 +311,11 @@ function drawingExample(text, name, asArray = false) {
   return lines.join('\n') + '\n';
 }
 
-// Bake these three examples during installation so the offline launcher never has to look
+// Bake the examples during installation so the offline launcher never has to look
 // for a checkout or resolve the package name. The checkout reads the same source on demand.
 export async function drawingScripts() {
   const text = (await readFile(new URL(HELP_TOPICS.draw, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
-  return Object.fromEntries(['png', 'gif', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
+  return Object.fromEntries(['png', 'icon', 'gif', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
 }
 
 // A document topic as text: the quick start without a topic, a guide (its opening and sections, one section, or what

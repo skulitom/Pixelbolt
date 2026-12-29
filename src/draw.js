@@ -15,11 +15,13 @@
 // swatch and a dot to skip a slot when assigning keys. Existing custom inks take priority.
 // Named metal paints have a narrow highlight. Custom ramps keep their three bands.
 // An exact ink name takes priority over a three-key ramp. Short layer calls keep the current origin.
+// A list of dots uses one ink. Paint in order so two translucent dots may overlap.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // An opaque span covers every pixel between its two clipped ends. Mark both ends in the group.
+// A sealed outline fills any transparent pockets it encloses. Cut out intentional holes afterwards.
 // A rim shades the first outer contour from the group's alpha mask. Keep all its original pixels.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
@@ -292,7 +294,15 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     x += left; y += top;
     if (inside(x, y)) put(x, y, rgba, strength);
   }
-  function dot(c, x, y) { paint(coord(x), coord(y), color(c)); }
+  function dot(c, x, y, ...more) {
+    if (more.length % 2) fail('dot', 'expected x,y pairs');
+    x = coord(x); y = coord(y);
+    const rgba = color(c);
+    // Validate the entire mark before painting, including points outside the crop.
+    for (let i = 0; i < more.length; i++) more[i] = coord(more[i]);
+    paint(x, y, rgba);
+    for (let i = 0; i < more.length; i += 2) paint(more[i], more[i + 1], rgba);
+  }
   // Paste straight RGBA at native size. Stamps share a group's coordinates, masks and
   // contours. Read a stable snapshot if a script is copying pixels within this canvas.
   function paste(x, y, { width: w, height: h, data: src }) {
@@ -727,7 +737,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
   function rim(c, draw) {
     const ramp = shades(c, paints);
     if (ramp.length < 3) fail('rim', 'use a palette name or three shades');
-    outline(0, 0, [ramp[1], ramp[0]], draw, ramp);
+    outline(0, 0, [ramp[1], ramp[0]], draw, { ramp });
   }
   function rimColor(src, x, y, ramp) {
     const hit = (u, v) => inside(u, v) && src[at(u, v) + 3] ? 1 : 0;
@@ -742,8 +752,34 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     if (bands.length > 255) fail('layer', 'at most 255 contour bands');
     outline(dx, dy, Array.from(bands, color), draw);
   }
-  function outline(dx, dy, tones, draw, ramp) {
-    const group = isolate(coord(dx), coord(dy), draw, ramp ? 'rim' : 'layer');
+  function seal(c, draw) {
+    if (typeof draw !== 'function') fail('seal', 'expected a drawing function');
+    outline(0, 0, [color(c)], draw, { sealed: true });
+  }
+  // Walk the transparent pixels reachable from the boundary in four directions.
+  // The distance map is private and finished, so zero also serves as a visited mark.
+  // Never consult the destination. A background or a neighbouring group cannot seal a gap.
+  function fillPockets(dist, pitch, x0, y0, rgba) {
+    const size = dist.length, queue = new Uint32Array(size);
+    let end = 0;
+    function visit(k) {
+      if (dist[k] > 1) { dist[k] = 0; queue[end++] = k; }
+    }
+    for (let x = 0; x < pitch; x++) { visit(x); visit(size - pitch + x); }
+    for (let i = 0; i < size; i += pitch) { visit(i); visit(i + pitch - 1); }
+    for (let j = 0; j < end; j++) {
+      const k = queue[j], x = k % pitch;
+      if (x) visit(k - 1);
+      if (x + 1 < pitch) visit(k + 1);
+      if (k >= pitch) visit(k - pitch);
+      if (k + pitch < size) visit(k + pitch);
+    }
+    for (let k = 0; k < size; k++) {
+      if (dist[k] > 1) put(x0 + k % pitch, y0 + Math.floor(k / pitch), rgba);
+    }
+  }
+  function outline(dx, dy, tones, draw, { ramp, sealed } = {}) {
+    const group = isolate(coord(dx), coord(dy), draw, sealed ? 'seal' : ramp ? 'rim' : 'layer');
     if (group.x1 < 0) return release(group);
     const { src } = group, reach = tones.length;
     const x0 = Math.max(0, group.x0 - reach), x1 = Math.min(width - 1, group.x1 + reach);
@@ -767,6 +803,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
         if (d <= reach) put(x, y, ramp && d === 1 ? rimColor(src, x, y, ramp) : tones[d - 1]);
       }
     }
+    if (sealed) fillPockets(dist, pitch, x0, y0, tones[0]);
     release(group);
   }
   function glow(c, x, y, radius, strength = .6) {
@@ -782,7 +819,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     }
   }
   return {
-    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, turn, poly, line, curve, layer, rim, mirror, glow,
+    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, turn, poly, line, curve, layer, rim, seal, mirror, glow,
     ...motion(elapsed, duration, starts),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {

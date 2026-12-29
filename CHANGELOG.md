@@ -4,6 +4,12 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Keep a silhouette solid with `seal(ink,draw)`. The outline fills trapped gaps. Use `cut` afterwards to open a window.
+
+- Use `node bin/draw.mjs --help icon` for a short transparent PNG example and the brushes for cutouts and symmetry. The offline launcher understands `--help icon` too.
+
+- In drawing scripts, `dot` can place several pixels of one colour at once. Give x,y pairs after the ink.
+
 - The drawing launcher’s PNG example lists rounded corners and rims. Its GIF and sheet examples show the rotation helper.
 
 - Add a lit frame around a group in a drawing script with `rim('gold',draw)`. Two outer bands follow the silhouette, leaving even a one-pixel mark visible.

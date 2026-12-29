@@ -46,7 +46,7 @@ Take another route when you have only the MCP tools, or when the user wants an e
 
 ## Local drawing scripts
 
-The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `png`, `gif` or `sheet` to either launcher. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.
+The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `icon`, `png`, `gif` or `sheet` to either launcher. Use `icon` for a small transparent PNG with mirrored details or holes. Use `png` for rounded panels or a tile. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.
 
 ```js
 export default ['coin.png',16,16,p=>p.layer('gold0',()=>p.oval('gold',7,7,5,3,-30))]
@@ -72,6 +72,15 @@ await draw('sun.gif',16,16,[120,180],p=>p.layer(...p.orbit(1,2),'navy0',()=>p.ov
 import draw from 'pixelbolt/draw'
 await draw('out/sun.atlas.json',24,24,{idle:[80,120]},(p,i,key)=>p.layer('navy0',()=>p.oval('gold',12,11+i,8,5)))
 ```
+
+The short icon example starts from a polished gem.
+
+```js
+import draw from 'pixelbolt/draw'
+await draw('gem.png',16,16,p=>p.orb('ice',7,7,5))
+```
+
+For a silhouette with no openings, use `seal` in place of `layer` for a one-pixel outline that fills enclosed gaps. For a mask, finish the rim first. Punch both eye holes through the finished paint with `cut(()=>mirror(16.5,()=>oval('coal',10,12,4,2,22)))` on a 34-pixel canvas. The left eye reflects across the gap between columns 16 and 17. For spots or seeds give `dot` several pairs, as in `dot('gold6',8,8,10,6,12,10)`.
 
 A PNG takes the function right after the size. A GIF takes one clock before the function. An `.atlas.json` path takes named clips and also writes the sheet, native frames and GIFs in the same folder as `sheet`. The atlas suffix must be lower case. Use `{ms:[80,120],loop:false}` for one play. The callback receives `(brushes,index,clip,elapsedMs)` for animation.
 
@@ -187,7 +196,7 @@ Metals shine. Try `oval('gold',8,8,5)`. Add 0–6 for a solid (`gold0` dark, `go
 
 Choose gold, copper, ember, ruby, rose, plum, navy, blue, ice, mint, leaf, steel, wood, slate, coal or snow. For exact colours use `ink('abc','#613 #c62 #fea')`.
 
-## Drawing tools
+## Saving a drawing
 
 Import `printNotes` from `pixelbolt/draw` to print adjustments and warnings. For example, `printNotes(await still('art.png',32,32,draw,{fit:1}))` is silent on a clean save. It returns the same result for further use.
 
@@ -197,8 +206,12 @@ For just one [GIF](#gif), use `gif(file,width,height,timing,draw,options)` with 
 
 For a [compact sheet](#brushes) use `sheet(folder,name,width,height,timing,draw,options)`. It writes `<name>.png`, `<name>.atlas.json`, `frames/*.png` and `gifs/<clip>.gif` for clips with playback. The atlas uses the same format as `sprite`. PNGs can use a lossless indexed palette. A single frame with just a time is a still. Give it `{ms:90,loop:false}` for an explicit play. If any requested GIF fails, the group stays unwritten. Use `sprite` with the same arguments for extra files including a preview, engine resources and an editable copy when possible. Only `sprite` takes `look`.
 
+## Drawing tools
+
 For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number, clip name and elapsed milliseconds. The first pose of each clip starts at zero. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
 
+- To put flecks of light on a wing, use `dot('gold6',4,3,8,6,3,8)`. Give one or more x,y pairs. A repeated point paints again, including with a translucent ink.
+- To keep a badge solid, use `seal('navy0',()=>{ /* draw the badge */ })`. It adds one pixel around the visible marks, then fills every enclosed transparent pocket with the same ink. A diagonal gap alone counts as closed. Apply `cut` afterwards to punch a handle or a window. Choose `layer` when gaps should stay clear.
 - For a metal frame, `rim('gold',()=>box('plum',4,6,16,10,3))` adds two pixels around the group. The inner band catches light from the upper left. The outer band is dark. Leave room for both. Use a palette name or three shades from dark to light. For a flat outline use `layer('gold0',draw)`.
 - For a rounded backpack or button, use `box('leaf',3,4,16,12,3)`. The last number rounds the corners inside the width and height. Omit it for square corners. Use 1 to trim just the four corner pixels on boxes at least 3×3. An oversized radius stops where a straight edge would disappear.
 - For a shaded shape try `oval('gold',8,8,5)`. Each palette in [Ink](#ink) works directly on shapes and strokes. The metal paints `gold`, `copper` and `steel` have a narrow reflection. For three plain bands use `ink('abc','gold')` and paint with `'abc'`. A single colour such as a dot or a layer contour uses its midtone. Add a number for a solid swatch, from `gold0` to `gold6` in order of brightness. These use lowercase. Custom names take priority, followed by three custom keys on shaded brushes. For a stamp, assign your keys first.

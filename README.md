@@ -206,7 +206,7 @@ The fourteen presets are in [examples/](examples/) (`*.bodies.json`); agents com
 
 ## Your own drawings, packed
 
-For an [original drawing](docs/agent-craft.md#local-drawing-scripts) in a checkout, run `node bin/draw.mjs --help sheet`, `node bin/draw.mjs --help png` or `node bin/draw.mjs --help gif`. Customize the example in a new `draw.mjs` and run `node bin/draw.mjs draw.mjs`. The drawing can live outside the project. Only run JavaScript you trust.
+For an [original drawing](docs/agent-craft.md#local-drawing-scripts) in a checkout, run `node bin/draw.mjs --help sheet`, `node bin/draw.mjs --help icon`, `node bin/draw.mjs --help png` or `node bin/draw.mjs --help gif`. Customize the example in a new `draw.mjs` and run `node bin/draw.mjs draw.mjs`. The drawing can live outside the project. Only run JavaScript you trust.
 
 For a script with its own import, run `node bin/pixelbolt.js help draw sheet` in the checkout. Save the entire reply as a new `draw.mjs`, change the drawing and run `node draw.mjs`. For one file, use `node bin/pixelbolt.js help draw png` or `node bin/pixelbolt.js help draw gif`. Choose `walk` for a walk cycle and `game` for a full bundle. The three [filename examples](docs/agent-craft.md#drawing-by-filename) try to keep one clear pixel around the art, print adjustments and leave clean runs silent. For a tile, pass `{fit:0}` last.
 

@@ -328,7 +328,7 @@ test('the local launcher and a moved drawing skill give the same examples, image
     assert.match(run(file, where.project).stderr, /Pass a drawing script/);
     assert.equal(run(file, where.project, '--help').stdout, run(file, where.project, '--help', 'sheet').stdout);
   }
-  for (const [kind, image] of [['png', 'coin.png'], ['gif', 'sun.gif'], ['sheet', 'out/sun.atlas.json']]) {
+  for (const [kind, image] of [['png', 'coin.png'], ['icon', 'gem.png'], ['gif', 'sun.gif'], ['sheet', 'out/sun.atlas.json']]) {
     const direct = run(tool, where.project, '--help', kind), copy = run(installed, where.project, '--help', kind);
     assert.equal(direct.status, 0, direct.stderr);
     assert.equal(copy.status, 0, copy.stderr);
@@ -336,7 +336,10 @@ test('the local launcher and a moved drawing skill give the same examples, image
     assert.ok(copy.stdout.startsWith('// node "<skill-folder>/run.mjs" draw.mjs\n'));
     assert.equal(copy.stdout.slice(copy.stdout.indexOf('\n')), direct.stdout.slice(direct.stdout.indexOf('\n')));
     assert.match(copy.stdout, /gold copper .*snow/);
-    if (kind === 'png') {
+    if (kind === 'icon') {
+      assert.ok(copy.stdout.includes('seal(c,fn) fills holes. cut(fn) last. rim(c,fn) mirror(x,fn)'));
+      assert.ok(Buffer.byteLength(direct.stdout) < 300);
+    } else if (kind === 'png') {
       assert.ok(copy.stdout.includes('box(c,x,y,w,h,r=0) rim(c,fn) 2px'));
     } else {
       assert.ok(copy.stdout.includes('turn(x,y,deg)(...xy)'));

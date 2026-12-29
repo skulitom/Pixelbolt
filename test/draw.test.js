@@ -20,6 +20,41 @@ async function folder(t) {
 const picture = async (dir, file) => decodePNG(await readFile(path.join(dir, file)));
 const pixel = ({ width, data }, x, y) => Buffer.from(data.subarray((y * width + x) * 4, (y * width + x + 1) * 4)).toString('hex');
 
+test('a list of dots is identical to individual dabs in order, including overlaps and clipping', async t => {
+  const dir = await folder(t);
+  const xy = [-2,2, 1.3,2.1, 1,2, 3,6, 4,4.5, 12,4, 2,-1, 5.5,2];
+  for (const name of ['many', 'one']) {
+    await still(path.join(dir, name + '.png'), 10, 8, ({ dot, ink, layer, cut }) => {
+      ink({ glaze: '#317fc980' });
+      layer(1, 1, null, () => {
+        if (name === 'many') dot('glaze', ...xy);
+        else for (let i = 0; i < xy.length; i += 2) dot('glaze', xy[i], xy[i + 1]);
+      });
+      dot('gold6', 2, 7, 8, 1, 9, 4);
+      cut(() => dot('#fff', 5, 6, 8, 1));
+    });
+  }
+  const image = await picture(dir, 'many.png');
+  assert.deepEqual(image.data, (await picture(dir, 'one.png')).data);
+  assert.equal(pixel(image, 2, 3), '317fc9c0');
+  assert.equal(pixel(image, 2, 7), 'fffbd8ff');
+  assert.equal(pixel(image, 3, 3), '00000000');
+  assert.equal(pixel(image, 5, 6), '00000000');
+  assert.equal(pixel(image, 8, 1), '00000000');
+});
+
+test('catching an invalid dot list leaves the group untouched', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'dots.png'), 8, 8, p => {
+    assert.throws(() => p.dot('gold', 1, 1, 2), /dot.*pairs/);
+    for (const bad of [null, '1', Infinity, NaN, 16385]) {
+      assert.throws(() => p.dot('gold', 1, 1, 3, 3, 4, bad), /coordinate/);
+    }
+    assert.ok(p.data.every(v => v === 0));
+    p.dot('gold', 4, 4);
+  });
+});
+
 test('Sketch in CLI and MCP help draws a two-pose smile with one clear pixel around both poses', async t => {
   const dir = await folder(t), cwd = new URL('../', import.meta.url);
   const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Sketch'], { cwd, encoding: 'utf8' });
@@ -72,6 +107,68 @@ test('the short example draws the timed poses, game sheet and review sheet in on
   assert.match(await readFile(path.join(dir, 'wisp.tres'), 'utf8'), /wisp\.png/);
   await assert.rejects(sprite(dir, 'wisp', 32, 32, { idle: 90 }, p => p.dot('#eee', 0, 0)), /already exists/i);
   assert.deepEqual(await picture(dir, 'frames/idle-0.png'), first);
+});
+
+test('seal fills every trapped pocket of a silhouette and cut can reopen a window', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'lock.png'), 24, 18, p => {
+    const border = () => p.line('snow6', 1, 2, 2, 18, 2, 18, 12, 2, 12, 2, 2);
+    p.layer(1, 1, null, () => {
+      p.seal('navy0', () => {
+        border();
+        p.line('snow6', 1, 8, 2, 8, 12);
+        p.dot('ff000080', 5, 7);
+      });
+      p.cut(() => p.box('#fff', 12, 5, 4, 5));
+    });
+  });
+  const image = await picture(dir, 'lock.png');
+  for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+    const i = x - 1, j = y - 1, outside = Math.max(0, 2 - i, i - 18) + Math.max(0, 2 - j, j - 12);
+    const clear = outside > 1 || (i >= 12 && i <= 15 && j >= 5 && j <= 9);
+    const original = !outside && (i === 2 || i === 8 || i === 18 || j === 2 || j === 12);
+    assert.equal(pixel(image, x, y), clear ? '00000000' : original ? 'ffffffff'
+      : i === 5 && j === 7 ? 'ff000080' : '0b0620ff', x + ',' + y);
+  }
+});
+
+test('only paths through clear neighbours to the edge count, even on top of other marks', async t => {
+  const dir = await folder(t);
+  // The parent draws a lid over both openings. Only the second U has its own
+  // lid. Its contour meets both neighbours diagonally, blocking a four-way exit.
+  const render = (p, closed) => {
+    p.line('ruby', 1, 2, 2, 10, 2);
+    p.seal('fedcba80', () => {
+      p.line('ice', 1, 2, 2, 2, 10, 10, 10, 10, 2);
+      if (closed) p.dot('ice', 4, 2, 7, 1);
+    });
+  };
+  for (const closed of [true, false]) {
+    await still(path.join(dir, closed + '.png'), 13, 13, p => render(p, closed));
+    const img = await picture(dir, closed + '.png');
+    assert.equal(pixel(img, 6, 7), closed ? 'fedcba80' : '00000000');
+    assert.equal(pixel(img, 6, 0), '00000000');
+    assert.equal(pixel(img, 1, 7), 'fedcba80');
+  }
+});
+
+test('seal respects group offsets and restores its parent after a failed or empty drawing', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'test.png'), 17, 13, p => {
+    assert.throws(() => p.seal('coal', null), /seal.*function/);
+    assert.throws(() => p.seal('coal', async () => p.dot('#fff', 2, 2)), /seal.*synchronously/);
+    assert.throws(() => p.seal('coal', () => { throw new Error('cancel'); }), /cancel/);
+    p.seal('coal', () => {});
+    p.seal('coal', () => p.dot('gold', -1, -1));
+    assert.ok(p.data.every(v => !v));
+    p.layer(2, 1, null, () => p.mirror(6, () => p.seal('coal0', () => p.box('wood', 0, 3, 2, 4))));
+  });
+  const img = await picture(dir, 'test.png');
+  for (let x = 0; x <= 8; x++) for (let y = 0; y < 13; y++) {
+    assert.equal(pixel(img, x, y), pixel(img, 16 - x, y));
+  }
+  assert.equal(pixel(img, 1, 5), '000000ff');
+  assert.equal(pixel(img, 5, 6), '00000000');
 });
 
 test('a rim lights the outside of a group and the inside of a hole without touching its paint', async t => {
