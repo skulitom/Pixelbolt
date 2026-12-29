@@ -1,6 +1,7 @@
 // Native preset stamps for the drawing API. Select one clip through the usual compiler,
 // retaining playback order and contact metadata. A prepared drawing skill can supply a saved
 // native clip. Both paths use the same validation, pose reduction and runtime clock.
+// Keep the animation choices useful from JavaScript and the drawing command.
 import { fail } from './raster.js';
 import { fields, integer } from './source-fields.js';
 import { frameAt } from './runtime.js';
@@ -37,7 +38,7 @@ async function compile(name, { animation, frames, keyframes, size, recolor }) {
 async function nativeClip(name, { project, warnings, projectWarnings, metadata }, keyframes) {
   const { width, height, animations } = project, keys = Object.keys(animations);
   if (!keys.length) fail('animation', 'expected a preset with at least one animation');
-  if (keys.length > 1) fail('animation', `choose one animation of ${name} with {animation:'${keys[0]}'}. Choices: ${keys.join(', ')}`);
+  if (keys.length > 1) fail('animation', `choose one animation of ${name} from ${keys.join(', ')}`);
   const key = keys[0], clip = animations[key];
   const images = project.frames.map(({ name, data, duration, anchor, points }) => ({
     name, width, height, data, duration, ...(anchor && { anchor }), ...(points && { points })

@@ -311,7 +311,7 @@ test('skill install --draw works after a move with Node alone, including presets
   assert.deepEqual(await readFile(png), before);
 });
 
-test('the local launcher and a moved drawing skill give the same examples, images and notes', async t => {
+async function drawingLaunchers(t) {
   const where = await temp(t);
   const tool = path.join(root, 'bin', 'draw.mjs');
   const { skill } = ok(cli(['skill', 'install', '--project', '--draw'], where));
@@ -320,6 +320,115 @@ test('the local launcher and a moved drawing skill give the same examples, image
   const installed = path.join(moved, 'run.mjs');
   const run = (file, cwd, ...args) => spawnSync(process.execPath, [file, ...args], { cwd, encoding: 'utf8' });
   const script = "coin #1 é 10%.mjs";
+  return { where, tool, moved, installed, run, script };
+}
+
+test('a preset command exports only one native clip, including landmarks and play times', async t => {
+  const { where, tool, installed, run, script } = await drawingLaunchers(t);
+  const args = ['--preset', 'fox', 'walk'], cwd = where.project;
+  const hint = run(tool, cwd, '--help', 'preset');
+  assert.equal(hint.status, 0, hint.stderr);
+  assert.match(hint.stdout, /^out\.gif --preset fox walk\n/);
+  assert.equal(run(installed, cwd, '--help', 'preset').stdout, hint.stdout);
+  const deliver = (file, ...tail) => {
+    const written = run(file.endsWith('.gif') ? installed : tool, cwd, file, ...args, ...tail);
+    assert.equal(written.status, 0, written.stderr);
+    assert.equal(written.stdout, '');
+  };
+  const { preset } = await import('../src/draw.js');
+  const { decodePNG } = await import('../src/import.js');
+  const first = await preset('fox', { animation: 'walk', keyframes: 1 });
+  deliver('pose.png');
+  const pose = decodePNG(await readFile(path.join(cwd, 'pose.png')));
+  assert.deepEqual([...pose.data], [...first.frames[0].data]);
+  const fox = await preset('fox', { animation: 'walk', keyframes: 5 });
+  const cap = ['--keyframes', '5'];
+  deliver('game/art.atlas.json', ...cap);
+  const inGame = file => readFile(path.join(cwd, 'game', file));
+  const atlas = JSON.parse(await inGame('art.atlas.json'));
+  assert.deepEqual(Object.keys(atlas.animations), ['walk']);
+  assert.equal(atlas.animations.walk.duration, fox.duration);
+  assert.equal(atlas.animations.walk.loop, fox.timing.loop);
+  assert.equal(atlas.animations.walk.frames.length, 5);
+  for (const [i, name] of atlas.animations.walk.frames.entries()) {
+    const frame = atlas.frames[name], pose = fox.frames[i];
+    assert.equal(frame.duration, pose.duration);
+    assert.deepEqual(frame.anchorPx, { x: pose.anchor[0], y: pose.anchor[1] });
+    for (const [point, [x, y]] of Object.entries(pose.points)) assert.deepEqual(frame.points[point], { x, y });
+    assert.deepEqual([...decodePNG(await inGame('frames/' + name + '.png')).data], [...pose.data]);
+  }
+  deliver('walk.gif', ...cap);
+  const gif = await inGame('gifs/walk.gif');
+  assert.deepEqual(await readFile(path.join(cwd, 'walk.gif')), gif);
+  assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [fox.width, fox.height]);
+  // A collision at the last file blocks the whole group, including the individual frames.
+  await mkdir(path.join(cwd, 'gifs'));
+  await writeFile(path.join(cwd, 'gifs/walk.gif'), 'original');
+  assert.match(run(installed, cwd, 'art.atlas.json', ...args).stderr, /already exists/);
+  assert.equal(await readFile(path.join(cwd, 'gifs/walk.gif'), 'utf8'), 'original');
+  for (const name of ['art.atlas.json', 'art.png', 'frames']) assert.ok(!await exists(path.join(cwd, name)));
+  await writeFile(path.join(cwd, script), "throw Error('must not run')");
+  assert.match(run(tool, cwd, script, ...args).stderr, /^file: choose/);
+  assert.match(run(tool, cwd, 'bad.gif', '--preset', 'fox').stderr, /choose one animation.*walk/);
+  assert.match(run(tool, cwd, 'bad.gif', '--preset', 'ground').stderr, /tile set/);
+  assert.match(run(tool, cwd, 'bad.gif', ...args, '--keyframes', '0').stderr, /^keyframes:/);
+  assert.match(run(tool, cwd, 'bad.png', ...args, ...cap).stderr, /^keyframes:/);
+  assert.match(run(tool, cwd, 'bad.gif', ...args, '--extra').stderr, /^preset:/);
+  assert.ok(!await exists(path.join(cwd, 'bad.gif')) && !await exists(path.join(cwd, 'bad.png')));
+});
+
+test('shape commands guard output paths, run after a move and match the script brushes', async t => {
+  const { where, tool, moved, installed, run, script } = await drawingLaunchers(t);
+  await writeFile(path.join(where.project, script), "throw Error('must not run')");
+  assert.match(run(tool, where.project, script, '8', '8', 'eye', 'ice', '2', '3').stderr, /script alone/);
+  assert.match(run(tool, where.project, '--help', 'glyph', script).stderr, /Use --help png/);
+  for (const args of ['8', '8 8', '08px 8 dot ice 3 3', '8 8 dot 444444 2 2 constructor gold 2 2',
+    '8 8 cut ice 1 1', '8 8 box 4422cc 1 2 3', '8 8 eye coal 2 3 2 3 5',
+    '8 8 dot lake 2 2', '8 8 poly green 0 2 3 2 4 7 5', '8 8 dot ice 3 .', '8 8 line clear 1 1']) {
+    const bad = run(tool, where.project, 'bad.png', ...args.split(' '));
+    assert.equal(bad.status, 1, args);
+    assert.match(bad.stderr, /^[^\n]+\n$/);
+    assert.ok(!await exists(path.join(where.project, 'bad.png')));
+  }
+  // Shape commands share the script brushes, including decimal positions and cuts.
+  const hint = run(tool, where.project, '--help', 'glyph');
+  assert.equal(hint.status, 0);
+  assert.match(hint.stdout, /^out\.png W H box HEX .*oval clear .*line HEX w /);
+  assert.equal(hint.stdout, run(installed, where.project, '--help', 'glyph').stdout);
+  assert.match(await readFile(path.join(moved, 'SKILL.md'), 'utf8'), /--help glyph/);
+  const shapes = [
+    'box 2288ff 1 1 14 14 3', 'oval clear 7 7 3', 'poly 111111 1 17 9 17 3 23',
+    'line leaf 3 18 10 27 9', 'curve gold 2 12 17 20 21 24 14', 'eye ember 19 5',
+    'orb ice 25 5 3', 'star 7040be 17 25 4 5 2 -18.5', 'arc snow 26 24 4 2 -90 270',
+    'dot ffff0080 4 4 4 4 +2.5 5'
+  ];
+  const file = path.join(where.project, script);
+  for (const [index, launcher] of [tool, installed].entries()) {
+    const name = 'icon #1 ' + index + '.PNG';
+    const args = [name, '32', '32', ...shapes.join(' ').split(' ')];
+    const saved = run(launcher, where.project, ...args);
+    assert.equal(saved.status, 0, saved.stderr);
+    assert.equal(saved.stdout, '');
+    const first = await readFile(path.join(where.project, name));
+    assert.match(run(launcher, where.project, ...args).stderr, /already exists/);
+    assert.deepEqual(await readFile(path.join(where.project, name)), first);
+    if (index) assert.deepEqual(first, await readFile(path.join(where.project, 'icon #1 0.PNG')));
+  }
+  await writeFile(file, `export default ['expected.png',32,32,p=>{
+    p.box('2288ff',1,1,14,14,3); p.cut(()=>p.oval('coal',7,7,3)); p.poly('111111',1,17,9,17,3,23)
+    p.line('leaf',3,18,10,27,9); p.curve('gold',2,12,17,20,21,24,14); p.eye('ember',19,5)
+    p.orb('ice',25,5,3); p.star('7040be',17,25,4,5,2,-18.5); p.arc('snow',26,24,4,2,-90,270)
+    p.dot('ffff0080',4,4,4,4,2.5,5)
+  }]`);
+  assert.equal(run(installed, where.project, script).status, 0);
+  assert.deepEqual(await readFile(path.join(where.project, 'expected.png')), await readFile(path.join(where.project, 'icon #1 0.PNG')));
+  const dot = run(installed, where.project, 'dot.png', '8', '8', 'dot', 'ice', '0', '4');
+  assert.equal(dot.status, 0, dot.stderr);
+  assert.equal(dot.stdout.match(/Shifted the drawing/g)?.length, 1);
+});
+
+test('the local launcher and a moved drawing skill give the same examples, images and notes', async t => {
+  const { where, tool, installed, run, script } = await drawingLaunchers(t);
   // Both launchers run trusted local code, even outside a checkout. A help request never imports it.
   await writeFile(path.join(where.project, script), "throw Error('must not run')");
   for (const file of [tool, installed]) {
@@ -419,7 +528,14 @@ test('preload saves native stamps with independent data and leaves custom work t
   // With the installed examples out of reach, the saved data must be sufficient.
   await rename(path.join(skill, 'examples'), path.join(where.dir, 'sources'));
   await compare('coin');
+  const savedClip = spawnSync(process.execPath, [path.join(skill, 'run.mjs'), 'strike.atlas.json',
+    '--preset', 'hero', 'attack'], { cwd: where.project, encoding: 'utf8' });
+  assert.equal(savedClip.status, 0, savedClip.stderr);
+  const atlas = JSON.parse(await readFile(path.join(where.project, 'strike.atlas.json')));
   const hero = await compare('hero', { animation: 'attack' });
+  assert.equal(atlas.animations.attack.loop, false);
+  assert.equal(atlas.animations.attack.duration, hero.duration);
+  assert.equal(atlas.animations.attack.frames.length, hero.frames.length);
   assert.ok(new Set(hero.frames).size < hero.frames.length);
   const walk = await compare('fox', { animation: 'walk' });
   walk.frames[0].data.fill(0);

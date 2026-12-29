@@ -44,6 +44,25 @@ How to draw a character, a creature, a portrait, icons, a prop, a building, tile
 
 Take another route when you have only the MCP tools, or when the user wants an editable recipe or a change to one: then [Drawing by hand](#drawing-by-hand), [Characters](#characters) and [New effects](#new-effects).
 
+## One preset clip
+
+Give the local drawing launcher a new path followed by `--preset`, the preset name and the animation if it has more than one. Use `--help preset` for the argument order. For a campfire the name alone works. For a fox choose an action like `walk` or `run`.
+
+- For `out/fox.atlas.json --preset fox walk` use a fresh folder. The atlas has just the walk, its original anchor and point coordinates, and the time spent on each pose. It comes with a native sheet, separate numbered frames and one GIF.
+- For `fire.gif --preset campfire --keyframes 8` the GIF plays at native resolution. The optional limit keeps up to eight representative poses with the combined time of each group. Use this for an atlas too. GIF delays round to 10 ms steps with a 20 ms floor.
+- For `flash.png --preset fire-explosion` the PNG picks a bright pose. Use a [drawing script](#drawing-with-a-preset) to pick a specific frame or add custom details.
+
+Tile sets are collections of tiles. Use the tile workflow for those. The compact atlas records playback and landmarks. For extra resources such as engine files use a full render.
+
+## Simple PNG
+
+Give the checkout’s `bin/draw.mjs` or the offline skill’s `run.mjs` a fresh PNG path, width, height and one or more shapes. For a badge with a hole, pass `badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3`. Use `--help glyph` for the argument order. This form only draws shapes. Use a [script](#local-drawing-scripts) for loops, layers, animation or fixed placement.
+
+- Each shape takes an ink then numbers. Use six hex digits for a solid colour, eight for RGBA, a name from [Ink](#ink) for shading or a swatch like `gold2` for flat paint. Use `clear` to cut through earlier shapes.
+- For `box`, give the top left, width, height and an optional corner radius. For `oval`, give the centre and radius, then an optional vertical radius and tilt in degrees.
+- For `dot` or `poly`, give x,y pairs separated by spaces. For `line` or `curve`, give the width first. Each shape takes up to 8,192 numbers. `eye`, `orb`, `arc` and `star` take the same numbers as the [drawing tools](#drawing-tools).
+- Leave one clear pixel around the art. As with [drawing by filename](#drawing-by-filename), check the notes for any shift or trim.
+
 ## Local drawing scripts
 
 The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `icon`, `png`, `gif` or `sheet` to either launcher. Use `icon` for a small transparent PNG with mirrored details or holes. Use `png` for rounded panels or a tile. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.

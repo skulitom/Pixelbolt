@@ -1,5 +1,6 @@
 // Native drawing sheets and the common frame plan for pack. Preserve names, order, durations,
-// visible RGBA and the layout of a full bundle. Finish every encoding before writing the group.
+// visible RGBA, preset anchors and points, and the layout of a full bundle.
+// Finish every encoding before writing the group.
 // The compact export never writes a recipe, engine files or a partial set without its requested GIFs.
 import path from 'node:path';
 import { fail, frameFits, frameTotalProblem, sheetColumns, PNG_PIXELS } from './raster.js';
@@ -53,7 +54,10 @@ export function editableColors({ list, width, height }) {
 function directProject(plan, editable) {
   const { name, list, width, height, moving } = plan;
   const columns = editable ? sheetColumns(list.length, width) : plan.columns;
-  const frames = list.map(({ called, image, ms }) => ({ name: called, duration: ms, data: copyVisible(image) }));
+  const frames = list.map(({ called, image, ms }) => ({
+    name: called, duration: ms, data: copyVisible(image),
+    ...(image.anchor && { anchor: image.anchor }), ...(image.points && { points: image.points })
+  }));
   const indexes = new Map(frames.map((frame, i) => [frame.name, i]));
   const animations = Object.fromEntries(Object.entries(moving).map(([key, clip]) => {
     const order = clip.frames.map(name => indexes.get(name));

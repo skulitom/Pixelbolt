@@ -1,4 +1,4 @@
-// Run a trusted local script with the checkout's brushes. Never look up a default file.
+// Export one clip, draw shapes or run a trusted local script. Never look up a default file.
 import { runDrawing } from '../src/draw-script.js';
 
 await runDrawing('node bin/draw.mjs draw.mjs', () => import('../src/draw.js'),

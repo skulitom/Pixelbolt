@@ -2,7 +2,7 @@
 // ~/.claude/skills, or a project's .claude/skills) gets SKILL.md with every command run through npx at this
 // package's version, and the guides, schemas and examples it names copied beside it. No checkout, no MCP server.
 // --draw uses a separate skill with a short drawing example and the local engine. Both use the same protected installer.
-// The checkout and installed launchers use one script loader with their own drawing API.
+// Both launchers share a script loader, shape command and single-clip exporter.
 // Optional preloading builds a snapshot before any writes. Leave plain installs free of pre-rendered data.
 import { createHash } from 'node:crypto';
 import { writeFailure, writeFileGroup } from './write-group.js';
@@ -109,9 +109,10 @@ export async function skillFiles(version) {
 
 // Keep the offline copy relocatable. The launcher resolves the script from the caller's
 // working directory and the engine from its own folder. Scripts need no imports or globals.
-const DRAW_COMMAND = 'node "<skill-folder>/run.mjs" draw.mjs';
+const LAUNCHER = 'node "<skill-folder>/run.mjs"';
+const DRAW_COMMAND = LAUNCHER + ' draw.mjs';
 const enginePath = name => JSON.stringify('./src/' + name + '.js');
-const launcher = (engine, scripts) => `// Run a trusted local drawing script against this copy of the engine.
+const launcher = (engine, scripts) => `// Draw with the local engine. Run only scripts you trust.
 import {runDrawing} from ${enginePath('draw-script')}
 await runDrawing(${JSON.stringify(DRAW_COMMAND)}, () => import(${enginePath(engine)}),
   () => (${JSON.stringify(scripts, null, 2)}))
@@ -140,7 +141,7 @@ Use fresh paths. Run \`${DRAW_COMMAND}\`.
 ${scripts.sheet}
 \`\`\`
 
-For a GIF use \`'sun.gif'\` and \`[80,120]\`. For a PNG use \`'sun.png'\` and omit the timing.
+For a GIF use \`'sun.gif'\` and \`[80,120]\`. For a PNG use \`'sun.png'\` and omit the timing. For shapes or a clip use \`--help glyph\` or \`--help preset\`.
 
 [Examples](DRAWING.md) · [Presets](PRESETS.txt)
 `;
@@ -149,7 +150,7 @@ For a GIF use \`'sun.gif'\` and \`[80,120]\`. For a PNG use \`'sun.png'\` and om
   const out = new Map([
     ['SKILL.md', Buffer.from(skill)],
     ['run.mjs', Buffer.from(launcher(preload ? 'draw-library' : 'draw', scripts))],
-    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\n${more.join('\n\n')}\n`)],
+    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\nFor a simple PNG try \`${LAUNCHER} badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3\`. Use \`--help glyph\` for the argument order.\n\nTo export one preset clip try \`${LAUNCHER} fox.atlas.json --preset fox walk\`. A GIF plays it at native size. A PNG picks one pose. Add \`--keyframes 4\` to a GIF or atlas for at most four poses in the same time. Use a fresh folder for the atlas.\n\n${more.join('\n\n')}\n`)],
     ['PRESETS.txt', Buffer.from(names + '\n')],
     ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
   ]);

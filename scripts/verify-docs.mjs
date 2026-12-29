@@ -1,4 +1,5 @@
-// Execute the fenced shell walkthroughs, cutout tutorial, quick-start command templates, inline help commands and
+// Execute the fenced shell walkthroughs, cutout tutorial, quick-start command templates, inline help commands,
+// local drawing help, shape and preset commands (never user drawing scripts), and
 // literal MCP calls against this checkout. Each call starts in a fresh folder with its inputs.
 // Run one guide with `node scripts/verify-docs.mjs docs/agent-quick-start.md` or omit it for all.
 import assert from 'node:assert/strict';
@@ -598,6 +599,10 @@ function remainingMentions(page, text, found) {
 function optionFragments(page, line) {
   const examples = [];
   for (const [, span] of line.matchAll(/\x60(--[a-z][\w-]* [^\x60]+)\x60/g)) {
+    if (span === '--help glyph' || span === '--help preset') {
+      examples.push({ command: span, drawing: words(span) });
+      continue;
+    }
     let kind, skip;
     if (/^--(?:node-archive|base|godot|tiled) /.test(span)) skip = 'option of the packaging, engine verification or repository scripts';
     else if (span === '--grid --region') skip = 'names two flags without region coordinates; the guide also shows the complete command';
@@ -867,6 +872,10 @@ function examples(page, text) {
             assert.ok(line.includes('`' + exporter + '`'), 'name the exporter ' + exporter);
             found.push({ line: i + 1, command: span, share: true, fixture: 'coin.json', exporter, embedFlag: embedFlag[1] });
           }
+          continue;
+        }
+        if (/^node bin\/draw\.mjs (?:--help|(?:out\/)?[\w-]+\.(?:png|gif|atlas\.json))(?: |$)/.test(span)) {
+          found.push({ line: i + 1, command: span, drawing: words(span).slice(2) });
           continue;
         }
         const readmeCall = page === 'README.md' && /^(?:preview hero\.pixel\.json|(?:validate|gif) hero\.pixel\.json |node bin\/pixelbolt\.js sequence examples\/caption\.json )/.test(span);
@@ -2085,6 +2094,31 @@ export async function runPage(page, text, tmp, skipsSeen) {
     if (skip) { skipsSeen.push(where + ' ' + item.command + ' — ' + skip); continue; }
     try {
       const cwd = await mkdtemp(path.join(tmp, 'call-'));
+      if (item.drawing) {
+        const [file, w, h] = item.drawing;
+        assert.match(file, /^(?:--help|(?:out\/)?[\w-]+\.(?:png|gif|atlas\.json))$/);
+        const reply = execFileSync(process.execPath, [path.join(root, 'bin/draw.mjs'), ...item.drawing], { cwd, encoding: 'utf8' });
+        if (file === '--help') {
+          if (w === 'glyph') assert.match(reply, /^out\.png W H /);
+          else if (w === 'preset') assert.match(reply, /^out\.gif --preset /);
+          else assert.match(reply, /\nexport default \[/);
+        } else if (w === '--preset') {
+          const bytes = await readFile(path.join(cwd, file));
+          if (file.endsWith('.atlas.json')) {
+            const atlas = JSON.parse(bytes);
+            assert.equal(Object.keys(atlas.animations).length, 1);
+            assert.ok(Object.keys(atlas.frames).length);
+          } else if (file.endsWith('.gif')) assert.equal(bytes.toString('ascii', 0, 6), 'GIF89a');
+          else assert.ok(decodePNG(bytes).data.some((v, i) => i % 4 === 3 && v));
+        } else {
+          assert.equal(reply, '');
+          const image = decodePNG(await readFile(path.join(cwd, file)));
+          assert.deepEqual([image.width, image.height], [Number(w), Number(h)]);
+          assert.ok(image.data.some((v, i) => i % 4 === 3 && v), 'expected a visible glyph');
+        }
+        count++;
+        continue;
+      }
       if (item.build) {
         await runDocumentedBuild(item, cwd, products);
         count++;

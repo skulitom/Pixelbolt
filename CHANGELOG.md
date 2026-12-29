@@ -4,6 +4,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Export one preset clip from either drawing launcher. A native atlas retains anchors and points. A PNG picks a representative pose. For a shorter set of poses in the same time, add `--keyframes` and the count to a GIF or atlas command.
+
+- Draw simple PNGs from shapes in one command. Run `node bin/draw.mjs --help glyph` for the arguments, also available through the offline drawing skill.
+
 - Keep a silhouette solid with `seal(ink,draw)`. The outline fills trapped gaps. Use `cut` afterwards to open a window.
 
 - Use `node bin/draw.mjs --help icon` for a short transparent PNG example and the brushes for cutouts and symmetry. The offline launcher understands `--help icon` too.

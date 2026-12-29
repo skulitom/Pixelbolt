@@ -206,6 +206,10 @@ The fourteen presets are in [examples/](examples/) (`*.bodies.json`); agents com
 
 ## Your own drawings, packed
 
+To [export one preset clip](docs/agent-craft.md#one-preset-clip) in a checkout, try `node bin/draw.mjs out/fox.atlas.json --preset fox walk` with a fresh output folder or `node bin/draw.mjs fox.gif --preset fox walk` for the GIF alone. A PNG picks a representative pose. `node bin/draw.mjs --help preset` shows the arguments.
+
+For a [simple PNG](docs/agent-craft.md#simple-png) in a checkout, try `node bin/draw.mjs badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3`. This paints a rounded blue badge and cuts a hole. Use a new path. `node bin/draw.mjs --help glyph` shows the arguments. The offline drawing skill’s `run.mjs` accepts them too.
+
 For an [original drawing](docs/agent-craft.md#local-drawing-scripts) in a checkout, run `node bin/draw.mjs --help sheet`, `node bin/draw.mjs --help icon`, `node bin/draw.mjs --help png` or `node bin/draw.mjs --help gif`. Customize the example in a new `draw.mjs` and run `node bin/draw.mjs draw.mjs`. The drawing can live outside the project. Only run JavaScript you trust.
 
 For a script with its own import, run `node bin/pixelbolt.js help draw sheet` in the checkout. Save the entire reply as a new `draw.mjs`, change the drawing and run `node draw.mjs`. For one file, use `node bin/pixelbolt.js help draw png` or `node bin/pixelbolt.js help draw gif`. Choose `walk` for a walk cycle and `game` for a full bundle. The three [filename examples](docs/agent-craft.md#drawing-by-filename) try to keep one clear pixel around the art, print adjustments and leave clean runs silent. For a tile, pass `{fit:0}` last.
