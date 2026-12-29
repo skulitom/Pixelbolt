@@ -6,6 +6,7 @@
 //      that actually exports that symbol (catches missing exports and typos in milliseconds before tests run).
 //   5. Direct drawings and sheets stay independent of recipe compilation and game exports.
 //   6. The playground browser fixture can serve the full import graph of the local engine.
+//   7. The CLI and text help start without the recipe engine or bundle writers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -154,6 +155,14 @@ test('the local playground serves every module its worker and character page can
     assert.equal(await response.text(), readModule(file), file);
   }
   assert.equal((await fetch(site.origin + '/src/server.js')).status, 404);
+});
+
+test('the CLI and drawing help can start without the renderer or game exporters', () => {
+  const reached = walkGraph(['bin/pixelbolt.js', 'src/help.js'], resolveRelative);
+  assert.ok(reached.has('src/format-json.js'));
+  for (const file of ['core', 'recipe', 'inspect', 'resolve', 'validate', 'export', 'actions', 'presets']) {
+    assert.ok(!reached.has('src/' + file + '.js'), file + ' loaded before choosing a command');
+  }
 });
 
 test('direct drawing paths do not load the recipe renderer or game exporters', () => {

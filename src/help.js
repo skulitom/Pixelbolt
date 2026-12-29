@@ -4,8 +4,8 @@
 // The draw topic returns one runnable Node example from the same craft notes on either interface.
 // Keep clean runs silent. A shifted crop or a rounded delay must still reach the caller.
 import { readFile } from 'node:fs/promises';
-import { PixelError } from './core.js';
-import { formatJSON } from './export.js';
+import { PixelError } from './raster.js';
+import { formatJSON } from './format-json.js';
 
 export const QUICK_START = '../docs/agent-quick-start.md';
 export const HELP_TOPICS = {

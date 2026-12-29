@@ -4,15 +4,11 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { writeFailure, writeFileGroup } from '../src/write-group.js';
-import { resolveReferences, restorePaletteReference, linkPalette, LINKED_SOURCES } from '../src/resolve.js';
-import { PixelError, isObject, meant, frameTotalProblem, renderProject, inspectProject, briefCells, briefComparison, errorReply, scalePixels, largestScale } from '../src/core.js';
-import { PNG_PIXELS } from '../src/recipe.js';
-import { addLook, embedBundleRecipe, sameFiles, outputSummary, writeBundle, formatJSON } from '../src/export.js';
+import { PixelError, isObject, frameTotalProblem, scalePixels, largestScale, PNG_PIXELS } from '../src/raster.js';
+import { formatJSON } from '../src/format-json.js';
 import { shareLink, readEmbeddedRecipe, recipeKind } from '../src/share.js';
 import { embedLook, looksIn } from '../src/looks.js';
 import { encodePNG, pngFrameEncoder } from '../src/png.js';
-import { briefCheck } from '../src/check.js';
-import { projectSummary, validateAction } from '../src/validate.js';
 
 // A reader that stops early (`| head -1`) closes the pipe: stop quietly, as other command-line tools do. Commands print
 // their reply after writing their files, so only the rest of the reply is lost.
@@ -328,19 +324,20 @@ const NOTES = [['Options:', null], ['--force allows', Object.keys(OPTIONS).filte
 ['--embed-recipe on render', ['render', 'scene']], ['render and scene reply', ['render', 'scene']], ['compile, autotile and import save', ['compile', 'autotile', 'import']], ['import --pixelize takes', ['import']],
 ['Palette references', null], ['Inspect:', ['inspect']], ['Patch accepts', ['patch']], ['GIF keeps', ['gif', 'render']], ['--background takes', Object.keys(OPTIONS).filter(command => OPTIONS[command].includes('background'))], ['gif-frames reads', ['gif-frames']], ['pack takes', ['pack']], ['still writes', ['still']],
 ['Sequence writes', ['sequence']], ['Command results', null], ['Patch: --changes', ['patch']], ['Build reads', ['build']]];
-function unknownCommand(command) {
+async function unknownCommand(command) {
+  const { meant } = await import('../src/core.js');
   const guess = meant(command, Object.keys(OPTIONS));
   return new Error(`Unknown command: ${command}. ${guess ? 'Run pixelbolt ' + guess + ' --help.' : 'Run pixelbolt help.'}`);
 }
 // A recognized command's help contains its usage lines and the notes that apply to it.
-function commandHelp(command) {
+async function commandHelp(command) {
   const lines = HELP.split('\n'), notesAt = lines.findIndex(line => line.startsWith('Options:')), usage = [], notes = [];
   let mine = false, about = null;
   for (const line of lines.slice(1, notesAt)) {
     if (line.startsWith('  pixelbolt ')) mine = line.startsWith(`  pixelbolt ${command} `) || line.trimEnd() === `  pixelbolt ${command}`;
     if (mine && line.trim()) usage.push(line);
   }
-  if (!usage.length) throw unknownCommand(command);
+  if (!usage.length) throw await unknownCommand(command);
   for (const line of lines.slice(notesAt)) {
     const start = NOTES.find(([words]) => line.startsWith(words));
     if (start) about = start[1];
@@ -350,8 +347,12 @@ function commandHelp(command) {
 }
 // An option a command does not take, with the one of its own it most likely meant (--frame for --frames).
 const usageFor = command => Object.hasOwn(OPTIONS, command) ? `Run pixelbolt ${command} --help for its usage.` : 'Run pixelbolt help to list commands.';
-const optionMiss = (key, command) => { const guess = meant(key, Object.hasOwn(OPTIONS, command ?? '') ? OPTIONS[command] : [...KNOWN]); return guess === undefined ? '' : `; did you mean --${guess}?`; };
-function parseArgs(args, command) {
+async function optionMiss(key, command) {
+  const { meant } = await import('../src/core.js');
+  const guess = meant(key, Object.hasOwn(OPTIONS, command ?? '') ? OPTIONS[command] : [...KNOWN]);
+  return guess === undefined ? '' : `; did you mean --${guess}?`;
+}
+async function parseArgs(args, command) {
   const positional = [], options = {};
   for (let i = 0; i < args.length; i++) {
     // One frame is a list of one: inspect takes still's --frame for its own --frames.
@@ -364,7 +365,7 @@ function parseArgs(args, command) {
     // A flag given twice says the same thing once more, so it is taken; a value given twice is refused, since keeping
     // either one would drop the other without a word.
     else if (FLAGS.has(key)) options[key] = true;
-    else if (!KNOWN.has(key)) throw new Error(`Unknown option: ${args[i]}${optionMiss(key, command) || `. ${usageFor(command)}`}`);
+    else if (!KNOWN.has(key)) throw new Error(`Unknown option: ${args[i]}${await optionMiss(key, command) || `. ${usageFor(command)}`}`);
     else {
       if (!valueFollows(args, i)) throw new Error(`--${key} requires a value. ${usageFor(command)}`);
       const value = args[++i];
@@ -434,6 +435,7 @@ async function readProject(file, input, expected = 'valid JSON for this option')
 const recipeFrom = ({ document, compiler }) => compiler ? compiler(document).recipe : document;
 // Reads a document and inlines its references relative to its own folder (stdin: the working directory).
 async function readResolved(file, input = INPUT_FILE) {
+  const { resolveReferences } = await import('../src/resolve.js');
   const original = await readProject(file, input, 'a JSON recipe or source file'), baseDir = file === '-' ? process.cwd() : path.dirname(path.resolve(file));
   const compilers = original?.format ? (await import('../src/presets.js')).COMPILERS : undefined;
   const resolution = await resolveReferences(original, { baseDir, compilers });
@@ -445,10 +447,14 @@ const inputsOf = input => [...(input.file === '-' ? [] : [path.resolve(input.fil
 // A bundle's files relative to its folder, with one frames/<frame name>.png entry standing for each frame (and, past
 // 16, animations/<animation name>.png for each animation) unless --list-files: the reply counts them in frames and
 // animations.
-const bundleFiles = (directory, files, options) => { const { files: listed, removed, sheet, atlas } = outputSummary(directory, files, options['list-files'] === true); return { directory: shown(directory), ...(sheet && { sheet, atlas }), files: listed, ...(removed && { removed }) }; };
+async function bundleFiles(directory, files, options) {
+  const { outputSummary } = await import('../src/export.js');
+  const { files: listed, removed, sheet, atlas } = outputSummary(directory, files, options['list-files'] === true);
+  return { directory: shown(directory), ...(sheet && { sheet, atlas }), files: listed, ...(removed && { removed }) };
+}
 // Short replies still identify the delivery and carry all checks, warnings, changes and removals.
-function bundleSummary(summary, directory, files, options) {
-  const output = bundleFiles(directory, files, options);
+async function bundleSummary(summary, directory, files, options) {
+  const output = await bundleFiles(directory, files, options);
   if (!options.brief) return { ...summary, ...output };
   const { name, width, height, colors, animations, warnings, ...rest } = summary;
   const { files: listed, ...paths } = output;
@@ -479,6 +485,7 @@ const underOf = value => {
 // The file a JSON option names, when its value is not the JSON itself.
 const optionFile = value => (value === undefined || String(value).trimStart().startsWith('{') ? undefined : value);
 async function readUnder(value) {
+  const { renderProject } = await import('../src/core.js');
   const { file, frameName } = underOf(value);
   const input = await readResolved(file, '--under'), other = renderProject(recipeFrom(input));
   const frame = frameName === undefined ? other.frames[0] : other.frames.find(f => f.name === frameName);
@@ -531,6 +538,7 @@ async function outputPath(target) {
 // is spelled (links, short names, letter case). Each target is [file, bytes, the option that names it].
 // Stage and publish the outputs as one group so a failed replacement preserves the earlier files.
 async function writeOutputs(targets, force, inputs = []) {
+  const { sameFiles } = await import('../src/export.js');
   const entries = Object.entries(targets).map(([label, [file, data, option]]) => [label, path.resolve(file), data, option]);
   // Windows and macOS file systems ignore case by default, so Hero.json and hero.json are one file there.
   const unique = new Set(entries.map(([, target]) => process.platform === 'win32' || process.platform === 'darwin' ? target.toLowerCase() : target));
@@ -662,14 +670,14 @@ try {
   if (command === 'help' && rest.length && !asksForHelp(rest)) process.stdout.write(await helpTopic(rest));
   else if (command === 'help') process.stdout.write(HELP);
   else if (command === '--help' || command === '-h') process.stdout.write(OVERVIEW + '\nCommands\n  ' + Object.keys(OPTIONS).join(' ') + '\n');
-  else if (asksForHelp(rest)) process.stdout.write(commandHelp(command));
+  else if (asksForHelp(rest)) process.stdout.write(await commandHelp(command));
   else {
-    const { positional, options } = parseArgs(rest, command);
+    const { positional, options } = await parseArgs(rest, command);
     // presets --find water splash: the words after the first belong to the search, quoted or not.
     if (command === 'presets' && typeof options.find === 'string' && positional.length) options.find = [options.find, ...positional.splice(0)].join(' ');
     if (positional.length > 1 && command !== 'validate') throw new Error(`Too many positional arguments for ${command}: ${positional.map(value => JSON.stringify(value)).join(' ')}. Quote a path that contains spaces. ${usageFor(command)}`);
-    if (!Object.hasOwn(OPTIONS, command)) throw unknownCommand(command);
-    for (const key of Object.keys(options)) if (!OPTIONS[command].includes(key)) throw new Error(`--${key} is not supported by ${command}${optionMiss(key, command)}`);
+    if (!Object.hasOwn(OPTIONS, command)) throw await unknownCommand(command);
+    for (const key of Object.keys(options)) if (!OPTIONS[command].includes(key)) throw new Error(`--${key} is not supported by ${command}${await optionMiss(key, command)}`);
     if (options.brief && options['list-files']) throw new Error('choose --brief for a short reply or --list-files for every file');
     if (['schema', 'mcp', 'version'].includes(command) && positional.length) throw new Error(`${command} does not accept a filename`);
     const printOnly = ['inspect', 'patch', 'presets'].includes(command) || (command === 'compile' && (options.expand || options['draft-views'] !== undefined));
@@ -731,6 +739,7 @@ try {
       if (limit !== undefined && !(limit >= 1 && limit <= 3600)) throw new Error('--time-limit must be 1 to 3600 seconds');
       await startMCP({ directory: options.out, brief: options.brief, skill: !options['no-skill'], ...(options.root !== undefined && { root: path.resolve(options.root) }), ...(limit !== undefined && { timeLimit: limit * 1000 }) });
     } else if (command === 'preview') {
+      const { linkPalette, LINKED_SOURCES } = await import('../src/resolve.js');
       const { startStudio, openBrowser, STUDIO_PORT } = await import('../src/server.js');
       const port = options.port === undefined ? STUDIO_PORT : strictNumber(options.port);
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Port must be an integer from 0 to 65535');
@@ -767,6 +776,7 @@ try {
       if (options.out) print({ ok: true, ...written, ...unwritten, parts: Object.keys(drafts), next: DRAFT_NEXT, ...referenced(input) });
       else process.stdout.write(formatJSON({ ...reply, ...written, ...unwritten, ...(options.preview === undefined && { hint: 'Pass --preview <new.png> to see each draft beside the flat drawing, the turn the compiler draws today and any drawn view.' }), ...referenced(input) }));
     } else if (command === 'compile' && options.expand) {
+      const { linkPalette } = await import('../src/resolve.js');
       if (options.metadata) throw new Error('--expand prints source annotations; omit --metadata');
       // No image is drawn here, so a --preview would be asked for and never written.
       if (options.preview !== undefined) throw new Error('--expand prints the poses and draws no image; omit --preview (it draws an autotile set over a test map, or with --draft-views the drafted views)');
@@ -790,6 +800,7 @@ try {
       const { version, kind, recipe } = embedded;
       print({ ok: true, ...await writeOutputs({ recipe: [options.out, formatJSON(recipe), '--out'] }, options.force, filesRead(positional[0])), embedded: { version, kind } });
     } else if (['compile', 'autotile', 'overlay', 'import'].includes(command)) {
+      const { linkPalette } = await import('../src/resolve.js');
       if (!options.out || !/\.json$/i.test(options.out)) throw new Error(`${command} requires --out <new.json>`);
       let value, metadata, input, warnings, preview, testMap, tilemap, margins, kept, recolored, made, notes, compiledRecipe;
       // The palette file import --colors read, guarded with its other inputs below.
@@ -887,6 +898,7 @@ try {
       const written = await writeOutputs({ image: [options.image, encodePNG(image.data, image.width, image.height), '--image'] }, options.force, [...inputsOf(input), ...filesRead(options.guides?.trimStart().startsWith('{') ? undefined : options.guides)]);
       print({ ok: true, ...viewSummary, ...(input.resolution.plan && { authoring: input.resolution.plan }), view: mode, ...(image.guides && { guides: image.guides }), ...written, ...referenced(input) });
     } else if (command === 'scene') {
+      const { embedBundleRecipe, writeBundle } = await import('../src/export.js');
       if (!options.out) throw new Error('scene requires --out <directory>, or --image <file.png> for one view');
       folderOut('scene', options.out, 'for one image of the scene use --image <file.png>; --out writes a bundle folder');
       for (const key of ['time', 'view', 'scale', 'guides']) if (options[key] !== undefined) throw new Error(`--${key} goes with --image, which writes one view of the scene`);
@@ -894,8 +906,10 @@ try {
       const input = await readResolved(positional[0]), bundle = await createSceneBundle(input.document, { sourceWarnings: input.resolution.warnings, plan: input.resolution.plan });
       if (options['embed-recipe']) await embedBundleRecipe(bundle, input.document, await engineVersion());
       const files = await writeBundle(bundle, options.out, { force: options.force, inputs: inputsOf(input) });
-      print({ ok: true, ...bundleFiles(path.resolve(options.out), files, options), warnings: bundle.warnings, ...referenced(input) });
+      print({ ok: true, ...await bundleFiles(path.resolve(options.out), files, options), warnings: bundle.warnings, ...referenced(input) });
     } else if (command === 'inspect') {
+      const { briefCells, briefComparison } = await import('../src/core.js');
+      const { projectSummary } = await import('../src/validate.js');
       const layerOptions = options.layers === undefined ? {} : { layers: options.layers.split(',') };
       const walks = options.view === 'walks';
       if (walks) for (const key of Object.keys(options)) if (!['view', 'metadata', 'scale', 'background', 'out', 'force'].includes(key))
@@ -994,6 +1008,7 @@ try {
       // `next`, what to do with the look, follows it for the same reason.
       print({ ok: true, ...projectSummary(project, recipe), ...(drawn.weak && { weak: drawn.weak }), ...(drawn.next && { next: drawn.next }), ...drawn, cells: briefCells(drawn.cells), warnings: [...(compiled?.warnings ?? []), ...project.warnings], sheet, nativeSheet: view.nativeSheet ? { ...view.nativeSheet, data: undefined } : undefined, ...(inspected.palette && { palette: inspected.palette }), ...(comparison && { comparison: briefComparison(comparisonReport) }), ...written, ...referenced(input) });
     } else if (command === 'patch') {
+      const { restorePaletteReference } = await import('../src/resolve.js');
       if (!options.changes) throw new Error('patch requires --changes <file.json|->');
       if (options.out && !/\.json$/i.test(options.out)) throw new Error('patch --out must name a .json file');
       if (options.image && !/\.png$/i.test(options.image)) throw new Error('patch --image must name a .png file');
@@ -1011,6 +1026,7 @@ try {
       const { sheet, ...drawn } = image ?? {};
       print({ ok: true, name: after.name, edits, ...(applied.rebased && { rebased: true }), ...comparison, ...(written.image && { image: { ...drawn, scale: sheet.scale, file: written.image } }), ...(written.recipe && { recipe: written.recipe }), warnings: after.warnings, ...(after.clipping && { clipping: after.clipping }), ...(after.clippingOmitted && { clippingOmitted: after.clippingOmitted }) });
     } else if (command === 'sequence') {
+      const { writeBundle } = await import('../src/export.js');
       if (!options.out) throw new Error('sequence requires --out <new folder>');
       folderOut('sequence', options.out, 'name a new folder for the numbered frames; for one GIF use pixelbolt gif --out <new.gif>');
       if (options.fps === undefined) throw new Error('sequence requires --fps, for example 24, 25, 29.97, 30 or 60');
@@ -1042,6 +1058,7 @@ try {
       const written = await writeOutputs({ file: [options.out, data, '--out'], ...(view && { sheet: [options.sheet, encodePNG(view.sheet.data, view.sheet.width, view.sheet.height), '--sheet'] }) }, options.force, inputsOf(input));
       print(gifSummary({ ok: true, name: input.document.name, width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps.label, duration: gif.duration, colors: gif.colors, bytes: data.length, ...written, ...sheetShows('sheetShows', view), ...(gif.notes.length && { notes: gif.notes }), ...(input.resolution.warnings && { warnings: input.resolution.warnings }), ...referenced(input) }, options));
     } else if (command === 'gif') {
+      const { renderProject, inspectProject } = await import('../src/core.js');
       const { animationGIF, asGIFShows, gifBackground } = await import('../src/gif.js');
       const { resizeMargins } = await import('../src/resize.js');
       if (options.fps !== undefined) throw new Error('--fps goes with a scene\'s GIF; a recipe\'s frames carry their own durations');
@@ -1126,9 +1143,11 @@ try {
       const directory = path.resolve(options.out), { files, review, notes: missed = [], ...packed } = await savePack(directory, options.name ?? nameFromFile(path.resolve(positional[0])) ?? 'sprite', timed(animations, { timing, fps: options.fps }), {
         look: options.look, dither: options['gif-dither'], ...(options['gif-scale'] !== undefined && { scale: strictNumber(options['gif-scale']) }), ...(options.background !== undefined && { background: options.background }), force: options.force === true, inputs: [...read, ...(options.timing && !options.timing.trimStart().startsWith('{') ? [options.timing] : [])]
       });
-      print({ ok: true, ...bundleSummary(packed, directory, files, options),
+      print({ ok: true, ...await bundleSummary(packed, directory, files, options),
         ...(review && { look: shown(path.join(directory, 'look.png')), ...sheetShows('lookShows', review) }), ...(notes.length + missed.length && { notes: [...notes, ...missed] }) });
     } else if (command === 'validate' && positional.length > 1) {
+      const { validateAction } = await import('../src/validate.js');
+      const { errorReply } = await import('../src/core.js');
       if (positional.includes('-')) throw new Error('Stdin (-) cannot be combined with multiple files in validate');
       const results = [];
       let allOk = true;
@@ -1147,6 +1166,7 @@ try {
       print({ ok: allOk, files: results }, allOk ? process.stdout : process.stderr);
       if (!allOk) process.exitCode = 1;
     } else {
+      const { validateAction, projectSummary } = await import('../src/validate.js');
       const fromPng = options['from-png'];
       const input = fromPng === undefined ? await readResolved(positional[0]) : { file: fromPng, resolution: { files: [] } };
       if (options.preset === undefined && input.document?.format === 'pixelforge-stack') input.document = input.compiler(input.document).recipe;
@@ -1168,6 +1188,7 @@ try {
       recipeOnly(command, input);
       if (command === 'validate') { const checked = validateAction(input.document, { fps: options.fps }); print({ ok: true, ...checked.summary, ...(checked.frameGrid && { frameGrid: checked.frameGrid }), ...referenced(input) }); }
       else if (command === 'still') {
+        const { renderProject } = await import('../src/core.js');
         if (!options.out || !/\.png$/i.test(options.out)) throw new Error('still requires --out <new.png>');
         if (options.scale !== undefined && !/^(?:[1-9]|1[0-6])$/.test(options.scale)) throw new Error('--scale expects a whole number from 1 to 16: how many times to enlarge every exported pixel');
         // Without --scale the frame is the PNG render writes to frames/ at the recipe's own sheet.scale (as a build's
@@ -1206,6 +1227,8 @@ try {
         const gifScale = options['gif-scale'] === undefined ? undefined : Number(options['gif-scale']);
         const askedGif = options.gif || gifScale !== undefined;
         const { renderAction } = await import('../src/actions.js');
+        const { addLook, embedBundleRecipe, writeBundle } = await import('../src/export.js');
+        const { briefCheck } = await import('../src/check.js');
         const { recipe, bundle, gifs, gifNotes: notes, check, weak, next } = await renderAction(input.document, {
           reportGrid: true,
           besideLook: besideLook(positional[0], options.force),
@@ -1235,10 +1258,11 @@ try {
         const trackFiles = track && !track.trimStart().startsWith('{') ? filesRead(track) : [];
         const files = await writeBundle(bundle, options.out, { force: options.force, inputs: [...inputsOf(input), ...expectFile,
           ...trackFiles, ...(glow ? inputsOf(glow) : []), ...(options.metadata ? filesRead(options.metadata) : []), ...(lit ? inputsOf(lit) : [])] });
-        print({ ok: true, ...revisionInfo, ...bundleSummary(projectSummary(bundle.project, recipe), path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
+        print({ ok: true, ...revisionInfo, ...await bundleSummary(projectSummary(bundle.project, recipe), path.resolve(options.out), files, options), ...(gifs.length && { gifs: { scale: gifs[0].scale, width: gifs[0].width, height: gifs[0].height, ...(notes.length && { notes }) } }), ...(look && { look: shown(path.join(path.resolve(options.out), 'look.png')), ...sheetShows('lookShows', look) }), ...(weak && { weak }), ...(next && { next }), check: briefCheck(check), ...referenced(input) });
       }
     }
   }
 } catch (error) {
+  const { errorReply } = await import('../src/core.js');
   print({ ok: false, ...errorReply(error) }, process.stderr); process.exitCode = 1;
 }
