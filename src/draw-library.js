@@ -1,7 +1,9 @@
 // Optional drawing skill entry point. An install prepares native clips once. Load only this
 // file's sibling archive, check its contents before looking anything up and inflate a single
 // clip per call. Search only the archived clips, even when sources move. A miss goes to
-// the usual compiler. Never share mutable poses between calls.
+// the usual compiler. Index native and backdrop-free versions independently.
+// Store effect recipes separately. A colour change inflates only the recipe,
+// a native request only the finished clip. Never share mutable poses between calls.
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib';
@@ -26,17 +28,27 @@ const limit = FRAME_AREA * 4 + 4 * 1024 * 1024;
 export async function prepareLibrary() {
   const index = Object.create(null), catalog = [], parts = [];
   let offset = 0;
-  for await (const [name, { frames, ...clip }] of nativePresets(catalog)) {
+  function saveClip(name, { frames, ...clip }) {
     const poses = [...new Set(frames)], positions = new Map(poses.map((f, i) => [f, i]));
     const order = frames.map(f => positions.get(f));
     const metadata = poses.map(({ name, duration, anchor, points }) => ({ name, duration, anchor, points }));
-    const raw = pack({ ...clip, order, metadata }, poses.map(f => Buffer.from(f.data)));
+    return save(name, pack({ ...clip, order, metadata }, poses.map(f => Buffer.from(f.data))));
+  }
+  function save(name, raw) {
     if (raw.length > limit) fail('preload', `${name} is too large. Install with --draw alone.`);
     const part = brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } });
-    const clips = index[name] ??= Object.create(null);
-    clips[clip.animation] = [offset, part.length];
+    const location = [offset, part.length];
     parts.push(part);
     offset += part.length;
+    return location;
+  }
+  for await (const [name, clip, clear, effect] of nativePresets(catalog)) {
+    const clips = index[name] ??= Object.create(null);
+    clips[clip.animation] = {
+      native: saveClip(name, clip),
+      ...(clear && { clear: saveClip(name, clear) }),
+      ...(effect && { effect: save(name, Buffer.from(JSON.stringify(effect))) })
+    };
   }
   const data = pack({ index, catalog }, parts);
   return Buffer.concat([digest(data), data]);
@@ -63,7 +75,7 @@ export async function search(find) {
   return drawSearch(find, catalog);
 }
 
-async function lookup(name, animation) {
+async function lookup(name, animation, { transparent, recolor }) {
   const [{ index }, bytes] = await archive();
   if (!Object.hasOwn(index, name)) return;
   const clips = index[name];
@@ -73,8 +85,12 @@ async function lookup(name, animation) {
     animation = keys[0];
   }
   if (!Object.hasOwn(clips, animation)) return;
-  const [start, length] = clips[animation];
+  const { native, clear, effect } = clips[animation];
+  const part = recolor !== undefined ? effect : transparent && clear ? clear : native;
+  if (!part) return;
+  const [start, length] = part;
   const raw = brotliDecompressSync(bytes.subarray(start, start + length), { maxOutputLength: limit });
+  if (recolor !== undefined) return JSON.parse(raw.toString('utf8'));
   const [{ order, metadata, ...clip }, pixels] = unpack(raw);
   const { width, height } = clip, size = width * height * 4;
   const poses = metadata.map(({ name, ...rest }, i) => ({

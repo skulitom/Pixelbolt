@@ -6,7 +6,10 @@
 // and measured horizontal travel. Never modify the original data.
 // Keep the animation choices useful from JavaScript and the drawing command.
 // Omit only declared backgrounds on request. Never turn a foreground colour
-// transparent. Check the result after choosing poses.
+// transparent. Check the result after choosing poses. Preserve the source
+// object when there is no backdrop so the installer can reuse native data.
+// For effect themes save the recipe before recolouring or rendering.
+// Retain source palette ownership, compiler warnings and selected effect.
 // Build the search listing while the source's complete project is in memory.
 import { fail, isObject } from './raster.js';
 import { boolean, fields, integer } from './source-fields.js';
@@ -31,6 +34,7 @@ async function travelOf(project, metadata, key) {
 // several colours. Hide only whole, explicitly named background layers.
 function withoutBackdrop(source) {
   if (source?.format === 'pixelforge-bodies' && isObject(source.effects)) {
+    if (!Object.values(source.effects).some(e => isObject(e) && Object.hasOwn(e, 'background'))) return source;
     const effects = Object.entries(source.effects).map(([name, effect]) => {
       if (!isObject(effect)) return [name, effect];
       const { background, ...rest } = effect;
@@ -38,11 +42,16 @@ function withoutBackdrop(source) {
     });
     return { ...source, effects: Object.fromEntries(effects) };
   }
-  if (source?.format === 'pixelforge-powder') return { ...source, background: 'transparent' };
+  if (source?.format === 'pixelforge-powder' && source.background !== 'transparent') {
+    return { ...source, background: 'transparent' };
+  }
   if (source?.format === undefined && Array.isArray(source?.frames)) {
+    const backdrop = layer => /^(background|sky|backdrop)$/i.test(layer?.name);
+    if ((source.background ?? 'transparent') === 'transparent' &&
+      !source.frames.some(f => Array.isArray(f?.layers) && f.layers.some(backdrop))) return source;
     const frames = source.frames.map(frame => {
       if (!Array.isArray(frame?.layers)) return frame;
-      const layers = frame.layers.map(layer => /^(background|sky|backdrop)$/i.test(layer?.name)
+      const layers = frame.layers.map(layer => backdrop(layer)
         ? { ...layer, visible: false } : layer);
       return { ...frame, layers };
     });
@@ -56,17 +65,24 @@ function hasClearPixel({ data }) {
   return false;
 }
 
-async function compile(name, { animation, frames, keyframes, size, recolor, transparent }) {
+async function sourceOf(name) {
   const { findPreset, loadPreset, presetPart, effectSource } = await import('./presets.js');
-  const { compileAction } = await import('./actions.js');
   const { name: whole, effect } = presetPart(name), entry = await findPreset(whole);
   const { source } = await loadPreset(entry);
-  const document = effect === undefined ? source : effectSource(entry, source, effect, 'preset');
+  return effect === undefined ? source : effectSource(entry, source, effect, 'preset');
+}
+
+async function compile(name, { animation, frames, keyframes, size, recolor, transparent }, prepared) {
+  const { compileAction } = await import('./actions.js');
+  const document = prepared ? prepared.source : await sourceOf(name);
   if (keyframes !== undefined && document.format === 'pixelforge-autotile') {
     fail('keyframes', 'expected an animation. The frames of a tile set are its tiles');
   }
   const result = compileAction(transparent ? withoutBackdrop(document) : document, {
-    preset: name, frames, size, recolor, animation: animation === undefined ? undefined : [animation]
+    preset: name, frames, size, recolor, animation: animation === undefined ? undefined : [animation],
+    // Run the ordinary palette, selection, rendering and warning paths. Only
+    // the initial simulation is supplied by an installed effect snapshot.
+    compiler: prepared && (() => prepared)
   });
   return nativeClip(name, result, keyframes);
 }
@@ -119,10 +135,10 @@ export async function readPreset(name, options = {}, load) {
     if (frames !== undefined) fail('keyframes', 'choose frames or keyframes');
   }
   if (animation !== undefined && (typeof animation !== 'string' || !animation)) fail('animation', 'expected one animation name');
-  const saved = load && typeof name === 'string' && frames === undefined && size === undefined && recolor === undefined && !transparent
-    ? await load(name, animation) : undefined;
+  const saved = load && typeof name === 'string' && frames === undefined && size === undefined
+    ? await load(name, animation, { transparent, recolor }) : undefined;
   const { animation: key, frames: poses, loop, travel: motion, notes } =
-    saved ?? await compile(name, { animation, frames, keyframes, size, recolor, transparent });
+    saved?.frames ? saved : await compile(name, { animation, frames, keyframes, size, recolor, transparent }, saved);
   const duration = poses.reduce((t, f) => t + f.duration, 0);
   const shorten = keyframes !== undefined && keyframes < poses.length;
   const chosen = shorten ? (await import('./draw-poses.js')).keyPoses(poses, keyframes, loop) : poses;
@@ -152,17 +168,32 @@ export async function readPreset(name, options = {}, load) {
 // Prepare one source at a time. Multi-clip sources go through the same named selection
 // as a direct call, including its warnings and foot contacts. Skip tiles and scenes.
 export async function* nativePresets(catalog = []) {
-  const { presetEntries, loadPreset, projectFacts } = await import('./presets.js');
+  const { presetEntries, loadPreset, projectFacts, compilePreset } = await import('./presets.js');
+  const { RECOLOR_FORMATS } = await import('./recolor-themes.js');
   const { compileAction } = await import('./actions.js');
   for (const entry of await presetEntries()) {
     if (entry.kind === 'autotile') continue;
     const { name } = entry, { source } = await loadPreset(entry);
-    const all = compileAction(source, { preset: name });
+    // A named effect can have different warnings, palette keys and drawing
+    // operations from the whole family. Capture exactly what compileAction
+    // would have received for that selection, before it keeps the final frames.
+    const themed = RECOLOR_FORMATS.includes(source.format);
+    function build(options) {
+      if (!themed) return { result: compileAction(source, options) };
+      const made = compilePreset(source, options);
+      const result = compileAction(source, { ...options, compiler: () => made });
+      return { result, effect: { source, recipe: made.recipe, warnings: made.warnings } };
+    }
+    const whole = build({ preset: name }), all = whole.result;
     catalog.push({ name, kind: entry.kind, ...projectFacts(entry, source, all.project) });
-    const keys = Object.keys(all.project.animations);
+    const keys = Object.keys(all.project.animations), cutout = withoutBackdrop(source);
     for (const key of keys) {
-      const result = keys.length === 1 ? all : compileAction(source, { preset: name, animation: [key] });
-      yield [name, await nativeClip(name, result)];
+      const options = keys.length === 1 ? { preset: name } : { preset: name, animation: [key] };
+      const { result, effect } = keys.length === 1 ? whole : build(options);
+      // A declared background can be part of a simulation. Use the ordinary
+      // compiler for the second version, never a colour key on finished art.
+      const clear = cutout === source ? undefined : await nativeClip(name, compileAction(cutout, options));
+      yield [name, await nativeClip(name, result), clear, effect];
     }
   }
 }

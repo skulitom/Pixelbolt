@@ -4,6 +4,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Preloading now saves the recipes for effect palettes. Use `--recolor` on an installed effect to change its colours without simulating it again.
+
+- Use a preloaded clip for transparent exports and stamps. Installation prepares a second version only for presets with a backdrop to remove. Both versions retain the original colours of foreground details.
+
 - Fit a preset inside a smaller grid with `--fit 32` or request an exact canvas with `--fit 32x24`. One scale applies to every pose, including its attachment points.
 
 - A GIF or APNG script can take a preset as its clock. Draw the current pose with `p.stamp(x,y,p.frame)`. A list of delays sets the output count and the clip keeps its playback mode by default.

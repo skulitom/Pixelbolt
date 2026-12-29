@@ -732,7 +732,8 @@ test('preload saves native stamps with independent data and leaves custom work t
   refused(cli(['skill', 'install', '--preload'], where), /--preload needs --draw/);
   for (const file of ['package.json', 'LICENSE', 'bin/pixelbolt.js', 'src', 'docs/agent-craft.md',
     'studio/effects-controls.js', 'studio/fluid-controls.js', 'studio/powder-controls.js',
-    'examples/holy-spells.fx.json', 'examples/coin.json', 'examples/fox.poses.json', 'examples/hero.poses.json', 'examples/ground.autotile.json']) {
+    'examples/holy-spells.fx.json', 'examples/coin.json', 'examples/fox.poses.json', 'examples/hero.poses.json',
+    'examples/shrine.json', 'examples/campfire.fluid.json', 'examples/ground.autotile.json']) {
     await cp(path.join(root, file), path.join(local, file), { recursive: true });
   }
   const install = (...extra) => spawnSync(process.execPath, [path.join(local, 'bin', 'pixelbolt.js'), ...args, ...extra],
@@ -765,6 +766,24 @@ test('preload saves native stamps with independent data and leaves custom work t
   // With the installed examples out of reach, the saved data must be sufficient.
   await rename(path.join(skill, 'examples'), path.join(where.dir, 'sources'));
   await compare('coin');
+  await compare('coin', { transparent: true });
+  await compare('holy-spells', { animation: 'projectile-135', recolor: 'frost', keyframes: 4, flipX: true });
+  await compare('holy-spells', { animation: 'impact', recolor: 'ba2755', fit: 24 });
+  const fire = await compare('campfire', { recolor: 'nature greys', transparent: true });
+  const plain = await compare('campfire');
+  assert.notDeepEqual(plain.frames[0].data, fire.frames[0].data);
+  fire.frames[0].data.fill(0);
+  await compare('campfire', { recolor: 'nature greys', transparent: true });
+  await assert.rejects(preset('campfire', { recolor: 'mistberry' }), /no theme named/);
+  await assert.rejects(preset('campfire', { recolor: 'frost +absent' }), /names no palette key/);
+  await compare('fox', { animation: 'walk', transparent: true, flipX: true, fit: 32 });
+  const clear = await compare('shrine', { transparent: true });
+  const shrine = await compare('shrine');
+  assert.notDeepEqual(shrine.frames[0].data, clear.frames[0].data);
+  clear.frames[0].data.fill(0);
+  await compare('shrine', { transparent: true, keyframes: 3, flipX: true });
+  await compare('shrine', { transparent: true });
+  await assert.rejects(preset('coin', { fit: 1, transparent: true }), /fit:.*no clear pixel/);
   const fromArchive = spawnSync(process.execPath, [path.join(skill, 'run.mjs'), '--find', 'fox', 'walk'],
     { cwd: where.project, encoding: 'utf8' });
   assert.deepEqual(ok(fromArchive), { fox: { walk: '48x32, 12 frames, loop, 840 ms' } });
