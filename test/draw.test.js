@@ -493,7 +493,7 @@ test('the short still guide delivers one native PNG in a new folder', async t =>
   assert.equal(pixel(image, 0, 0), '00000000');
   assert.equal(pixel(image, 6, 1), '221133ff');
   assert.equal(pixel(image, 4, 4), '221133ff');
-  assert.equal(pixel(image, 5, 5), '99dd33ff');
+  assert.equal(pixel(image, 5, 5), '589e46ff'); // midtone of the named leaf ramp
   await assert.rejects(still(file, 16, 16, () => {}), /already exists/);
   assert.deepEqual(await picture(dir, 'my art/pea.png'), image);
   assert.deepEqual(await readdir(path.dirname(file)), ['pea.png']);
@@ -1044,4 +1044,52 @@ test('a sheet checks output names and fails as a group on a late collision or GI
   assert.deepEqual(await readdir(out), ['gifs']);
   assert.deepEqual(await readdir(path.dirname(existing)), ['run.gif']);
   assert.deepEqual(await readFile(existing), before);
+});
+
+test('named paints match the same one, three and seven key palettes, including solid stamps', async t => {
+  const dir = await folder(t);
+  const names = (await helpText('craft', 'Ink')).match(/^Choose ([^.]+)\./m)[1].replaceAll(',', '').replace(' or ', ' ').split(' ');
+  for (const named of [false, true]) {
+    const file = path.join(dir, named + '.png');
+    await still(file, 52, 13 * names.length, ({ ink, dot, line, stamp, layer, box, oval, arc }) => {
+      for (const [j, name] of names.entries()) {
+        const y = 6 + 13 * j;
+        ink('abcdefg', name);
+        ink('z', name);
+        ink('rst', name);
+        const paint = named ? name : 'rst';
+        for (let q = 0; q < 7; q++) dot(named ? name + q : 'abcdefg'[q], q, y);
+        dot(named ? name : 'z', 3, y - 2);
+        if (named) ink({ u: name + '0', v: name, w: name + '6' });
+        stamp(2, y + 2, named ? 'uvw' : 'azg');
+        layer(named ? name + '0' : 'a', () => oval(paint, 13, y, 4));
+        line(paint, [2, 5, 1], 20, y + 3, 24, y - 3, 29, y + 2);
+        box(paint, 30, y - 3, 7, 7);
+        arc(paint, 44, y, 5, 3);
+      }
+    });
+  }
+  assert.deepEqual(await readFile(path.join(dir, 'true.png')), await readFile(path.join(dir, 'false.png')));
+});
+
+test('registered keys and colours win over a palette or swatch with the same name', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'priority.png'), 12, 8, ({ ink, box, dot }) => {
+    ink('ice', '#123 #456 #789');
+    box('ice', 0, 0, 5, 5);
+    ink({ ice: '#fed', gold6: '#012', leaf: '#abc' });
+    box('ice', 6, 0, 5, 5);
+    dot('gold6', 0, 6);
+    dot('leaf', 1, 6);
+    assert.throws(() => dot('leaf7', 1, 1), /unknown color/);
+    assert.throws(() => box('constructor', 0, 0, 1, 1), /unknown color/);
+  });
+  const image = await picture(dir, 'priority.png');
+  assert.equal(pixel(image, 0, 0), '778899ff');
+  assert.equal(pixel(image, 2, 2), '445566ff');
+  assert.equal(pixel(image, 4, 4), '112233ff');
+  assert.equal(pixel(image, 6, 0), 'ffeeddff');
+  assert.equal(pixel(image, 10, 4), 'ffeeddff');
+  assert.equal(pixel(image, 0, 6), '001122ff');
+  assert.equal(pixel(image, 1, 6), 'aabbccff');
 });

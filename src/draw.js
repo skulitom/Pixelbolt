@@ -3,7 +3,8 @@
 // The script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
-// Named palettes choose complete swatches, never interpolated colours. A dot skips a slot.
+// Named palettes choose complete swatches. Use a name for a ramp, a suffix for a single
+// swatch and a dot to skip a slot when assigning keys. Existing custom inks take priority.
 // An exact ink name takes priority over a three-key ramp. Short layer calls keep the current origin.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
@@ -43,9 +44,19 @@ const INKS = {
 };
 const SWATCHES = ['', '3', '24', '235', '1245', '12345', '012456', '0123456'];
 
+// A bare palette uses exactly the same three colours as ink('abc', name). A brush
+// that needs one solid colour uses its midtone. A numeric suffix always means one slot.
+const solid = new Map(), ramps = new Map();
+for (const [name, text] of Object.entries(INKS)) {
+  const row = text.split(' ').map(rgb => optionColor(rgb));
+  row.forEach((tone, i) => solid.set(name + i, tone));
+  solid.set(name, row[SWATCHES[1]]);
+  ramps.set(name, Array.from(SWATCHES[3], i => row[i]));
+}
+
 function canvas(width, height, pad) {
   let data = new Uint8ClampedArray(width * height * 4), left = pad, top = pad;
-  const palette = new Map(), color = c => palette.get(c) ?? optionColor(c);
+  const palette = new Map(), color = c => palette.get(c) ?? solid.get(c) ?? optionColor(c);
   const at = (x, y) => (y * width + x) * 4;
   const inside = (x, y) => x >= 0 && x < width && y >= 0 && y < height;
   // Single-character stamp keys in order, or an object when the names should read as words.
@@ -61,8 +72,8 @@ function canvas(width, height, pad) {
       colors = Object.fromEntries(Array.from(colors, (key, i) =>
         [key, named ? row[SWATCHES[colors.length][i]] : row[i]]).filter(([key]) => key !== '.'));
     }
-    if (!isObject(colors)) fail('ink', 'expected a map from names to hex colours');
-    for (const [key, value] of Object.entries(colors)) palette.set(key, optionColor(value, {}, 'ink.' + key));
+    if (!isObject(colors)) fail('ink', 'expected a map from names to hex colours or swatches');
+    for (const [key, value] of Object.entries(colors)) palette.set(key, solid.get(value) ?? optionColor(value, {}, 'ink.' + key));
   }
   // One inclusive rectangle per isolated group. Erasing may leave the bounds too large but never
   // too small. All writes that can add a pixel to a group go through touch, except direct data access.
@@ -124,6 +135,7 @@ function canvas(width, height, pad) {
       const keys = c.split('');
       if (keys.every(key => palette.has(key))) c = keys;
     }
+    if (ramps.has(c) && !palette.has(c)) return ramps.get(c);
     if (!Array.isArray(c)) return [color(c)];
     if (c.length !== 3) fail('shade', 'expected [shadow, midtone, light]');
     return Array.from(c, color);

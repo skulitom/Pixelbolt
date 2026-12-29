@@ -48,15 +48,14 @@ Take another route when you have only the MCP tools, or when the user wants an e
 
 ```js
 import {sheet,still,gif} from 'pixelbolt/draw'
-await sheet('out','sun',24,24,{idle:[80,120]},({ink,oval},i)=>{
-  ink('abc','gold')
-  oval('abc',12,11+i,8)
-},{margin:1})
+await sheet('out','sun',24,24,{idle:[80,120]},({layer,oval},i)=>{
+  layer('navy0',()=>oval('gold',12,11+i,8))
+},{fit:1})
 ```
 
 `still(file,w,h,fn) gif(file,w,h,ms,fn)`. Once `{ms,loop:false}`.
-`layer(dx,dy,rim,fn) stamp(x,y,'a.b ..a') dot(c,x,y) line(c,w,...xy) poly(c,...xy) box(c,x,y,w,h) mirror(x,leftFn)`.
-Palettes include `gold copper ember ruby rose plum navy blue ice mint leaf steel wood slate`.
+`dot(c,x,y) line(c,w,...xy) poly(c,...xy) box(c,x,y,w,h) mirror(x,fn)`.
+Ramps `gold copper ember ruby rose plum navy blue ice mint leaf steel wood slate`. Add 0–6 for solids. Fit can trim. Check `notes`.
 
 ## Still
 
@@ -64,14 +63,14 @@ Palettes include `gold copper ember ruby rose plum navy blue ice mint leaf steel
 
 ```js
 import {still} from 'pixelbolt/draw'
-await still('pea.png',14,12,({ink,layer,oval,stamp})=>{
-  ink('kg','#213 #9d3') // or 'leaf'
-  layer('k',()=>oval(['#583','g','#ef8'],6,5,5,3))
-  stamp(4,4,'k...k ..k')
+await still('pea.png',14,12,({layer,oval,dot})=>{
+  layer('#213',()=>oval('leaf',6,5,5,3))
+  for(let x of [4,8])dot('#213',x,4)
+  dot('#213',6,5)
 })
 ```
 
-`dot(c,x,y) box(c,x,y,w,h) line(c,w,...xy) poly(c,...xy)`.
+`box(c,x,y,w,h) line(c,w,...xy) poly(c,...xy)`.
 
 ## GIF
 
@@ -79,17 +78,13 @@ await still('pea.png',14,12,({ink,layer,oval,stamp})=>{
 
 ```js
 import {gif} from 'pixelbolt/draw'
-const r=await gif('sun.gif',16,16,[120,180],({ink,layer,oval,stamp},i)=>{
-  ink('kabh','gold')
-  layer(0,i,'k',()=>{
-    oval('abh',8,7,5,4)
-    stamp(6,6,'k...k k...k ..k')
-  })
-})
+const r=await gif('sun.gif',16,16,[120,180],({layer,oval},i)=>{
+  layer(0,i,'navy0',()=>oval('gold',8,7,5,4))
+},{fit:1})
 console.log(r.notes)
 ```
 
-Use `{ms:[80,90],loop:false}` for one play. Options after the callback include `{margin:1,scale:4}`.
+Once `{ms,loop:false}`. Use `scale:4` for 4×.
 
 ## Sketch
 
@@ -132,7 +127,7 @@ Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or three key
 
 ## Ink
 
-Use `ink('abc','gold')` to name three shades, dark to light. Then `oval('abc',8,8,5)` or `stamp(4,3,'..c .cb ba')`. Give one to seven keys. A dot skips a shade, as in `ink('kd.....','navy')`.
+Shade with `oval('gold',8,8,5)`. Add 0–6 for a solid (`gold0` dark, `gold6` light). Use `ink('abc','gold')` for `stamp(4,3,'..c .cb ba')`. Give 1–7 keys. Dots skip slots, as in `ink('kd.....','navy')`.
 
 Choose gold, copper, ember, ruby, rose, plum, navy, blue, ice, mint, leaf, steel, wood or slate. For exact colours use `ink('abc','#613 #c62 #fea')`.
 
@@ -146,6 +141,7 @@ For a [compact sheet](#brushes) use `sheet(folder,name,width,height,timing,draw,
 
 For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number, clip name and elapsed milliseconds. The first pose of each clip starts at zero. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
 
+- For a shaded shape try `oval('gold',8,8,5)`. Each palette in [Ink](#ink) works directly on shapes and strokes. A single colour such as a dot or a layer contour uses its midtone. Add a number for a solid swatch, from `gold0` to `gold6` in order of brightness. These use lowercase. Custom names take priority, followed by three custom keys on shaded brushes. For a stamp, assign your keys first.
 - `ink({brass:'ffcc80'})` names a colour. For ready-made palettes see [Ink](#ink). Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. For a lit fill, arc or stroke, `'krh'` is short for `['k','r','h']` when all three keys exist. An exact name like `ink({red:'#c21'})` always wins over the single keys. The array also takes named and hex colours.
 - `stamp(x,y,image)` places the top left of a native RGBA image. It takes `{width,height,data}` with four straight RGBA bytes per pixel in a `Uint8Array` or `Uint8ClampedArray`. Preset frames fit directly. Use a transparent stamp for an overlay.
 - `await preset('fire-spells:impact')` from `pixelbolt/draw` returns one compiled clip without writing files. It has `width`, `height`, `animation`, `duration` in ms, `timing` for `sprite`, `notes`, and `frames` in playback order. Treat image data as read-only because holds can share pixels. Use `frameAt(ms)` to sample a loop or hold the end of a single play. The `frames` option thins a longer clip, keeping its duration.
