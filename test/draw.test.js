@@ -889,3 +889,80 @@ test('the Brushes card lists real drawing palettes and its single script writes 
   const inks = (await helpText('craft', 'Ink')).match(/^Choose ([^.]+)\./m)[1].replaceAll(',', '').replace(' or ', ' ');
   assert.ok(text.includes(inks));
 });
+
+test('fit can follow a repeated colour across a slope in a still and a direct GIF', async t => {
+  const dir = await folder(t);
+  const draw = ({ ink, stamp }) => {
+    ink('abcde', '#100 #200 #300 #400 #500');
+    stamp(0, 1, 'aabcde abbcde abccde abcdde');
+  };
+  const file = path.join(dir, 'slant.png'), gifFile = path.join(dir, 'slant.gif');
+  const result = await still(file, 7, 6, draw, { fit: 1 });
+  const clip = await gif(gifFile, 7, 6, [70], draw, { fit: 1, scale: 1 });
+  assert.match(result.notes[0], /1 vertical/);
+  assert.equal(clip.notes[0], result.notes[0]);
+  const png = await picture(dir, 'slant.png'), frame = decodeGIF(await readFile(gifFile)).frames[0];
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 7; x++) {
+    const on = x > 0 && x < 6 && y > 0 && y < 5;
+    assert.equal(pixel(png, x, y), on ? String(x).repeat(2) + '0000ff' : '00000000');
+    assert.equal(frame.pixels[7 * y + x], on ? String(x).repeat(2) + '0000' : 'clear');
+  }
+});
+
+test('both axes fit once across all clips, preserving each distinct sequence of RGBA colours', async t => {
+  const dir = await folder(t), original = [];
+  const r = await sprite(dir, 'move', 10, 8, { up: [50, 70], down: 90 }, ({ data, box, dot }, i, key) => {
+    box('ff7733', 0, 0, 10, 8);
+    dot('12ee3999', key === 'up' ? i + 3 : 5, 3);
+    dot('#45d', 5, 4);
+    original.push({ width: 14, data });
+  }, { fit: 1 });
+  assert.equal(original.length, 3);
+  assert.match(r.notes[0], /2 vertical and 2 horizontal/);
+  const result = await Promise.all(['up-0', 'up-1', 'down-0'].map(name => picture(dir, 'frames/' + name + '.png')));
+  const sequences = (poses, w, h) => {
+    const found = new Set();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      found.add(poses.map(p => pixel(p, x, y)).join(' '));
+    }
+    return found;
+  };
+  assert.deepEqual(sequences(result, 10, 8), sequences(original, 14, 12));
+  for (const p of result) for (let y = 0; y < 8; y++) for (let x = 0; x < 10; x++) {
+    assert.equal(pixel(p, x, y) === '00000000', !x || x === 9 || !y || y === 7);
+  }
+});
+
+test('fit never trades a pixel of motion for a margin or applies just part of a failed fit', async t => {
+  const dir = await folder(t);
+  // A middle pixel matches its left neighbour in one pose and the right in the other.
+  // Removing it would make both rows identical.
+  const r = await sprite(dir, 'step', 5, 6, { walk: [70, 80] }, ({ ink, stamp }, i) => {
+    ink('abc', '#100 #200 #300');
+    stamp(0, 3, i ? 'abbc' : 'aabc');
+  }, { fit: 1 });
+  assert.match(r.notes[0], /Kept the original/);
+  for (let i = 0; i < 2; i++) assert.equal(pixel(await picture(dir, 'frames/walk-' + i + '.png'), 1, 3), i ? '220000ff' : '110000ff');
+  const draw = ({ box }) => {
+    for (let y = 0; y < 6; y++) box(y % 2 ? '#fff' : '#456', 0, y, 8, 1);
+  };
+  const file = path.join(dir, 'stripes.png');
+  const stripes = await still(file, 8, 6, draw, { fit: 1 });
+  assert.match(stripes.notes[0], /Kept the original/);
+  await still(path.join(dir, 'reference.png'), 8, 6, draw);
+  assert.deepEqual(await readFile(file), await readFile(path.join(dir, 'reference.png')));
+});
+
+test('fit translates first, respects the guard and rejects ambiguous inset options before drawing', async t => {
+  const dir = await folder(t);
+  const left = ({ dot }) => dot('#abc', -1, 2);
+  const r = await still(path.join(dir, 'moved.png'), 8, 6, left, { fit: 1 });
+  assert.match(r.notes[0], /Shifted the drawing by \[2,0\]/);
+  for (const [x, w] of [[-2, 5], [-1, 9]]) {
+    const out = await still(path.join(dir, 'wide' + w + '.png'), 8, 6, p => p.box('#fff', x, 3, w, 1), { fit: 1 });
+    assert.match(out.notes[0], /Kept the original/);
+  }
+  const bad = () => assert.fail('should not draw');
+  for (const fit of [3, -1, 1.2, true, null]) await assert.rejects(still(path.join(dir, 'bad.png'), 8, 6, bad, { fit }), /fit/);
+  await assert.rejects(gif(path.join(dir, 'bad.gif'), 8, 6, [90], bad, { fit: 1, margin: 0 }), /either margin or fit/);
+});

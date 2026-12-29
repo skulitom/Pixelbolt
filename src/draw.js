@@ -11,13 +11,14 @@
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
-// An optional clear margin moves the whole set together. Report edge misses by pose.
+// Frame all clips together. The optional margin only translates. Fit can also remove shared seams.
 // Never shift poses independently or redraw a callback.
 import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
 import { paintLine, cosDeg, sinDeg } from './craft.js';
 import { encodePNG } from './png.js';
+import { framing, frameTogether } from './draw-frame.js';
 import { writeFileGroup } from './write-group.js';
 
 const coord = n => Math.round(number(n, 'coordinate', -16384, 16384));
@@ -393,73 +394,6 @@ function canvas(width, height, pad) {
   };
 }
 
-// Report how far a mark in the original window missed each inset. A guard pixel is only
-// a lower bound. Group adjacent identical misses and show the worst three ranges.
-function missingSpace(bounds, width, height, inset) {
-  const misses = [];
-  for (const { pose, x0, x1, y0, y1 } of bounds) {
-    const gaps = { left: x0, right: width - 1 - x1, top: y0, bottom: height - 1 - y1 };
-    const least = Math.min(...Object.values(gaps));
-    if (least >= inset) continue;
-    const sides = Object.entries(gaps).filter(([, gap]) => gap < inset)
-      .map(([side, gap]) => `${inset - gap}${gap === 0 ? '+' : ''} px at the ${side}`);
-    const [clip, i] = pose ?? [], text = sides.join(' and '), prev = misses.at(-1);
-    if (prev?.text === text && prev.clip === clip && prev.to + 1 === i) prev.to = i;
-    else misses.push({ least, text, clip, from: i, to: i });
-  }
-  misses.sort((a, b) => a.least - b.least);
-  const shown = misses.slice(0, 3).map(({ text, clip, from, to }) =>
-    clip ? `${text} in ${clip}[${from === to ? from : from + '..' + to}]` : text);
-  return shown.join(', ') + (misses.length > 3 ? `, plus ${misses.length - 3} more` : '');
-}
-
-// Draw one margin past each edge, plus one guard pixel to catch a cut-off stroke. The union includes
-// translucent marks. Choose the smallest whole-pixel shift that leaves the requested space on all sides.
-// When the artwork is too large or crosses the guard, keep the original window and tell the caller.
-function frameTogether(frames, w, h, margin, pad) {
-  const width = w + 2 * pad, height = h + 2 * pad;
-  const bounds = [];
-  let left = width, top = height, right = -1, bottom = -1;
-  for (const { data, pose } of frames) {
-    let x0 = width, y0 = height, x1 = -1, y1 = -1;
-    for (let i = 0; i < data.length; i += 4) if (data[i + 3]) {
-      const x = i / 4 % width, y = Math.floor(i / 4 / width);
-      x0 = Math.min(x0, x); y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-    }
-    if (x1 < 0) continue;
-    bounds.push({ pose, x0, y0, x1, y1 });
-    left = Math.min(left, x0); top = Math.min(top, y0);
-    right = Math.max(right, x1); bottom = Math.max(bottom, y1);
-  }
-  let dx = 0, dy = 0, note;
-  const cut = left === 0 || top === 0 || right === width - 1 || bottom === height - 1;
-  if (cut || right - left + 1 > w - 2 * margin || bottom - top + 1 > h - 2 * margin) {
-    note = `Could not leave a ${margin} px margin. Kept the original position. ` +
-      `Need ${missingSpace(bounds, width, height, pad + margin)}. ` +
-      (cut ? 'Move marks closer to the canvas.' : 'Reduce the drawing or its range of motion.');
-  } else if (right >= 0) {
-    dx = Math.max(pad + margin - left, Math.min(0, pad + w - margin - 1 - right));
-    dy = Math.max(pad + margin - top, Math.min(0, pad + h - margin - 1 - bottom));
-    if (dx || dy) note = `Shifted ${frames[0].pose ? 'every frame' : 'the drawing'} by [${dx},${dy}] for a ${margin} px margin.`;
-  }
-  const x0 = Math.max(0, pad - dx), x1 = Math.min(width, pad - dx + w);
-  for (const frame of frames) {
-    const data = new Uint8ClampedArray(w * h * 4);
-    for (let y = Math.max(0, pad - dy); y < Math.min(height, pad - dy + h); y++) {
-      const start = y * width + x0;
-      data.set(frame.data.subarray(start * 4, (start + x1 - x0) * 4), ((y + dy - pad) * w + x0 + dx - pad) * 4);
-    }
-    frame.data = data;
-  }
-  return note;
-}
-
-function padding(width, height, margin) {
-  integer(margin, 'margin', 0, Math.floor((Math.min(width, height) - 1) / 2));
-  return margin ? margin + 1 : 0;
-}
-
 // A single native PNG, with the same brushes and optional margin as a sprite. No atlas or game files.
 export async function still(file, width, height, draw, options = {}) {
   if (typeof file !== 'string' || !/\.png$/i.test(file)) fail('file', 'expected a PNG path ending in .png');
@@ -467,12 +401,12 @@ export async function still(file, width, height, draw, options = {}) {
   integer(height, 'height', 1, STILL_SIDE);
   const problem = frameTotalProblem(1, width, height);
   if (problem) fail('size', problem);
-  fields(options, ['margin'], 'options');
-  const { margin = 0 } = options, pad = padding(width, height, margin);
+  fields(options, ['margin', 'fit'], 'options');
+  const plan = framing(width, height, options), { pad } = plan;
   const p = canvas(width + 2 * pad, height + 2 * pad, pad);
   await draw(p);
   const image = { data: p.data };
-  const note = margin && frameTogether([image], width, height, margin, pad);
+  const note = pad && frameTogether([image], width, height, plan);
   await writeFileGroup([{ file, data: encodePNG(image.data, width, height) }], false);
   return { file, width, height, notes: note ? [note] : [] };
 }
@@ -481,9 +415,9 @@ export async function still(file, width, height, draw, options = {}) {
 async function drawClips(width, height, timing, draw, options, single) {
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);
-  fields(options, ['scale', 'background', 'dither', 'margin', ...(single ? [] : ['look'])], 'options');
-  const { margin = 0, ...pack } = options;
-  const pad = padding(width, height, margin);
+  fields(options, ['scale', 'background', 'dither', 'margin', 'fit', ...(single ? [] : ['look'])], 'options');
+  const { margin, fit, ...pack } = options;
+  const plan = framing(width, height, { margin, fit }), { pad } = plan;
   const { checkDither, timed } = await import('./pack-clip.js');
   checkDither(options);
   if (options.look !== undefined) boolean(options.look, 'look');
@@ -510,7 +444,7 @@ async function drawClips(width, height, timing, draw, options, single) {
       if (pad) frames[i].pose = [key, i];
     }
   }
-  const note = margin && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, margin, pad);
+  const note = pad && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, plan);
   return { clips, pack: { ...pack, autoScale: 4 }, note };
 }
 
