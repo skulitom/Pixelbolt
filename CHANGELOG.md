@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Draw [curved strokes](docs/agent-craft.md#drawing-tools) with `curve` in `pixelbolt/draw`. Try `curve('gold',[5,1],3,11,6,1,15,8)` for a lit taper. One or two controls steer the bend.
+
 - Use [palette names](docs/agent-craft.md#ink) directly on shapes and strokes in drawing scripts. Try `oval('gold',8,8,5)` for a lit disk, `gold0` for a dark edge or `gold6` for a highlight. Existing ink names and three-key ramps keep their meaning.
 
 - Draw [just the game images](docs/agent-craft.md#brushes) with `sheet` from `pixelbolt/draw`. It writes a compact timed JSON atlas, a PNG sheet, native frame PNGs and GIFs. Each PNG uses an exact palette only when smaller. Use `sprite` for the full bundle with players and engine files.

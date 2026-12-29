@@ -1093,3 +1093,81 @@ test('registered keys and colours win over a palette or swatch with the same nam
   assert.equal(pixel(image, 0, 6), '001122ff');
   assert.equal(pixel(image, 1, 6), 'aabbccff');
 });
+
+test('thin curves follow the arch without gaps, extra corners or double alpha', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'arch.png'), 13, 11, ({ curve }) => {
+    curve('#fff8', 1, 1, 9, 6, -5, 11, 9);
+  });
+  const frame = await picture(dir, 'arch.png');
+  const arch = [
+    '.............',
+    '.............',
+    '.....###.....',
+    '....#...#....',
+    '...#.....#...',
+    '...#.....#...',
+    '..#.......#..',
+    '..#.......#..',
+    '.#.........#.',
+    '.#.........#.',
+    '.............'
+  ];
+  for (const [y, row] of arch.entries()) for (let x = 0; x < row.length; x++) {
+    assert.equal(pixel(frame, x, y), row[x] === '#' ? 'ffffff88' : '00000000', x + ',' + y);
+  }
+});
+
+test('cubic strokes keep their taper, light and alpha in either direction and across a crop', async t => {
+  const dir = await folder(t), widths = Object.freeze([1, 8, 6, 2]);
+  await sheet(dir, 'wave', 24, 20, { turn: [90, 90, 90, 90] }, ({ curve, layer }, i) => {
+    const offset = i === 2 ? -6 : 0;
+    layer(offset, offset, null, () => {
+      const c = i === 3 ? '#ddd8' : ['#3458', '#78a8', '#def8'];
+      if (i === 1) curve(c, widths, 19.5, 6, 16, 23, 4, -2, 3, 15);
+      else curve(c, [2, 6, 8, 1], 3, 15, 4, -2, 16, 23, 19.5, 6);
+    });
+  });
+  const [a, b, c, d] = await Promise.all([0, 1, 2, 3].map(i => picture(dir, `frames/turn-${i}.png`)));
+  assert.deepEqual(a, b);
+  const tones = new Set();
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 24; x++) {
+    const color = pixel(a, x, y);
+    tones.add(color);
+    assert.equal(color.slice(-2), pixel(d, x, y).slice(-2));
+    if (x >= 6 && y >= 6) assert.equal(color, pixel(c, x - 6, y - 6));
+  }
+  assert.deepEqual(tones, new Set(['00000000', '33445588', '7788aa88', 'ddeeff88']));
+});
+
+test('curves accept two end widths, retrace a half-pixel row and compose with masks', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'tail.png'), 16, 14, ({ curve, clip, cut }) => {
+    curve('#fff', [5, 1], 3, 3, 7, 3, 11, 3);
+    clip(() => curve('#f00', 1, -16384, 3, 16384, 3, -16384, 3, 16384, 3));
+    cut(() => curve('#000', 1, 7, 3, 7, 3, 7, 3));
+    curve('#ff08', 1, 1, 9.5, 13, 9.5, 13, 9.5, 1, 9.5);
+  });
+  const frame = await picture(dir, 'tail.png');
+  assert.equal(pixel(frame, 3, 1), 'ffffffff');
+  assert.equal(pixel(frame, 11, 4), '00000000');
+  for (let x = 0; x < 16; x++) {
+    assert.equal(pixel(frame, x, 3), x > 0 && x < 12 && x !== 7 ? 'ff0000ff' : '00000000');
+    assert.equal(pixel(frame, x, 9), '00000000');
+    assert.equal(pixel(frame, x, 10), x > 0 && x <= 10 ? 'ffff0088' : '00000000');
+  }
+});
+
+test('curves reject incomplete coordinates and invalid brush sizes before writing', async t => {
+  const dir = await folder(t);
+  const run = (w, ...xy) => still(path.join(dir, 'bad.png'), 8, 8, ({ curve }) => curve('gold', w, ...xy));
+  await assert.rejects(run(1, 0, 1, 2, 3), /curve.*controls/);
+  await assert.rejects(run(1, 0, 1, 2, 3, 4, 5, 6), /curve.*controls/);
+  await assert.rejects(run(1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9), /curve.*controls/);
+  await assert.rejects(run(1, 0, 1, NaN, 3, 4, 5), /coordinate/);
+  await assert.rejects(run([1, 2, 3], 0, 1, 2, 3, 4, 5, 6, 7), /curve.width/);
+  for (const width of [0, 1025, [1], [1, 0], [1, 1.2, 3], [1, , 2]]) {
+    await assert.rejects(run(width, 12, 12, 14, 12, 16, 12), /curve.width/);
+  }
+  assert.deepEqual(await readdir(dir), []);
+});

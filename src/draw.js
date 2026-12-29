@@ -11,6 +11,7 @@
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
+// Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // Frame all clips together. The optional margin only translates. Fit can also remove shared seams.
 // Never shift poses independently or redraw a callback.
@@ -22,7 +23,8 @@ import { encodePNG } from './png.js';
 import { framing, frameTogether } from './draw-frame.js';
 import { writeFileGroup } from './write-group.js';
 
-const coord = n => Math.round(number(n, 'coordinate', -16384, 16384));
+const position = n => number(n, 'coordinate', -16384, 16384);
+const coord = n => Math.round(position(n));
 
 // Seven swatches from outline to highlight. Short calls choose the strongest steps for each
 // count. A full row with dots can keep just a few colours, e.g. ink('abc....', 'navy').
@@ -52,6 +54,70 @@ for (const [name, text] of Object.entries(INKS)) {
   row.forEach((tone, i) => solid.set(name + i, tone));
   solid.set(name, row[SWATCHES[1]]);
   ramps.set(name, Array.from(SWATCHES[3], i => row[i]));
+}
+
+// A width per vertex tapers each straight segment in steps along its longer axis.
+function polyline(xy, widths, mark) {
+  for (let i = 2; i < xy.length; i += 2) {
+    const x = xy[i - 2], y = xy[i - 1], x2 = xy[i], y2 = xy[i + 1];
+    const a = widths.length === 1 ? widths[0] : widths[i / 2 - 1];
+    const b = widths.length === 1 ? a : widths[i / 2];
+    if (a === b) { paintLine(x, y, x2, y2, (u, v) => mark(u, v, a)); continue; }
+    // A Bresenham step advances one pixel on the longer axis, regardless of visiting order.
+    const length = Math.max(Math.abs(x2 - x), Math.abs(y2 - y));
+    paintLine(x, y, x2, y2, (u, v) => {
+      const d = Math.max(Math.abs(u - x), Math.abs(v - y));
+      mark(u, v, length ? Math.round((a * (length - d) + b * d) / length) : Math.max(a, b));
+    });
+  }
+}
+
+// The derivative of a Bézier is a weighted average of consecutive differences times
+// its degree. Step often enough for neither axis to advance a whole pixel at once.
+// Traverse the controls in a canonical order so rounding and corner choices also
+// agree when a caller reverses a curve. Keep fractional coordinates until sampling.
+function bezier(xy, widths, mark) {
+  const xs = xy.filter((_, i) => i % 2 === 0), ys = xy.filter((_, i) => i % 2 === 1);
+  const axes = [xs, ys, widths];
+  let steps = 1, direction = 0;
+  for (const axis of axes) {
+    for (let i = 1; i < axis.length; i++) {
+      const speed = Math.abs(axis[i] - axis[i - 1]) * (axis.length - 1);
+      steps = Math.max(steps, Math.floor(speed) + 1);
+      direction ||= axis[i - 1] - axis[axis.length - i];
+    }
+  }
+  if (direction > 0) for (const axis of axes) axis.reverse();
+  // Evaluate relative to a whole-pixel origin so an integer translation cannot
+  // flip a sample on a rounding boundary. Equal coordinates stay exactly equal.
+  function sampler(values) {
+    const base = Math.floor(values[0]), [a, b, c, d] = values.map(v => v - base);
+    if (b === undefined) return () => base;
+    const mix = (x, y, t) => x + (y - x) * t;
+    return t => {
+      const ab = mix(a, b, t);
+      if (c === undefined) return base + Math.round(ab);
+      const bc = mix(b, c, t), abc = mix(ab, bc, t);
+      if (d === undefined) return base + Math.round(abc);
+      const bcd = mix(bc, mix(c, d, t), t);
+      return base + Math.round(mix(abc, bcd, t));
+    };
+  }
+  const [atX, atY, atWidth] = axes.map(sampler);
+  // Keep one pending brush mark. Skip duplicates and cut the corner of a one-pixel
+  // stair step if the previous and next marks already meet diagonally.
+  let x0, y0, x, y, w;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, a = atX(t), b = atY(t), size = atWidth(t);
+    if (x === a && y === b) { w = Math.max(w, size); continue; }
+    if (w === 1 && x0 !== undefined && Math.abs(x0 - a) === 1 && Math.abs(y0 - b) === 1) {
+      x = a; y = b; w = size;
+      continue;
+    }
+    if (w !== undefined) mark(x, y, w);
+    x0 = x; y0 = y; x = a; y = b; w = size;
+  }
+  mark(x, y, w);
 }
 
 function canvas(width, height, pad) {
@@ -225,15 +291,21 @@ function canvas(width, height, pad) {
     polygonSpans(points, true, () => {}, (y, a, b) => rows.push([y, a, b]));
     fill(c, rows);
   }
-  // Sweep a round nib. Overlapping marks of the same stroke take alpha only once.
   function line(c, w, ...xy) {
     if (xy.length < 4 || xy.length % 2) fail('line', 'expected two or more x,y pairs');
-    xy = xy.map(coord);
-    const sizes = Array.isArray(w) ? w : null;
-    if (sizes) {
-      if (sizes.length * 2 !== xy.length) fail('line.width', 'give one width per x,y pair');
-      for (const size of sizes) integer(size, 'line.width', 1, CANVAS_SIDE);
-    } else integer(w, 'line.width', 1, CANVAS_SIDE);
+    stroke(c, w, xy.map(coord), false);
+  }
+  function curve(c, w, ...xy) {
+    if (xy.length !== 6 && xy.length !== 8) fail('curve', 'expected a start, one or two controls and an end as x,y pairs');
+    stroke(c, w, xy.map(position), true);
+  }
+  // Sweep a round nib. Overlapping marks of the same stroke take alpha only once.
+  function stroke(c, w, xy, curved) {
+    const widths = Array.isArray(w) ? [...w] : [w], field = curved ? 'curve.width' : 'line.width';
+    if (Array.isArray(w) && widths.length * 2 !== xy.length && !(curved && widths.length === 2)) {
+      fail(field, curved ? 'give start and end widths or one per x,y pair' : 'give one width per x,y pair');
+    }
+    for (const size of widths) integer(size, field, 1, CANVAS_SIDE);
     const tones = shades(c), rgba = tones[0], ramp = tones.length > 1;
     const seen = !ramp && rgba[3] < 255 ? new Set() : null;
     // A shaded stroke is the union of round brush marks. Keep the deepest point at each pixel,
@@ -241,11 +313,11 @@ function canvas(width, height, pad) {
     let x0 = 0, y0 = 0, pitch = width, tall = height;
     if (ramp) {
       // Only allocate and light the rectangle this stroke can cover, even on a large sheet.
-      const radius = Math.floor((sizes ? sizes.reduce((a, b) => Math.max(a, b)) : w) / 2);
+      const radius = Math.floor(widths.reduce((a, b) => Math.max(a, b)) / 2);
       let x1 = 0, y1 = 0;
       x0 = width; y0 = height;
       for (let i = 0; i < xy.length; i += 2) {
-        const x = xy[i] + left, y = xy[i + 1] + top;
+        const x = Math.round(xy[i]) + left, y = Math.round(xy[i + 1]) + top;
         x0 = Math.min(x0, x - radius); x1 = Math.max(x1, x + radius + 1);
         y0 = Math.min(y0, y - radius); y1 = Math.max(y1, y + radius + 1);
       }
@@ -268,17 +340,8 @@ function canvas(width, height, pad) {
         put(x + i, y + j, rgba);
       }
     }
-    for (let i = 2; i < xy.length; i += 2) {
-      const x = xy[i - 2], y = xy[i - 1], x2 = xy[i], y2 = xy[i + 1];
-      const a = sizes ? sizes[i / 2 - 1] : w, b = sizes ? sizes[i / 2] : w;
-      if (a === b) { paintLine(x, y, x2, y2, (u, v) => mark(u, v, a)); continue; }
-      // A Bresenham step advances one pixel on the longer axis, regardless of visiting order.
-      const length = Math.max(Math.abs(x2 - x), Math.abs(y2 - y));
-      paintLine(x, y, x2, y2, (u, v) => {
-        const d = Math.max(Math.abs(u - x), Math.abs(v - y));
-        mark(u, v, length ? Math.round((a * (length - d) + b * d) / length) : Math.max(a, b));
-      });
-    }
+    if (curved) bezier(xy, widths, mark);
+    else polyline(xy, widths, mark);
     if (depth) {
       // The height in half pixels. A weighted difference across the eight neighbours lights the
       // top left. Taking the slope after the whole stroke avoids seams at joints and tapers.
@@ -394,7 +457,7 @@ function canvas(width, height, pad) {
     }
   }
   return {
-    ink, dot, stamp, box, oval, arc, polar, poly, line, layer, mirror, glow,
+    ink, dot, stamp, box, oval, arc, polar, poly, line, curve, layer, mirror, glow,
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {
       if (bounds) {
