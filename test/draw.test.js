@@ -504,7 +504,8 @@ test('the short still guide delivers one native PNG in a new folder', async t =>
   // The runnable example leaves room for the whole outline after an edit near the edge.
   const edit = (await helpText('draw', 'png', 'mcp')).replace("'coin.png'", 'process.argv[1]')
     .replace('7,7,5,3,-30', '11,7,4,3,0');
-  execFileSync(process.execPath, ['--input-type=module', '-e', edit, path.join(dir, 'edit.png')], { cwd });
+  const notes = execFileSync(process.execPath, ['--input-type=module', '-e', edit, path.join(dir, 'edit.png')], { cwd, encoding: 'utf8' });
+  assert.match(notes, /^Shifted the drawing by \[-2,0\] for a 1 px margin\./);
   const changed = await picture(dir, 'edit.png');
   assert.equal(pixel(changed, 14, 7), '571435ff');
   for (let i = 0; i < 16; i++) assert.equal(pixel(changed, 15, i), '00000000');
@@ -1724,4 +1725,67 @@ test('opaque rows keep both clipped ends, clear reused groups and respect alpha 
   assert.deepEqual(at(13,10), [175,50,29,128]);
   assert.deepEqual(at(4,9), [11,6,32,255]);
   assert.deepEqual(at(5,9), [0,0,0,0]);
+});
+
+test('an eye keeps a dark pupil and rim, a glass orb transmits light and a blink leaves just a lid', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'eye.png'), 26, 11, ({ eye, orb }) => {
+    eye('blue', 5, 5, 4, 4);
+    orb('blue', 15, 5, 4);
+    eye('coal0', 22, 3);
+    eye('blue', 22, 9, 2, 0);
+  });
+  const image = await picture(dir, 'eye.png'), at = (x, y) => pixel(image, x, y);
+  const lid = '100b29ff', shine = 'f1fffeff';
+  for (const x of [5, 15]) {
+    assert.equal(at(x - 1, 3), shine);
+    assert.equal(at(x, 8), 'a4e9faff');
+    for (const [i, j] of [[-4, 0], [3, -3], [0, 4], [4, 0], [0, -4]]) assert.equal(at(x + i, 5 + j), lid);
+    assert.equal(at(x - 4, 1), '00000000');
+  }
+  assert.equal(at(5, 5), lid);
+  assert.equal(at(15, 5), '66b5edff');
+  assert.equal(at(22, 2), 'ffffffff');
+  assert.equal(at(22, 3), '000000ff');
+  for (let i = 20; i <= 24; i++) {
+    assert.equal(at(i, 9), lid);
+    for (const j of [8, 10]) assert.equal(at(i, j), '00000000');
+  }
+});
+
+test('an eye and an orb respect custom inks, clipping and single coverage even at a reflection', async t => {
+  const dir = await folder(t);
+  for (const brush of ['eye', 'orb']) {
+    const render = async (size, start) => {
+      const name = brush + size + '.png';
+      await still(path.join(dir, name), size, size, p => {
+        p.ink('ice', '#3218 #5438 #fed8');
+        p.layer(start, start, null, () => p[brush]('ice', 1, 1, 6, 7));
+      });
+      return picture(dir, name);
+    };
+    const big = await render(19, 8), clipped = await render(10, 0);
+    const inks = new Set();
+    for (let j = 0; j < 19; j++) for (let i = 0; i < 19; i++) {
+      const rgba = pixel(big, i, j);
+      if (i >= 8 && i < 18 && j >= 8 && j < 18) assert.equal(rgba, pixel(clipped, i - 8, j - 8));
+      if (rgba !== '00000000') inks.add(rgba);
+    }
+    assert.deepEqual(inks, new Set(['33221188', '55443388', 'ffeedd88']));
+  }
+  await still(path.join(dir, 'custom.png'), 8, 7, ({ eye, orb, ink }) => {
+    ink({ gold: '#5208' });
+    eye('gold', 2, 3, 2, 3);
+    orb('gold', 6, 3, 0);
+    for (const brush of [eye, orb]) {
+      assert.throws(() => brush('gold', -50, 1, -1), /nonnegative/);
+      assert.throws(() => brush('gold', 1, 1, 2, -1), /nonnegative/);
+      assert.throws(() => brush('gold', 1, 1, Infinity), /coordinate/);
+      assert.throws(() => brush(['gold'], -1, -1, 1), /shadow/);
+    }
+  });
+  const image = await picture(dir, 'custom.png');
+  assert.equal(pixel(image, 1, 2), 'ffffff88');
+  assert.equal(pixel(image, 2, 3), '55220088');
+  assert.equal(pixel(image, 6, 3), '55220088');
 });

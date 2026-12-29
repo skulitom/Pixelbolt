@@ -2,6 +2,7 @@
 // guides, the recipe schema, a complete example, then the schema of each source format. The presets topics are built
 // from examples/ when asked (presets.js), so they are listed here but served by the caller.
 // The draw topic returns one runnable Node example from the same craft notes on either interface.
+// Keep clean runs silent. A shifted crop or a rounded delay must still reach the caller.
 import { readFile } from 'node:fs/promises';
 import { PixelError } from './core.js';
 import { formatJSON } from './export.js';
@@ -267,16 +268,20 @@ function drawingExample(text, name) {
   const script = /^```js\n([\s\S]+?)\n```$/m.exec(selected)?.[1];
   const ramps = /^Ramps `([^`]+)`/m.exec(helpDocument('craft', text, 'Brushes'))?.[1];
   if (!script || !ramps) throw new Error(`Missing drawing example or ramps in the craft notes for ${heading}`);
+  // Some craft examples return the drawing directly for the offline launcher. In a
+  // standalone script show the same notes, one per line, without logging empty arrays.
+  const drawing = script.replace(/^await /m, 'const r=await ')
+    .replace(/ \/\/ May trim$/, '').replace(/\nconsole\.log\(r\.notes\)$/, '');
   const more = {
     GIF: '{ms,loop:false} plays once. Fit can trim.',
-    Brushes: '{ms,loop:false} plays once. Fit can trim. Read notes.',
+    Brushes: '{ms,loop:false} plays once. Fit can trim.',
     Footsteps: 'step(x,y,distance,lift,offset,stance) uses turns for offset and stance. Sample each lift.',
     'Drawing in Node': 'oval(c,x,y,rx,ry) mirror(x,leftFn) clip(fn) cut(fn)'
   }[heading];
   return [
-    '// node draw.mjs', script,
-    '// dot(c,x,y) box(c,x,y,w,h) poly(c,...xy) line/curve(c,width,...xy)',
-    `// Ramps ${ramps}. Suffix 0–6 for solids.`,
+    '// node draw.mjs', drawing, 'r.notes.forEach(n=>console.log(n))',
+    '// dot(c,x,y) box(c,x,y,w,h) poly(c,...xy) line/curve(c,w,...xy)',
+    `// Ramps ${ramps}. Add 0–6.`,
     ...(more ? ['// ' + more] : [])
   ].join('\n') + '\n';
 }

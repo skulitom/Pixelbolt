@@ -328,6 +328,7 @@ test('draw help returns a complete Node module for just the requested delivery',
     // Resolve the import in the checkout but write the output to its own fresh folder.
     const run = cli(['--input-type=module', '-e', 'process.chdir(process.argv[1]);\n' + script, dest], root);
     assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout, '', name);
     assert.ok((await readFile(path.join(dest, output))).length > 0);
     if (name === 'png' || name === 'gif' || name === 'walk') assert.deepEqual(await readdir(dest), [output]);
   }

@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- In [drawing scripts](docs/agent-craft.md#drawing-tools) use `eye('blue',9,8,2,3)` for an iris with a reflection and `eye('blue',9,8,2,0)` to blink. Use `orb('ice',9,8,4)` for glass.
+
 - Add `--brief` to `gif` and `gif-frames` to keep paths, playback, notes and warnings in a short reply. GIF exports skip preparing review pixels unless you ask for a contact sheet.
 
 - Find a specific animation with `pixelbolt presets --find "fox run" --brief`. Read its exact clip name, frame count, playback and total milliseconds in one reply. The full catalog now includes every firing direction of the isometric cannon.

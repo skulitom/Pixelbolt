@@ -19,6 +19,7 @@
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
 // A star paints its whole silhouette once and lights the facets around each tip.
+// A glass surface catches the light above the centre. An eye closes at zero height.
 // Tilted ovals keep narrow tips connected and light the unstretched surface.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // A negative polar distance projects a point back along the ray. Shape radii stay nonnegative.
@@ -60,11 +61,12 @@ const INKS = {
 const SWATCHES = ['', '3', '24', '235', '1245', '12345', '012456', '0123456'];
 
 // A palette name usually selects the same three shades as ink('abc', name). Keep
-// the full ramp for metallic reflections. Single-colour brushes use the midtone.
+// the full ramp for glass and metallic reflections. Single-colour brushes use the midtone.
 const metals = new Set(['gold', 'copper', 'steel']);
-const solid = new Map(), ramps = new Map();
+const solid = new Map(), ramps = new Map(), paints = new Map();
 for (const [name, text] of Object.entries(INKS)) {
   const row = text.split(' ').map(rgb => optionColor(rgb));
+  paints.set(name, row);
   row.forEach((tone, i) => solid.set(name + i, tone));
   solid.set(name, row[SWATCHES[1]]);
   ramps.set(name, metals.has(name) ? row : Array.from(SWATCHES[3], i => row[i]));
@@ -296,12 +298,12 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
 
   // One solid, three tones or a named metal. A named ink such as 'red' stays
   // solid even if 'r', 'e' and 'd' are also keys. Three bare characters are never literal hex.
-  function shades(c) {
+  function shades(c, named = ramps) {
     if (typeof c === 'string' && c.length === 3 && !palette.has(c)) {
       const keys = c.split('');
       if (keys.every(key => palette.has(key))) c = keys;
     }
-    if (ramps.has(c) && !palette.has(c)) return ramps.get(c);
+    if (named.has(c) && !palette.has(c)) return named.get(c);
     if (!Array.isArray(c)) return [color(c)];
     if (c.length !== 3) fail('shade', 'expected [shadow, midtone, light]');
     return Array.from(c, color);
@@ -350,10 +352,43 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
     for (let v = Math.max(y, -top); v <= Math.min(span[1], height - 1 - top); v++) rows.push([v, x, x + w - 1]);
     fill(c, rows, () => span);
   }
+  // Horizontal reach at a row relative to the centre. The row past the tip has no pixels.
+  function ellipseExtent(rx, ry) {
+    return i => Math.abs(i) > ry ? -1 : Math.floor((rx + .5) * Math.sqrt(1 - i * i / ((ry + .5) * (ry + .5))));
+  }
+  // Light through glass brightens the lower edge. Keep the reflection towards the top
+  // left and preserve a dark rim, even on a closed eye. Choose one colour per pixel so
+  // a translucent lens and its glint each blend once.
+  function glass(c, x, y, rx, ry, pupil) {
+    x = coord(x); y = coord(y); rx = coord(rx); ry = coord(ry);
+    if (rx < 0 || ry < 0) fail(pupil ? 'eye' : 'orb', 'expected nonnegative radii');
+    const tones = shades(c, paints);
+    const [dark, low, mid, high, light] = tones.length === 7 ? [tones[0], tones[2], tones[4], tones[5], tones[6]]
+      : tones.length === 3 ? [tones[0], tones[0], tones[1], tones[1], tones[2]]
+      : [tones[0], tones[0], tones[0], tones[0], [255, 255, 255, tones[0][3]]];
+    const gx = Math.floor((rx + 1) * .38), gy = Math.floor((ry + 1) * .45);
+    const glint = Math.floor((Math.min(rx, ry) + 1) * .2) + .25;
+    const extent = ellipseExtent(rx, ry);
+    for (let j = Math.max(-ry, -top - y); j <= Math.min(ry, height - 1 - top - y); j++) {
+      const dx = extent(j), inner = Math.min(dx - 1, extent(Math.abs(j) + 1));
+      for (let i = Math.max(-dx, -x - left); i <= Math.min(dx, width - 1 - left - x); i++) {
+        const u = i / (rx + .5), v = j / (ry + .5);
+        const g = (i + gx) * (i + gx) + (j + gy) * (j + gy);
+        const d = v + .58 * u * u + .14 * u;
+        let tone = d < -.03 ? low : d > .49 ? high : mid;
+        if (pupil && u * u + (v + .12) * (v + .12) * .82 <= .27) tone = dark;
+        if (g <= glint * glint && (i !== 0 || j !== 0)) tone = light;
+        if (Math.abs(i) > inner) tone = dark;
+        paint(x + i, y + j, tone);
+      }
+    }
+  }
+  function eye(c, x, y, rx = 1, ry = rx + 1) { glass(c, x, y, rx, ry, true); }
+  function orb(c, x, y, rx, ry = rx) { glass(c, x, y, rx, ry, false); }
   function ellipse(c, x, y, rx, ry, keep) {
     if (rx < 0 || ry < 0) fail('oval', 'expected nonnegative radii');
     const rows = [];
-    const extent = i => Math.floor((rx + .5) * Math.sqrt(1 - i * i / ((ry + .5) * (ry + .5))));
+    const extent = ellipseExtent(rx, ry);
     for (let i = Math.max(-ry, -top - y); i <= Math.min(ry, height - 1 - top - y); i++) {
       const dx = extent(i);
       rows.push([y + i, x - dx, x + dx]);
@@ -665,7 +700,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1) {
     }
   }
   return {
-    ink, dot, stamp, box, oval, arc, star, polar, poly, line, curve, layer, mirror, glow,
+    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, poly, line, curve, layer, mirror, glow,
     ...motion(elapsed, duration),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {
