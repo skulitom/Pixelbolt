@@ -265,8 +265,8 @@ test('skill install --draw works after a move with Node alone, including presets
   const skillText = await readFile(path.join(skill, 'SKILL.md'), 'utf8');
   const guide = await readFile(path.join(skill, 'DRAWING.md'), 'utf8');
   assert.match(skillText, /^---\nname: pixelbolt-draw\ndescription: .+\n---\n/);
-  assert.ok(Buffer.byteLength(skillText) < 1250);
-  assert.match(skillText, /gold, copper.*slate/);
+  assert.ok(Buffer.byteLength(skillText) < 850);
+  assert.match(skillText, /gold copper.*slate/);
   assert.doesNotMatch(skillText + guide, /npx|npm |node bin|checkout/);
   assert.match(await readFile(path.join(skill, 'PRESETS.txt'), 'utf8'), /\bcampfire\b/);
   assert.ok(await exists(path.join(skill, 'LICENSE')));
@@ -283,7 +283,7 @@ test('skill install --draw works after a move with Node alone, including presets
   const moved = path.join(where.dir, "spaces #é 10% ' & +");
   await rename(skill, moved);
   const scripts = [...(skillText + guide).matchAll(/```js\n([\s\S]*?)```/g)];
-  const expected = ['game/gifs/idle.gif', 'pea.png', 'game/gifs/idle.gif', 'game/gifs/idle.gif', 'sun.gif'];
+  const expected = ['out/gifs/idle.gif', 'game/gifs/idle.gif', 'pea.png', 'sun.gif', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
   assert.equal(scripts.length, expected.length);
   for (const [i, [, script]] of scripts.entries()) {
     const cwd = path.join(where.dir, 'job ' + i);

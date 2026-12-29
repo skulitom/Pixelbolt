@@ -875,3 +875,17 @@ test('direct GIF errors leave no file and do not turn into missing-file notes', 
   await assert.rejects(gif(file, 8, 8, [90,60], (_, i) => { if (i) throw new Error('stopped'); }), /stopped/);
   assert.deepEqual(await readdir(dir), []);
 });
+
+test('the Brushes card lists real drawing palettes and its single script writes a timed sprite', async t => {
+  const dir = await folder(t), cwd = new URL('../', import.meta.url);
+  const text = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'Brushes'], { cwd, encoding: 'utf8' }).replaceAll('\r\n','\n');
+  assert.equal(text, await helpText('craft', 'Brushes', 'mcp'));
+  assert.ok(Buffer.byteLength(text) < 510);
+  const example = text.split('```js\n')[1].split('```')[0].replace("'out'", 'process.argv[1]');
+  execFileSync(process.execPath, ['--input-type=module', '-e', example, dir], { cwd });
+  const image = decodeGIF(await readFile(path.join(dir, 'gifs/idle.gif')));
+  assert.deepEqual([image.width, image.height, image.loop], [96, 96, 0]);
+  assert.deepEqual(image.frames.map(f => f.delay), [80, 120]);
+  const inks = (await helpText('craft', 'Ink')).match(/^Choose ([^.]+)\./m)[1].replaceAll(',', '').replace(' or ', ' ');
+  assert.ok(text.includes(inks));
+});

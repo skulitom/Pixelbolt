@@ -44,6 +44,20 @@ How to draw a character, a creature, a portrait, icons, a prop, a building, tile
 
 Take another route when you have only the MCP tools, or when the user wants an editable recipe or a change to one: then [Drawing by hand](#drawing-by-hand), [Characters](#characters) and [New effects](#new-effects).
 
+## Brushes
+
+```js
+import {sprite,still,gif} from 'pixelbolt/draw'
+await sprite('out','sun',24,24,{idle:[80,120]},({ink,oval},i)=>{
+  ink('abc','gold')
+  oval('abc',12,11+i,8)
+},{margin:1})
+```
+
+`still(file,w,h,fn) gif(file,w,h,ms,fn)`. Once `{ms,loop:false}`.
+`layer(dx,dy,rim,fn) stamp(x,y,'a.b ..a') dot(c,x,y) line(c,w,...xy) poly(c,...xy) box(c,x,y,w,h) mirror(x,leftFn)`.
+Palettes include `gold copper ember ruby rose plum navy blue ice mint leaf steel wood slate`.
+
 ## Still
 
 `node draw.mjs`

@@ -204,7 +204,7 @@ The fourteen presets are in [examples/](examples/) (`*.bodies.json`); agents com
 
 ## Your own drawings, packed
 
-To save a single PNG, [draw a still](docs/agent-craft.md#still) with `still` from `pixelbolt/draw`. Run `node bin/pixelbolt.js help craft Still` for the short script. To write just [one GIF](docs/agent-craft.md#gif), run `node bin/pixelbolt.js help craft GIF`. Pick [ready-made shades](docs/agent-craft.md#ink) with `ink('brh','gold')` or give your own hex colours. For a minimal blinking sprite, run `node bin/pixelbolt.js help craft Sketch` or read [Sketch](docs/agent-craft.md#sketch).
+For the [brushes and palettes](docs/agent-craft.md#brushes) together, run `node bin/pixelbolt.js help craft Brushes`. To save a single PNG, [draw a still](docs/agent-craft.md#still) with `still` from `pixelbolt/draw`. Run `node bin/pixelbolt.js help craft Still` for the short script. To write just [one GIF](docs/agent-craft.md#gif), run `node bin/pixelbolt.js help craft GIF`. Pick [ready-made shades](docs/agent-craft.md#ink) with `ink('brh','gold')` or give your own hex colours. For a minimal blinking sprite, run `node bin/pixelbolt.js help craft Sketch` or read [Sketch](docs/agent-craft.md#sketch).
 
 In Node, [draw and pack in one script](docs/agent-craft.md#drawing-in-node) with `sprite` from `pixelbolt/draw`. Give each pose a duration and draw on a fresh transparent frame. Use a stamp for facial details, a moving layer for the outline of several shapes together, and a three-colour ramp for light and shadow. [Drawing tools](docs/agent-craft.md#drawing-tools) shows how to reflect wings, taper a stroke and keep a glow visible in a GIF. The call saves the native frames, sheet, timed atlas, game files and animation GIFs together.
 

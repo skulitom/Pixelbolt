@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Get the drawing calls, animation clock and palette names in one short example with `help craft Brushes`. The offline drawing skill opens with the same example.
+
 - Drawing a single PNG or GIF in Node now skips loading the game exporters, recipe renderer and compilers.
 
 - Write [one GIF](docs/agent-craft.md#gif) directly from a drawing script, with the same timing, palette and transparency handling as a packed clip.

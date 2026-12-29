@@ -118,21 +118,18 @@ async function drawingFiles(version) {
   const { helpText } = await import('./help.js');
   const { presetReply } = await import('./presets.js');
   const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
-  const sketch = await section('Sketch');
-  const more = await Promise.all(['Still', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset', 'GIF'].map(section));
-  const inks = more[2].match(/^Choose [^.]+\./m)?.[0];
+  const brushes = await section('Brushes');
+  const more = await Promise.all(['Sketch', 'Still', 'GIF', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
   const skill = `---
 name: ${DRAW_SKILL}
-description: Draw original pixel art, still PNGs and animated game sprites offline in Node.js.
+description: Draw still pixel art and animated game sprites offline with Node 20+.
 ---
 
-Use Node 20+. Pass this skill folder. Use fresh paths.
+Run \`${DRAW_COMMAND}\` with this folder. Use fresh paths and check \`notes\`.
 
-${sketch}
+${brushes}
 
-Single files use \`still('a.png',16,16,draw)\` or \`gif('a.gif',16,16,[60,90],draw)\`.
-
-${inks ? inks + ' ' : ''}See [tools](DRAWING.md) and [presets](PRESETS.txt).
+[Examples](DRAWING.md) · [Presets](PRESETS.txt)
 `;
   const { kinds } = await presetReply({ brief: true });
   const names = Object.entries(kinds).map(([kind, list]) => `${kind}: ${list.join(' ')}`).join('\n');

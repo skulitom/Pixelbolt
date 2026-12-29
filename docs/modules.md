@@ -191,7 +191,7 @@ Run `node --test test/organic-motion.test.js test/organic-scene.test.js test/rea
 - `src/share.js`: browser-compatible share links (the recipe in a playground URL's fragment) and recipes inside PNGs (a compressed iTXt chunk, keyword `pixelbolt-recipe`).
   It has no static imports, so the playground serves a byte-identical copy as `playground/share.js`; `test/share.test.js` keeps the two equal.
 - `src/skill.js`: Node-side `pixelbolt skill install`: the pixel art skill on its own in a skills folder (`~/.claude/skills` by default), its commands rewritten to `npx -y pixelbolt@<version>` and the guides, schemas, examples and licence copied beside it, with a SHA-256 manifest so a changed copy is never replaced without `--force`.
-  The separate `--draw` install puts a short guide and this engine in `pixelbolt-draw/`. Keep its examples runnable from a different working directory and after moving the folder. It shares the manifest and replacement checks.
+  The separate `--draw` install puts the `Brushes` guide and this engine in `pixelbolt-draw/`. Keep its examples runnable from a different working directory and after moving the folder. It shares the manifest and replacement checks.
   Both standalone copies of the full skill give a versioned local install for `pixelbolt/draw`, which Node resolves from the script folder even if the CLI ran via npx.
   It never changes `skills/pixelbolt-pixel-art/SKILL.md`, which the package and the plugin ship as written; when that skill cites a new guide, add it to `DOCS`.
 - `studio/`: plain HTML/CSS/JS preview studio; it shares the core renderer.
