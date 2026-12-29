@@ -5,6 +5,7 @@
 // Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
 // Named palettes choose complete swatches. Use a name for a ramp, a suffix for a single
 // swatch and a dot to skip a slot when assigning keys. Existing custom inks take priority.
+// Named metal paints have a narrow highlight. Custom ramps keep their three bands.
 // An exact ink name takes priority over a three-key ramp. Short layer calls keep the current origin.
 // Coordinates round once per local space. The contour is outside the union of a layer's marks,
 // and highlights follow the shape's spans. Moving a shape must never change its light. A reflection copies
@@ -46,14 +47,34 @@ const INKS = {
 };
 const SWATCHES = ['', '3', '24', '235', '1245', '12345', '012456', '0123456'];
 
-// A bare palette uses exactly the same three colours as ink('abc', name). A brush
-// that needs one solid colour uses its midtone. A numeric suffix always means one slot.
+// A palette name usually selects the same three shades as ink('abc', name). Keep
+// the full ramp for metallic reflections. Single-colour brushes use the midtone.
+const metals = new Set(['gold', 'copper', 'steel']);
 const solid = new Map(), ramps = new Map();
 for (const [name, text] of Object.entries(INKS)) {
   const row = text.split(' ').map(rgb => optionColor(rgb));
   row.forEach((tone, i) => solid.set(name + i, tone));
   solid.set(name, row[SWATCHES[1]]);
-  ramps.set(name, Array.from(SWATCHES[3], i => row[i]));
+  ramps.set(name, metals.has(name) ? row : Array.from(SWATCHES[3], i => row[i]));
+}
+
+// A narrow highlight on a metal face, with a little light reflected
+// into the far edge. The swatch numbers refer to the full seven colours.
+function metalFace(depth) {
+  if (depth < .14) return 4;
+  if (depth < .23) return 6;
+  if (depth < .33) return 5;
+  if (depth < .57) return 4;
+  if (depth < .72) return 3;
+  return depth < .87 ? 2 : 3;
+}
+
+// Intermediate bands soften the change as a turning stroke crosses the highlight.
+function metalStroke(light) {
+  if (light >= 32) return 6;
+  if (light >= 20) return 5;
+  if (light >= 1) return 4;
+  return light >= -18 ? 3 : 2;
 }
 
 // A width per vertex tapers each straight segment in steps along its longer axis.
@@ -194,7 +215,7 @@ function canvas(width, height, pad) {
     });
   }
 
-  // A solid colour or three tones from dark to light. A named ink such as 'red' stays
+  // One solid, three tones or a named metal. A named ink such as 'red' stays
   // solid even if 'r', 'e' and 'd' are also keys. Three bare characters are never literal hex.
   function shades(c) {
     if (typeof c === 'string' && c.length === 3 && !palette.has(c)) {
@@ -225,7 +246,8 @@ function canvas(width, height, pad) {
         if (!span) columns.set(x, span = column(x));
         const [y0, y1] = span, u = (x - x0 + .5) / (x1 - x0 + 1), v = (y - y0 + .5) / (y1 - y0 + 1);
         const depth = u * .42 + v * .58;
-        paint(x, y, tones[depth < .30 ? 2 : depth > .61 ? 0 : 1]);
+        const tone = tones.length === 7 ? metalFace(depth) : depth < .30 ? 2 : depth > .61 ? 0 : 1;
+        paint(x, y, tones[tone]);
       }
     }
   }
@@ -343,6 +365,7 @@ function canvas(width, height, pad) {
     if (curved) bezier(xy, widths, mark);
     else polyline(xy, widths, mark);
     if (depth) {
+      const metal = tones.length === 7;
       // The height in half pixels. A weighted difference across the eight neighbours lights the
       // top left. Taking the slope after the whole stroke avoids seams at joints and tapers.
       for (let i = 0; i < depth.length; i++) if (depth[i]) depth[i] = Math.sqrt(depth[i]);
@@ -350,8 +373,11 @@ function canvas(width, height, pad) {
         const p = y * pitch + x;
         if (!depth[p]) continue;
         const slope = step => depth[p + step] - depth[p - step];
-        const light = slope(1) + 4 * slope(pitch) + 3 * slope(pitch + 1) + 2 * slope(pitch - 1);
-        put(x + x0, y + y0, tones[light >= 16 ? 2 : light <= -12 ? 0 : 1]);
+        // A stronger side light brings out thin vertical metal bars.
+        const light = (metal ? 3 : 1) * slope(1) + 4 * slope(pitch) +
+          3 * slope(pitch + 1) + (metal ? 1 : 2) * slope(pitch - 1);
+        const tone = metal ? metalStroke(light) : light >= 16 ? 2 : light <= -12 ? 0 : 1;
+        put(x + x0, y + y0, tones[tone]);
       }
     }
   }

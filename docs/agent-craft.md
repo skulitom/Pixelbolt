@@ -127,7 +127,7 @@ Use ms for a still, `{ms:[80,90],loop:false}` for one play. One ink or three key
 
 ## Ink
 
-Shade with `oval('gold',8,8,5)`. Add 0–6 for a solid (`gold0` dark, `gold6` light). Use `ink('abc','gold')` for `stamp(4,3,'..c .cb ba')`. Give 1–7 keys. Dots skip slots, as in `ink('kd.....','navy')`.
+Metals shine. Try `oval('gold',8,8,5)`. Add 0–6 for a solid (`gold0` dark, `gold6` light). Use `ink('abc','gold')` for `stamp(4,3,'..c .cb ba')`. Give 1–7 keys. Dots skip slots, as in `ink('kd.....','navy')`.
 
 Choose gold, copper, ember, ruby, rose, plum, navy, blue, ice, mint, leaf, steel, wood or slate. For exact colours use `ink('abc','#613 #c62 #fea')`.
 
@@ -141,7 +141,7 @@ For a [compact sheet](#brushes) use `sheet(folder,name,width,height,timing,draw,
 
 For a sprite, use a new output folder each time. The callback receives a fresh transparent canvas, frame number, clip name and elapsed milliseconds. The first pose of each clip starts at zero. Coordinates round to native pixels. Destructure the other functions you need in the same way as `line`. Draw groups synchronously.
 
-- For a shaded shape try `oval('gold',8,8,5)`. Each palette in [Ink](#ink) works directly on shapes and strokes. A single colour such as a dot or a layer contour uses its midtone. Add a number for a solid swatch, from `gold0` to `gold6` in order of brightness. These use lowercase. Custom names take priority, followed by three custom keys on shaded brushes. For a stamp, assign your keys first.
+- For a shaded shape try `oval('gold',8,8,5)`. Each palette in [Ink](#ink) works directly on shapes and strokes. The metal paints `gold`, `copper` and `steel` have a narrow reflection. For three plain bands use `ink('abc','gold')` and paint with `'abc'`. A single colour such as a dot or a layer contour uses its midtone. Add a number for a solid swatch, from `gold0` to `gold6` in order of brightness. These use lowercase. Custom names take priority, followed by three custom keys on shaded brushes. For a stamp, assign your keys first.
 - `ink({brass:'ffcc80'})` names a colour. For ready-made palettes see [Ink](#ink). Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. For a lit fill, arc or stroke, `'krh'` is short for `['k','r','h']` when all three keys exist. An exact name like `ink({red:'#c21'})` always wins over the single keys. The array also takes named and hex colours.
 - `stamp(x,y,image)` places the top left of a native RGBA image. It takes `{width,height,data}` with four straight RGBA bytes per pixel in a `Uint8Array` or `Uint8ClampedArray`. Preset frames fit directly. Use a transparent stamp for an overlay.
 - `await preset('fire-spells:impact')` from `pixelbolt/draw` returns one compiled clip without writing files. It has `width`, `height`, `animation`, `duration` in ms, `timing` for `sprite`, `notes`, and `frames` in playback order. Treat image data as read-only because holds can share pixels. Use `frameAt(ms)` to sample a loop or hold the end of a single play. The `frames` option thins a longer clip, keeping its duration.

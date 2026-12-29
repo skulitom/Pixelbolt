@@ -1046,7 +1046,7 @@ test('a sheet checks output names and fails as a group on a late collision or GI
   assert.deepEqual(await readFile(existing), before);
 });
 
-test('named paints match the same one, three and seven key palettes, including solid stamps', async t => {
+test('palette names and suffixes agree with assigned keys, including solid stamps', async t => {
   const dir = await folder(t);
   const names = (await helpText('craft', 'Ink')).match(/^Choose ([^.]+)\./m)[1].replaceAll(',', '').replace(' or ', ' ').split(' ');
   for (const named of [false, true]) {
@@ -1057,7 +1057,8 @@ test('named paints match the same one, three and seven key palettes, including s
         ink('abcdefg', name);
         ink('z', name);
         ink('rst', name);
-        const paint = named ? name : 'rst';
+        const reflective = ['gold', 'steel', 'copper'].includes(name);
+        const paint = named || reflective ? name : 'rst';
         for (let q = 0; q < 7; q++) dot(named ? name + q : 'abcdefg'[q], q, y);
         dot(named ? name : 'z', 3, y - 2);
         if (named) ink({ u: name + '0', v: name, w: name + '6' });
@@ -1071,6 +1072,37 @@ test('named paints match the same one, three and seven key palettes, including s
   }
   assert.deepEqual(await readFile(path.join(dir, 'true.png')), await readFile(path.join(dir, 'false.png')));
 });
+
+test('metal paints keep a highlight on a face, a vertical bar and a horizontal bar', async t => {
+  const dir = await folder(t);
+  for (const name of ['gold', 'copper', 'steel']) {
+    const file = name + '.png';
+    await still(path.join(dir, file), 44, 32, ({ box, line, ink, dot }) => {
+      ink('abcdefg', name);
+      for (let i = 0; i < 7; i++) dot('abcdefg'[i], i, 0);
+      box(name, 0, 2, 21, 21);
+      box('cdf', 0, 24, 10, 8);
+      line(name, 7, 28, 5, 28, 25);
+      line(name, 7, 15, 28, 21, 28);
+    });
+    const image = await picture(dir, file);
+    const swatch = i => pixel(image, i, 0);
+    const row = Array.from({ length: 7 }, (_, i) => swatch(i));
+    const shades = (x, y, w, h) => {
+      const values = new Set();
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) {
+        values.add(row.indexOf(pixel(image, i, j)));
+      }
+      return values;
+    };
+    assert.deepEqual(shades(0, 2, 21, 21), new Set([2, 3, 4, 5, 6]));
+    assert.deepEqual(shades(25, 14, 7, 1), new Set([2, 3, 4, 5]));
+    assert.deepEqual(shades(17, 25, 1, 7), new Set([2, 3, 4, 5, 6]));
+    assert.equal(pixel(image, 20, 22), swatch(3));
+    assert.deepEqual(shades(0, 24, 10, 8), new Set([2, 3, 5]));
+  }
+});
+
 
 test('registered keys and colours win over a palette or swatch with the same name', async t => {
   const dir = await folder(t);
