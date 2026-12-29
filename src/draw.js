@@ -13,9 +13,9 @@
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
 // An optional clear margin moves the whole set together. Report edge misses by pose.
 // Never shift poses independently or redraw a callback.
-import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem } from './core.js';
-import { fields, integer, number, boolean } from './authoring.js';
-import { blend, polygonSpans, PNG_PIXELS } from './recipe.js';
+import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, frameTotalProblem,
+  blend, polygonSpans, PNG_PIXELS } from './raster.js';
+import { fields, integer, number, boolean } from './source-fields.js';
 import { paintLine, cosDeg, sinDeg } from './craft.js';
 import { encodePNG } from './png.js';
 import { writeFileGroup } from './write-group.js';
@@ -484,7 +484,7 @@ async function drawClips(width, height, timing, draw, options, single) {
   fields(options, ['scale', 'background', 'dither', 'margin', ...(single ? [] : ['look'])], 'options');
   const { margin = 0, ...pack } = options;
   const pad = padding(width, height, margin);
-  const { checkDither, timed } = await import('./pack.js');
+  const { checkDither, timed } = await import('./pack-clip.js');
   checkDither(options);
   if (options.look !== undefined) boolean(options.look, 'look');
   if (options.scale !== undefined) integer(options.scale, 'scale', 1, 16);
@@ -532,7 +532,7 @@ export async function gif(file, width, height, timing, draw, options = {}) {
   const { frames, ms, loop = true } = clips.gif;
   const images = frames.map(({ data }, i) => ({ data, duration: Array.isArray(ms) ? ms[i] : ms }));
   const project = { width, height, frames: images, animations: { gif: { loop, frames: images.map((_, i) => i) } } };
-  const { packedGIF } = await import('./pack.js');
+  const { packedGIF } = await import('./pack-clip.js');
   const encoded = packedGIF(project, 'gif', pack);
   const { scale, duration, notes } = encoded;
   if (note) notes.unshift(note);

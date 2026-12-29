@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Drawing a single PNG or GIF in Node now skips loading the game exporters, recipe renderer and compilers.
+
 - Write [one GIF](docs/agent-craft.md#gif) directly from a drawing script, with the same timing, palette and transparency handling as a packed clip.
 
 - `--force` no longer deletes a file the command was given. `pack` of an earlier export's own `frames/` folder over that export, after some frames were taken out, removed the rest as leftovers, and with them a picture drawn again at another size. `render --from-png` could remove its PNG the same way. Both are refused now, and nothing changes. `pack` also no longer writes over a PNG that it left out because the frames are in folders below it.
