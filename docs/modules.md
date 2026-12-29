@@ -173,6 +173,7 @@ Run `node --test test/organic-motion.test.js test/organic-scene.test.js test/rea
 - `src/mcp-skills.js`: the 2026 Skills extension. Each server reads its optional SKILL.md once on demand. The entry's frontmatter, digest and size describe the same standalone Markdown served by `resources/read`. Run `node --test test/mcp-skills.test.js` after changing it.
 - `src/help.js`: Node-side help topics shared by MCP `pixel_help` and `pixelbolt help <topic> [section]`: the quick start, the guides and the craft notes (`docs/agent-craft.md`, the checklists the pixel art skill points to instead of holding) the schemas and the example.
   A long document is never returned whole unasked: without a name its opening and its `## ` sections, by name one section (a section over 12 KB with `### ` parts lists those, and a part is read the same way), and for a word that starts no heading the paragraphs that mention it.
+  The `draw` topic returns the first JavaScript block of one named craft section with the palette list as a comment. Keep it runnable as a module. Only match known names, never interpolate the request into a script.
   A new long section in the workflow gets `### ` parts.
   A schema topic is its outline, or one part by a path of property names (`helpSchema`), and whole only for `all`; a part named as a topic (`help schema scenes`) is sent to that topic.
   `resolveTopic` reads an alias (`TOPIC_ALIASES`) or a topic's other number (`scene`, `body`) as the topic, and is not listed among the topics.

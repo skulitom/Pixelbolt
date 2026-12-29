@@ -48,9 +48,8 @@ Take another route when you have only the MCP tools, or when the user wants an e
 
 ```js
 import {sheet,still,gif} from 'pixelbolt/draw'
-await sheet('out','sun',24,24,{idle:[80,120]},({layer,oval},i)=>{
-  layer('navy0',()=>oval('gold',12,11+i,8))
-},{fit:1})
+await sheet('out','sun',24,24,{idle:[80,120]},(p,i,key,ms)=>
+  p.layer('navy0',()=>p.oval('gold',12,11+i,8,5)),{fit:1})
 ```
 
 `still(file,w,h,fn) gif(file,w,h,ms,fn)`. Once `{ms,loop:false}`.

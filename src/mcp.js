@@ -412,7 +412,7 @@ export function createToolRunner({ directory, root, version, openExport, onCatal
         { const [topic, part] = resolveTopic(args.topic, args.name); if (topic !== args.topic) { args.topic = topic; if (part !== undefined) args.name = part; } }
         // Markdown topics come back as written (the guide and workflow with their sections listed first); JSON ones without the files' indentation.
         if (args.topic !== undefined && !TOPICS.includes(args.topic)) throw new PixelError('topic', `expected one of ${TOPICS.join(', ')}`);
-        if (args.name !== undefined && args.topic !== 'preset' && !SECTIONED.has(args.topic) && !isSchema(args.topic)) throw new PixelError('name', 'name goes with topic "preset" (the preset whose source to return), "guide", "workflow" and "craft" (the section to return) or a schema topic (the part to return, such as "effects")');
+        if (args.name !== undefined && args.topic !== 'preset' && args.topic !== 'draw' && !SECTIONED.has(args.topic) && !isSchema(args.topic)) throw new PixelError('name', 'name goes with topic "preset" (the preset whose source to return), "draw" (a format such as "gif"), "guide", "workflow" and "craft" (the section to return) or a schema topic (the part to return, such as "effects")');
         if (args.full !== undefined && args.topic !== 'presets') throw new PixelError('full', 'full goes with topic "presets" (every preset\'s file and animations)');
         if (args.find !== undefined && (args.topic !== 'presets' || args.full)) throw new PixelError('find', 'find goes with topic "presets", without full (the presets a few words match)');
         if (args.brief !== undefined && (args.topic !== undefined && args.topic !== 'presets' || args.brief && args.full))

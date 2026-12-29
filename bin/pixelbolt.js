@@ -30,11 +30,12 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            --check writes nothing and exits 1 when one is missing or out of date
   pixelbolt build --init [folder]          Write a first manifest from the folder's recipes and sources
   pixelbolt help [topic] [section]         One reference, as MCP pixel_help gives it: quickstart, guide, workflow,
-                                           craft, schema, example, presets, preset <name>, stack, poses, scenes, autotile,
+                                           craft, draw, schema, example, presets, preset <name>, stack, poses, scenes, autotile,
                                            fx, fluid, wave, crystal, powder, bodies or normals. guide, workflow and craft list
                                            their sections; name one to print it (help craft "Characters"), or give a
                                            word to print the paragraphs that mention it (help guide text). A schema
                                            prints its outline; a path prints one part (help bodies effects.bodies)
+                                           draw gives a Node example (png, gif, sheet, walk or game)
   pixelbolt validate <file.json|-> [more.json ...] [--fps 30]
                                            Validate and describe one or more projects; --fps lists durations off that video frame grid
   pixelbolt inspect <file.json|-> [--out sheet.png] [--grid] [--stack a+b,a+c] [--under other.json:frame]
@@ -254,9 +255,7 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 const OVERVIEW = `Pixelbolt — text to pixels, without dependencies
 
 Draw and export game files
-  pixelbolt help craft Brushes
-  pixelbolt help craft Still
-  pixelbolt help craft GIF
+  pixelbolt help draw png                  Node examples for png, gif, sheet, walk or game
   pixelbolt help craft Sketch
   pixelbolt help craft "Drawing in Node"
   pixelbolt help craft "Packing drawings"
@@ -642,7 +641,7 @@ async function helpTopic([asked, ...words]) {
     if (topic === 'presets' && name !== undefined && !full) throw new Error('help presets lists every preset (--full adds every animation and file); for one preset\'s source run pixelbolt help preset <name>');
     return `${await presetsText(full ? undefined : name, full)}\n`;
   }
-  if (name !== undefined && !SECTIONED.has(topic) && !isSchema(topic)) throw new Error(`help ${topic} has no sections; guide, workflow and craft do, and a schema takes a path such as effects`);
+  if (name !== undefined && topic !== 'draw' && !SECTIONED.has(topic) && !isSchema(topic)) throw new Error(`help ${topic} has no sections; guide, workflow and craft do, and a schema takes a path such as effects`);
   return helpText(topic, name, 'cli');
 }
 try {

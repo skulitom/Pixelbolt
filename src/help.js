@@ -1,13 +1,14 @@
 // Node-side help topics, shared by MCP pixel_help and `pixelbolt help <topic> [section]`: the quick start, the three
 // guides, the recipe schema, a complete example, then the schema of each source format. The presets topics are built
 // from examples/ when asked (presets.js), so they are listed here but served by the caller.
+// The draw topic returns one runnable Node example from the same craft notes on either interface.
 import { readFile } from 'node:fs/promises';
 import { PixelError } from './core.js';
 import { formatJSON } from './export.js';
 
 export const QUICK_START = '../docs/agent-quick-start.md';
 export const HELP_TOPICS = {
-  guide: '../docs/agent-guide.md', workflow: '../docs/art-workflow.md', craft: '../docs/agent-craft.md', schema: '../schema.json', example: '../examples/forest-spirit.json',
+  guide: '../docs/agent-guide.md', workflow: '../docs/art-workflow.md', craft: '../docs/agent-craft.md', draw: '../docs/agent-craft.md', schema: '../schema.json', example: '../examples/forest-spirit.json',
   stack: '../stack.schema.json', poses: '../poses.schema.json', scenes: '../scene.schema.json', autotile: '../autotile.schema.json', fx: '../fx.schema.json', fluid: '../fluid.schema.json', wave: '../wave.schema.json', crystal: '../crystal.schema.json', powder: '../powder.schema.json', bodies: '../bodies.schema.json', normals: '../normals.schema.json'
 };
 export const TOPICS = [...Object.keys(HELP_TOPICS), 'presets', 'preset'];
@@ -252,11 +253,40 @@ export function quickStart(text, via = 'mcp') {
   return lines.join('\n');
 }
 
+// A shell can save the whole reply as draw.mjs. Include only the requested example,
+// plus the same palette and brush names for each format. Never copy caller text into code.
+function drawingExample(text, name) {
+  const key = name === undefined ? 'sheet' : name.trim().toLowerCase();
+  const examples = {
+    png: 'Still', still: 'Still', icon: 'Still', gif: 'GIF', walk: 'Footsteps',
+    sheet: 'Brushes', sprite: 'Brushes', 'sprite sheet': 'Brushes', spritesheet: 'Brushes',
+    game: 'Drawing in Node'
+  };
+  if (!Object.hasOwn(examples, key)) throw new PixelError('name', 'choose png, gif, sheet, walk or game for a Node drawing example');
+  const heading = examples[key], selected = helpDocument('craft', text, heading);
+  const script = /^```js\n([\s\S]+?)\n```$/m.exec(selected)?.[1];
+  const ramps = /^Ramps `([^`]+)`/m.exec(helpDocument('craft', text, 'Brushes'))?.[1];
+  if (!script || !ramps) throw new Error(`Missing drawing example or ramps in the craft notes for ${heading}`);
+  const more = {
+    GIF: '{ms,loop:false} plays once. Fit can trim.',
+    Brushes: '{ms,loop:false} plays once. Fit can trim. Read notes.',
+    Footsteps: 'step(x,y,distance,lift,offset,stance) uses turns for offset and stance. Sample each lift.',
+    'Drawing in Node': 'oval(c,x,y,rx,ry) mirror(x,leftFn) clip(fn) cut(fn)'
+  }[heading];
+  return [
+    '// node draw.mjs', script,
+    '// dot(c,x,y) box(c,x,y,w,h) poly(c,...xy) line/curve(c,width,...xy)',
+    `// Ramps ${ramps}. Suffix 0–6 for solids.`,
+    ...(more ? ['// ' + more] : [])
+  ].join('\n') + '\n';
+}
+
 // A document topic as text: the quick start without a topic, a guide (its opening and sections, one section, or what
 // mentions a word), a schema (its outline, or one part by its path) or the example as written.
 export async function helpText(topic, name, via = 'mcp') {
   const file = topic === undefined ? QUICK_START : HELP_TOPICS[topic], text = await readFile(new URL(file, import.meta.url), 'utf8');
   if (topic === undefined) return quickStart(text, via);
+  if (topic === 'draw') return drawingExample(text.replace(/\r\n/g, '\n'), name);
   if (SECTIONED.has(topic)) {
     const subject = typeof name === 'string' ? subjectOf(name) : undefined;
     try {

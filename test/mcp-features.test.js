@@ -301,6 +301,47 @@ test('every advertised schema help path fits in a single section', async () => {
   }
 });
 
+test('draw help returns a complete Node module for just the requested delivery', async t => {
+  const dir = await temp(t, 'module'), mcp = session({ directory: dir, root: dir, brief: true });
+  t.after(() => { mcp.input.end(); return mcp.running; });
+  await mcp.init();
+  const cli = (args, cwd = dir) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
+  const draw = async name => (await mcp.request('tools/call', { name: 'pixel_help', arguments: { topic: 'draw', name } })).result;
+  const plans = [
+    ['png', 360, 'coin.png'], ['gif', 460, 'sun.gif'], ['sheet', 480, 'out/sun.atlas.json'],
+    ['walk', 950, 'march.gif'], ['game', 760, 'game/wisp.atlas.json']
+  ];
+  for (const [name, limit, output] of plans) {
+    const p = cli([path.join(root, 'bin/pixelbolt.js'), 'help', 'draw', name]);
+    assert.equal(p.status, 0, p.stderr);
+    const script = p.stdout.replaceAll('\r\n', '\n');
+    const reply = await draw(name.toUpperCase());
+    assert.ok(!reply.isError, reply.content[0].text);
+    assert.equal(reply.content[0].text, script);
+    assert.match(script, /^\/\/ node draw\.mjs\nimport .+ from 'pixelbolt\/draw'/);
+    assert.match(script, /Ramps gold copper .*slate/);
+    assert.ok(Buffer.byteLength(script) < limit);
+    assert.doesNotMatch(script, /```/);
+    if (name === 'sheet') assert.equal((await draw()).content[0].text, script);
+    const dest = path.join(dir, name);
+    await mkdir(dest);
+    // Resolve the import in the checkout but write the output to its own fresh folder.
+    const run = cli(['--input-type=module', '-e', 'process.chdir(process.argv[1]);\n' + script, dest], root);
+    assert.equal(run.status, 0, run.stderr);
+    assert.ok((await readFile(path.join(dest, output))).length > 0);
+    if (name === 'png' || name === 'gif' || name === 'walk') assert.deepEqual(await readdir(dest), [output]);
+  }
+  for (const [word, key] of [['icon', 'png'], ['still', 'png'], ['sprite', 'sheet'], ['sprite sheet', 'sheet'], ['spritesheet', 'sheet']])
+    assert.deepEqual((await draw(word)).content, (await draw(key)).content);
+  for (const name of ['', 'unknown', 'constructor', '__proto__', 'sheet\nthrow 1']) {
+    const reply = await draw(name);
+    assert.ok(reply.isError);
+    assert.equal(JSON.parse(reply.content[0].text).path, 'name');
+    assert.match(reply.content[0].text, /choose png, gif, sheet, walk or game/);
+    assert.doesNotMatch(reply.content[0].text, /throw 1|import /);
+  }
+});
+
 test('brief help gives a runnable blink and a reusable revision in either MCP listing', async t => {
   const dir = await temp(t, 'first-recipe'), normal = session({ directory: dir, root: dir }), short = session({ directory: dir, root: dir, brief: true });
   for (const client of [normal, short]) t.after(() => { client.input.end(); return client.running; });
@@ -423,8 +464,9 @@ test('MCP keeps what an agent reads small: brief tool schemas, a quick start, an
     assert.ok(Buffer.byteLength(quick) < 12288, `${Buffer.byteLength(quick)} bytes of quick start`);
     // Every topic the tool offers is named in the quick start and serves its document.
     const topics = listed.find(tool => tool.name === 'pixel_help').inputSchema.properties.topic.enum;
-    assert.deepEqual(topics, ['guide', 'workflow', 'craft', 'schema', 'example', 'stack', 'poses', 'scenes', 'autotile', 'fx', 'fluid', 'wave', 'crystal', 'powder', 'bodies', 'normals', 'presets', 'preset']);
+    assert.deepEqual(topics, ['guide', 'workflow', 'craft', 'draw', 'schema', 'example', 'stack', 'poses', 'scenes', 'autotile', 'fx', 'fluid', 'wave', 'crystal', 'powder', 'bodies', 'normals', 'presets', 'preset']);
     for (const topic of topics) assert.ok(quick.includes(`\`${topic}\``), `the quick start names topic ${topic}`);
+    assert.match((await help('draw'))[0], /^\/\/ node draw\.mjs\nimport \{sheet/);
     assert.match((await help('guide'))[0], /^# Pixelbolt agent authoring guide/);
     assert.match((await help('workflow'))[0], /^# Deliberate pixel art/);
     // No reply is a whole long document unless it is asked for. Without a name, a document is its opening and the list
@@ -471,7 +513,7 @@ test('MCP keeps what an agent reads small: brief tool schemas, a quick start, an
     assert.match(outline, /^# Pixelbolt project\n\n> A schema of \d+ KB, outlined\. To read one part as JSON, call pixel_help with topic "schema" and name "[a-z.]+"/);
     for (const key of Object.keys(whole.properties)) assert.ok(outline.includes(`- \`${key}\``), key);
     assert.ok(size(outline) < 6144, `${size(outline)} bytes of schema outline`);
-    for (const topic of topics.filter(each => !['guide', 'workflow', 'craft', 'example', 'presets', 'preset'].includes(each))) {
+    for (const topic of topics.filter(each => !['guide', 'workflow', 'craft', 'draw', 'example', 'presets', 'preset'].includes(each))) {
       const text = (await help(topic))[0];
       assert.ok(/^# /.test(text) && size(text) < 8192, `${topic}: ${size(text)} bytes of outline`);
     }

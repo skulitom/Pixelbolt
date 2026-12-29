@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Start from a runnable drawing with `pixelbolt help draw png`. Choose `gif`, `sheet`, `walk` or `game` for animation. MCP `pixel_help` returns the same script with topic `draw` and the format as `name`.
+
 - Plant feet against a scrolling ground with `step` and `travel` in drawing scripts. Add a timed bob with `wave`. Try [the eight-pose walk](docs/agent-craft.md#footsteps).
 
 - [Draw in a rotated frame](docs/agent-craft.md#drawing-tools) with signed distances in `polar(x,y,distance,degrees)`. Negative values go backwards along the same line.
