@@ -58,17 +58,17 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
     --paper2d includes the importer and optional --emissive pass. --stable-rims keeps dark rims thin.
     --expect '{"width":32,"height":32,"frames":8}' checks delivery. --animation checks one animation.
   pixelbolt share <file.json|->           Print a playground link for the resolved source recipe
-  pixelbolt gif <file.json|-> --out anim.gif [--animation name] [--scale 1-16] [--background color]
-                                           Share one animation as a GIF; writes only --out
-  pixelbolt gif --preset <name> --out anim.gif [--size 32x32] [--frames 8] [--recolor frost] [--scale 8] [--sheet frames.png]
+  pixelbolt gif <file.json|-> --out anim.gif [--animation name] [--scale 1-16] [--background color] [--brief]
+                                           Share one animation as a GIF. Use --brief for files, playback and notes.
+  pixelbolt gif --preset <name> --out anim.gif [--animation name] [--size 32x32] [--frames 8] [--recolor frost] [--scale 8] [--sheet frames.png] [--brief]
                                            A shipped preset straight to its GIF, in one call: --size, --frames and
                                            --recolor as in compile, --sheet also writes the frames as a contact sheet
                                            to look at, as the GIF shows them (--size, --frames and --sheet work with
                                            a recipe file too)
-  pixelbolt gif <scene.json> --out scene.gif [--scale 1-16] [--fps 25] [--background color] [--sheet frames.png]
+  pixelbolt gif <scene.json> --out scene.gif [--scale 1-16] [--fps 25] [--background color] [--sheet frames.png] [--brief]
                                            A whole scene as one looping GIF, through its duration once; --background
                                            and --sheet as for a recipe (a long scene's sheet is evenly sampled)
-  pixelbolt gif-frames <folder> --fps 25 --out loop.gif [--loops 0] [--background color] [--prefix name_]
+  pixelbolt gif-frames <folder> --fps 25 --out loop.gif [--loops 0] [--background color] [--prefix name_] [--brief]
                                            A GIF from numbered PNG frames (name_0001.png ...); writes only --out
   pixelbolt pack <folder> --out dir [--name hero] [--fps 12] [--timing times.json] [--gif-scale 3] [--look]
                  [--background color | --gif-dither] [--brief | --list-files] [--force]
@@ -286,8 +286,8 @@ const OPTIONS = {
   inspect: ['pin', 'rotate', 'pose-sheet', 'frames', 'animation', 'region', 'grid', 'scale', 'background', 'out', 'force', 'view', 'native', 'diagnostics', 'full', 'max-cells', 'columns', 'step', 'offset', 'every', 'layers', 'reference', 'beside', 'palette', 'guides', 'motion', 'speed', 'ground', 'metadata', 'track', 'stack', 'under'],
   patch: ['changes', 'out', 'image', 'force'],
   render: ['preset', 'size', 'frames', 'recolor', 'from-png', 'changes', 'base', 'out', 'force', 'expect', 'animation', 'brief', 'list-files', 'embed-recipe', 'gif', 'gif-scale', 'look', 'scale', 'columns', 'normal', 'plain', 'name', 'motion-track', 'metadata', 'paper2d', 'emissive', 'stable-rims'],
-  gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps'],
-  'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force'],
+  gif: ['out', 'animation', 'scale', 'background', 'force', 'preset', 'size', 'frames', 'recolor', 'sheet', 'fps', 'brief'],
+  'gif-frames': ['out', 'fps', 'loops', 'background', 'prefix', 'force', 'brief'],
   pack: ['out', 'name', 'fps', 'timing', 'look', 'gif-scale', 'background', 'gif-dither', 'brief', 'list-files', 'force'],
   still: ['out', 'frame', 'scale', 'force'],
   sequence: ['events', 'motion-track', 'out', 'fps', 'animation', 'size', 'scale', 'fit', 'align', 'offset', 'background', 'loops', 'seconds', 'step', 'force'],
@@ -453,6 +453,15 @@ function bundleSummary(summary, directory, files, options) {
   const { name, width, height, colors, animations, warnings, ...rest } = summary;
   const { files: listed, ...paths } = output;
   return { ...rest, ...(warnings?.length && { warnings }), ...paths };
+}
+// Keep the played clip and its output size and clock. Retain all changes, warnings,
+// sampling notes and skipped-frame notices, including for a folder of numbered PNGs.
+function gifSummary(summary, options) {
+  if (!options.brief) return summary;
+  const { name, animations, colors, bytes, transparent, partialAlpha, notes, warnings,
+    source, frameMs, delays, colorsPerFrame, tables, ...delivery } = summary;
+  return { ...delivery, ...(partialAlpha && { partialAlpha }), ...(notes?.length && { notes }),
+    ...(warnings?.length && { warnings }) };
 }
 function inspectOptions({ frames, animation, region, grid, scale, background, view, native, diagnostics, 'max-cells': maxCells, columns, step, offset, every, stack }) {
   if (stack !== undefined && !stack.split(',').every(group => group.split('+').every(Boolean))) throw new Error('--stack expects groups of frame names: body+plate,body+fin (frames joined by +, cells by commas)');
@@ -1031,7 +1040,7 @@ try {
       const input = gifInput ?? await readResolved(positional[0]), { data, sheet: view, ...gif } = sceneGIF(prepareScene(input.document), { ...(options.fps !== undefined && { fps: options.fps }), ...(options.scale !== undefined && { scale: Number(options.scale) }), ...(options.background !== undefined && { background: options.background }), sheet: options.sheet !== undefined });
       // --sheet: the frames as the GIF holds them, as a recipe's gif --sheet draws them; a long scene's evenly sampled.
       const written = await writeOutputs({ file: [options.out, data, '--out'], ...(view && { sheet: [options.sheet, encodePNG(view.sheet.data, view.sheet.width, view.sheet.height), '--sheet'] }) }, options.force, inputsOf(input));
-      print({ ok: true, name: input.document.name, width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps.label, duration: gif.duration, colors: gif.colors, bytes: data.length, ...written, ...sheetShows('sheetShows', view), ...(gif.notes.length && { notes: gif.notes }), ...(input.resolution.warnings && { warnings: input.resolution.warnings }), ...referenced(input) });
+      print(gifSummary({ ok: true, name: input.document.name, width: gif.width, height: gif.height, frames: gif.frames, fps: gif.fps.label, duration: gif.duration, colors: gif.colors, bytes: data.length, ...written, ...sheetShows('sheetShows', view), ...(gif.notes.length && { notes: gif.notes }), ...(input.resolution.warnings && { warnings: input.resolution.warnings }), ...referenced(input) }, options));
     } else if (command === 'gif') {
       const { animationGIF, asGIFShows, gifBackground } = await import('../src/gif.js');
       const { resizeMargins } = await import('../src/resize.js');
@@ -1089,14 +1098,18 @@ try {
       if (pitch) gif.notes.push(pitch);
       // --sheet: the frames of that animation as a contact sheet, to look at before delivering, drawn as the GIF shows
       // them (blended onto --background, or with 1-bit transparency) so what is judged is what is delivered.
-      const under = gifBackground(options.background, project.palette);
-      const shown = { ...project, frames: project.frames.map(frame => ({ ...frame, data: asGIFShows(frame.data, under) })) };
-      // A long play order of big frames is evenly sampled to fit the sheet, as a scene's is.
-      const view = options.sheet !== undefined ? inspectProject(shown, { animation: gif.animation }) : null, sheet = view?.sheet;
+      let view;
+      if (options.sheet !== undefined) {
+        const under = gifBackground(options.background, project.palette);
+        const frames = project.frames.map(frame => ({ ...frame, data: asGIFShows(frame.data, under) }));
+        // A long play order of big frames is evenly sampled to fit the sheet, as a scene's is.
+        view = inspectProject({ ...project, frames }, { animation: gif.animation });
+      }
+      const sheet = view?.sheet;
       const written = await writeOutputs({ file: [options.out, data, '--out'], ...(sheet && { sheet: [options.sheet, encodePNG(sheet.data, sheet.width, sheet.height), '--sheet'] }) }, options.force, inputsOf(input));
       // The cut is already said once: the clipping it causes is not a second problem.
       const margins = resized && resizeMargins(resized, [project.width, project.height]);
-      print({ ok: true, name: project.name, ...gif, ...(names.length > 1 && { animations: names }), ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...written, ...sheetShows('sheetShows', view), warnings: [...warnings, ...project.warnings.filter(text => !(resized?.cut && text.startsWith('Some drawing falls outside the canvas')))], ...(options.preset === undefined && referenced(input)) });
+      print(gifSummary({ ok: true, name: project.name, ...gif, ...(names.length > 1 && { animations: names }), ...(margins && { margins }), ...(kept && { kept }), ...(recolored && { recolored }), ...written, ...sheetShows('sheetShows', view), warnings: [...warnings, ...project.warnings.filter(text => !(resized?.cut && text.startsWith('Some drawing falls outside the canvas')))], ...(options.preset === undefined && referenced(input)) }, options));
     } else if (command === 'gif-frames') {
       if (!positional[0] || positional[0] === '-') throw new Error('gif-frames requires a folder of numbered PNG frames');
       if (!options.out || !/\.gif$/i.test(options.out)) throw new Error('gif-frames requires --out <new.gif>');
@@ -1104,7 +1117,7 @@ try {
       const { folderGIF } = await import('../src/frame-folder.js');
       const { data, ...gif } = folderGIF(positional[0], { fps: options.fps, ...(options.loops !== undefined && { loops: strictNumber(options.loops) }), ...(options.background !== undefined && { background: options.background }), ...(options.prefix !== undefined && { prefix: options.prefix }) });
       const written = await writeOutputs({ file: [options.out, data, '--out'] }, options.force);
-      print({ ok: true, ...gif, bytes: data.length, ...written });
+      print(gifSummary({ ok: true, ...gif, bytes: data.length, ...written }, options));
     } else if (command === 'pack') {
       if (!positional[0] || positional[0] === '-') throw new Error('pack requires a folder of PNG frames, named walk_00.png, walk_01.png and so on');
       if (!options.out) throw new Error('pack requires --out <new folder>');

@@ -160,7 +160,17 @@ export function checkCompiledPresets(fluidExamples) {
       // A rigid-body preset says what it shows before what it is made of, so a search by subject finds it.
       if (entry.kind === 'stack') assert.match(entry.for, /^[A-Z][^.]+\. (A solid of \d+ slices|A solid with \d+ moving part|\d+ moving parts)/, `${entry.name}: ${entry.for}; add its line to STACK_SHOW in src/presets.js`);
       if (entry.kind === 'bodies') assert.match(entry.for, /^[A-Z][^.]+\. (Simulated rigid bodies: |Cloth)/, `${entry.name}: ${entry.for}; add its line to BODIES_SHOW in src/presets.js`);
-      for (const [name, item] of Object.entries(project.animations).slice(0, 12)) assert.equal(entry.animations[name], `${item.frames.length} frames, ${item.loop ? 'loop' : 'one-shot'}`);
+      const actual = Object.entries(project.animations), shown = actual.slice(0, 20);
+      assert.deepEqual(Object.keys(entry.animations), shown.map(([name]) => name));
+      assert.equal(entry.moreAnimations ?? 0, actual.length - shown.length);
+      if (entry.kind === 'autotile') assert.equal(entry.durations, undefined);
+      for (const [name, item] of shown) {
+        assert.equal(entry.animations[name], `${item.frames.length} frames, ${item.loop ? 'loop' : 'one-shot'}`);
+        if (entry.kind !== 'autotile') {
+          const ms = item.frames.reduce((sum, i) => sum + project.frames[i].duration, 0);
+          assert.equal(entry.durations[name], ms, entry.name + ' ' + name);
+        }
+      }
       // A liquid simulation reads as an effect, never as a character's idle.
       if (entry.kind === 'fluid' && liquid) assert.match(entry.for, /liquid, not a character/);
     }

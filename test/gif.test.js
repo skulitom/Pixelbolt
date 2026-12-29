@@ -442,6 +442,16 @@ test('CLI gif-frames turns a folder of PNG frames into an exact GIF and writes o
   assert.deepEqual((await readdir(dir)).sort(), ['frames', 'loop.gif']);
   const decoded = decodeGIF(await readFile(out));
   assert.deepEqual([decoded.loop, decoded.frames.map(frame => frame.pixels)], [1, [['ff0000', '0000ff', 'clear', '00ff00'], ['0000ff', '0000ff', 'ff0000', 'ff0000'], ['ff0000', 'clear', '0000ff', '0000ff'], ['clear', 'clear', 'ff0000', '0000ff']]]);
+  const small = path.join(dir, 'brief.gif');
+  const brief = run(frames, '--fps', '12.5', '--loops', '2', '--out', small, '--brief');
+  assert.equal(brief.status, 0, brief.stderr);
+  const reply = JSON.parse(brief.stdout);
+  assert.deepEqual(reply, {
+    ok: true, width: 2, height: 2, frames: 4, fps: report.fps, duration: 320, loops: 2,
+    partialAlpha: 2, notes: report.notes, file: reply.file
+  });
+  assert.equal(path.resolve(root, reply.file), small);
+  assert.deepEqual(await readFile(small), await readFile(out));
   // A background blends partial alpha instead; existing files are kept unless --force.
   assert.match(JSON.parse(run(frames, '--fps', '25', '--out', out).stderr).error, /already exists/);
   const matte = JSON.parse(run(frames, '--fps', '25', '--out', out, '--background', '#000000', '--force').stdout);

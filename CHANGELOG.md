@@ -4,6 +4,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Add `--brief` to `gif` and `gif-frames` to keep paths, playback, notes and warnings in a short reply. GIF exports skip preparing review pixels unless you ask for a contact sheet.
+
+- Find a specific animation with `pixelbolt presets --find "fox run" --brief`. Read its exact clip name, frame count, playback and total milliseconds in one reply. The full catalog now includes every firing direction of the isometric cannon.
+
 - Drawing scripts fill opaque rows at once and copy solid brush marks directly. Translucent paint, arcs and soft glows keep their per-pixel coverage.
 
 - Use `layer(...orbit(2,1),'navy0',draw)` to float a drawing around an ellipse. Orbit follows the clip clock and starts again on each animation.

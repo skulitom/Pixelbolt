@@ -46,6 +46,29 @@ test('brief search keeps an exact name, failed measurements, themes and a way fo
   assert.deepEqual(brief('gas').relatedKinds.fluid, ['torch-l', 'torch-s', 'torch-m', 'torch-wall']);
 });
 
+test('brief search gives the exact playback clock of a clip in either order', () => {
+  const item = (name, clip) => ({
+    name, kind: 'poses', size: '24x32', frames: 17, plays: 'loops and one-shots', colors: 7,
+    animations: { [clip]: '5 frames, one-shot', idle: '12 frames, loop' },
+    durations: { [clip]: 425, idle: 1230 }, for: 'Small character.'
+  });
+  const ranger = item('four-way-ranger','aim_Right');
+  const lookup = (text, ...presets) => findListing({ presets }, text, 'find', presets, { brief: true });
+  const aim = { presets: { 'four-way-ranger': 'poses, 24x32, 5 frames, one-shot, 425 ms' }, animation: 'aim_Right' };
+  for (const q of ['four way ranger AIM right', 'aim_Right four-way-ranger', 'FOUR-WAY-RANGER/aim-right']) {
+    assert.deepEqual(lookup(q, ranger, item('aim', 'run')), aim);
+  }
+  const whole = item('four-way-ranger-aim-right','wave');
+  const preset = lookup('four-way-ranger aim-right', ranger, whole);
+  assert.equal(Object.keys(preset.presets)[0], whole.name);
+  assert.equal(preset.animation, undefined);
+  assert.equal(lookup('aim four-way-ranger', ranger).animation, undefined);
+  assert.equal(lookup('fox walk', item('fox','walk'), item('walk','fox')).animation, undefined);
+  assert.equal(lookup('fox walk', { name:'fox', kind:'poses', unmeasured:true }).animation, undefined);
+  assert.equal(lookup('fox walk', { ...item('fox','walk'), durations: {} }).animation, undefined);
+  assert.equal(lookup('ground default', { ...item('ground','default'), kind:'autotile' }).animation, undefined);
+});
+
 test('a list of names never measures and a brief name lookup measures only its matches', async () => {
   const names = await presetReply({ brief: true }, { onCatalog: () => assert.fail('opened the measurement catalog') });
   const entries = await presetEntries();
@@ -168,7 +191,7 @@ test('a search finds what its words mean, and a colour beside them is how to com
   // An animation inside a set is found by its name, and the reply says how to compile it alone.
   assert.deepEqual([names('leaves'), find('leaves').animations], [['effects'], 'Animations by that name: leaves in effects. "animation": "<name>" on the compile (--animation <name>) keeps one alone.']);
   assert.match(find('bolt').animations, /^Animations by that name: projectile-0 to projectile-315 in fire-spells, holy-spells, .*water-spells\./);
-  assert.match(find('level up').animations, /buff in fire-spells, .*; buff, buff-back in holy-spells, ice-spells; aura in hero-magic\./);
+  assert.match(find('level up').animations, /buff in fire-spells, .*; buff, buff-back, buff-front in holy-spells, ice-spells; aura in hero-magic\./);
   assert.equal(find('torch').animations, undefined);
   // Every reply a search word may bring is one an agent reads in passing.
   for (const query of ['bolt', 'level up', 'poison nova', 'a liquid', 'fire']) assert.ok(Buffer.byteLength(JSON.stringify(find(query))) < 4096, query);

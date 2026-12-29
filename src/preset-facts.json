@@ -1,6 +1,6 @@
 {
-  "engine": "392de47213a3bd23a948a428be1f611f83fd2538f67038972221ee2ae18b3f41",
-  "checksum": "ae0876224b8365f5dc19b82ea7dde2a9b40874a35786d8bab7f7d2ecd2b6c206",
+  "engine": "71df763d1908f41d32d4ad0c91c960c107c1a5bfbfe618994407c2915310d32d",
+  "checksum": "eb2d08bc8888da075ccfde2e9e2de6ccf9ba18311f82c461cd499069851188b6",
   "facts": {
     "9e44c140dd2998cf729a6fa008908a2762882a20f8f82e62c2acb4f72f779ff2": {
       "for": "Aquarium bubbles: bubbles. A liquid, not a character.",
@@ -10,6 +10,9 @@
       "colors": 17,
       "animations": {
         "aquarium": "48 frames, loop"
+      },
+      "durations": {
+        "aquarium": 3360
       }
     },
     "a5e4e0a123120aa5fa2e835ea4b40d71fb156c54c196858e3da684208e4b7d20": {
@@ -20,6 +23,9 @@
       "colors": 5,
       "animations": {
         "banner": "24 frames, loop"
+      },
+      "durations": {
+        "banner": 1440
       }
     },
     "baa5fea42fbedf07f2ff4f7916e9cb5e9e5751844857af297ae6d5909e717ffa": {
@@ -30,6 +36,9 @@
       "colors": 17,
       "animations": {
         "blade-bloom": "240 frames, one-shot"
+      },
+      "durations": {
+        "blade-bloom": 9600
       }
     },
     "18fdf623241fdf7d12b1e59541eef03dcdfd6bdf3c49fed8a43ffc0a1b2a4a89": {
@@ -40,6 +49,9 @@
       "colors": 14,
       "animations": {
         "boiling-pot": "48 frames, loop"
+      },
+      "durations": {
+        "boiling-pot": 3360
       }
     },
     "a288a84339b6a02d7bc2746b1bd3665e7e14990975ffe1e8122cf93c618e0096": {
@@ -50,6 +62,9 @@
       "colors": 4,
       "animations": {
         "bouncing-pixel": "220 frames, one-shot"
+      },
+      "durations": {
+        "bouncing-pixel": 8800
       }
     },
     "2bf0903f7731e595caf40274e5032ed179ea7edbdda593fba15a3c794c787b05": {
@@ -60,6 +75,9 @@
       "colors": 12,
       "animations": {
         "campfire": "24 frames, loop"
+      },
+      "durations": {
+        "campfire": 1680
       }
     },
     "67be7c0a421b74f32817a328a51020c34a3cffe3396a158c9589fc8794b2a725": {
@@ -70,6 +88,9 @@
       "colors": 38,
       "animations": {
         "campfire-stones": "32 frames, loop"
+      },
+      "durations": {
+        "campfire-stones": 1920
       }
     },
     "33460674cdeec396992f3b306e3e83cf899b7d6a3b5753279fd219873100b485": {
@@ -80,6 +101,9 @@
       "colors": 38,
       "animations": {
         "cannon-smoke": "44 frames, one-shot"
+      },
+      "durations": {
+        "cannon-smoke": 2640
       }
     },
     "2d299083bc4d82fdd5d1fc61628fc5efd167e052c2bb14df19f71b56eee50639": {
@@ -90,6 +114,9 @@
       "colors": 7,
       "animations": {
         "cape": "120 frames, one-shot"
+      },
+      "durations": {
+        "cape": 4800
       }
     },
     "a2183928dc04d2c59ff7dc18d167562ba8dc98b374d3579c9f559ca8c65dbb96": {
@@ -100,6 +127,9 @@
       "colors": 15,
       "animations": {
         "chimney-smoke": "32 frames, loop"
+      },
+      "durations": {
+        "chimney-smoke": 2560
       }
     },
     "bc84ef6510e0462dd1ec8ccf10f6c40b980c65a7225478bbadd286c2263a8087": {
@@ -110,6 +140,9 @@
       "colors": 4,
       "animations": {
         "spin": "6 frames, loop"
+      },
+      "durations": {
+        "spin": 660
       }
     },
     "be7d617c7d08fb8e21bbf665ae981a2ac254c5e804cfedd3bbef76ea89bd5e26": {
@@ -120,6 +153,9 @@
       "colors": 4,
       "animations": {
         "coin-sparkle": "14 frames, one-shot"
+      },
+      "durations": {
+        "coin-sparkle": 691
       }
     },
     "ef17697d9fcb1a3d06aee54a9685573577cdadc30f5fd8f1b03a36b73f382ddc": {
@@ -130,6 +166,9 @@
       "colors": 16,
       "animations": {
         "turn": "60 frames, loop"
+      },
+      "durations": {
+        "turn": 4200
       }
     },
     "1eda737868957f416668d80a9d6bc57e4e9fed106d1ba235ac0b1f1081b3f09a": {
@@ -140,6 +179,9 @@
       "colors": 12,
       "animations": {
         "crate-smash": "152 frames, one-shot"
+      },
+      "durations": {
+        "crate-smash": 6080
       }
     },
     "9ee989bff94ee61c3d557dc4a98671be9e7d5c7b5ab6fcf896d64a17f62928f5": {
@@ -150,6 +192,9 @@
       "colors": 13,
       "animations": {
         "crate-splash": "120 frames, one-shot"
+      },
+      "durations": {
+        "crate-splash": 6000
       }
     },
     "534b8deed5028f1364ba81f455c27dee238c7d628c5c8b46e3184b5f901b95d9": {
@@ -160,6 +205,9 @@
       "colors": 8,
       "animations": {
         "crate-topple": "140 frames, one-shot"
+      },
+      "durations": {
+        "crate-topple": 5600
       }
     },
     "d1a74baf8426b6710ee68fca0b66f2ac34ac32b1ba3fd33b2fee039cce8f646e": {
@@ -170,6 +218,9 @@
       "colors": 9,
       "animations": {
         "dam-break": "70 frames, one-shot"
+      },
+      "durations": {
+        "dam-break": 4200
       }
     },
     "a32f2792dae572a5243ae4c180b31f660c5d7dcb0f3fc945e0b65c732117ac1d": {
@@ -184,6 +235,13 @@
         "radar": "24 frames, loop",
         "fan": "8 frames, loop",
         "spotlight": "24 frames, loop"
+      },
+      "durations": {
+        "cooldown": 1450,
+        "gauge": 1680,
+        "radar": 1680,
+        "fan": 480,
+        "spotlight": 1680
       }
     },
     "21a2cbf53facdad1b47512a6c1afbc4ed960c83341b4bcf40dcc63f3c415f53d": {
@@ -194,6 +252,9 @@
       "colors": 4,
       "animations": {
         "drip": "24 frames, loop"
+      },
+      "durations": {
+        "drip": 1680
       }
     },
     "5db2559e31bb8c9a956b3f433e03c726cd61ca29163cf5d93090c5373d5a8e55": {
@@ -204,6 +265,9 @@
       "colors": 9,
       "animations": {
         "dry-ice": "64 frames, one-shot"
+      },
+      "durations": {
+        "dry-ice": 4480
       }
     },
     "f6fc92d57cfa7604e4b896aa81691d17c8be6913438d46bcaee20f42dabb30f6": {
@@ -214,6 +278,9 @@
       "colors": 5,
       "animations": {
         "dust-puff": "12 frames, one-shot"
+      },
+      "durations": {
+        "dust-puff": 780
       }
     },
     "590f62474ea86c312e79fe62c689693adea22f09a2f0ec64ef5a3fd8d8ef78ce": {
@@ -224,6 +291,9 @@
       "colors": 8,
       "animations": {
         "dust-wave": "26 frames, one-shot"
+      },
+      "durations": {
+        "dust-wave": 1560
       }
     },
     "5b87e6173910df8907397a5545dd0c735e43df681bc9df46764bffa64e411b3b": {
@@ -238,6 +308,13 @@
         "dust": "11 frames, one-shot",
         "leaves": "12 frames, one-shot",
         "shatter": "12 frames, one-shot"
+      },
+      "durations": {
+        "sparks": 495,
+        "embers": 1120,
+        "dust": 770,
+        "leaves": 840,
+        "shatter": 720
       }
     },
     "bd11fc5841ba549e44aeffceb9c674b18e1dd2ab1a2d1ad862cfa0ac2c097d34": {
@@ -248,6 +325,9 @@
       "colors": 37,
       "animations": {
         "electric-arc": "24 frames, loop"
+      },
+      "durations": {
+        "electric-arc": 1200
       }
     },
     "5d599cf7d6fe53687e68cc710a2724b79742079eae04719f4882c75dae91e232": {
@@ -258,6 +338,9 @@
       "colors": 5,
       "animations": {
         "burn": "4 frames, loop"
+      },
+      "durations": {
+        "burn": 400
       }
     },
     "fa81cc016d914eb7d290346a9189eaa106ed86d7075f131cc86ebc313d6b1c76": {
@@ -268,6 +351,9 @@
       "colors": 8,
       "animations": {
         "explosion": "32 frames, one-shot"
+      },
+      "durations": {
+        "explosion": 1920
       }
     },
     "de0ba172715daaf23a627599580f3875967f2560396761b1dee90467db76e5c1": {
@@ -278,6 +364,9 @@
       "colors": 8,
       "animations": {
         "fire-explosion": "19 frames, one-shot"
+      },
+      "durations": {
+        "fire-explosion": 1131
       }
     },
     "0d85d1baa55818edeed4275cf876643588c3b9cc69b7fe0fccc072b1d69979bb": {
@@ -298,6 +387,19 @@
         "impact": "12 frames, one-shot",
         "area": "19 frames, one-shot",
         "buff": "12 frames, loop"
+      },
+      "durations": {
+        "projectile-0": 480,
+        "projectile-45": 480,
+        "projectile-90": 480,
+        "projectile-135": 480,
+        "projectile-180": 480,
+        "projectile-225": 480,
+        "projectile-270": 480,
+        "projectile-315": 480,
+        "impact": 676,
+        "area": 1201,
+        "buff": 960
       }
     },
     "4996e3af0e3940b04f82d3c509bb6c3bb57b3287de2face2b97c9389e2d3cf87": {
@@ -315,6 +417,16 @@
         "fireball-225": "8 frames, loop",
         "fireball-270": "8 frames, loop",
         "fireball-315": "8 frames, loop"
+      },
+      "durations": {
+        "fireball-0": 480,
+        "fireball-45": 480,
+        "fireball-90": 480,
+        "fireball-135": 480,
+        "fireball-180": 480,
+        "fireball-225": 480,
+        "fireball-270": 480,
+        "fireball-315": 480
       }
     },
     "32612e4af3218ca1619a6efbb0c7ca974cdf9b8f72ce2ae1899ea6d771b1d880": {
@@ -325,6 +437,9 @@
       "colors": 13,
       "animations": {
         "fireball-explosion": "30 frames, one-shot"
+      },
+      "durations": {
+        "fireball-explosion": 1650
       }
     },
     "c14b341b8df0c0fa169fa55d8b44c3702b764f396fef18f3ef2aea121bca857e": {
@@ -335,6 +450,9 @@
       "colors": 4,
       "animations": {
         "flag": "24 frames, loop"
+      },
+      "durations": {
+        "flag": 960
       }
     },
     "d88159b3a94d56568255153f155fc2a2b9c2f42005f3cf95416ef529b80a6750": {
@@ -345,6 +463,9 @@
       "colors": 8,
       "animations": {
         "blast": "32 frames, one-shot"
+      },
+      "durations": {
+        "blast": 1730
       }
     },
     "0e1d0a306822e52c36bde13788050e7339461646f08d04f8f7e4b4b9f7b37d00": {
@@ -355,6 +476,9 @@
       "colors": 31,
       "animations": {
         "forest-waterfall": "24 frames, loop"
+      },
+      "durations": {
+        "forest-waterfall": 1680
       }
     },
     "28434fdae85c3a80f6fcf98c2aa10e452ebcaec6f1f54174fe3af43f0cc72bd0": {
@@ -372,6 +496,16 @@
         "walk-up": "8 frames, loop",
         "walk-right": "8 frames, loop",
         "walk-left": "8 frames, loop"
+      },
+      "durations": {
+        "stand-down": 100,
+        "stand-up": 100,
+        "stand-right": 100,
+        "stand-left": 100,
+        "walk-down": 880,
+        "walk-up": 880,
+        "walk-right": 880,
+        "walk-left": 880
       }
     },
     "5528eec8469b3b0ab6f4784ad10cb43802d24c1c60d1f7d1e11a4ed5f1a3ccb0": {
@@ -390,6 +524,17 @@
         "walk-up": "8 frames, loop",
         "walk-right": "8 frames, loop",
         "walk-left": "8 frames, loop"
+      },
+      "durations": {
+        "stand-down": 100,
+        "stand-up": 100,
+        "stand-right": 100,
+        "stand-left": 100,
+        "cast-down": 510,
+        "walk-down": 880,
+        "walk-up": 880,
+        "walk-right": 880,
+        "walk-left": 880
       }
     },
     "964b77f68584ac7ee0a91b710f2ee55839fdef31a266c4e4e8c4d40466f56a4d": {
@@ -409,6 +554,18 @@
         "walk-up": "8 frames, loop",
         "walk-right": "8 frames, loop",
         "walk-left": "8 frames, loop"
+      },
+      "durations": {
+        "stand-down": 100,
+        "stand-up": 100,
+        "stand-right": 100,
+        "stand-left": 100,
+        "aim-right": 240,
+        "aim-left": 240,
+        "walk-down": 880,
+        "walk-up": 880,
+        "walk-right": 880,
+        "walk-left": 880
       }
     },
     "9150914ded27ee080bc1bdb5083036e47722277ffafb4fd3b5534343567f8eb0": {
@@ -424,6 +581,14 @@
         "run": "8 frames, loop",
         "jump": "7 frames, one-shot",
         "hurt": "2 frames, one-shot"
+      },
+      "durations": {
+        "idle": 1200,
+        "walk": 840,
+        "trot": 560,
+        "run": 480,
+        "jump": 560,
+        "hurt": 160
       }
     },
     "58c398ab55ce4aefbd202d16ac9666076a079a656f6618b61ddb2b483b8d3d80": {
@@ -434,6 +599,9 @@
       "colors": 8,
       "animations": {
         "frost-nova": "24 frames, one-shot"
+      },
+      "durations": {
+        "frost-nova": 1392
       }
     },
     "06785db4a5e6f740024c724db5d5a0258cb40b118b80137250fbb558251fe316": {
@@ -444,6 +612,9 @@
       "colors": 3,
       "animations": {
         "frost-window": "64 frames, one-shot"
+      },
+      "durations": {
+        "frost-window": 4480
       }
     },
     "94744e51668e90c78bfe47b479afbce21a9d8865946d44db42b687d9cc7a93ec": {
@@ -454,6 +625,9 @@
       "colors": 14,
       "animations": {
         "geode": "56 frames, one-shot"
+      },
+      "durations": {
+        "geode": 3920
       }
     },
     "b845988855e1af908dc63130497b2d073186fc9da365afbaac2ad5f0e10261ef": {
@@ -464,6 +638,9 @@
       "colors": 8,
       "animations": {
         "glug": "124 frames, one-shot"
+      },
+      "durations": {
+        "glug": 7440
       }
     },
     "9ae4952603f48cae52020840bffc46228769cabea4220ba92a899e9ce9509a15": {
@@ -484,6 +661,9 @@
       "colors": 6,
       "animations": {
         "ground-slam": "15 frames, one-shot"
+      },
+      "durations": {
+        "ground-slam": 1200
       }
     },
     "1f90602648b230bd299b2fe89fee36e829fae698a1c09cf9ddcfb2eeeefb0047": {
@@ -494,6 +674,9 @@
       "colors": 7,
       "animations": {
         "healing-circle": "21 frames, one-shot"
+      },
+      "durations": {
+        "healing-circle": 1470
       }
     },
     "c8ef06571f353fbec7485c5c543797643847f46a243604a0be063c5a8f3cf86a": {
@@ -509,6 +692,14 @@
         "walk-right": "2 frames, loop",
         "walk-left": "2 frames, loop",
         "hide": "3 frames, one-shot"
+      },
+      "durations": {
+        "idle": 3540,
+        "peek": 1440,
+        "rise": 290,
+        "walk-right": 200,
+        "walk-left": 200,
+        "hide": 430
       }
     },
     "a48c8358b242f1de7e7b0ec8aa0aa32d7037083216f0556885a0a13d2c681280": {
@@ -524,6 +715,14 @@
         "jump": "7 frames, one-shot",
         "attack": "5 frames, one-shot",
         "hurt": "2 frames, one-shot"
+      },
+      "durations": {
+        "idle": 800,
+        "walk": 640,
+        "run": 800,
+        "jump": 560,
+        "attack": 400,
+        "hurt": 160
       }
     },
     "0687784beb2575abe232cd87990f648ecf1d0703bf10674aa4a427b2148c2d07": {
@@ -535,6 +734,10 @@
       "animations": {
         "teleport": "18 frames, one-shot",
         "aura": "12 frames, loop"
+      },
+      "durations": {
+        "teleport": 1260,
+        "aura": 840
       }
     },
     "3ecc7f664ba732bd9aa3a79c3a960b9271cd37464fee16730c32bfd8b900aa60": {
@@ -547,6 +750,11 @@
         "idle": "4 frames, loop",
         "walk": "8 frames, loop",
         "attack": "5 frames, one-shot"
+      },
+      "durations": {
+        "idle": 800,
+        "walk": 640,
+        "attack": 400
       }
     },
     "bebbf7fcd48110e6e2ce546cf981103f40ea98976d0b5bc133b2831d5a05b21d": {
@@ -567,9 +775,24 @@
         "impact": "14 frames, one-shot",
         "area": "16 frames, one-shot",
         "buff": "10 frames, loop",
-        "buff-back": "10 frames, loop"
+        "buff-back": "10 frames, loop",
+        "buff-front": "10 frames, loop"
       },
-      "moreAnimations": 1
+      "durations": {
+        "projectile-0": 480,
+        "projectile-45": 480,
+        "projectile-90": 480,
+        "projectile-135": 480,
+        "projectile-180": 480,
+        "projectile-225": 480,
+        "projectile-270": 480,
+        "projectile-315": 480,
+        "impact": 749,
+        "area": 971,
+        "buff": 800,
+        "buff-back": 800,
+        "buff-front": 800
+      }
     },
     "14c50be6e6c7aba36cd6bd4d678651444a3ec7e58e98575fd6acd67db404e183": {
       "for": "Honey: viscous liquid. A liquid, not a character.",
@@ -579,6 +802,9 @@
       "colors": 9,
       "animations": {
         "honey": "24 frames, loop"
+      },
+      "durations": {
+        "honey": 1680
       }
     },
     "c69a964b1fb21caa8d0ddf5fe10fcea97114e8e7c018f66c522b99a59a46249b": {
@@ -589,6 +815,9 @@
       "colors": 9,
       "animations": {
         "honey-dipper": "56 frames, one-shot"
+      },
+      "durations": {
+        "honey-dipper": 3920
       }
     },
     "691ae141956825bff547dbf90976e42bf5762314438201d4bd276da52bfe5e4f": {
@@ -599,6 +828,9 @@
       "colors": 9,
       "animations": {
         "honey-drop": "44 frames, one-shot"
+      },
+      "durations": {
+        "honey-drop": 3080
       }
     },
     "a9f2c9bc0b0bdd146f86fea7cfe5218f2e479ff5ec092c9691e71149dd6dfe70": {
@@ -609,6 +841,9 @@
       "colors": 9,
       "animations": {
         "hot-stone": "140 frames, one-shot"
+      },
+      "durations": {
+        "hot-stone": 8400
       }
     },
     "91a9f83c984d9c0bd85b597b26bb3555e728adf7484aa334faf405634543044b": {
@@ -619,6 +854,9 @@
       "colors": 8,
       "animations": {
         "hourglass": "120 frames, one-shot"
+      },
+      "durations": {
+        "hourglass": 7200
       }
     },
     "96c01a07d3267583a9fab155ed45dee9bcada08e44c4d16572b1631c2fcb251f": {
@@ -629,6 +867,9 @@
       "colors": 67,
       "animations": {
         "hut-fire": "150 frames, one-shot"
+      },
+      "durations": {
+        "hut-fire": 12450
       }
     },
     "748141297d65e5004203ffc6015036522ea9c829ea96a8cce505b01c4e9ff78c": {
@@ -639,6 +880,9 @@
       "colors": 63,
       "animations": {
         "ice-crystal": "32 frames, loop"
+      },
+      "durations": {
+        "ice-crystal": 2880
       }
     },
     "b8da07ba345de84fd84d261e0739a6b4ac403272ebff124e956a3a1a0ae618f8": {
@@ -649,6 +893,9 @@
       "colors": 13,
       "animations": {
         "ice-melt": "72 frames, one-shot"
+      },
+      "durations": {
+        "ice-melt": 5040
       }
     },
     "cfb22a99b1a3a34f89e9fef8b4277c708f4015aa7a16adf365a30cffd64100ed": {
@@ -659,6 +906,9 @@
       "colors": 6,
       "animations": {
         "ice-shatter": "16 frames, one-shot"
+      },
+      "durations": {
+        "ice-shatter": 1175
       }
     },
     "f1aa5dea6b7fd77b8e6483441f016962c852a7becea17ccb828140b0a3936274": {
@@ -679,9 +929,24 @@
         "impact": "12 frames, one-shot",
         "area": "22 frames, one-shot",
         "buff": "12 frames, loop",
-        "buff-back": "12 frames, loop"
+        "buff-back": "12 frames, loop",
+        "buff-front": "12 frames, loop"
       },
-      "moreAnimations": 1
+      "durations": {
+        "projectile-0": 480,
+        "projectile-45": 480,
+        "projectile-90": 480,
+        "projectile-135": 480,
+        "projectile-180": 480,
+        "projectile-225": 480,
+        "projectile-270": 480,
+        "projectile-315": 480,
+        "impact": 676,
+        "area": 1306,
+        "buff": 960,
+        "buff-back": 960,
+        "buff-front": 960
+      }
     },
     "530be353640b5431cd2ace66cfe6edb85cc36287744cef3fae3917abf4b57e54": {
       "for": "A looping wave pattern: resonate.",
@@ -691,6 +956,9 @@
       "colors": 3,
       "animations": {
         "resonate": "40 frames, loop"
+      },
+      "durations": {
+        "resonate": 2400
       }
     },
     "d336189f6e9ea905ce35f900ed64dc783783025b59b67bedbe1d4eff9741a730": {
@@ -701,6 +969,9 @@
       "colors": 8,
       "animations": {
         "turn": "16 frames, loop"
+      },
+      "durations": {
+        "turn": 1920
       }
     },
     "0e25fc5fa0e22eba7246a9aaf34d2eab35c1001bfd75a9b7e589303f0148dffe": {
@@ -721,9 +992,32 @@
         "scan-315": "8 frames, loop",
         "fire-0": "5 frames, one-shot",
         "fire-45": "5 frames, one-shot",
-        "fire-90": "5 frames, one-shot"
+        "fire-90": "5 frames, one-shot",
+        "fire-135": "5 frames, one-shot",
+        "fire-180": "5 frames, one-shot",
+        "fire-225": "5 frames, one-shot",
+        "fire-270": "5 frames, one-shot",
+        "fire-315": "5 frames, one-shot"
       },
-      "moreAnimations": 5
+      "durations": {
+        "turn": 960,
+        "scan-0": 960,
+        "scan-45": 960,
+        "scan-90": 960,
+        "scan-135": 960,
+        "scan-180": 960,
+        "scan-225": 960,
+        "scan-270": 960,
+        "scan-315": 960,
+        "fire-0": 530,
+        "fire-45": 530,
+        "fire-90": 530,
+        "fire-135": 530,
+        "fire-180": 530,
+        "fire-225": 530,
+        "fire-270": 530,
+        "fire-315": 530
+      }
     },
     "558f60d4701194415757974bcb9632c139e8a1ebf20ab0e5c56634c12480a24d": {
       "for": "A treasure chest whose lid opens, for an isometric map. A solid with 1 moving part; open at every heading.",
@@ -741,6 +1035,17 @@
         "open-225": "6 frames, one-shot",
         "open-270": "6 frames, one-shot",
         "open-315": "6 frames, one-shot"
+      },
+      "durations": {
+        "turn": 960,
+        "open-0": 690,
+        "open-45": 690,
+        "open-90": 690,
+        "open-135": 690,
+        "open-180": 690,
+        "open-225": 690,
+        "open-270": 690,
+        "open-315": 690
       }
     },
     "fde79d2f860c9f46aba5e9a65b56ad9d70aad768d0141578dc56a293182e5339": {
@@ -751,6 +1056,9 @@
       "colors": 16,
       "animations": {
         "turn": "16 frames, loop"
+      },
+      "durations": {
+        "turn": 1920
       }
     },
     "3396e479dbdfa00bab0a90d8696294a2c1b6df7a32f80bcee0440b7f96b35a9d": {
@@ -761,6 +1069,9 @@
       "colors": 5,
       "animations": {
         "turn": "16 frames, loop"
+      },
+      "durations": {
+        "turn": 1920
       }
     },
     "cd98fa095cfe0e5354bb675a98248bcc2c6836c9ef9d7618aacb7132c89700b6": {
@@ -771,6 +1082,9 @@
       "colors": 6,
       "animations": {
         "turn": "16 frames, loop"
+      },
+      "durations": {
+        "turn": 1920
       }
     },
     "0436a3f8686d718702529aa3f60ba2536ab365ba2d3d02aeac450b6b7e86a94f": {
@@ -782,6 +1096,10 @@
       "animations": {
         "water": "4 frames, loop",
         "water-late": "4 frames, loop"
+      },
+      "durations": {
+        "water": 1320,
+        "water-late": 1320
       }
     },
     "ecd36b42ae4a15a40494bc41bee82cbac5f389ece568aa198652f32289001418": {
@@ -792,6 +1110,9 @@
       "colors": 7,
       "animations": {
         "turn": "16 frames, loop"
+      },
+      "durations": {
+        "turn": 1920
       }
     },
     "c0a2d67578f3af928c1f9bec4c6df49e328f673e803ba817c0bec684ae802be8": {
@@ -812,9 +1133,32 @@
         "walk-s": "8 frames, loop",
         "idle-sw": "2 frames, loop",
         "idle-w": "2 frames, loop",
-        "idle-nw": "2 frames, loop"
+        "idle-nw": "2 frames, loop",
+        "idle-n": "2 frames, loop",
+        "idle-ne": "2 frames, loop",
+        "idle-e": "2 frames, loop",
+        "idle-se": "2 frames, loop",
+        "idle-s": "2 frames, loop"
       },
-      "moreAnimations": 5
+      "durations": {
+        "turn": 1120,
+        "walk-sw": 800,
+        "walk-w": 800,
+        "walk-nw": 800,
+        "walk-n": 800,
+        "walk-ne": 800,
+        "walk-e": 800,
+        "walk-se": 800,
+        "walk-s": 800,
+        "idle-sw": 960,
+        "idle-w": 960,
+        "idle-nw": 960,
+        "idle-n": 960,
+        "idle-ne": 960,
+        "idle-e": 960,
+        "idle-se": 960,
+        "idle-s": 960
+      }
     },
     "fc9368c0fa8a615edc21c01d593557dbed4b1a58745c6749684c30f363cd4dd9": {
       "for": "A length of battlement wall one tile long, whose pieces join along an isometric map. A solid of 20 slices seen from every heading, shaded by its ramps.",
@@ -824,6 +1168,9 @@
       "colors": 4,
       "animations": {
         "turn": "16 frames, loop"
+      },
+      "durations": {
+        "turn": 1920
       }
     },
     "6e1f4e6962a545e0f8d0ede7d28d141a61f450c7e9f2f9811d5a240eaec32782": {
@@ -842,6 +1189,17 @@
         "spin-225": "8 frames, loop",
         "spin-270": "8 frames, loop",
         "spin-315": "8 frames, loop"
+      },
+      "durations": {
+        "turn": 960,
+        "spin-0": 960,
+        "spin-45": 960,
+        "spin-90": 960,
+        "spin-135": 960,
+        "spin-180": 960,
+        "spin-225": 960,
+        "spin-270": 960,
+        "spin-315": 960
       }
     },
     "4839216dd78e01592e57f606f02ddc5122a3b62638f4a87461f95220547e9915": {
@@ -852,6 +1210,9 @@
       "colors": 7,
       "animations": {
         "jacobs-ladder": "22 frames, loop"
+      },
+      "durations": {
+        "jacobs-ladder": 1320
       }
     },
     "471b4e6f042737691fc3568ad39e5c2be557f3248f451f9f3b9925fd4684d579": {
@@ -865,6 +1226,12 @@
         "walk": "8 frames, loop",
         "attack": "5 frames, one-shot",
         "hurt": "2 frames, one-shot"
+      },
+      "durations": {
+        "idle": 800,
+        "walk": 640,
+        "attack": 400,
+        "hurt": 160
       }
     },
     "b28f10830606eead10707191b6ce9e764a8263a270f2f9a1fd36eef8903c66aa": {
@@ -875,6 +1242,9 @@
       "colors": 7,
       "animations": {
         "lantern": "76 frames, one-shot"
+      },
+      "durations": {
+        "lantern": 3040
       }
     },
     "e59cfa70cf0f622e27a960a6dcad71d6d791380a83242c0a53b11c5b4a15684b": {
@@ -885,6 +1255,9 @@
       "colors": 6,
       "animations": {
         "lava-bubble": "16 frames, one-shot"
+      },
+      "durations": {
+        "lava-bubble": 1500
       }
     },
     "535bc3a13c958ff352261e07693c18c3fb5f1b63810c35a4e4c27a1d39cd9cd5": {
@@ -895,6 +1268,9 @@
       "colors": 44,
       "animations": {
         "lava-falls": "120 frames, one-shot"
+      },
+      "durations": {
+        "lava-falls": 8040
       }
     },
     "854c3289fed92bb397470e443d18a890510d73c3a42c9522ad302efad532f03e": {
@@ -907,6 +1283,11 @@
         "level-up": "20 frames, one-shot",
         "level-up-back": "20 frames, one-shot",
         "level-up-front": "20 frames, one-shot"
+      },
+      "durations": {
+        "level-up": 1165,
+        "level-up-back": 1165,
+        "level-up-front": 1165
       }
     },
     "69488366d9cc035fe6a257a13342abcb22623dcc85d050806325cc76d4a15bf7": {
@@ -917,6 +1298,9 @@
       "colors": 8,
       "animations": {
         "lightning": "32 frames, one-shot"
+      },
+      "durations": {
+        "lightning": 1920
       }
     },
     "ca0870bd50d0bb972a310f4949af52a21b7fdc292e611f0d8c78b2a0cdc2011a": {
@@ -927,6 +1311,9 @@
       "colors": 15,
       "animations": {
         "lightning-pond": "48 frames, one-shot"
+      },
+      "durations": {
+        "lightning-pond": 2880
       }
     },
     "266645faebef24a519feb7e7084abe48bd6a60a33c8df124c87a93d32656843a": {
@@ -947,6 +1334,19 @@
         "impact": "10 frames, one-shot",
         "area": "20 frames, one-shot",
         "buff": "12 frames, loop"
+      },
+      "durations": {
+        "projectile-0": 480,
+        "projectile-45": 480,
+        "projectile-90": 480,
+        "projectile-135": 480,
+        "projectile-180": 480,
+        "projectile-225": 480,
+        "projectile-270": 480,
+        "projectile-315": 480,
+        "impact": 566,
+        "area": 1191,
+        "buff": 960
       }
     },
     "4a2a6dc13d09a23e133e4c0ec2481b2fec73aa08f2537a077047150036db721b": {
@@ -957,6 +1357,9 @@
       "colors": 5,
       "animations": {
         "lightning-strike": "13 frames, one-shot"
+      },
+      "durations": {
+        "lightning-strike": 697
       }
     },
     "a43a0c2f169ef92bf4f0e43b8a58f5f767dd4be1347bb36198ad07917a10e2bc": {
@@ -967,6 +1370,9 @@
       "colors": 812,
       "animations": {
         "turn": "72 frames, loop"
+      },
+      "durations": {
+        "turn": 4320
       }
     },
     "dfdc142b3795d4ebc86955bb9a0fd7d3bb93c658da1fc92f9321499d7b721428": {
@@ -977,6 +1383,9 @@
       "colors": 5,
       "animations": {
         "magic-swirl": "24 frames, loop"
+      },
+      "durations": {
+        "magic-swirl": 1440
       }
     },
     "ca2b6deebc052d9e363712294f3b215be7fde51f0fc0d9a1cfa3c458fd2294f8": {
@@ -997,6 +1406,9 @@
       "colors": 8,
       "animations": {
         "meteor": "23 frames, one-shot"
+      },
+      "durations": {
+        "meteor": 1380
       }
     },
     "deeffa269f48f3e29467027fad20963ec86e9fd357ea77cd4d2b5118138ab469": {
@@ -1007,6 +1419,9 @@
       "colors": 8,
       "animations": {
         "plank-tip": "80 frames, one-shot"
+      },
+      "durations": {
+        "plank-tip": 4000
       }
     },
     "61716d36b72f3c6b6bf17db6e1d6d450068c85680f0a2551284952e7138eff86": {
@@ -1017,6 +1432,9 @@
       "colors": 7,
       "animations": {
         "plasma-globe": "24 frames, loop"
+      },
+      "durations": {
+        "plasma-globe": 1680
       }
     },
     "0d0276a6bd8b25be1c4e1a59d400412e9424904b5cbd232de649690b67bc88ca": {
@@ -1037,6 +1455,19 @@
         "impact": "12 frames, one-shot",
         "area": "22 frames, one-shot",
         "buff": "12 frames, loop"
+      },
+      "durations": {
+        "projectile-0": 480,
+        "projectile-45": 480,
+        "projectile-90": 480,
+        "projectile-135": 480,
+        "projectile-180": 480,
+        "projectile-225": 480,
+        "projectile-270": 480,
+        "projectile-315": 480,
+        "impact": 676,
+        "area": 1387,
+        "buff": 960
       }
     },
     "a2a3239bdbf3a67b1498cf543fee8a304926d132d2bc2d4709b01f18d7f98eb2": {
@@ -1047,6 +1478,9 @@
       "colors": 10,
       "animations": {
         "pond-freeze": "80 frames, one-shot"
+      },
+      "durations": {
+        "pond-freeze": 5600
       }
     },
     "44ddba498c7d7e8896fa5088d909dac9674964e034c719861e307b486b4a47f0": {
@@ -1057,6 +1491,9 @@
       "colors": 8,
       "animations": {
         "open": "40 frames, loop"
+      },
+      "durations": {
+        "open": 2400
       }
     },
     "76c7c2aa7af170de65311abf58b505c44d4573896a92a78722e1190a86be7ff9": {
@@ -1067,6 +1504,9 @@
       "colors": 7,
       "animations": {
         "potion": "24 frames, loop"
+      },
+      "durations": {
+        "potion": 1680
       }
     },
     "abe26a18e9c43bb96981006e9ccff2725499c26e92a3bdf64baea5ea4b703a5c": {
@@ -1077,6 +1517,9 @@
       "colors": 10,
       "animations": {
         "pyrite": "52 frames, one-shot"
+      },
+      "durations": {
+        "pyrite": 3640
       }
     },
     "47ed1f5957d600d0fd2663f0807b45400c3542ab5271030333101228d71c860e": {
@@ -1087,6 +1530,9 @@
       "colors": 16,
       "animations": {
         "quarry-blast": "32 frames, one-shot"
+      },
+      "durations": {
+        "quarry-blast": 1600
       }
     },
     "46b49693f255553d9f3074e2f2cb4acf4071cff392ae1f1c54f9c1b1fcbfc82b": {
@@ -1097,6 +1543,9 @@
       "colors": 10,
       "animations": {
         "quartz-cluster": "60 frames, one-shot"
+      },
+      "durations": {
+        "quartz-cluster": 4200
       }
     },
     "f015268e7905be95e1ddf1964fa99acc8ce9cf231e8fdf2afc38a7f9acc59bb9": {
@@ -1107,6 +1556,9 @@
       "colors": 7,
       "animations": {
         "ragdoll": "64 frames, one-shot"
+      },
+      "durations": {
+        "ragdoll": 2560
       }
     },
     "e89930b30fe2a770495c3ef7485d0e4bd64479fa34d24ba555f3fecacff9930a": {
@@ -1117,6 +1569,9 @@
       "colors": 45,
       "animations": {
         "rain-on-fire": "120 frames, one-shot"
+      },
+      "durations": {
+        "rain-on-fire": 8040
       }
     },
     "de51180e17b92a86ed7b867c5e95de48bdbcd468ac8a4700cb8c726e193d6b8f": {
@@ -1127,6 +1582,9 @@
       "colors": 6,
       "animations": {
         "rain-splash": "20 frames, loop"
+      },
+      "durations": {
+        "rain-splash": 1560
       }
     },
     "bd312d3558365beb2c53b077846b492a4c794ed442fa07381242995ec8cd6a57": {
@@ -1139,6 +1597,11 @@
         "regen-aura": "16 frames, loop",
         "regen-aura-back": "16 frames, loop",
         "regen-aura-front": "16 frames, loop"
+      },
+      "durations": {
+        "regen-aura": 1480,
+        "regen-aura-back": 1480,
+        "regen-aura-front": 1480
       }
     },
     "268e70c96ddec3dcb198d70927406f24981adec62473748c9a8b3e50df1be247": {
@@ -1149,6 +1612,9 @@
       "colors": 8,
       "animations": {
         "ring-escape": "256 frames, one-shot"
+      },
+      "durations": {
+        "ring-escape": 10240
       }
     },
     "c1a2f34603d7261ef4bfd312bd1c9c6e49afbd2cd6729e4e50df9cbf7445af00": {
@@ -1159,6 +1625,9 @@
       "colors": 12,
       "animations": {
         "roof-snow": "48 frames, one-shot"
+      },
+      "durations": {
+        "roof-snow": 2880
       }
     },
     "f66ac7548980ef934517147f28203514c4850e76a692fefbb6de24fc808477af": {
@@ -1169,6 +1638,9 @@
       "colors": 6,
       "animations": {
         "rope-bridge": "140 frames, one-shot"
+      },
+      "durations": {
+        "rope-bridge": 5600
       }
     },
     "55de0e145400aefafcfc55eaa2661a400da576f7bd484a261ada2d63054a70c5": {
@@ -1179,6 +1651,9 @@
       "colors": 9,
       "animations": {
         "sand-gate": "64 frames, one-shot"
+      },
+      "durations": {
+        "sand-gate": 3840
       }
     },
     "7125d5f6b8c5299e68d4a089ce98ac1ff2690f1e072b9ddf5b183a76b5ec37b1": {
@@ -1189,6 +1664,9 @@
       "colors": 10,
       "animations": {
         "sand-plough": "80 frames, one-shot"
+      },
+      "durations": {
+        "sand-plough": 4800
       }
     },
     "b9f7f7efb510243b577f8f0f5556ddfc787ce93ba51decf1cbd0a182a764e653": {
@@ -1199,6 +1677,9 @@
       "colors": 13,
       "animations": {
         "sand-slide": "56 frames, one-shot"
+      },
+      "durations": {
+        "sand-slide": 2800
       }
     },
     "eec3291741dcc577c400269b16a949973f26e1fa51fc2b0630c8cb0bd0a4083c": {
@@ -1219,6 +1700,19 @@
         "impact": "12 frames, one-shot",
         "area": "19 frames, one-shot",
         "buff": "10 frames, loop"
+      },
+      "durations": {
+        "projectile-0": 480,
+        "projectile-45": 480,
+        "projectile-90": 480,
+        "projectile-135": 480,
+        "projectile-180": 480,
+        "projectile-225": 480,
+        "projectile-270": 480,
+        "projectile-315": 480,
+        "impact": 659,
+        "area": 1201,
+        "buff": 800
       }
     },
     "2a3e692cabc97259519bcf840c721a455f850426019957496b181d8bb1e20bb5": {
@@ -1229,6 +1723,9 @@
       "colors": 5,
       "animations": {
         "shield": "12 frames, loop"
+      },
+      "durations": {
+        "shield": 960
       }
     },
     "80b4afd9a3fba91f618ded23b9f710559b1b18c0ea0b78c01c88422f6ca9829b": {
@@ -1249,6 +1746,9 @@
       "colors": 15,
       "animations": {
         "pulse": "2 frames, loop"
+      },
+      "durations": {
+        "pulse": 640
       }
     },
     "2a9c92d8092c38a67e2fbe7e2b324f2caca315ed6e471ff1cd593dcba98ee279": {
@@ -1259,6 +1759,9 @@
       "colors": 6,
       "animations": {
         "slash-hit": "9 frames, one-shot"
+      },
+      "durations": {
+        "slash-hit": 486
       }
     },
     "a9e6508a558494a2c41357bba20795a70d38b4397c8b02fcfc8b8234688eff43": {
@@ -1269,6 +1772,9 @@
       "colors": 7,
       "animations": {
         "slime": "40 frames, one-shot"
+      },
+      "durations": {
+        "slime": 2400
       }
     },
     "807180295827da2a809f315171224353fd0b1cd0f830fc59181baa78ae108307": {
@@ -1279,6 +1785,9 @@
       "colors": 7,
       "animations": {
         "slime-burst": "40 frames, one-shot"
+      },
+      "durations": {
+        "slime-burst": 2400
       }
     },
     "273bccd0ccd02f16fefaab4d729032cdf6078575cb5e45690ee7797225bb5719": {
@@ -1289,6 +1798,9 @@
       "colors": 5,
       "animations": {
         "idle": "8 frames, loop"
+      },
+      "durations": {
+        "idle": 1120
       }
     },
     "8645791e38da868c3cb6cda522190542c8c066680cb60171e5b0ddf34195782a": {
@@ -1299,6 +1811,9 @@
       "colors": 5,
       "animations": {
         "smoke-puff": "19 frames, one-shot"
+      },
+      "durations": {
+        "smoke-puff": 1140
       }
     },
     "3c1963d52ee2c0a4125a2b01bde9bdc712ea423e51e0f1e7cbb20b23e6f813f1": {
@@ -1309,6 +1824,9 @@
       "colors": 4,
       "animations": {
         "snowflakes": "44 frames, one-shot"
+      },
+      "durations": {
+        "snowflakes": 3080
       }
     },
     "2de045e59544a82f945f7029e7463ccaf9efc003c40f2668f1305f5396a6775b": {
@@ -1319,6 +1837,9 @@
       "colors": 7,
       "animations": {
         "spinning-hoop": "240 frames, one-shot"
+      },
+      "durations": {
+        "spinning-hoop": 9600
       }
     },
     "8eec1ee9a098fc3e36c083799de9c22750de74f98df32be96f2a48dcf7bc68de": {
@@ -1329,6 +1850,9 @@
       "colors": 4,
       "animations": {
         "splash": "40 frames, one-shot"
+      },
+      "durations": {
+        "splash": 2400
       }
     },
     "f6fa16ad7d9ff193d018f54054ad31ce88b3b2258f4698dab6ee049cf1df8914": {
@@ -1343,6 +1867,13 @@
         "idle": "4 frames, loop",
         "walk-left": "8 frames, loop",
         "idle-left": "4 frames, loop"
+      },
+      "durations": {
+        "stand": 200,
+        "walk": 640,
+        "idle": 1600,
+        "walk-left": 640,
+        "idle-left": 1600
       }
     },
     "67501932773af64b81f18712028be66a07910c90a1f70f5bf554627e8ee245bd": {
@@ -1353,6 +1884,9 @@
       "colors": 7,
       "animations": {
         "steam-vent": "24 frames, loop"
+      },
+      "durations": {
+        "steam-vent": 1680
       }
     },
     "f98d8082fe919ce1784edccdb891b22db436d9b2c0f1bcd11f462c32febada58": {
@@ -1363,6 +1897,9 @@
       "colors": 47,
       "animations": {
         "stilt-hut": "90 frames, one-shot"
+      },
+      "durations": {
+        "stilt-hut": 6030
       }
     },
     "0ff12dae440def44447cf272f4850ff27a5b9bb13ba575112697d8acfd0c88fc": {
@@ -1373,6 +1910,9 @@
       "colors": 31,
       "animations": {
         "stone-portal": "24 frames, loop"
+      },
+      "durations": {
+        "stone-portal": 1680
       }
     },
     "aef43f9405741f2a85025b086c87c9b41ac867305ae1b36596a805398614d165": {
@@ -1383,6 +1923,9 @@
       "colors": 6,
       "animations": {
         "stun-stars": "12 frames, loop"
+      },
+      "durations": {
+        "stun-stars": 960
       }
     },
     "ef92fbd44a4714829bf193353115fb4e2fb48c425bb1f91112fa3ba82aad4fdb": {
@@ -1393,6 +1936,9 @@
       "colors": 6,
       "animations": {
         "swing": "5 frames, one-shot"
+      },
+      "durations": {
+        "swing": 530
       }
     },
     "93d253173bff87fb9fa10380b981dc94f9534562fbd5707478f1a8c0bbe56434": {
@@ -1403,6 +1949,9 @@
       "colors": 12,
       "animations": {
         "swing": "7 frames, one-shot"
+      },
+      "durations": {
+        "swing": 670
       }
     },
     "c504d856a2c3ad4537b7fb51552d6bdc3ab90b6c9e82ab87ea4b64729c67e1cd": {
@@ -1413,6 +1962,9 @@
       "colors": 9,
       "animations": {
         "teleport-in": "23 frames, one-shot"
+      },
+      "durations": {
+        "teleport-in": 1380
       }
     },
     "498d81c723aa429ffd3dd00f7d9bf9eccad799d911ce59669d5b342ba5a91aad": {
@@ -1423,6 +1975,9 @@
       "colors": 8,
       "animations": {
         "territory": "256 frames, one-shot"
+      },
+      "durations": {
+        "territory": 8704
       }
     },
     "08907761839fcd1d0a64f213c8c18e036ceec6ba2f0fcd4a65e1a9ad061da462": {
@@ -1433,6 +1988,9 @@
       "colors": 9,
       "animations": {
         "torch": "16 frames, loop"
+      },
+      "durations": {
+        "torch": 1120
       }
     },
     "5b6f99aa77efad40e1077676293032748fa4fe41cd70b8f6d61c263193a07a93": {
@@ -1443,6 +2001,9 @@
       "colors": 17,
       "animations": {
         "toxic-pool": "16 frames, loop"
+      },
+      "durations": {
+        "toxic-pool": 1520
       }
     },
     "47ed169003f6c46a8811614f5777d06ec522bc6dfb5520d79099e28912fbf5ac": {
@@ -1453,6 +2014,9 @@
       "colors": 7,
       "animations": {
         "vortex": "16 frames, loop"
+      },
+      "durations": {
+        "vortex": 1120
       }
     },
     "b542b348c3ceb023bab0ee5dae632a7fe8f1b324a3cc4ee205b29f2910e8a397": {
@@ -1463,6 +2027,9 @@
       "colors": 46,
       "animations": {
         "wall-torch": "32 frames, loop"
+      },
+      "durations": {
+        "wall-torch": 1920
       }
     },
     "431956ae536499bf49c27e2cf94ce24d83156042473065ab7d4c9ae765a74b3b": {
@@ -1477,6 +2044,13 @@
         "ring": "15 frames, one-shot",
         "dome": "18 frames, one-shot",
         "curl": "15 frames, one-shot"
+      },
+      "durations": {
+        "geyser": 1494,
+        "whip": 1245,
+        "ring": 1245,
+        "dome": 1494,
+        "curl": 1245
       }
     },
     "9215e235be6a079930e9200f5ce7781edf3908531dabb09ccffd46a26f6c74f0": {
@@ -1497,6 +2071,19 @@
         "impact": "11 frames, one-shot",
         "area": "20 frames, one-shot",
         "buff": "10 frames, loop"
+      },
+      "durations": {
+        "projectile-0": 480,
+        "projectile-45": 480,
+        "projectile-90": 480,
+        "projectile-135": 480,
+        "projectile-180": 480,
+        "projectile-225": 480,
+        "projectile-270": 480,
+        "projectile-315": 480,
+        "impact": 590,
+        "area": 1235,
+        "buff": 800
       }
     },
     "4c341130331c3c7581c73ebb62de50aa9724ec509de80a796630ecfe93163a88": {
@@ -1507,6 +2094,9 @@
       "colors": 10,
       "animations": {
         "water-wheel": "40 frames, loop"
+      },
+      "durations": {
+        "water-wheel": 2400
       }
     },
     "ae9597a0247097ae61fccab715d2d18d645a3904600f64f9da4eaa4dab08033d": {
@@ -1517,6 +2107,9 @@
       "colors": 9,
       "animations": {
         "waterfall": "24 frames, loop"
+      },
+      "durations": {
+        "waterfall": 1440
       }
     },
     "a30a7eb6f08523d37e21c6352d3fe9cb915105327675b8c4b32fc80ca6a2622a": {
@@ -1527,6 +2120,9 @@
       "colors": 7,
       "animations": {
         "wrecking-ball": "160 frames, one-shot"
+      },
+      "durations": {
+        "wrecking-ball": 6400
       }
     }
   },

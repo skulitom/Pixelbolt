@@ -226,6 +226,30 @@ test('scene views and exports carry source compiler warnings with the asset and 
   }
 });
 
+test('gif --brief keeps the selected clock, both outputs and every timing note', async t => {
+  const dir = await folder(t), run = cli(dir);
+  const make = (id, ...options) => run('gif', '--preset', 'water', '--animation', 'ring', '--scale', '2',
+    '--sheet', id + '.png', '--out', id + '.gif', ...options);
+  const normal = make('normal'), short = make('short', '--brief');
+  assert.equal(normal.status, 0, normal.said);
+  assert.equal(short.status, 0, short.said);
+  assert.ok(normal.info.animations.length > 1);
+  assert.ok(short.info.notes.some(note => note.includes('rounded')));
+  assert.deepEqual(short.info, {
+    ok: true, animation: 'ring', frames: 15, width: 128, height: 136, scale: 2, duration: 1250,
+    loop: false, file: 'short.gif', sheet: 'short.png', notes: normal.info.notes
+  });
+  for (const ext of ['.gif', '.png']) {
+    assert.deepEqual(await readFile(path.join(dir, 'short' + ext)), await readFile(path.join(dir, 'normal' + ext)));
+  }
+  assert.match(make('short', '--brief').said, /already exists/);
+  const single = run('gif', '--preset', 'fox', '--animation', 'run', '--scale', '4', '--brief', '--out', 'fox.gif');
+  assert.equal(single.status, 0, single.said);
+  assert.deepEqual(single.info, {
+    ok: true, animation: 'run', frames: 8, width: 192, height: 128, scale: 4, duration: 480, loop: true, file: 'fox.gif'
+  });
+});
+
 test('gif <scene> and pixel_scene gif write the whole scene as one looping GIF', async t => {
   const dir = await folder(t), run = cli(dir);
   await writeFile(path.join(dir, 'lamp.json'), JSON.stringify(sprite));
@@ -236,6 +260,11 @@ test('gif <scene> and pixel_scene gif write the whole scene as one looping GIF',
   // 200 ms at 25 frames a second: five frames of 40 ms, the lamp dim for the first 100 ms and lit after, which 40 ms
   // frames split unevenly (three, then two), so the reply names an even rate.
   assert.deepEqual([made.info.width, made.info.height, made.info.frames, made.info.fps, made.info.duration, made.info.notes], [48, 36, 5, '25', 200, ['At 25 fps (40 ms a GIF frame) frames of 100 ms are held for uneven numbers of GIF frames, so their animation stutters; fps 20 holds each for a whole number.']]);
+  const short = run('gif', 'porch.scene.json', '--out', 'short.gif', '--scale', '3', '--brief');
+  assert.equal(short.status, 0, short.said);
+  const { bytes: size, name, colors, ...delivery } = made.info;
+  assert.deepEqual(short.info, { ...delivery, file: 'short.gif' });
+  assert.deepEqual(await readFile(path.join(dir, 'short.gif')), await readFile(path.join(dir, 'porch.gif')));
   const bytes = await readFile(path.join(dir, 'porch.gif'));
   assert.deepEqual([bytes.subarray(0, 6).toString('latin1'), bytes.readUInt16LE(6), bytes.readUInt16LE(8)], ['GIF89a', 48, 36]);
   const prepared = prepareScene({ ...scene, assets: { lamp: sprite } }), same = sceneGIF(prepared, { scale: 3 });

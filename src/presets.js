@@ -4,6 +4,8 @@
 // plain recipe whose animations all loop (a coin spin, a flickering ember) and that no source there compiles to. Titles
 // and notes come from the Fluid, Effects and Powder labs' lists where those have one; anything else is described from its own
 // name and animations. A listing reuses shipped measurements only for the same engine and resolved source.
+// A short search for a preset and one exact animation reports the clock of that clip.
+// A complete preset name still takes priority. Never infer a clip from unmeasured names.
 // A shipped scene's stills and normal maps also resolve by exact filename.
 import { SUBJECTS, isSubject } from './help.js';
 import { readdir, readFile, writeFile, mkdir, rename, rm, stat } from 'node:fs/promises';
@@ -292,10 +294,11 @@ function about(entry, source, animations) {
 // Everything but the name, kind and file depends only on the engine and the preset's resolved source, so a cache
 // (`store`, from openCache) keeps those facts under a key of both, and `fresh` marks facts to add to the local cache.
 // With `measuring` false (past the listing's budget) only cached facts are used; `summary` is null without them.
-const FACTS = ['for', 'size', 'frames', 'plays', 'colors', 'animations', 'moreAnimations'];
+const FACTS = ['for', 'size', 'frames', 'plays', 'colors', 'animations', 'durations', 'moreAnimations'];
 const isFacts = value => value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => FACTS.includes(key))
   && typeof value.for === 'string' && typeof value.size === 'string' && Number.isInteger(value.frames) && typeof value.plays === 'string'
-  && Number.isInteger(value.colors) && value.animations !== null && typeof value.animations === 'object' && !Array.isArray(value.animations);
+  && Number.isInteger(value.colors) && value.animations !== null && typeof value.animations === 'object' && !Array.isArray(value.animations)
+  && (value.durations === undefined || isObject(value.durations));
 async function summarize(entry, store, measuring, shipped) {
   const { source, id, known, included } = await prepare(entry, store, shipped), hit = known !== undefined;
   if (!hit && !measuring) return { summary: null };
@@ -317,11 +320,12 @@ export function measurePreset(entry, source, indexed) {
 function measured(entry, source) {
   const recipe = compilePreset(source).recipe, project = renderProject(recipe), colors = new Set();
   for (const frame of project.frames) for (let i = 0; i < frame.data.length; i += 4) if (frame.data[i + 3]) colors.add(((frame.data[i] << 24) | (frame.data[i + 1] << 16) | (frame.data[i + 2] << 8) | frame.data[i + 3]) >>> 0);
-  const animations = Object.entries(project.animations), shown = animations.slice(0, 12);
+  const animations = Object.entries(project.animations), shown = animations.slice(0, 20);
   return { project, facts: {
     for: about(entry, source, animations),
     size: `${project.width}x${project.height}`, frames: project.frames.length, plays: plays(animations), colors: colors.size,
     animations: Object.fromEntries(shown.map(([name, item]) => [name, `${item.frames.length} frames, ${item.loop ? 'loop' : 'one-shot'}`])),
+    ...(entry.kind !== 'autotile' && { durations: Object.fromEntries(shown.map(([name, item]) => [name, item.duration])) }),
     ...(animations.length > shown.length && { moreAnimations: animations.length - shown.length })
   } };
 }
@@ -758,6 +762,9 @@ export async function presetReply({ find, full, brief }, { where = 'find', onCat
   if (brief && !words) return presetNames(all);
   if (words && (brief || where === '--find')) {
     const named = new Set(namedLike(all, words));
+    // A clip can also name some other preset. Include its possible owners even
+    // when ordinary keyword search would have measured only those other names.
+    if (named.size && brief) for (const [entry] of clipQueries(all, words)) named.add(entry);
     if (named.size) options.only = entry => named.has(entry);
   }
   const reply = listing => {
@@ -773,6 +780,39 @@ function presetNames(entries) {
   const kinds = {};
   for (const { kind, name } of entries) (kinds[kind] ??= []).push(name);
   return { kinds };
+}
+
+// Match the whole preset and the whole clip in either order, treating a space,
+// underscore or hyphen as a separator. Retain the exact spelling from the source.
+function clipQueries(entries, words) {
+  if (words.length < 2) return [];
+  const query = words.join('-'), queries = [];
+  for (const entry of entries) {
+    const name = wordsOf(entry.name).join('-');
+    if (query === name) return [];
+    if (!name || entry.kind === 'autotile') continue;
+    const rest = [];
+    if (query.startsWith(name + '-')) rest.push(query.slice(name.length + 1));
+    if (query.endsWith('-' + name)) rest.push(query.slice(0, -name.length - 1));
+    if (rest.length) queries.push([entry, rest]);
+  }
+  return queries;
+}
+
+function clipReply(listing, all, words) {
+  let match;
+  for (const [owner, wanted] of clipQueries(all, words)) {
+    const entry = listing.presets.find(preset => preset.name === owner.name);
+    if (!entry?.durations || entry.error || entry.unmeasured) continue;
+    for (const [animation, description] of Object.entries(entry.animations)) {
+      if (!wanted.includes(wordsOf(animation).join('-'))) continue;
+      const ms = entry.durations[animation];
+      // Leave ambiguous names to ordinary search.
+      if (match || !Number.isSafeInteger(ms) || ms <= 0) return;
+      match = { presets: { [entry.name]: `${entry.kind}, ${entry.size}, ${description}, ${ms} ms` }, animation };
+    }
+  }
+  return match;
 }
 
 // Keep the first few matches, including their measurements and any failure. Do not offer a colour match
@@ -803,7 +843,12 @@ function shortMatches(found, lines, query, hint, missedSubject, pieces, where, r
 
 // `all` is every preset by name and kind, where the listing holds only those measured for this search.
 export function findListing(listing, query, where = 'find', all = listing.presets, { brief } = {}) {
-  const words = presetWords(query, where), lines = briefListing(listing).presets, pieces = findParts(words);
+  const words = presetWords(query, where);
+  if (brief) {
+    const clip = clipReply(listing, all, words);
+    if (clip) return clip;
+  }
+  const lines = briefListing(listing).presets, pieces = findParts(words);
   // A liquid's line says it is not a character, which is no reason to list it for "character"; an animation is found
   // by its name as a preset is by its line.
   const texts = new Map(listing.presets.map(entry => [entry.name, `${lines[entry.name].replace(NOT_A_CHARACTER, '')} ${Object.keys(entry.animations ?? {}).join(' ')}`]));

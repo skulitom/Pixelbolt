@@ -384,6 +384,17 @@ test('brief MCP discovery agrees with the CLI and distinguishes a colour match f
   const hit = await lookup({ find: 'blue torch' });
   assert.deepEqual(hit.info, JSON.parse(cli('--find', 'blue torch').stdout));
   assert.equal(hit.info.recolor.torch, 'blue');
+  // Ring is also a synonym for other presets. An exact clip must survive the name-only prefilter.
+  for (const [find, name, animation, line] of [
+    ['water ring', 'water', 'ring', 'fx, 64x68, 15 frames, one-shot, 1245 ms'],
+    ['run fox', 'fox', 'run', 'poses, 48x32, 8 frames, loop, 480 ms'],
+    ['iso-cannon fire-315', 'iso-cannon', 'fire-315', 'stack, 36x29, 5 frames, one-shot, 530 ms']
+  ]) {
+    const found = await lookup({ find });
+    assert.deepEqual(found.info, { presets: { [name]: line }, animation });
+    assert.deepEqual(found.info, JSON.parse(cli('--find', find).stdout));
+    assert.ok(Buffer.byteLength(found.result.content[0].text) < 160);
+  }
   const miss = await lookup({ find: 'orange bat' });
   assert.ok(!miss.info.presets);
   assert.ok(miss.info.relatedByColour.includes('campfire'));
