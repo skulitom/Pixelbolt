@@ -157,7 +157,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
     --draw installs pixelbolt-draw instead, a short offline drawing skill with this engine.
 
 Options: '-' reads JSON from stdin, for one input a call. An option is given once; a list goes in one value, separated by commas.
---force allows overwriting exported files, and removes an earlier export's frames the new one no longer has. No command writes over a file it reads, however the path is spelled (patch may save over the recipe it edits).
+--force allows overwriting exported files, and removes an earlier export's frames the new one no longer has. No command writes over or removes a file it reads, however the path is spelled (patch may save over the recipe it edits).
 --embed-recipe on render or scene embeds the resolved recipe in exported PNGs (not scene asset passes).
 render and scene reply with the folder and delivery paths. A pattern stands for the frame PNGs
 and for animation PNGs past 16. --list-files includes every file.

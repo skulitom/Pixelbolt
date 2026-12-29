@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -40,6 +40,38 @@ test('pack keeps every visible pixel, groups frames by name in number order and 
   // The source of finished frames is whatever drew them, so the README does not call the recipe that.
   assert.match(await readFile(path.join(dir, 'out', 'README.txt'), 'utf8'), /hero\.pixel\.json: these frames as an editable recipe; their source is what drew them/);
   assert.equal(cli('pack', path.join(dir, 'in'), '--out', path.join(dir, 'out'), '--name', 'hero').reply.ok, false);
+});
+
+test('pack --force removes an earlier export\'s frames, but never a frame it was given', async t => {
+  const dir = await folder(t, { ...Object.fromEntries([0, 1, 2, 3, 4].map(i => [`in/walk_${i}.png`, picture(i)])), 'in/hero.png': picture(9), 'less/walk_0.png': picture(5), 'less/walk_1.png': picture(6) });
+  const out = path.join(dir, 'out'), frames = path.join(out, 'frames'), pack = from => cli('pack', from, '--out', out, '--name', 's', '--force');
+  assert.equal(pack(path.join(dir, 'in')).status, 0);
+  // The frames of that export as the source of the next: three are gone, and a still was drawn again, larger.
+  for (const i of [0, 1, 2]) await rm(path.join(frames, `walk-${i}.png`));
+  const larger = picture(9, { width: 30, height: 30 }); await writeFile(path.join(frames, 'hero-0.png'), encodePNG(larger.data, 30, 30));
+  const files = async () => Object.fromEntries(await Promise.all((await readdir(out, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile()).map(async entry => { const file = path.join(entry.parentPath ?? entry.path, entry.name); return [path.relative(out, file), (await readFile(file)).toString('base64')]; })));
+  const before = await files();
+  for (const from of [frames, path.join(out, 'animations', '..', 'frames')]) {
+    const { status, reply } = pack(from);
+    assert.equal(status, 1, JSON.stringify(reply));
+    assert.match(reply.error, /would remove its own input .*(hero-0|walk-[34])\.png/);
+    assert.deepEqual(await files(), before);
+  }
+  // A still left out because the frames are in folders below was given too, and so was a sheet beside them.
+  await mkdir(path.join(frames, 'walk')); for (const i of [3, 4]) await rename(path.join(frames, `walk-${i}.png`), path.join(frames, 'walk', `${i}.png`));
+  const moved = await files(), below = pack(frames);
+  assert.equal(below.status, 1, JSON.stringify(below.reply)); assert.match(below.reply.error, /would remove its own input .*hero-0\.png/);
+  assert.deepEqual(await files(), moved);
+  await mkdir(path.join(dir, 'art', 'run'), { recursive: true }); for (const i of [0, 1]) await writeFile(path.join(dir, 'art', 'run', `${i}.png`), encodePNG(picture(i).data, 12, 10));
+  await writeFile(path.join(dir, 'art', 's.png'), encodePNG(larger.data, 30, 30));
+  const sheet = await readFile(path.join(dir, 'art', 's.png')), over = cli('pack', path.join(dir, 'art'), '--out', path.join(dir, 'art'), '--name', 's', '--force');
+  assert.equal(over.status, 1, JSON.stringify(over.reply)); assert.match(over.reply.error, /would replace its own input .*s\.png/);
+  assert.deepEqual(await readFile(path.join(dir, 'art', 's.png')), sheet);
+  // Frames from anywhere else still replace the earlier export, leftovers and all.
+  const { status, reply } = pack(path.join(dir, 'less'));
+  assert.equal(status, 0, reply.error);
+  assert.deepEqual(reply.removed, ['frames/hero-0.png']);
+  assert.deepEqual((await readdir(frames)).sort(), ['walk', 'walk-0.png', 'walk-1.png']);
 });
 
 test('pack reads a folder for each animation, past the finished sheets beside them', async t => {

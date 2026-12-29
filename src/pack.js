@@ -56,7 +56,7 @@ function recipeOf({ name, list, width, height, columns, rows, moving }) {
 export const packRecipe = (name, animations) => recipeOf(listed(name, animations));
 
 // Writes the bundle to `directory`, as `render` does, with a GIF at `scale` or up to `autoScale`. An existing file stops it
-// unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over.
+// unless `force`. `normals` adds normal maps guessed from the drawing; `inputs` are files it must never write over or delete.
 export async function savePack(directory, name, animations, { scale, autoScale = 3, background, dither = false, look = false, normals = false, force = false, inputs = [] } = {}) {
   integer(autoScale, 'autoScale', 1, 16);
   checkDither({ dither, background });
@@ -115,10 +115,14 @@ export function readFrames(directory) {
   add(directory);
   // Finished sheets on top and the frames in folders below: the frames are what is meant.
   if (![...groups.values()].some(group => group.length > 1)) {
-    const top = [...groups.values()].flat().map(({ file }) => path.basename(file)); groups.clear();
+    const beside = [...groups.values()].flat().map(({ file }) => file), top = beside.map(file => path.basename(file)); groups.clear();
     for (const entry of list(directory)) if (entry.isDirectory()) add(path.join(directory, entry.name), entry.name);
     if (![...groups.values()].some(group => group.length > 1)) { groups.clear(); add(directory); }
-    else if (top.length) notes.push(`${top.slice(0, 4).join(', ')}${top.length > 4 ? ', …' : ''} left out: the frames are in the folders below`);
+    else if (top.length) {
+      // Left out, but given: a forced export must not write over or remove these either.
+      files.push(...beside);
+      notes.push(`${top.slice(0, 4).join(', ')}${top.length > 4 ? ', …' : ''} left out: the frames are in the folders below`);
+    }
   }
   if (!groups.size) fail('pack', `no PNG frames in ${path.resolve(directory)}; name them walk_00.png, walk_01.png and so on, or put each animation's in a folder of its own`);
   const animations = {};
