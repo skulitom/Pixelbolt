@@ -283,7 +283,7 @@ test('skill install --draw works after a move with Node alone, including presets
   const moved = path.join(where.dir, "spaces #é 10% ' & +");
   await rename(skill, moved);
   const scripts = [...(skillText + guide).matchAll(/```js\n([\s\S]*?)```/g)];
-  const expected = ['game/gifs/idle.gif', 'pea.png', 'game/gifs/idle.gif', 'game/gifs/idle.gif'];
+  const expected = ['game/gifs/idle.gif', 'pea.png', 'game/gifs/idle.gif', 'game/gifs/idle.gif', 'sun.gif'];
   assert.equal(scripts.length, expected.length);
   for (const [i, [, script]] of scripts.entries()) {
     const cwd = path.join(where.dir, 'job ' + i);

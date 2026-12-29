@@ -1,6 +1,6 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
-// callback paints one transparent native frame. Save one PNG directly or pack a timed set of frames.
-// The three script entry points always return iterable notes, including on clean draws.
+// callback paints one transparent native frame. Save one PNG, one timed GIF or a full set of game files.
+// The script entry points always return iterable notes, including on clean draws.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
 // Every drawing clock starts at zero. Only intact pose loops with fitted contacts carry signed travel.
 // Named palettes choose complete swatches, never interpolated colours. A dot skips a slot.
@@ -477,15 +477,15 @@ export async function still(file, width, height, draw, options = {}) {
   return { file, width, height, notes: note ? [note] : [] };
 }
 
-// A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
-export async function sprite(directory, name, width, height, timing, draw, options = {}) {
-  portableName(name, 'name');
+// Draw the timeline just once. A direct GIF has one clip and no sheet or review options.
+async function drawClips(width, height, timing, draw, options, single) {
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);
-  fields(options, ['scale', 'background', 'dither', 'look', 'margin'], 'options');
+  fields(options, ['scale', 'background', 'dither', 'margin', ...(single ? [] : ['look'])], 'options');
   const { margin = 0, ...pack } = options;
   const pad = padding(width, height, margin);
-  if (options.dither !== undefined) boolean(options.dither, 'dither');
+  const { checkDither, timed } = await import('./pack.js');
+  checkDither(options);
   if (options.look !== undefined) boolean(options.look, 'look');
   if (options.scale !== undefined) integer(options.scale, 'scale', 1, 16);
   if (!isObject(timing) || !Object.keys(timing).length) fail('timing', 'expected a named still or animation with its frame times');
@@ -499,7 +499,6 @@ export async function sprite(directory, name, width, height, timing, draw, optio
     for (let i = 0; i < n; i++) integer(Array.isArray(ms) ? ms[i] : ms, key + '[' + i + ']', 1, 60000);
     return [key, { frames: new Array(n) }];
   }));
-  const { savePack, timed } = await import('./pack.js');
   const clips = timed(animations, { timing });
   for (const [key, { frames, ms }] of Object.entries(clips)) {
     let elapsed = 0;
@@ -512,10 +511,33 @@ export async function sprite(directory, name, width, height, timing, draw, optio
     }
   }
   const note = margin && frameTogether(Object.values(clips).flatMap(clip => clip.frames), width, height, margin, pad);
-  const result = await savePack(directory, name, clips, { ...pack, autoScale: 4 });
+  return { clips, pack: { ...pack, autoScale: 4 }, note };
+}
+
+// A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
+export async function sprite(directory, name, width, height, timing, draw, options = {}) {
+  portableName(name, 'name');
+  const { clips, pack, note } = await drawClips(width, height, timing, draw, options, false);
+  const { savePack } = await import('./pack.js');
+  const result = await savePack(directory, name, clips, pack);
   result.notes ??= [];
   if (note) result.notes.unshift(note);
   return result;
+}
+
+// A single GIF uses the packed playback rules and the rounded clock of the file that was written.
+export async function gif(file, width, height, timing, draw, options = {}) {
+  if (typeof file !== 'string' || !/\.gif$/i.test(file)) fail('file', 'expected a GIF path ending in .gif');
+  const { clips, pack, note } = await drawClips(width, height, { gif: timing }, draw, options, true);
+  const { frames, ms, loop = true } = clips.gif;
+  const images = frames.map(({ data }, i) => ({ data, duration: Array.isArray(ms) ? ms[i] : ms }));
+  const project = { width, height, frames: images, animations: { gif: { loop, frames: images.map((_, i) => i) } } };
+  const { packedGIF } = await import('./pack.js');
+  const encoded = packedGIF(project, 'gif', pack);
+  const { scale, duration, notes } = encoded;
+  if (note) notes.unshift(note);
+  await writeFileGroup([{ file, data: encoded.data }], false);
+  return { file, width: encoded.width, height: encoded.height, scale, frames: frames.length, duration, loop, notes };
 }
 
 // Only use measured steps. The sidecar fitter checks against the final rendered points, rejects

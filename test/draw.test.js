@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
-import { sprite as installed, still, preset } from 'pixelbolt/draw';
+import { sprite as installed, still, gif, preset } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
@@ -804,4 +804,74 @@ test('a dot skips a named swatch, explicit hex colours and exact names keep thei
   assert.deepEqual(Array.from({ length: 6 }, (_, i) => pixel(frame, i, 0)),
     ['c45522ff', 'f68c22ff', 'ffe178ff', '0b0620ff', '1c2055ff', 'abcd00ff']);
   assert.equal(pixel(frame, 0, 1), 'aabbccff');
+});
+
+test('the short GIF guide runs on its own and leaves just the looping GIF', async t => {
+  const dir = await folder(t), cwd = new URL('../', import.meta.url);
+  const guide = execFileSync(process.execPath, ['bin/pixelbolt.js', 'help', 'craft', 'GIF'], { cwd, encoding: 'utf8' }).replaceAll('\r\n', '\n');
+  assert.equal(guide, await helpText('craft', 'GIF', 'mcp'));
+  assert.ok(Buffer.byteLength(guide) < 435);
+  const script = guide.split('```js\n')[1].split('```')[0].replace("'sun.gif'", 'process.argv[1]');
+  const file = path.join(dir, 'sun.gif');
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', script, file], { cwd, encoding: 'utf8' }).trim(), '[]');
+  assert.deepEqual(await readdir(dir), ['sun.gif']);
+  const image = decodeGIF(await readFile(file));
+  assert.deepEqual([image.width, image.height, image.loop], [64, 64, 0]);
+  assert.deepEqual(image.frames.map(f => f.delay), [120, 180]);
+});
+
+test('a direct GIF uses the same clock, placement and colour choices as a packed animation', async t => {
+  const dir = await folder(t), timing = { ms: [5, 86, 114], loop: false };
+  for (const [n, options] of [{}, { dither: true, scale: 1 }, { background: '#112233', scale: 3 }].entries()) {
+    const file = path.join(dir, 'direct ' + n + '.GIF'), seen = [];
+    const paint = async ({ oval }, i, key, elapsed) => {
+      seen.push([i, key, elapsed]);
+      await Promise.resolve();
+      oval('#fe6a', i % 2 + 2, 4, 2);
+    };
+    const result = await gif(file, 8, 8, timing, paint, { margin: 1, ...options });
+    assert.deepEqual(seen, [[0,'gif',0],[1,'gif',5],[2,'gif',91]]);
+    const bytes = await readFile(file), image = decodeGIF(bytes), scale = options.scale ?? 4;
+    assert.equal(image.loop, null);
+    assert.deepEqual(image.frames.map(f => f.delay), [20, 90, 110]);
+    assert.deepEqual(result, { file, width: 8 * scale, height: 8 * scale, scale, frames: 3, duration: 220, loop: false, notes: result.notes });
+    assert.match(result.notes[0], /Shifted every frame/);
+    assert.match(result.notes.at(-1), /20 ms minimum/);
+    if (options.dither) assert.match(result.notes[1], /ordered dithering/);
+    else if (options.background) assert.equal(result.notes.length, 2);
+    else assert.match(result.notes[1], /partly transparent/);
+    const dest = path.join(dir, 'packed' + n);
+    const packed = await sprite(dest, 'art', 8, 8, { pulse: timing }, paint, { margin: 1, ...options });
+    assert.deepEqual(await readFile(path.join(dest, 'gifs/pulse.gif')), bytes);
+    assert.deepEqual(packed.notes.map(note => note.replace('gifs/pulse.gif', 'GIF')), result.notes);
+    await assert.rejects(gif(file, 8, 8, [50], () => {}), /already exists/);
+    assert.deepEqual(await readFile(file), bytes);
+  }
+});
+
+test('a GIF on its own reports palette reduction without promising a sheet', async t => {
+  const dir = await folder(t), file = path.join(dir, 'many.gif');
+  const result = await gif(file, 32, 32, [90, 100], ({ data }, i) => {
+    for (let j = 0; j < 1024; j++) data.set([j % 256, j >> 2, i * 127, 255], j * 4);
+  });
+  assert.equal(result.notes.length, 1);
+  assert.match(result.notes[0], /close colours.*2 of 2/);
+  assert.doesNotMatch(result.notes[0], /sheet|keep every/);
+  assert.equal(decodeGIF(await readFile(file)).frames.length, 2);
+  assert.deepEqual(await readdir(dir), ['many.gif']);
+});
+
+test('direct GIF errors leave no file and do not turn into missing-file notes', async t => {
+  const dir = await folder(t), file = path.join(dir, 'wrong.gif');
+  const run = (ms, options) => gif(file, 8, 8, ms, () => assert.fail('invalid options reached the drawing'), options);
+  await assert.rejects(gif(file + '.png', 8, 8, [60], () => {}), /\.gif/);
+  await assert.rejects(run([], {}), /256 frames/);
+  await assert.rejects(run([60,0]), /gif\[1\]/);
+  await assert.rejects(run({ ms: [100], loop: 0 }), /loop/);
+  await assert.rejects(run(50, { look: true }), /look/);
+  await assert.rejects(run(50, { scale: 0 }), /scale/);
+  await assert.rejects(run(50, { dither: true, background: '#fff' }), /dithering or an opaque/);
+  await assert.rejects(gif(file, 8, 8, 50, () => {}, { background: '#fff0' }), /opaque/);
+  await assert.rejects(gif(file, 8, 8, [90,60], (_, i) => { if (i) throw new Error('stopped'); }), /stopped/);
+  assert.deepEqual(await readdir(dir), []);
 });

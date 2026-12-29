@@ -119,7 +119,7 @@ async function drawingFiles(version) {
   const { presetReply } = await import('./presets.js');
   const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
   const sketch = await section('Sketch');
-  const more = await Promise.all(['Still', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
+  const more = await Promise.all(['Still', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset', 'GIF'].map(section));
   const inks = more[2].match(/^Choose [^.]+\./m)?.[0];
   const skill = `---
 name: ${DRAW_SKILL}
@@ -130,7 +130,7 @@ Use Node 20+. Pass this skill folder. Use fresh paths.
 
 ${sketch}
 
-For a PNG import \`still\` and call \`await still('icon.png',16,16,draw)\`.
+Single files use \`still('a.png',16,16,draw)\` or \`gif('a.gif',16,16,[60,90],draw)\`.
 
 ${inks ? inks + ' ' : ''}See [tools](DRAWING.md) and [presets](PRESETS.txt).
 `;
