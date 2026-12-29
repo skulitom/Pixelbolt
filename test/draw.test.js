@@ -7,9 +7,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { sprite } from '../src/draw.js';
 import { helpText } from '../src/help.js';
-import drawFile, { sprite as installed, still, gif, preset, sheet, printNotes } from 'pixelbolt/draw';
+import drawFile, { sprite as installed, still, gif, apng, preset, sheet, printNotes } from 'pixelbolt/draw';
 import { decodePNG } from '../src/import.js';
-import { encodePNG, compactPNG } from '../src/png.js';
+import { encodePNG, compactPNG, encodeAPNG } from '../src/png.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
 async function folder(t) {
@@ -2116,6 +2116,36 @@ test('the default drawing writer delivers the requested path and reports adjustm
   assert.deepEqual(log.mock.calls.map(call => call.arguments), [[saved.notes[0]], [playback.notes[0]]]);
 });
 
+test('a single APNG keeps faint pixels, native milliseconds, loop and holds', async t => {
+  const dir = await folder(t), log = t.mock.method(console, 'log', () => {});
+  const ms = [55, 17, 42], calls = [];
+  const paint = async (p, i, key, elapsed) => {
+    await Promise.resolve();
+    calls.push([i, key, elapsed]);
+    p.dot('#12345633', i === 1 ? 3 : 2, 2);
+  };
+  const images = ms.map((duration, i) => {
+    const data = new Uint8Array(6 * 5 * 4);
+    data.set([18, 52, 86, 51], (12 + (i === 1 ? 3 : 2)) * 4);
+    return { duration, data };
+  });
+  const file = path.join(dir, 'one.APNG');
+  const one = await drawFile(file, 6, 5, { ms, loop: false }, paint);
+  assert.deepEqual(calls, [[0, 'apng', 0], [1, 'apng', 55], [2, 'apng', 72]]);
+  assert.deepEqual([one.width, one.height, one.duration, one.frames, one.loop], [6, 5, 114, 3, false]);
+  assert.match(one.notes[0], /Repeated poses.*apng\[2\] = \[0\]/);
+  assert.deepEqual(log.mock.calls.map(call => call.arguments), [[one.notes[0]]]);
+  const once = encodeAPNG(images, 6, 5, false);
+  assert.deepEqual(await readFile(file), once);
+  await assert.rejects(apng(file, 6, 5, ms, paint), /already exists/);
+  assert.deepEqual(await readFile(file), once);
+  const again = await apng(path.join(dir, 'repeat.apng'), 6, 5, ms, paint);
+  assert.equal(again.loop, true);
+  assert.deepEqual(again.notes, []);
+  assert.deepEqual(await readFile(again.file), encodeAPNG(images, 6, 5));
+  assert.deepEqual((await readdir(dir)).sort(), ['one.APNG', 'repeat.apng']);
+});
+
 test('an atlas filename routes its clips to the named sheet writer with identical timings and files', async t => {
   const dir = await folder(t), log = t.mock.method(console, 'log', () => {});
   const first = path.join(dir, 'in a folder'), file = path.join(first, 'pet.atlas.json');
@@ -2144,11 +2174,17 @@ test('an atlas filename routes its clips to the named sheet writer with identica
 test('drawing by filename rejects ambiguous paths and misplaced arguments before painting', async t => {
   const dir = await folder(t), file = suffix => path.join(dir, 'art' + suffix);
   const paint = () => assert.fail('unexpected drawing');
-  for (const target of [undefined, 5, {}, file(''), file('.apng'), file('.json'), file('.ATLAS.JSON')]) {
+  for (const target of [undefined, 5, {}, file(''), file('.gif.pngx'), file('.json'), file('.ATLAS.JSON')]) {
     await assert.rejects(drawFile(target, 8, 8, paint), /output path/);
   }
   await assert.rejects(drawFile(file('.png'), 8, 8, [80], paint), /drawing function/);
   await assert.rejects(drawFile(file('.gif'), 8, 8, paint), /timing/);
+  await assert.rejects(drawFile(file('.apng'), 8, 8, paint), /timing/);
+  await assert.rejects(apng(file('.png'), 8, 8, 55, paint), /\.apng/);
+  await assert.rejects(apng(file('.apng'), 8, 8, [55, 60001], paint), /apng\[1\]/);
+  for (const options of [{ scale: 2 }, { background: 'fff' }, { dither: true }, { look: true }]) {
+    await assert.rejects(drawFile(file('.apng'), 8, 8, 55, paint, options), /options\./);
+  }
   await assert.rejects(drawFile(file('.gif'), 8, 8, 60, paint, null), /options/);
   await assert.rejects(drawFile(file('.png'), 8, 8, paint, {}, 'extra'), /drawing function/);
   await assert.rejects(drawFile(file('.atlas.json'), 8, 8, [70], paint), /timing/);

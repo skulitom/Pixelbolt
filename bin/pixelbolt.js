@@ -31,7 +31,7 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
                                            their sections; name one to print it (help craft "Characters"), or give a
                                            word to print the paragraphs that mention it (help guide text). A schema
                                            prints its outline; a path prints one part (help bodies effects.bodies)
-                                           draw gives a Node example (png, gif, sheet, walk or game)
+                                           draw gives a Node example (png, gif, apng, sheet, walk or game)
   pixelbolt validate <file.json|-> [more.json ...] [--fps 30]
                                            Validate and describe one or more projects; --fps lists durations off that video frame grid
   pixelbolt inspect <file.json|-> [--out sheet.png] [--grid] [--stack a+b,a+c] [--under other.json:frame]
@@ -251,7 +251,7 @@ Checkout: node bin/pixelbolt.js <command>. Portable build folder: .\\pixelbolt (
 const OVERVIEW = `Pixelbolt — text to pixels, without dependencies
 
 Draw and export game files
-  pixelbolt help draw png                  Node examples for png, gif, sheet, walk or game
+  pixelbolt help draw png                  Node examples for png, gif, apng, sheet, walk or game
   pixelbolt help craft Sketch
   pixelbolt help craft "Drawing in Node"
   pixelbolt help craft "Packing drawings"

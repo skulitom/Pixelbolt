@@ -331,7 +331,7 @@ test('a preset command exports only one native clip, including landmarks and pla
   assert.match(hint.stdout, /^out\.gif --preset fox walk\n/);
   assert.equal(run(installed, cwd, '--help', 'preset').stdout, hint.stdout);
   const deliver = (file, ...tail) => {
-    const written = run(file.endsWith('.gif') ? installed : tool, cwd, file, ...args, ...tail);
+    const written = run(file.endsWith('.gif') || file.endsWith('.apng') ? installed : tool, cwd, file, ...args, ...tail);
     assert.equal(written.status, 0, written.stderr);
     assert.equal(written.stdout, '');
   };
@@ -357,6 +357,13 @@ test('a preset command exports only one native clip, including landmarks and pla
     for (const [point, [x, y]] of Object.entries(pose.points)) assert.deepEqual(frame.points[point], { x, y });
     assert.deepEqual([...decodePNG(await inGame('frames/' + name + '.png')).data], [...pose.data]);
   }
+  deliver('walk.apng', ...cap);
+  const { encodeAPNG } = await import('../src/png.js');
+  const animation = encodeAPNG(fox.frames, fox.width, fox.height, fox.timing.loop);
+  assert.deepEqual(await readFile(path.join(cwd, 'walk.apng')), animation);
+  assert.match(run(tool, cwd, 'walk.apng').stderr, /script alone/);
+  assert.match(run(installed, cwd, 'walk.apng', ...args).stderr, /already exists/);
+  assert.deepEqual(await readFile(path.join(cwd, 'walk.apng')), animation);
   deliver('walk.gif', ...cap);
   const gif = await inGame('gifs/walk.gif');
   assert.deepEqual(await readFile(path.join(cwd, 'walk.gif')), gif);
@@ -437,7 +444,7 @@ test('the local launcher and a moved drawing skill give the same examples, image
     assert.match(run(file, where.project).stderr, /Pass a drawing script/);
     assert.equal(run(file, where.project, '--help').stdout, run(file, where.project, '--help', 'sheet').stdout);
   }
-  for (const [kind, image] of [['png', 'coin.png'], ['icon', 'gem.png'], ['gif', 'sun.gif'], ['sheet', 'out/sun.atlas.json']]) {
+  for (const [kind, image] of [['png', 'coin.png'], ['icon', 'gem.png'], ['gif', 'sun.gif'], ['apng', 'ice.apng'], ['sheet', 'out/sun.atlas.json']]) {
     const direct = run(tool, where.project, '--help', kind), copy = run(installed, where.project, '--help', kind);
     assert.equal(direct.status, 0, direct.stderr);
     assert.equal(copy.status, 0, copy.stderr);
@@ -479,7 +486,7 @@ test('the local launcher and a moved drawing skill give the same examples, image
   await writeFile(file, "export default ['test.unknown',8,8,()=>{}]");
   const bad = run(tool, where.project, script);
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /^file: use a \.png, \.gif or \.atlas\.json output path\r?\n$/);
+  assert.match(bad.stderr, /^file: use a \.png, \.gif, \.apng or \.atlas\.json output path\r?\n$/);
   await writeFile(file, "export default ['bad.png',8,8,()=>{ throw Error('bug in drawing') }]");
   const bug = run(tool, where.project, script);
   assert.equal(bug.status, 1);

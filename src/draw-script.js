@@ -1,6 +1,7 @@
 // Both launchers take a trusted script, shapes or one preset clip. Resolve
 // paths from the caller. Keep script execution outside the server and MCP.
 // The array form has exactly the default writer's argument order.
+// Both single animation formats share the preset's native grid. APNG keeps partial alpha.
 // For a PNG without --preset, read a short list of brushes. Never import the output path,
 // evaluate instructions or dispatch a method outside the list of shapes below.
 // For function exports preserve the named helpers and print returned notes just once.
@@ -35,11 +36,11 @@ function glyph(file, w, [h, ...words]) {
 // representative pose. An atlas keeps playback order and the compiler's landmarks.
 async function fromPreset(api, file, words) {
   const ext = path.extname(file).toLowerCase(), atlas = file.endsWith('.atlas.json');
-  if (!atlas && ext !== '.gif' && ext !== '.png') fail('file', 'choose .png, .gif or .atlas.json');
+  if (!atlas && !['.gif', '.apng', '.png'].includes(ext)) fail('file', 'choose .png, .gif, .apng or .atlas.json');
   const name = atlas ? portableName(path.basename(file, '.atlas.json'), 'name') : null;
   let keyframes;
   if (words.at(-2) === '--keyframes') {
-    if (ext === '.png' || !/^\d+$/.test(words.at(-1))) fail('keyframes', 'give a frame limit for a GIF or atlas');
+    if (ext === '.png' || !/^\d+$/.test(words.at(-1))) fail('keyframes', 'give a frame limit for a GIF, APNG or atlas');
     keyframes = Number(words.at(-1));
     words = words.slice(0, -2);
   }
@@ -59,7 +60,9 @@ async function fromPreset(api, file, words) {
   } else if (ext === '.png') {
     result = await api.still(file, width, height, p => p.stamp(0, 0, frames[0]));
   } else {
-    result = await api.gif(file, width, height, timing, (p, i) => p.stamp(0, 0, frames[i]), { scale: 1 });
+    const paint = (p, i) => p.stamp(0, 0, frames[i]);
+    result = ext === '.apng' ? await api.apng(file, width, height, timing, paint)
+      : await api.gif(file, width, height, timing, paint, { scale: 1 });
   }
   api.printNotes({ notes: [...notes, ...result.notes] });
 }
@@ -75,18 +78,18 @@ export async function runDrawing(command, load, samples) {
     return;
   }
   if (file === '--help' && kind === 'preset' && !rest.length) {
-    console.log('out.gif --preset fox walk\n# .png picks one pose. .gif or .atlas.json uses --preset NAME [CLIP] [--keyframes N]');
+    console.log('out.gif --preset fox walk\n# .png picks one pose. .gif, .apng or .atlas.json uses --preset NAME [CLIP] [--keyframes N]');
     return;
   }
   if (file === '--help') {
     const key = kind ?? 'sheet', examples = await samples();
-    if (!Object.hasOwn(examples, key) || rest.length) return error('Use --help png, icon, glyph, gif, sheet or preset.');
+    if (!Object.hasOwn(examples, key) || rest.length) return error('Use --help png, icon, glyph, gif, apng, sheet or preset.');
     console.log('// ' + command + '\n' + examples[key]);
     return;
   }
   if (!file || file.startsWith('-')) return error('Pass a drawing script. Example: ' + command);
   const png = /\.png$/i.test(file), selected = kind === '--preset';
-  if (!selected && !png && (kind !== undefined || /\.(?:gif|atlas\.json)$/i.test(file))) {
+  if (!selected && !png && (kind !== undefined || /\.(?:gif|apng|atlas\.json)$/i.test(file))) {
     return error('Pass a script alone or use --help glyph or --help preset.');
   }
   const api = await load();
@@ -100,8 +103,8 @@ export async function runDrawing(command, load, samples) {
     } else if (Array.isArray(script)) {
       await api.default(...script);
     } else if (typeof script === 'function') {
-      const { sprite, sheet, still, gif, preset } = api;
-      const result = await script({ sprite, sheet, still, gif, preset });
+      const { sprite, sheet, still, gif, apng, preset } = api;
+      const result = await script({ sprite, sheet, still, gif, apng, preset });
       if (result?.notes?.length) api.printNotes(result);
     } else {
       error('Use export default with a drawing array or function.');

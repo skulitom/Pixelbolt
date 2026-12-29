@@ -1,5 +1,6 @@
 // Free drawing in a Node script. The caller supplies the poses and colours in ordinary JS. Each
-// callback paints one transparent native frame. Save one PNG, one timed GIF, a native sheet or a full set of game files.
+// callback paints one transparent native frame. Save one PNG, one animation, a native sheet or a full set of game files.
+// APNG preserves native RGBA pixels and every millisecond. Only GIF has palette and scale options.
 // For a frame-sized PNG keep the smaller lossless encoding, including any paint under zero alpha.
 // The drawing functions return iterable notes even on clean draws. The default import chooses a writer by
 // filename and prints its notes. Named writers leave reporting to the caller.
@@ -40,7 +41,7 @@ import { fail, isObject, optionColor, portableName, CANVAS_SIDE, STILL_SIDE, fra
   blend, polygonSpans, PNG_PIXELS } from './raster.js';
 import { fields, integer, number, boolean } from './source-fields.js';
 import { paintLine, cosDeg, sinDeg, atan2Deg, roundHalfAway, ease, EASINGS } from './craft.js';
-import { compactPNG, encodePNG } from './png.js';
+import { compactPNG, encodePNG, encodeAPNG } from './png.js';
 import { framing, frameTogether } from './draw-frame.js';
 import { frameKind } from './frame-match.js';
 import { writeFileGroup } from './write-group.js';
@@ -842,9 +843,9 @@ export function printNotes(result) {
 // Keep all encoders, limits, checks and file publication in the named functions.
 async function draw(file, width, height, ...args) {
   const extension = typeof file === 'string' ? path.extname(file).toLowerCase() : '';
-  const png = extension === '.png', animated = extension === '.gif';
+  const png = extension === '.png', animated = extension === '.gif' || extension === '.apng';
   if (!png && !animated && !(extension === '.json' && file.endsWith('.atlas.json'))) {
-    fail('file', 'use a .png, .gif or .atlas.json output path');
+    fail('file', 'use a .png, .gif, .apng or .atlas.json output path');
   }
   const timing = png ? undefined : args.shift();
   const [paint, options = {}] = args;
@@ -858,7 +859,10 @@ async function draw(file, width, height, ...args) {
   }
   if (png) return printNotes(await still(file, width, height, paint, settings));
   if (settings.distinct === undefined) settings.distinct = true;
-  if (animated) return printNotes(await gif(file, width, height, timing, paint, settings));
+  if (animated) {
+    const write = extension === '.apng' ? apng : gif;
+    return printNotes(await write(file, width, height, timing, paint, settings));
+  }
   return printNotes(await sheet(path.dirname(file), path.basename(file, '.atlas.json'), width, height, timing, paint, settings));
 }
 
@@ -901,10 +905,13 @@ function repeatedPoses(clips) {
 }
 
 // Draw the timeline just once. Only a full sprite bundle can include a review image.
-async function drawClips(width, height, timing, draw, options, review) {
+async function drawClips(width, height, timing, draw, options, format) {
   integer(width, 'width', 1, CANVAS_SIDE);
   integer(height, 'height', 1, CANVAS_SIDE);
-  fields(options, ['scale', 'background', 'dither', 'margin', 'fit', 'contain', 'distinct', ...(review ? ['look'] : [])], 'options');
+  const allowed = ['margin', 'fit', 'contain', 'distinct'];
+  if (format !== 'apng') allowed.push('scale', 'background', 'dither');
+  if (format === 'sprite') allowed.push('look');
+  fields(options, allowed, 'options');
   const { margin, fit, contain, distinct, ...pack } = options;
   if (distinct !== undefined) boolean(distinct, 'distinct');
   const plan = framing(width, height, { margin, fit, contain }), { pad } = plan;
@@ -946,7 +953,7 @@ async function drawClips(width, height, timing, draw, options, review) {
 // A duration makes one still, a list gives each pose its time. The object form sets loop like pack.
 export async function sprite(directory, name, width, height, timing, draw, options = {}) {
   portableName(name, 'name');
-  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, timing, draw, options, true);
+  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, timing, draw, options, 'sprite');
   const { savePack } = await import('./pack.js');
   const result = await savePack(directory, name, clips, pack);
   result.notes ??= [];
@@ -957,26 +964,40 @@ export async function sprite(directory, name, width, height, timing, draw, optio
 // Just the native PNG frames, sheet, timed atlas and GIFs. Share sprite's drawing clock.
 export async function sheet(directory, name, width, height, timing, draw, options = {}) {
   portableName(name, 'name');
-  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, timing, draw, options, false);
+  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, timing, draw, options, 'sheet');
   const { saveSheet } = await import('./pack-sheet.js');
   const result = await saveSheet(directory, name, clips, pack);
   result.notes.unshift(...drawingNotes);
   return result;
 }
 
+// One animation always has an explicit duration per frame, including holds.
+async function animate(format, width, height, timing, draw, options) {
+  const { clips, pack, notes } = await drawClips(width, height, { [format]: timing }, draw, options, format);
+  const { frames, ms, loop = true } = clips[format];
+  const images = frames.map(({ data }, i) => ({ data, duration: Array.isArray(ms) ? ms[i] : ms }));
+  return { images, loop, pack, notes };
+}
+
+export async function apng(file, width, height, timing, draw, options = {}) {
+  if (typeof file !== 'string' || !/\.apng$/i.test(file)) fail('file', 'expected an APNG path ending in .apng');
+  const { images, loop, notes } = await animate('apng', width, height, timing, draw, options);
+  const duration = images.reduce((total, frame) => total + frame.duration, 0);
+  await writeFileGroup([{ file, data: encodeAPNG(images, width, height, loop) }], false);
+  return { file, width, height, frames: images.length, duration, loop, notes };
+}
+
 // A single GIF uses the packed playback rules and the rounded clock of the file that was written.
 export async function gif(file, width, height, timing, draw, options = {}) {
   if (typeof file !== 'string' || !/\.gif$/i.test(file)) fail('file', 'expected a GIF path ending in .gif');
-  const { clips, pack, notes: drawingNotes } = await drawClips(width, height, { gif: timing }, draw, options, false);
-  const { frames, ms, loop = true } = clips.gif;
-  const images = frames.map(({ data }, i) => ({ data, duration: Array.isArray(ms) ? ms[i] : ms }));
+  const { images, loop, pack, notes: drawingNotes } = await animate('gif', width, height, timing, draw, options);
   const project = { width, height, frames: images, animations: { gif: { loop, frames: images.map((_, i) => i) } } };
   const { packedGIF } = await import('./pack-clip.js');
   const encoded = packedGIF(project, 'gif', pack);
   const { scale, duration, notes } = encoded;
   notes.unshift(...drawingNotes);
   await writeFileGroup([{ file, data: encoded.data }], false);
-  return { file, width: encoded.width, height: encoded.height, scale, frames: frames.length, duration, loop, notes };
+  return { file, width: encoded.width, height: encoded.height, scale, frames: images.length, duration, loop, notes };
 }
 
 export async function preset(name, options) {

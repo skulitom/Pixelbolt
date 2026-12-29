@@ -95,6 +95,47 @@ test('brief clips allow file descriptions and common verbs after checking exact 
   assert.equal(lookup('walk hero.gif', item('walk', 'hero'), item('hero', 'walk')).animation, undefined);
 });
 
+test('brief search preserves measured timing, names with numbers, and ambiguous or unknown owners', () => {
+  const item = (name, clip, kind = 'poses') => ({
+    name, kind, size: '32x24', frames: 6, plays: 'loop', colors: 5,
+    animations: { [clip]: '6 frames, loop' }, durations: { [clip]: 420 }
+  });
+  const lookup = (text, ...entries) => findListing({ presets: entries }, text, 'find', entries, { brief: true });
+  const fox = item('fox', 'run');
+  for (const text of ['a 32×24 running fox', 'run fox 48 x 32 px', 'fox runs at 12fps', '8-frame fox run GIF',
+    'fox run at 2x scale', 'running fox in place', 'fox run 500 ms', 'fox run frames 4']) {
+    assert.deepEqual(lookup(text, fox), {
+      presets: { fox: 'poses, 32x24, 6 frames, loop, 420 ms' }, animation: 'run'
+    });
+  }
+  const variant = item('fox-32x32', 'run'), head = item('fox-run-12fps', 'walk');
+  assert.ok(lookup('fox 32x32 run.gif', fox, variant).presets[variant.name]);
+  assert.equal(lookup('fox run 12fps.png', fox, head).animation, undefined);
+  assert.equal(lookup('fox run 12', fox).animation, undefined);
+  assert.equal(lookup('fox running left', fox).animation, undefined);
+  const mage = item('four-way-mage', 'cast-left');
+  assert.equal(lookup('mage casting to the left', mage).animation, 'cast-left');
+  assert.equal(lookup('mage cast left', mage, item('iso-mage', 'cast-left', 'stack')).animation, undefined);
+  assert.equal(lookup('mage cast left', mage, { name: 'mage', kind: 'poses', unmeasured: true }).animation, undefined);
+  const flame = item('flame', 'flame-45', 'fx');
+  assert.equal(lookup('flame 45 degrees', flame).animation, 'flame-45');
+  assert.equal(lookup('flame 90', flame).animation, undefined);
+  assert.equal(lookup('a bat with a sword', item('hero-sword', 'wave')).presets, undefined);
+  assert.equal(lookup('cat sleeping on a window', item('frost-window', 'loop')).presets, undefined);
+});
+
+test('short clip names reach their measured owner even when another preset matches by keyword', async () => {
+  for (const [find, owner, key] of [
+    ['ice spell impact', 'ice-spells', 'impact'], ['isometric cannon fire 90 degrees', 'iso-cannon', 'fire-90'],
+    ['villager walking southwest', 'iso-villager', 'walk-sw'], ['water tiles', 'iso-tiles', 'water']
+  ]) {
+    const reply = await presetReply({ find, brief: true });
+    assert.equal(reply.animation, key);
+    assert.deepEqual(Object.keys(reply.presets), [owner]);
+    assert.match(reply.presets[owner], /, \d+ ms$/);
+  }
+});
+
 test('a movement or weak mention in a brief query cannot stand in for the subject', () => {
   const presets = ['faceted-crane', 'sprite-walk', 'slime-idle', 'slime', 'potion', 'wall-torch']
     .map(name => ({ name, kind: 'poses', unmeasured: true }));

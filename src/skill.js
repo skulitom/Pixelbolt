@@ -141,7 +141,7 @@ Use fresh paths. Run \`${DRAW_COMMAND}\`.
 ${scripts.sheet}
 \`\`\`
 
-For a GIF use \`'sun.gif'\` and \`[80,120]\`. For a PNG use \`'sun.png'\` and omit the timing. For shapes or a clip use \`--help glyph\` or \`--help preset\`.
+Use \`[80,120]\` for \`.gif\` or \`.apng\`. Omit timing for \`.png\`. See \`--help glyph\` or \`--help preset\`.
 
 [Examples](DRAWING.md) · [Presets](PRESETS.txt)
 `;
@@ -150,7 +150,7 @@ For a GIF use \`'sun.gif'\` and \`[80,120]\`. For a PNG use \`'sun.png'\` and om
   const out = new Map([
     ['SKILL.md', Buffer.from(skill)],
     ['run.mjs', Buffer.from(launcher(preload ? 'draw-library' : 'draw', scripts))],
-    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\nFor a simple PNG try \`${LAUNCHER} badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3\`. Use \`--help glyph\` for the argument order.\n\nTo export one preset clip try \`${LAUNCHER} fox.atlas.json --preset fox walk\`. A GIF plays it at native size. A PNG picks one pose. Add \`--keyframes 4\` to a GIF or atlas for at most four poses in the same time. Use a fresh folder for the atlas.\n\n${more.join('\n\n')}\n`)],
+    ['DRAWING.md', Buffer.from(`# Drawing with Pixelbolt\n\nUse this folder's \`run.mjs\` with your drawing script. Export the array in SKILL.md or a function that receives the drawing tools. The launcher prints notes returned by that function. Use fresh paths.\n\nFor a simple PNG try \`${LAUNCHER} badge.png 16 16 box 2288ff 1 1 14 14 3 oval clear 7 7 3\`. Use \`--help glyph\` for the argument order.\n\nTo export one preset clip try \`${LAUNCHER} fox.atlas.json --preset fox walk\`. A GIF plays it at native size. An APNG also keeps partial transparency and exact milliseconds. A PNG picks one pose. Add \`--keyframes 4\` to a GIF, APNG or atlas for at most four poses in the same time. Use a fresh folder for the atlas.\n\n${more.join('\n\n')}\n`)],
     ['PRESETS.txt', Buffer.from(names + '\n')],
     ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
   ]);

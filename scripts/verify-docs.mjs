@@ -874,7 +874,7 @@ function examples(page, text) {
           }
           continue;
         }
-        if (/^node bin\/draw\.mjs (?:--help|(?:out\/)?[\w-]+\.(?:png|gif|atlas\.json))(?: |$)/.test(span)) {
+        if (/^node bin\/draw\.mjs (?:--help|(?:out\/)?[\w-]+\.(?:png|gif|apng|atlas\.json))(?: |$)/.test(span)) {
           found.push({ line: i + 1, command: span, drawing: words(span).slice(2) });
           continue;
         }
@@ -2096,7 +2096,7 @@ export async function runPage(page, text, tmp, skipsSeen) {
       const cwd = await mkdtemp(path.join(tmp, 'call-'));
       if (item.drawing) {
         const [file, w, h] = item.drawing;
-        assert.match(file, /^(?:--help|(?:out\/)?[\w-]+\.(?:png|gif|atlas\.json))$/);
+        assert.match(file, /^(?:--help|(?:out\/)?[\w-]+\.(?:png|gif|apng|atlas\.json))$/);
         const reply = execFileSync(process.execPath, [path.join(root, 'bin/draw.mjs'), ...item.drawing], { cwd, encoding: 'utf8' });
         if (file === '--help') {
           if (w === 'glyph') assert.match(reply, /^out\.png W H /);
@@ -2109,7 +2109,11 @@ export async function runPage(page, text, tmp, skipsSeen) {
             assert.equal(Object.keys(atlas.animations).length, 1);
             assert.ok(Object.keys(atlas.frames).length);
           } else if (file.endsWith('.gif')) assert.equal(bytes.toString('ascii', 0, 6), 'GIF89a');
-          else assert.ok(decodePNG(bytes).data.some((v, i) => i % 4 === 3 && v));
+          else if (file.endsWith('.apng')) {
+            assert.equal(bytes.toString('ascii', 1, 4), 'PNG');
+            const i = bytes.indexOf('acTL');
+            assert.ok(i > 0 && bytes.readUInt32BE(i + 4) > 0 && bytes.includes('fcTL'));
+          } else assert.ok(decodePNG(bytes).data.some((v, i) => i % 4 === 3 && v));
         } else {
           assert.equal(reply, '');
           const image = decodePNG(await readFile(path.join(cwd, file)));

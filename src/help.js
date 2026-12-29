@@ -260,10 +260,10 @@ export function quickStart(text, via = 'mcp') {
 function drawingExample(text, name, asArray = false) {
   const key = name === undefined ? 'sheet' : name.trim().toLowerCase();
   const examples = {
-    png: '.png', still: '.png', icon: '.png', gif: '.gif', walk: 'Footsteps', game: 'Drawing in Node',
+    png: '.png', still: '.png', icon: '.png', gif: '.gif', apng: '.apng', walk: 'Footsteps', game: 'Drawing in Node',
     sheet: '.atlas.json', sprite: '.atlas.json', 'sprite sheet': '.atlas.json', spritesheet: '.atlas.json'
   };
-  if (!Object.hasOwn(examples, key)) throw new PixelError('name', 'choose png, gif, sheet, walk or game for a Node drawing example');
+  if (!Object.hasOwn(examples, key)) throw new PixelError('name', 'choose png, gif, apng, sheet, walk or game for a Node drawing example');
   const icon = asArray && key === 'icon';
   const item = examples[key], file = item.startsWith('.');
   const match = icon ? 'gem.png' : item;
@@ -315,7 +315,7 @@ function drawingExample(text, name, asArray = false) {
 // for a checkout or resolve the package name. The checkout reads the same source on demand.
 export async function drawingScripts() {
   const text = (await readFile(new URL(HELP_TOPICS.draw, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
-  return Object.fromEntries(['png', 'icon', 'gif', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
+  return Object.fromEntries(['png', 'icon', 'gif', 'apng', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
 }
 
 // A document topic as text: the quick start without a topic, a guide (its opening and sections, one section, or what

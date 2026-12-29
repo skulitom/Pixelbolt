@@ -7,6 +7,7 @@
 // A short search for a preset and one exact animation reports the clock of that clip.
 // Try exact names first, then common file descriptions and motion verbs. Do not treat a
 // matching motion alone as a subject match. Never infer a clip from unmeasured names.
+// Requested dimensions and rates are search context. Always return the measured native clock.
 // A shipped scene's stills and normal maps also resolve by exact filename.
 // The catalog can resolve a plain source or reuse a verified summary without importing
 // any compiler. On a miss, load the registry after module initialization. Always hash
@@ -587,7 +588,7 @@ export async function presetReply({ find, full, brief }, { where = 'find', onCat
   const all = await presetEntries();
   if (brief && !words) return presetNames(all);
   if (words && (brief || where === '--find')) {
-    const { subject, pairs } = brief ? briefQuery(all, words) : { subject: words };
+    const { subject, pairs } = brief ? briefQuery(all, words, find) : { subject: words };
     const named = new Set(namedLike(all, subject));
     // A clip can also name some other preset. Include its possible owners even
     // when ordinary keyword search would have measured only those other names.
@@ -626,39 +627,78 @@ function keepWord(word, i, words) {
   if (word === 'on' && words[i + 1] === 'transparent' || word === 'background' && words[i - 1] === 'transparent') return false;
   return !DELIVERY.has(word);
 }
-function briefQuery(entries, words) {
+
+const CLIP_WORDS = new Map([
+  ['spell', 'spells'], ['isometric', 'iso'],
+  ['northwest', 'nw'], ['northeast', 'ne'], ['southwest', 'sw'], ['southeast', 'se']
+]);
+const ATTACHMENTS = new Set(['with', 'wearing', 'holding', 'beside', 'under', 'on']);
+
+// A search may include the requested export settings. Remove units together
+// with their numbers. A bare angle such as 45 still selects an animation.
+function withoutSpecs(query) {
+  const text = wordsOf(query.replace(/(\d)×(?=\d)/g, '$1x')).join(' ');
+  return wordsOf(text
+    .replace(/\b(?:at )?\d+ ?x ?\d+(?: ?(?:px|pixels?))?\b/g, ' ')
+    .replace(/\b(?:at )?\d+ ?(?:frames?|fps|ms|px|pixels?|x(?: scale)?)\b/g, ' ')
+    .replace(/\b(?:frames|fps) \d+\b/g, ' ')
+    .replace(/\b(\d+) ?(?:deg|degrees?)\b/g, '$1')
+    .replace(/\b(?:in place|native resolution|to the (?=left\b|right\b))\b/g, ' '));
+}
+function briefQuery(entries, words, query) {
   const names = new Set(entries.map(entry => wordsOf(entry.name).join('-')));
   const pairs = [];
   if (names.has(words.join('-'))) return { subject: words, pairs };
   pairs.push(clipQueries(entries, words));
-  const filtered = words.filter(keepWord), core = filtered.length ? filtered : words;
-  if (core.length !== words.length) {
-    if (names.has(core.join('-'))) return { subject: core, pairs };
-    pairs.push(clipQueries(entries, core));
+  // A resolution may be part of a real name or animation, even in a filename.
+  let core = words;
+  for (const candidate of [words.filter(keepWord), withoutSpecs(query).filter(keepWord)]) {
+    if (!candidate.length || candidate.join('-') === core.join('-')) continue;
+    if (names.has(candidate.join('-'))) return { subject: candidate, pairs };
+    pairs.push(clipQueries(entries, candidate));
+    core = candidate;
   }
   const simple = core.map(word => VERBS.get(word) ?? word);
   if (simple.some((word, i) => word !== core[i])) pairs.push(clipQueries(entries, simple));
   // A standalone "sprite" can also be the start of a name such as sprite-walk.
-  if (simple.includes('sprite')) pairs.push(clipQueries(entries, simple.filter(word => word !== 'sprite')));
+  const plain = simple.filter(word => word !== 'sprite');
+  if (plain.length !== simple.length) pairs.push(clipQueries(entries, plain));
+  const normalized = plain.map(word => CLIP_WORDS.get(word) ?? word);
+  if (normalized.some((word, i) => word !== plain[i])) pairs.push(clipQueries(entries, normalized));
+  // Omit a style word only when a full animation still matches one owner.
+  pairs.push(clipQueries(entries, normalized, true));
   // Keep both terms in "idle slime" because slime-idle is itself a preset.
   if (core.length === 2 && names.has(core[1] + '-' + core[0])) return { subject: [core[1], core[0]], pairs };
   // "Frog walk" cannot be answered by a different character's walk. A search
   // for the movement alone still finds motion examples.
   const nouns = core.filter((word, i) => !MODIFIERS.has(simple[i]) && word !== 'sprite');
-  const hasAction = nouns.length < core.length && nouns.some(word => !STOP.has(word)
-    && (names.has(word) || meanings(word) || themeOf(word) === undefined));
-  return { subject: hasAction ? nouns : core, pairs, hasAction };
+  // A sword is a useful lead for "a bat with a sword", but the subject is a bat.
+  const stop = nouns.findIndex(word => ATTACHMENTS.has(word));
+  const head = stop < 0 ? nouns : nouns.slice(0, stop);
+  const action = nouns.length < core.length || core.length > 1 && core.some(word => word.length > 5 && word.endsWith('ing'));
+  const focus = (action || stop >= 0) && head.some(word => !STOP.has(word)
+    && (names.has(word) || meanings(word) || themeOf(word) === undefined)) ? head : undefined;
+  return { subject: focus ? nouns : core, pairs, focus };
 }
 
 // Match the whole preset and the whole clip in either order, treating a space,
 // underscore or hyphen as a separator. Retain the exact spelling from the source.
-function clipQueries(entries, words) {
+function clipQueries(entries, words, short = false) {
   if (words.length < 2) return [];
   const query = words.join('-'), queries = [];
   for (const entry of entries) {
-    const name = wordsOf(entry.name).join('-');
-    if (query === name) return [];
+    let name = wordsOf(entry.name).join('-');
     if (!name || entry.kind === 'autotile') continue;
+    if (short) {
+      if (entry.kind === 'poses' && name.startsWith('four-way-')) name = name.slice(9);
+      else if ((entry.kind === 'stack' || entry.kind === 'recipe') && name.startsWith('iso-')) name = name.slice(4);
+      else if (entry.kind === 'fx' && name.endsWith('-spells')) name = name.slice(0, -7);
+      else if (query.startsWith(name + '-') && /^\d+$/.test(query.slice(name.length + 1))) {
+        queries.push([entry, [query]]);
+        continue;
+      } else continue;
+    }
+    if (query === name) return [];
     const rest = [];
     if (query.startsWith(name + '-')) rest.push(query.slice(name.length + 1));
     if (query.endsWith('-' + name)) rest.push(query.slice(0, -name.length - 1));
@@ -671,12 +711,15 @@ function clipReply(listing, candidates) {
   let match;
   for (const [owner, wanted] of candidates) {
     const entry = listing.presets.find(preset => preset.name === owner.name);
-    if (!entry?.durations || entry.error || entry.unmeasured) continue;
+    // At the measurement deadline another possible owner can be unknown.
+    // Do not promote a shorter match in place of a missing or ambiguous one.
+    if (!entry || entry.unmeasured) return null;
+    if (entry.error || !entry.durations) continue;
     for (const [animation, description] of Object.entries(entry.animations)) {
       if (!wanted.includes(wordsOf(animation).join('-'))) continue;
       const ms = entry.durations[animation];
       // Leave ambiguous names to ordinary search.
-      if (match || !Number.isSafeInteger(ms) || ms <= 0) return;
+      if (match || !Number.isSafeInteger(ms) || ms <= 0) return null;
       match = { presets: { [entry.name]: `${entry.kind}, ${entry.size}, ${description}, ${ms} ms` }, animation };
     }
   }
@@ -685,7 +728,7 @@ function clipReply(listing, candidates) {
 
 // Keep the first few matches, including their measurements and any failure. Do not offer a colour match
 // as a subject match (an orange bat found fire). Recipes can still use the full search for related parts.
-function shortMatches(found, lines, words, hint, missedSubject, pieces, where, related, hasAction) {
+function shortMatches(found, lines, words, hint, missedSubject, pieces, where, related, focus) {
   const first = words.join('-');
   const exact = found.find(entry => entry.name.toLowerCase() === first);
   const matches = (exact ? [exact, ...found.filter(e => e !== exact)] : found).slice(0, 4);
@@ -693,7 +736,7 @@ function shortMatches(found, lines, words, hint, missedSubject, pieces, where, r
   const tinted = hint ? matches.filter(entry => hint.entries.some(e => e.name === entry.name)) : [];
   // With a separate action, a mention in the description or part of a
   // compound is only a lead. Searching for a smiling face once found a faceted crane.
-  const indirect = hasAction && !matches.some(entry => words.some(word =>
+  const indirect = focus && !matches.some(entry => focus.some(word =>
     !STOP.has(word) && (meanings(word) || holds(wordsOf(entry.name), word))));
   if (matches.length && !missedSubject && !indirect) return {
     presets: Object.fromEntries(matches.map(entry => [entry.name, lines[entry.name]])),
@@ -716,11 +759,12 @@ function shortMatches(found, lines, words, hint, missedSubject, pieces, where, r
 // `all` is every preset by name and kind, where the listing holds only those measured for this search.
 export function findListing(listing, query, where = 'find', all = listing.presets, { brief } = {}) {
   const raw = presetWords(query, where);
-  const { subject: words, pairs, hasAction } = brief ? briefQuery(all, raw) : { subject: raw };
+  const { subject: words, pairs, focus } = brief ? briefQuery(all, raw, query) : { subject: raw };
   if (brief) {
     for (const candidates of pairs) {
       const clip = clipReply(listing, candidates);
       if (clip) return clip;
+      if (clip === null) break;
     }
   }
   const lines = briefListing(listing).presets, pieces = findParts(words);
@@ -733,7 +777,7 @@ export function findListing(listing, query, where = 'find', all = listing.preset
   const kinds = new Set(found.map(entry => entry.kind));
   const related = Object.entries(KIND_WORDS).filter(([kind, text]) => !kinds.has(kind) && words.some(word => text.split(' ').includes(word)))
     .map(([kind]) => [kind, all.filter(entry => entry.kind === kind).map(entry => entry.name)]).filter(([, names]) => names.length);
-  if (brief) return shortMatches(found, lines, words, hint, missedSubject, pieces, where, related, hasAction);
+  if (brief) return shortMatches(found, lines, words, hint, missedSubject, pieces, where, related, focus);
   const picture = pictureNote(words), parts = pieces.length || picture ? { ...picture, ...(pieces.length && { parts: Object.fromEntries(pieces.map(part => [part.shows, `${part.from}: ${part.take}`])), partsNote: PARTS_NOTE }) } : undefined;
   const one = hint?.entries.length === 1 ? hint.entries[0].name : '<name>';
   const recolor = !hint ? undefined

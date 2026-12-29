@@ -50,6 +50,7 @@ Give the local drawing launcher a new path followed by `--preset`, the preset na
 
 - For `out/fox.atlas.json --preset fox walk` use a fresh folder. The atlas has just the walk, its original anchor and point coordinates, and the time spent on each pose. It comes with a native sheet, separate numbered frames and one GIF.
 - For `fire.gif --preset campfire --keyframes 8` the GIF plays at native resolution. The optional limit keeps up to eight representative poses with the combined time of each group. Use this for an atlas too. GIF delays round to 10 ms steps with a 20 ms floor.
+- For `blast.apng --preset fireball-explosion` the APNG keeps partial transparency and exact millisecond timing. It also takes `--keyframes`.
 - For `flash.png --preset fire-explosion` the PNG picks a bright pose. Use a [drawing script](#drawing-with-a-preset) to pick a specific frame or add custom details.
 
 Tile sets are collections of tiles. Use the tile workflow for those. The compact atlas records playback and landmarks. For extra resources such as engine files use a full render.
@@ -65,13 +66,13 @@ Give the checkout’s `bin/draw.mjs` or the offline skill’s `run.mjs` a fresh 
 
 ## Local drawing scripts
 
-The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `icon`, `png`, `gif` or `sheet` to either launcher. Use `icon` for a small transparent PNG with mirrored details or holes. Use `png` for rounded panels or a tile. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.
+The checkout's `bin/draw.mjs` and the offline drawing skill's `run.mjs` load a local Node module. For an example, pass `--help` followed by `icon`, `png`, `gif`, `apng` or `sheet` to either launcher. Use `icon` for a small transparent PNG with mirrored details or holes. Use `png` for rounded panels or a tile. Save your edited script as a new `draw.mjs` and pass its path to the launcher. Resolve both script and artwork paths from the working directory. A script runs with the same access as any other Node program. Only run code you trust.
 
 ```js
 export default ['coin.png',16,16,p=>p.layer('gold0',()=>p.oval('gold',7,7,5,3,-30))]
 ```
 
-The array contains the arguments of the default drawing function below. Both launchers also take a function as the default export. It receives `{sprite,sheet,still,gif,preset}` from the local engine. Return the result to print its notes.
+The array contains the arguments of the default drawing function below. Both launchers also take a function as the default export. It receives `{sprite,sheet,still,gif,apng,preset}` from the local engine. Return the result to print its notes.
 
 ## Drawing by filename
 
@@ -89,6 +90,11 @@ await draw('sun.gif',16,16,[120,180],p=>p.layer(...p.orbit(1,2),'navy0',()=>p.ov
 
 ```js
 import draw from 'pixelbolt/draw'
+await draw('ice.apng',16,16,[85,125],(p,i)=>{p.oval('#94eeff66',7,7,5+i);p.orb('ice',7,7,3)})
+```
+
+```js
+import draw from 'pixelbolt/draw'
 await draw('out/sun.atlas.json',24,24,{idle:[80,120]},(p,i,key)=>p.layer('navy0',()=>p.oval('gold',12,11+i,8,5)))
 ```
 
@@ -101,7 +107,7 @@ await draw('gem.png',16,16,p=>p.orb('ice',7,7,5))
 
 For a silhouette with no openings, use `seal` in place of `layer` for a one-pixel outline that fills enclosed gaps. For a mask, finish the rim first. Punch both eye holes through the finished paint with `cut(()=>mirror(16.5,()=>oval('coal',10,12,4,2,22)))` on a 34-pixel canvas. The left eye reflects across the gap between columns 16 and 17. For spots or seeds give `dot` several pairs, as in `dot('gold6',8,8,10,6,12,10)`.
 
-A PNG takes the function right after the size. A GIF takes one clock before the function. An `.atlas.json` path takes named clips and also writes the sheet, native frames and GIFs in the same folder as `sheet`. The atlas suffix must be lower case. Use `{ms:[80,120],loop:false}` for one play. The callback receives `(brushes,index,clip,elapsedMs)` for animation.
+A PNG takes the function right after the size. A GIF or APNG takes one clock before the function. Use `.apng` or the named `apng` writer for native size, exact timing and full alpha. Leave out the GIF settings `scale`, `background` and `dither`. An `.atlas.json` path takes named clips and also writes the sheet, native frames and GIFs in the same folder as `sheet`. The atlas suffix must be lower case. Use `{ms:[80,120],loop:false}` for one play. The callback receives `(brushes,index,clip,elapsedMs)` for animation.
 
 The shortcut tries `contain:1`, which can shift a drawing, trim shared seams or fit individual poses. Check the notes and watch planted feet. The shortcut skips the inset below three pixels on either axis. Pass `{fit:0}` last for edge-to-edge art, `{fit:1}` for shared placement only or `{margin:1}` for translation alone. It also flags repeated poses within an animation. Pass `{distinct:false}` for intentional holds. Other options and the returned result are the same as for the named writer.
 

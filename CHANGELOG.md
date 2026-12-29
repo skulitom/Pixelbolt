@@ -4,6 +4,10 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- Save a single `.apng` from a script or a preset clip. It keeps native pixels, partial transparency, loop mode and millisecond timing.
+
+- Look up one clip by subject and action, even with size, frame count or rate in the search. The brief reply gives its native size and timing.
+
 - Export one preset clip from either drawing launcher. A native atlas retains anchors and points. A PNG picks a representative pose. For a shorter set of poses in the same time, add `--keyframes` and the count to a GIF or atlas command.
 
 - Draw simple PNGs from shapes in one command. Run `node bin/draw.mjs --help glyph` for the arguments, also available through the offline drawing skill.
