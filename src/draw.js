@@ -5,6 +5,8 @@
 // The drawing functions return iterable notes even on clean draws. The default import chooses a writer by
 // filename and prints its notes. Named writers leave reporting to the caller.
 // Preset stamps reuse the compiled clip in playback order. Native RGBA stamps blend once per location.
+// A stamp reports the marks inside the requested canvas in the caller’s local
+// coordinates. Exclude transparent pixels, automatic padding and existing paint.
 // Keyframes condense playback after compilation. They never change the original frame-selection rules.
 // Tweens reach their endpoint on the final pose of a single play. For a loop the
 // endpoint falls at the wrap, outside the sampled poses. Always use native milliseconds.
@@ -31,7 +33,8 @@
 // A glass surface catches the light above the centre. An eye closes at zero height.
 // Tilted ovals keep narrow tips connected and light the unstretched surface.
 // A ring follows the inside of an oval in four-connected steps. All angles go clockwise from the right.
-// Turn paths around a shared pivot, keeping local offsets fractional until painted.
+// Rotate existing points around a pivot or turn local offsets into canvas points.
+// Keep both paths fractional until painted.
 // A negative polar distance projects a point back along the ray. Shape radii stay nonnegative.
 // Measure all clips together. Only contain allows independent adjustments after a shared fit
 // fails. Never redraw a callback or turn distinct poses into a hold. If asked, report
@@ -306,7 +309,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
   }
   // Paste straight RGBA at native size. Stamps share a group's coordinates, masks and
   // contours. Read a stable snapshot if a script is copying pixels within this canvas.
-  function paste(x, y, { width: w, height: h, data: src }) {
+  function paste(x, y, { width: w, height: h, data: src }, mark) {
     integer(w, 'stamp.width', 1, STILL_SIDE);
     integer(h, 'stamp.height', 1, STILL_SIDE);
     if (!(src instanceof Uint8Array || src instanceof Uint8ClampedArray) || src.length !== w * h * 4) {
@@ -317,18 +320,40 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     for (let j = Math.max(-y, 0); j < Math.min(h, height - y); j++) {
       for (let i = Math.max(-x, 0); i < Math.min(w, width - x); i++) {
         const k = (j * w + i) * 4;
-        if (src[k + 3]) over(x + i, y + j, src, k);
+        if (src[k + 3]) {
+          over(x + i, y + j, src, k);
+          mark(x + i, y + j);
+        }
       }
     }
   }
   function stamp(x, y, rows) {
     x = coord(x); y = coord(y);
-    if (isObject(rows)) return paste(x, y, rows);
-    if (typeof rows === 'string') rows = rows.trim().split(/\s+/);
-    if (!Array.isArray(rows) || rows.some(row => typeof row !== 'string')) fail('stamp', 'expected a string, a list of rows or an RGBA image');
-    rows.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) if (row[i] !== '.' && row[i] !== ' ') paint(x + i, y + j, color(row[i]));
-    });
+    // Measure the stamp as it lands, before a mask, outline or later paint.
+    // Keep a prop attached to its subject even inside a translated layer.
+    let x0 = width, y0 = height, x1 = -1, y1 = -1;
+    function mark(u, v) {
+      if (u < pad || v < pad || u >= width - pad || v >= height - pad) return;
+      x0 = Math.min(x0, u); x1 = Math.max(x1, u);
+      y0 = Math.min(y0, v); y1 = Math.max(y1, v);
+    }
+    if (isObject(rows)) paste(x, y, rows, mark);
+    else {
+      if (typeof rows === 'string') rows = rows.trim().split(/\s+/);
+      if (!Array.isArray(rows) || rows.some(row => typeof row !== 'string')) fail('stamp', 'expected a string, a list of rows or an RGBA image');
+      rows.forEach((row, j) => {
+        for (let i = 0; i < row.length; i++) if (row[i] !== '.' && row[i] !== ' ') {
+          const rgba = color(row[i]);
+          paint(x + i, y + j, rgba);
+          if (rgba[3]) mark(x + i + left, y + j + top);
+        }
+      });
+    }
+    if (x1 < 0) return null;
+    return {
+      left: x0 - left, top: y0 - top, right: x1 - left, bottom: y1 - top,
+      cx: (x0 + x1) / 2 - left, cy: (y0 + y1) / 2 - top
+    };
   }
 
   // One solid, three tones or a named metal. A named ink such as 'red' stays
@@ -506,20 +531,25 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     if (angle % 30 === 0 && angle % 60 !== 0) return value < 0 ? -.5 : .5;
     return value;
   }
-  function turn(x, y, angle) {
-    number(x, 'turn.x', -16384, 16384); number(y, 'turn.y', -16384, 16384);
+  function rotation(x, y, angle, local) {
+    const name = local ? 'turn' : 'rotate';
+    number(x, name + '.x', -16384, 16384); number(y, name + '.y', -16384, 16384);
     const a = degrees(angle) % 360, c = component(a + 90), s = component(a);
+    const ox = local ? 0 : x, oy = local ? 0 : y;
     return (...xy) => {
-      if (xy.length === 1) xy.push(0);
-      if (!xy.length || xy.length % 2) fail('turn', 'expected a distance or one or more x,y pairs');
+      if (local && xy.length === 1) xy.push(0);
+      if (!xy.length || xy.length % 2) fail(name, local ? 'expected a distance or one or more x,y pairs' : 'expected one or more x,y pairs');
       for (let i = 0; i < xy.length; i += 2) {
-        const u = position(xy[i]), v = position(xy[i + 1]);
+        const u = position(xy[i]) - ox, v = position(xy[i + 1]) - oy;
+        if (!local && !a) continue;
         xy[i] = x + (c * u - s * v);
         xy[i + 1] = y + (s * u + c * v);
       }
       return xy;
     };
   }
+  function turn(x, y, angle) { return rotation(x, y, angle, true); }
+  function rotate(x, y, angle) { return rotation(x, y, angle, false); }
   // One polygon for all rays, including thin glints with zero inner radius. Match
   // each covered pixel to a tip, light that facet and lift the centre of the star.
   function star(c, x, y, r, tips = 5, inner, angle = -90) {
@@ -820,7 +850,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     }
   }
   return {
-    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, turn, poly, line, curve, layer, rim, seal, mirror, glow,
+    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, turn, rotate, poly, line, curve, layer, rim, seal, mirror, glow,
     ...motion(elapsed, duration, starts),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {

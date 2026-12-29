@@ -2114,7 +2114,7 @@ export async function runPage(page, text, tmp, skipsSeen) {
         } else if (file === '--help') {
           if (w === 'glyph') assert.match(reply, /^out\.png W H /);
           else if (w === 'preset') assert.match(reply, /^out\.gif --preset /);
-          else if (w === 'stamp') assert.match(reply, /\nexport default async.*preset/);
+          else if (w === 'stamp') assert.match(reply, /\nexport default \[.*preset:/);
           else assert.match(reply, /\nexport default \[/);
         } else if (w === '--preset') {
           const bytes = await readFile(path.join(cwd, file));

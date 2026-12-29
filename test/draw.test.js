@@ -582,6 +582,34 @@ test('turn keeps one pivot and angle for a whole path, including half-pixel ties
   assert.equal(pixel(im, 6, 3), 'ee3333ff');
 });
 
+test('rotate takes existing canvas points and keeps the pivot fixed', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'tilt.png'), 46, 46, ({ rotate, turn, line, poly }) => {
+    const tilt = rotate(12, 15, 90);
+    assert.deepEqual(tilt(12, 5, 12, 15, 12, 26), [22, 15, 12, 15, 1, 15]);
+    assert.deepEqual(rotate(6.5, 7.5, -90)(7, 8), [7, 7]);
+    assert.deepEqual(rotate(16384, -16384, 720)(.1, -.3), [.1, -.3]);
+    for (const a of [-375, 0, 30, 45, 90, 120, 180, 240, 300, 375]) {
+      const place = rotate(22, 22, a);
+      assert.deepEqual(place(22, 22), [22, 22]);
+      assert.deepEqual(place(34, 22, 31, 35, 38, 24, 36, 14), turn(22, 22, a)(12, 0, 9, 13, 16, 2, 14, -8));
+    }
+    line('#ec0', 1, ...tilt(12, 5, 12, 26));
+    poly('#f70', ...rotate(22, 22, 180)(32, 22, 36, 26, 36, 18));
+    assert.throws(() => tilt(), /rotate/);
+    assert.throws(() => tilt(5), /rotate/);
+    assert.throws(() => tilt(2, 3, 4), /rotate/);
+    assert.throws(() => rotate(0, 0, 0)(2, '3'), /coordinate/);
+    assert.throws(() => rotate(16385, 0, 0), /rotate.x/);
+    assert.throws(() => rotate(0, Infinity, 0), /rotate.y/);
+    assert.throws(() => rotate(0, 0, NaN), /angle/);
+  });
+  const im = await picture(dir, 'tilt.png');
+  assert.equal(pixel(im, 22, 15), 'eecc00ff');
+  assert.equal(pixel(im, 12, 15), 'eecc00ff');
+  assert.equal(pixel(im, 9, 22), 'ff7700ff');
+});
+
 test('polar coordinates retain fractions until painted and arcs validate even off canvas', async t => {
   const dir = await folder(t);
   await sprite(dir, 'point', 5, 6, { dot: 50 }, ({ arc, polar }) => {
@@ -922,6 +950,37 @@ test('RGBA stamps respect local bounds, clipping, outlines, transparent pixels a
   assert.equal(pixel(out, 7, 5), 'ff000080');
   assert.equal(pixel(out, 6, 5), '00000000');
   assert.deepEqual([...pixels], [20, 30, 40, 0, 255, 0, 0, 128, 0, 255, 0, 255]);
+});
+
+test('stamp returns its own visible extent in local coordinates before outlines and framing', async t => {
+  const dir = await folder(t);
+  const rgba = new Uint8ClampedArray(4 * 4 * 3);
+  rgba.set([1, 2, 3, 0], 0);
+  rgba.set([1, 2, 3, 1], 4);
+  rgba.set([4, 5, 6, 255], 28);
+  const image = { width: 4, height: 3, data: rgba };
+  for (const margin of [0, 1]) {
+    await still(path.join(dir, 'extent' + margin + '.png'), 12, 10, p => {
+      p.ink({ a: '#01020301', b: '#040506', c: '#ffffff00' });
+      p.box('#678', 1, 1, 10, 8);
+      for (const stamp of [image, 'ca.. ...b ....', ['ca..', '   b', '....']]) {
+        assert.deepEqual(p.stamp(3.6, 2.1, stamp), { left: 5, top: 2, right: 7, bottom: 3, cx: 6, cy: 2.5 });
+        p.layer(2, -1, '#fda', () => {
+          const b = p.stamp(-1, 2, stamp);
+          assert.deepEqual(b, { left: 0, top: 2, right: 2, bottom: 3, cx: 1, cy: 2.5 });
+          p.dot('#0ff', b.cx, b.top - 1);
+        });
+        assert.deepEqual(p.stamp(-2, 1, stamp), { left: 1, top: 2, right: 1, bottom: 2, cx: 1, cy: 2 });
+        assert.deepEqual(p.stamp(10, 9, stamp), { left: 11, top: 9, right: 11, bottom: 9, cx: 11, cy: 9 });
+        assert.equal(p.stamp(-4, 2, stamp), null);
+        assert.equal(p.stamp(3, -2, stamp), null);
+        assert.equal(p.stamp(11, 1, stamp), null);
+        assert.equal(p.stamp(1, 10, stamp), null);
+      }
+      assert.equal(p.stamp(1, 1, ['.c', ' ']), null);
+      assert.equal(p.stamp(1, 1, { ...image, data: new Uint8Array(rgba.length) }), null);
+    }, { margin });
+  }
 });
 
 test('a missed margin points to the worst poses across clips, without treating the guard as an exact edge', async t => {

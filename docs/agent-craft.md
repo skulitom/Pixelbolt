@@ -71,18 +71,19 @@ Tile sets are collections of tiles. Use the tile workflow for those. The compact
 Use `node bin/draw.mjs --help stamp` or the offline launcher's `run.mjs --help stamp`. Save the reply as a new `draw.mjs`. This pickup bobs over a shadow. A glint passes in front of the coin.
 
 ```js
-export default async({preset,apng})=>{
-  const a=await preset('coin',{animation:'spin'})
-  const r=await apng('loot.apng',24,32,a.timing,(p,i,key,ms)=>{
-    p.oval('plum0',12,27,7,2)
-    p.stamp(0,2+Math.round(p.wave(2)),a.frameAt(ms))
-    if(i===1)p.star('snow',16,10,4,4)
-  })
-  return {notes:[...a.notes,...r.notes]}
-}
+export default ['loot.apng',24,32,{preset:'coin',animation:'spin'},(p,i)=>{
+  p.oval('plum0',12,27,7,2)
+  const b=p.stamp(0,2+Math.round(p.wave(2)),p.frame)
+  if(b&&i===1)p.star('snow',b.cx+4,b.top,3,4)
+}]
+// Optional ms:[80,120], loop:false
 ```
 
-For new timing use an array of delays in place of `a.timing`. Use `a.frameAt(ms)` for independent clocks, or `a.frames[i]` for one pose per output frame. Use more than one clip by loading each once before painting. Set `keyframes` to reduce poses, `flipX` to mirror or `recolor` for effects. To save a GIF use `gif` in place of `apng` in the function, the file extension and the export call.
+In a launcher array for GIF or APNG, give the clock a `preset` and optionally an `animation`. Draw `p.frame` wherever it belongs. The launcher loads the clip once, keeps its playback mode and reports any notes. The stamp returns the edges of its visible pixels, or `null` when blank.
+
+For new timing, set `ms:80` to show each pose for 80 ms. A list such as `ms:[90,120,90]` sets the exact frame count. Short lists select representative poses and long ones repeat poses in order. Add `loop:false` for one play or `loop:true` to repeat. Use `keyframes` to cap source poses, `flipX` to mirror, `transparent` for declared backgrounds or `recolor` for effects.
+
+For independent clocks or multiple stamps use a function export. Load each clip with `await preset(name,options)` and sample `clip.frameAt(ms)` at the current time. See [Brushes](#brushes).
 
 ## Simple PNG
 
@@ -271,6 +272,7 @@ For a sprite, use a new output folder each time. The callback receives a fresh t
 - For a shaded shape try `oval('gold',8,8,5)`. Each palette in [Ink](#ink) works directly on shapes and strokes. The metal paints `gold`, `copper` and `steel` have a narrow reflection. For three plain bands use `ink('abc','gold')` and paint with `'abc'`. A single colour such as a dot or a layer contour uses its midtone. Add a number for a solid swatch, from `gold0` to `gold6` in order of brightness. These use lowercase. Custom names take priority, followed by three custom keys on shaded brushes. For a stamp, assign your keys first.
 - `ink({brass:'ffcc80'})` names a colour. For ready-made palettes see [Ink](#ink). Prefix short hex colours with `#`, as in `#fa8`. In a stamp use single-character keys, whitespace between rows, dots to skip. For a lit fill, arc or stroke, `'krh'` is short for `['k','r','h']` when all three keys exist. An exact name like `ink({red:'#c21'})` always wins over the single keys. The array also takes named and hex colours.
 - `stamp(x,y,image)` places the top left of a native RGBA image. It takes `{width,height,data}` with four straight RGBA bytes per pixel in a `Uint8Array` or `Uint8ClampedArray`. Preset frames fit directly. Use a transparent stamp for an overlay.
+- Attach a prop to the moving silhouette with `const b=p.stamp(x,y,frame)` and `if(b)p.orb('gold',b.cx,b.top-2,2)`. A stamp returns `left`, `top`, `right`, `bottom` (inclusive) and centre `cx`, `cy` in the current layer. The centre can fall between pixels. This measures the stamp's own nontransparent pixels on the canvas before masks, outlines or automatic framing. An empty or fully cropped stamp returns `null`. Stray sparks count, so use the frame's named points for a precise joint.
 - `await preset('fire-spells:impact')` from `pixelbolt/draw` returns one compiled clip without writing files. It has `width`, `height`, `animation`, `duration` in ms, `timing` for `sprite`, `notes`, and `frames` in playback order. Treat image data as read-only because holds can share pixels. Use `frameAt(ms)` to sample a loop or hold the end of a single play. The `frames` option thins a longer clip, keeping its duration.
 - Use `(p,i,key,ms)=>p.stamp(0,0,fire.frameAt(ms))` to play a fire on a different drawing clock. Some frames have `anchor` and named `points`, both in the final canvas coordinates. For `const fox=await preset('fox',{animation:'walk'})`, stamp every pose at the same height. The anchor bobs, the planted feet stay level.
 - For an opening gate, use `const y=tween(36,7,'linear',3,8)`. The bar stays at 36 up to pose 3 and reaches 7 at pose 8. Pose numbers start at zero. The position in between follows elapsed milliseconds and can be fractional. `tween(a,b)` spans the clip. On a single play it lands on the last pose, so that pose's hold doesn't slow the move. A loop reaches the target at the wrap, useful for `tween(0,360)`. Use `tween()` for progress from 0 to 1. For easing, the third argument can be `in`, `out`, `inOut`, `overshoot`, `bounce` or `hold`. Try `tween(0,6,'out')` for a quick start.
@@ -284,6 +286,7 @@ For a sprite, use a new output folder each time. The callback receives a fresh t
 - Tilt a leaf with `oval('leaf',9,16,6,3,40)`. Give the centre, horizontal and vertical radii, then a clockwise angle in degrees. A circle looks the same at every angle. For an unlit solid use a numbered swatch or hex colour.
 - `arc('a',12,10,8)` draws the inside rim of a circle one pixel wide. For a three-pixel band from the top to the right use `arc('a',12,10,8,3,270,360)`. Use one ink or the same three shades as an oval. A width greater than the radius fills the sector. The end can wrap past zero. Equal angles draw nothing, a difference of 360° or more draws a complete ring.
 - `star('gold',12,12,8)` lights a five-point star. After the outer radius you can give the tip count (3–32), inner radius and angle of the first tip in clockwise degrees. Start at the top with −90. The inner radius defaults to 45% of the outer radius, or 25% for four tips. Try `star('#fff',9,6,2,4,0)` for a thin glint. A loop turning by one tip uses `star('ice',16,16,11,6,5,-90+60*i/n)` for frame `i` of `n`, starting at zero.
+- To tilt a drawing, use `const tilt=rotate(12,15,10)` with a centre and clockwise degrees. Pass existing coordinates, as in `line('wood',2,...tilt(12,5,12,26))`. The centre stays at (12,15). For example `rotate(12,15,90)(12,5)` gives `[22,15]`.
 - Keep the head of a hammer on its handle with `const at=turn(16,18,-30)`, then `line('wood',3,...at(0,0,10,0))` and `line('steel',5,...at(10,-4,10,4))`. Give the pivot and a clockwise angle in degrees. Each call to `at` takes local x,y pairs and returns a flat list of points. A single signed distance follows the local x axis. Use the same angle for a tilted oval at the tip, such as `oval('gold',...at(10),3,2,-30)`. For a loop use `turn(16,18,tween(0,360))`.
 - Aim a hand with `line('k',1,12,10,...polar(12,10,6,angle))`. Zero degrees points right and 90 points down. A negative distance goes the other way. For example, `polar(9,8,-2,90)` gives `[9,6]`. The point keeps its fractions until drawn.
 - Use `clip(()=>box('a',0,12,32,20))` after an oval to fill just its lower part. It keeps the alpha of every pixel in the current group. Use `cut(()=>oval('k',8,9,2))` to punch a hole, where the colour sets only the opacity. Both see marks made in this layer and leave its parent alone. Apply contours afterwards with the enclosing `layer`.

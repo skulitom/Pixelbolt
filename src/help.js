@@ -3,7 +3,8 @@
 // from examples/ when asked (presets.js), so they are listed here but served by the caller.
 // The draw topic and local launchers use the same runnable examples from the craft notes.
 // The launcher has short examples for individual icons and for drawing over an existing clip.
-// Copy the complete stamp example from the guide. The launcher accepts its function export.
+// Suggest rotation of existing canvas points on the short animation cards.
+// Copy the complete stamp array and its playback hint from the guide.
 // Keep clean runs silent. A shifted crop or a rounded delay must still reach the caller.
 import { readFile } from 'node:fs/promises';
 import { PixelError } from './raster.js';
@@ -287,7 +288,7 @@ function drawingExample(text, name, asArray = false) {
       ...(item === '.png'
         ? ['// dot poly eye orb box(c,x,y,w,h,r=0) rim(c,fn) 2px line/curve(c,w,...xy)']
         : ['// dot box poly eye orb line/curve(c,w,...xy)',
-          '// once {ms,loop:false} star(c,x,y,r,tips) tween(a,b) turn(x,y,deg)(...xy)']),
+          '// once {ms,loop:false} star(c,x,y,r,tips) tween(a,b) rotate(cx,cy,deg)(...xy)']),
       `// ${ramps} +0–6. Tiles {fit:0}`
     ].join('\n');
   }
@@ -318,7 +319,7 @@ export async function drawingScripts() {
   const text = (await readFile(new URL(HELP_TOPICS.draw, import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
   const examples = Object.fromEntries(['png', 'icon', 'gif', 'apng', 'sheet'].map(key => [key, drawingExample(text, key, true)]));
   const section = helpDocument('craft', text, 'Drawing over a clip');
-  const stamp = /^```js\n(export default async[\s\S]+?)\n```$/m.exec(section)?.[1];
+  const stamp = /^```js\n(export default \[[\s\S]+?)\n```$/m.exec(section)?.[1];
   if (!stamp) throw new Error('Missing stamp example in the craft notes');
   return { ...examples, stamp };
 }

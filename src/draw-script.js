@@ -4,7 +4,9 @@
 // The launcher also accepts projectile directions confirmed by that same catalog.
 // Recolour effects and remove declared backgrounds at compilation. Reflect
 // finished poses and their landmarks together.
-// The array form has exactly the default writer's argument order.
+// The array form has the default writer's argument order. A single animation
+// can take its clock and a stamp for each pose from the same preset. Resolve it
+// once and keep one-shot playback unless a script asks for a different mode.
 // Preserve the source clock unless explicitly overridden. Play the same frames
 // and times in an atlas as in a single animation. Only scale the GIF.
 // For a PNG without --preset, read a short list of brushes. Never import the output path,
@@ -12,8 +14,8 @@
 // For function exports preserve the named helpers and print returned notes just once.
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { PixelError, fail, portableName } from './raster.js';
-import { integer } from './source-fields.js';
+import { PixelError, fail, isObject, portableName } from './raster.js';
+import { boolean, fields, integer } from './source-fields.js';
 
 // Numeric arguments end at the next brush. Variable-length brushes already check
 // their point counts. Reject extra coordinates for the fixed signatures here.
@@ -119,6 +121,37 @@ async function fromPreset(api, file, words) {
   api.printNotes({ notes: [...notes, ...result.notes] });
 }
 
+// A supplied delay list sets the pose count. To shorten, keep the most
+// representative poses. To lengthen, spend an equal share of the new poses
+// on each source pose, including the last. A single delay retimes all poses.
+async function fromArray(api, args) {
+  const [file, width, height, clock, paint, ...rest] = args;
+  if (typeof file !== 'string' || !/\.(gif|apng)$/i.test(file) || !isObject(clock) || !Object.hasOwn(clock, 'preset')) {
+    return api.default(...args);
+  }
+  fields(clock, ['preset', 'animation', 'recolor', 'transparent', 'flipX', 'ms', 'loop', 'keyframes'], 'timing');
+  const { preset, ms, loop, keyframes, ...options } = clock;
+  if (typeof preset !== 'string' || !preset) fail('preset', 'expected a preset name');
+  if (typeof paint !== 'function' || rest.length > 1) fail('draw', 'expected a drawing function and optional settings');
+  if (loop !== undefined) boolean(loop, 'loop');
+  if (keyframes !== undefined) integer(keyframes, 'keyframes', 1, 256);
+  const list = Array.isArray(ms);
+  if (list) {
+    integer(ms.length, 'ms.length', 1, 256);
+    for (let i = 0; i < ms.length; i++) integer(ms[i], 'ms[' + i + ']', 1, 60000);
+  } else if (ms !== undefined) integer(ms, 'ms', 1, 60000);
+  const cap = Math.min(keyframes ?? 256, list ? ms.length : 256);
+  const clip = await api.preset(preset, { ...options, keyframes: cap });
+  const delays = ms === undefined ? clip.timing.ms : list ? ms : clip.frames.map(() => ms);
+  const timing = { ms: delays, loop: loop ?? clip.timing.loop };
+  const count = delays.length;
+  await api.default(file, width, height, timing, (p, i, key, elapsed) => {
+    p.frame = clip.frames[Math.floor(i * clip.frames.length / count)];
+    return paint(p, i, key, elapsed);
+  }, ...rest);
+  api.printNotes(clip);
+}
+
 export async function runDrawing(command, load, samples) {
   const [file, kind, ...rest] = process.argv.slice(2);
   const error = message => {
@@ -157,7 +190,7 @@ export async function runDrawing(command, load, samples) {
     } else if (png) {
       await api.default(...glyph(file, kind, rest));
     } else if (Array.isArray(script)) {
-      await api.default(...script);
+      await fromArray(api, script);
     } else if (typeof script === 'function') {
       const { sprite, sheet, still, gif, apng, preset } = api;
       const result = await script({ sprite, sheet, still, gif, apng, preset });

@@ -481,6 +481,53 @@ test('one preset timeline drives APNG, the game files and the scaled GIF', async
   }
 });
 
+test('a stamp script keeps one clip clock or retimes the poses to the requested delays', async t => {
+  const { where, tool, installed, run, script } = await drawingLaunchers(t);
+  const { preset } = await import('../src/draw.js');
+  const { encodeAPNG } = await import('../src/png.js');
+  const cwd = where.project;
+  async function launch(app, file, clock, body = 'p.stamp(0,0,p.frame)', size = [24, 24]) {
+    await writeFile(path.join(cwd, script),
+      `export default ['${file}',${size},${JSON.stringify(clock)},(p,i)=>{${body}},{fit:0}]`);
+    return run(app, cwd, script);
+  }
+  async function same(app, name, clock, clip, delays, indices, loop) {
+    const file = name + '.apng';
+    const result = await launch(app, file, clock, undefined, [clip.width, clip.height]);
+    assert.equal(result.status, 0, result.stderr);
+    const frames = indices.map((index, i) => ({ ...clip.frames[index], duration: delays[i] }));
+    assert.deepEqual(await readFile(path.join(cwd, file)), encodeAPNG(frames, clip.width, clip.height, loop));
+  }
+  const coin = await preset('coin');
+  await same(tool, 'normal', { preset: 'coin' }, coin, coin.timing.ms, [0, 1, 2, 3, 4, 5], true);
+  const long = [40, 50, 60, 70, 80, 90, 100, 110];
+  await same(installed, 'long', { preset: 'coin', ms: long, loop: false }, coin, long, [0, 0, 1, 2, 3, 3, 4, 5], false);
+  const action = { animation: 'attack', flipX: true }, attack = await preset('hero', { ...action, keyframes: 3 });
+  const small = [90, 100, 60];
+  await same(tool, 'attack', { preset: 'hero', ...action, ms: small }, attack, small, [0, 1, 2], false);
+  await same(installed, 'repeat', { preset: 'hero', ...action, keyframes: 3, ms: 70, loop: true },
+    attack, [70, 70, 70], [0, 1, 2], true);
+  const gif = await launch(tool, 'single.gif', { preset: 'coin', ms: [40, 80] },
+    "const b=p.stamp(0,0,p.frame);p.dot('#000',b.cx,b.top)");
+  assert.equal(gif.status, 0, gif.stderr);
+  assert.equal((await readFile(path.join(cwd, 'single.gif'))).subarray(0, 3).toString(), 'GIF');
+  // An atlas can contain any valid animation name, including "preset".
+  const atlas = await launch(tool, 'game.atlas.json', { preset: [100, 120] }, "p.dot('rose',6,6)");
+  assert.equal(atlas.status, 0, atlas.stderr);
+  assert.equal(JSON.parse(await readFile(path.join(cwd, 'game.atlas.json'))).animations.preset.duration, 220);
+  for (const [options, error] of [
+    [{ ms: [] }, /ms.length/], [{ ms: [20, 0] }, /ms\[1\]/], [{ ms: 70000 }, /ms/],
+    [{ ms: Array(257).fill(1) }, /ms.length/], [{ keyframes: -1 }, /keyframes/],
+    [{ preset: false }, /preset/], [{ loop: 0 }, /loop/], [{ extra: 1 }, /extra/]
+  ]) {
+    const bad = await launch(installed, 'no.apng', { preset: 'coin', ...options }, "throw Error('should not run')");
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, error);
+    assert.doesNotMatch(bad.stderr, /should not run/);
+  }
+  assert.equal(await exists(path.join(cwd, 'no.apng')), false);
+});
+
 test('launchers can recolor effects and mirror their output, with the same clock', async t => {
   const { where, installed, tool, run } = await drawingLaunchers(t);
   const { preset } = await import('../src/draw.js');
@@ -586,21 +633,22 @@ test('the local launcher and a moved drawing skill give the same examples, image
     const direct = run(tool, where.project, '--help', kind), copy = run(installed, where.project, '--help', kind);
     assert.equal(direct.status, 0, direct.stderr);
     assert.equal(copy.status, 0, copy.stderr);
-    const start = kind === 'stamp' ? 'async' : '[';
-    assert.ok(direct.stdout.startsWith('// node bin/draw.mjs draw.mjs\nexport default ' + start));
+    assert.ok(direct.stdout.startsWith('// node bin/draw.mjs draw.mjs\nexport default ['));
     assert.ok(copy.stdout.startsWith('// node "<skill-folder>/run.mjs" draw.mjs\n'));
     assert.equal(copy.stdout.slice(copy.stdout.indexOf('\n')), direct.stdout.slice(direct.stdout.indexOf('\n')));
     if (kind !== 'stamp') assert.match(copy.stdout, /gold copper .*snow/);
     if (kind === 'stamp') {
-      assert.ok(copy.stdout.includes('a.frameAt(ms)'));
-      assert.ok(copy.stdout.includes('...a.notes,...r.notes'));
+      assert.ok(copy.stdout.includes('p.frame'));
+      assert.ok(copy.stdout.includes('b.top'));
+      assert.ok(copy.stdout.includes('loop:false'));
+      assert.ok(Buffer.byteLength(direct.stdout) < 300);
     } else if (kind === 'icon') {
       assert.ok(copy.stdout.includes('seal(c,fn) fills holes. cut(fn) last. rim(c,fn) mirror(x,fn)'));
       assert.ok(Buffer.byteLength(direct.stdout) < 300);
     } else if (kind === 'png') {
       assert.ok(copy.stdout.includes('box(c,x,y,w,h,r=0) rim(c,fn) 2px'));
     } else {
-      assert.ok(copy.stdout.includes('turn(x,y,deg)(...xy)'));
+      assert.ok(copy.stdout.includes('rotate(cx,cy,deg)(...xy)'));
     }
     const draw = async (file, example, folder) => {
       const cwd = path.join(where.dir, kind + folder);
@@ -687,6 +735,11 @@ test('preload saves native stamps with independent data and leaves custom work t
   const { encodeAPNG } = await import('../src/png.js');
   assert.deepEqual(await readFile(path.join(where.project, 'aim.apng')),
     encodeAPNG(arrow.frames, arrow.width, arrow.height, arrow.timing.loop));
+  await writeFile(path.join(where.project, 'stamp.mjs'), "export default ['stamp.apng'," +
+    arrow.width + ',' + arrow.height + ",{preset:'holy-spells',animation:'projectile-135'},p=>p.stamp(0,0,p.frame),{fit:0}]");
+  const composed = spawnSync(process.execPath, [path.join(skill, 'run.mjs'), 'stamp.mjs'], { cwd: where.project, encoding: 'utf8' });
+  assert.equal(composed.status, 0, composed.stderr);
+  assert.deepEqual(await readFile(path.join(where.project, 'stamp.apng')), await readFile(path.join(where.project, 'aim.apng')));
   const savedClip = spawnSync(process.execPath, [path.join(skill, 'run.mjs'), 'strike.atlas.json',
     '--preset', 'hero', 'attack'], { cwd: where.project, encoding: 'utf8' });
   assert.equal(savedClip.status, 0, savedClip.stderr);

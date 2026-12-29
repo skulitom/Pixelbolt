@@ -4,6 +4,12 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- A GIF or APNG script can take a preset as its clock. Draw the current pose with `p.stamp(x,y,p.frame)`. A list of delays sets the output count and the clip keeps its playback mode by default.
+
+- Attach props to a moving subject with the bounds returned by `stamp`. Both text and RGBA images report the centre and edges they paint inside the canvas.
+
+- Rotate a path around a fixed centre with `rotate(cx,cy,degrees)(...xy)`. The animation examples use canvas coordinates. Use `turn` for offsets from the pivot.
+
 - Use `node bin/draw.mjs --help stamp` or the offline launcher to add motion and details to a preset. The example creates a floating pickup.
 
 - The offline drawing kit includes the same clip examples as the checkout. The starter shows a complete preset command and the preset help lists the switches in three lines.
