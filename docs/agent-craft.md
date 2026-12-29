@@ -165,7 +165,7 @@ Light surfaces facing the source. Keep glints short on metal. Make the brightest
 
 ```js
 import {preset,sprite} from 'pixelbolt/draw'
-const fire=await preset('campfire',{frames:8})
+const fire=await preset('campfire',{keyframes:8})
 const r=await sprite('game','rest',64,48,{idle:fire.timing},({ink,box,oval,stamp},i)=>{
   ink('kro','#214 #725 #e84')
   box('k',0,0,64,48)

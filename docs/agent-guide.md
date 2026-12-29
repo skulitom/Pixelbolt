@@ -1205,6 +1205,7 @@ Shell `skill`
 |---|---|---|---|---|
 | `--project` | flag | — | — | Use the user’s skills folder. |
 | `--draw` | flag | — | — | Install the full pixel art skill. With this flag install the separate offline drawing skill. |
+| `--preload` | flag | — | — | Compile stamps on demand. Use this flag with `--draw` to prepare native clips at installation. |
 | `--dir` | directory | — | — | Use the selected user or project skills folder. |
 | `--force` | flag | — | — | Refuse to replace existing files. |
 

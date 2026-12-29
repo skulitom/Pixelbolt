@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, copyFile, link, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, cp, link, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SKILL_MANIFEST, SKILL_NAME, skillCommand, skillFiles, standaloneProblems } from '../src/skill.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -293,4 +293,65 @@ test('skill install --draw works after a move with Node alone, including presets
     assert.equal(result.status, 0, result.stderr);
     assert.ok(await exists(path.join(cwd, expected[i])), expected[i]);
   }
+});
+
+// Run the real installer on a small shipped catalog so the suite needn't bake every simulation.
+test('preload saves native stamps with independent data and leaves custom work to the compiler', async t => {
+  const where = await temp(t), local = path.join(where.dir, 'app');
+  const args = ['skill', 'install', '--dir', 'prepared', '--draw'];
+  refused(cli(['skill', 'install', '--preload'], where), /--preload needs --draw/);
+  for (const file of ['package.json', 'LICENSE', 'bin/pixelbolt.js', 'src', 'docs/agent-craft.md',
+    'studio/effects-controls.js', 'studio/fluid-controls.js', 'studio/powder-controls.js',
+    'examples/holy-spells.fx.json', 'examples/coin.json', 'examples/fox.poses.json', 'examples/hero.poses.json', 'examples/ground.autotile.json']) {
+    await cp(path.join(root, file), path.join(local, file), { recursive: true });
+  }
+  const install = (...extra) => spawnSync(process.execPath, [path.join(local, 'bin', 'pixelbolt.js'), ...args, ...extra],
+    { cwd: where.project, encoding: 'utf8' });
+  const { skill } = ok(install('--preload'));
+  const file = path.join(skill, 'src', 'poses.bin');
+  const saved = await readFile(file);
+  const manifest = JSON.parse(await readFile(path.join(skill, SKILL_MANIFEST), 'utf8'));
+  assert.equal(manifest.files['src/poses.bin'], createHash('sha256').update(saved).digest('hex'));
+  assert.match(await readFile(path.join(skill, 'SKILL.md'), 'utf8'), /src\/draw-library\.js/);
+  assert.equal(ok(install('--preload')).status, 'unchanged');
+  const { preset } = await import(pathToFileURL(path.join(skill, 'src', 'draw-library.js')));
+  const { preset: source } = await import('../src/draw.js');
+  async function compare(name, options) {
+    const { frameAt, ...actual } = await preset(name, options);
+    const { frameAt: at, ...expected } = await source(name, options);
+    assert.deepEqual(actual, expected);
+    for (const ms of [-1, 0, actual.duration / 2, actual.duration - 1, actual.duration]) {
+      assert.equal(actual.frames.indexOf(frameAt(ms)), expected.frames.indexOf(at(ms)));
+    }
+    return actual;
+  }
+  await compare('coin', { frames: 2 });
+  await compare('coin', { size: [24, 24] });
+  await compare('holy-spells:impact', { recolor: 'frost' });
+  await assert.rejects(preset('holy-spells:buff'), /choose one animation/);
+  await assert.rejects(preset('hero'), /choose one animation/);
+  await assert.rejects(preset('ground', { keyframes: 2 }), /tile set/);
+  await assert.rejects(preset('coin', { bad: 1 }), /bad/);
+  // With the installed examples out of reach, the saved data must be sufficient.
+  await rename(path.join(skill, 'examples'), path.join(where.dir, 'sources'));
+  await compare('coin');
+  const hero = await compare('hero', { animation: 'attack' });
+  assert.ok(new Set(hero.frames).size < hero.frames.length);
+  const walk = await compare('fox', { animation: 'walk' });
+  walk.frames[0].data.fill(0);
+  walk.frames[0].anchor[0]++;
+  walk.travel.fill(-1);
+  walk.notes.push('edited');
+  await compare('fox', { animation: 'walk' });
+  await compare('fox', { animation: 'walk', keyframes: 3 });
+  await rename(path.join(where.dir, 'sources'), path.join(skill, 'examples'));
+  await writeFile(file, saved.subarray(0, 128));
+  const damaged = await import(pathToFileURL(path.join(skill, 'src', 'draw-library.js')).href + '?damaged');
+  await assert.rejects(damaged.preset('coin'), /damaged preset library/);
+  refused(install('--preload'), /poses\.bin/);
+  assert.deepEqual(await readFile(file), saved.subarray(0, 128));
+  await writeFile(file, saved);
+  assert.ok((await damaged.preset('coin')).frames.length);
+  assert.ok(ok(install()).removed.includes('src/poses.bin'));
+  assert.equal(await exists(file), false);
 });

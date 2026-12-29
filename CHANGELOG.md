@@ -4,6 +4,8 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- For repeated [offline drawing](docs/agent-guide.md#skill-installation-options), add `--preload` to `skill install --draw`. It renders the shipped clips at installation so later scripts can read their native pixels and timing directly.
+
 - For a [preset stamp](docs/agent-craft.md#drawing-with-a-preset), try `keyframes:1` for a highlight or `keyframes:4` for a short sequence of representative poses lasting the original time. The existing `frames` option still samples at even steps.
 
 - Draw [curved strokes](docs/agent-craft.md#drawing-tools) with `curve` in `pixelbolt/draw`. Try `curve('gold',[5,1],3,11,6,1,15,8)` for a lit taper. One or two controls steer the bend.

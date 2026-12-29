@@ -150,11 +150,12 @@ const HELP = `Pixelbolt — text to pixels, without dependencies
     Run the MCP server over stdio. --no-skill omits the bundled skill.
     --brief lists option types and defers details to pixel_help.
   pixelbolt schema                         Print the JSON Schema
-  pixelbolt skill install [--project | --dir folder] [--force] [--draw]
+  pixelbolt skill install [--project | --dir folder] [--force] [--draw [--preload]]
                                            Install the pixel art skill on its own, with no checkout or MCP server:
                                            into ~/.claude/skills (Claude Code), ./.claude/skills with --project, or
                                            a skills folder you name; its commands run npx -y pixelbolt@<this version>
     --draw installs pixelbolt-draw instead, a short offline drawing skill with this engine.
+    --preload with --draw prepares the shipped clips for faster stamps. Installation can take several minutes.
 
 Options: '-' reads JSON from stdin, for one input a call. An option is given once; a list goes in one value, separated by commas.
 --force allows overwriting exported files, and removes an earlier export's frames the new one no longer has. No command writes over or removes a file it reads, however the path is spelled (patch may save over the recipe it edits).
@@ -278,7 +279,7 @@ Start or revise a recipe
   pixelbolt <command> --help             Usage for that command
   pixelbolt --version                    Package version
 `;
-const FLAGS = new Set(['plain', 'stable-rims', 'paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'draw', 'list-files', 'brief', 'full', 'gif-dither', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
+const FLAGS = new Set(['plain', 'stable-rims', 'paper2d', 'events', 'force', 'grid', 'native', 'diagnostics', 'palette', 'open', 'expand', 'embed-recipe', 'embedded', 'project', 'draw', 'preload', 'list-files', 'brief', 'full', 'gif-dither', 'gif', 'look', 'slices', 'check', 'adopt', 'init', 'no-skill', 'pixelize']);
 const OPTIONS = {
   build: ['check', 'force', 'only', 'keep', 'init', 'adopt'],
   init: ['force'],
@@ -302,7 +303,7 @@ const OPTIONS = {
   import: ['out', 'name', 'atlas', 'frame', 'padding', 'frames', 'pixelize', 'colors', 'pitch', 'align', 'names', 'metadata', 'force', 'embedded', 'cutout'],
   presets: ['full', 'find', 'out', 'force', 'brief'],
   share: [],
-  skill: ['project', 'dir', 'force', 'draw']
+  skill: ['project', 'dir', 'force', 'draw', 'preload']
 };
 const KNOWN = new Set(Object.values(OPTIONS).flat());
 // The options whose one value is a list separated by commas, each with the commands that read it so (null: every
@@ -712,9 +713,9 @@ try {
     else if (command === 'presets') {
       console.log(await presetsText(positional[0], options.full === true, options.find, options.out, options.force, options.brief));
     } else if (command === 'skill') {
-      if (positional[0] !== 'install') throw new Error('Usage: pixelbolt skill install [--project | --dir <skills folder>] [--force] [--draw]');
+      if (positional[0] !== 'install') throw new Error('Usage: pixelbolt skill install [--project | --dir <skills folder>] [--force] [--draw [--preload]]');
       const { installSkill } = await import('../src/skill.js');
-      print({ ok: true, ...await installSkill({ version: await engineVersion(), force: options.force, project: options.project, dir: options.dir, draw: options.draw }) });
+      print({ ok: true, ...await installSkill({ version: await engineVersion(), force: options.force, project: options.project, dir: options.dir, draw: options.draw, preload: options.preload }) });
     } else if (command === 'mcp') {
       const { startMCP } = await import('../src/mcp-stdio.js');
       // A tool call that runs longer is stopped and answered with an error; the default is 50 seconds.

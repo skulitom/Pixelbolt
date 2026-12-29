@@ -2,6 +2,7 @@
 // ~/.claude/skills, or a project's .claude/skills) gets SKILL.md with every command run through npx at this
 // package's version, and the guides, schemas and examples it names copied beside it. No checkout, no MCP server.
 // --draw uses a separate skill with a short drawing example and the local engine. Both use the same protected installer.
+// Optional preloading builds a snapshot before any writes. Leave plain installs free of pre-rendered data.
 import { createHash } from 'node:crypto';
 import { writeFailure, writeFileGroup } from './write-group.js';
 import { lstat, readFile, readdir } from 'node:fs/promises';
@@ -108,16 +109,16 @@ export async function skillFiles(version) {
 // Keep the offline copy relocatable. The drawing script receives the folder as a path, never
 // interpolated into shell or JavaScript. Omit it in a project with pixelbolt/draw installed.
 const DRAW_COMMAND = 'node draw.mjs "<skill-folder>"';
-const localExample = text => text.replaceAll('node draw.mjs', DRAW_COMMAND)
+const localExample = (text, engine) => text.replaceAll('node draw.mjs', DRAW_COMMAND)
   .replaceAll(' in a checkout or local install', '')
   .replace(/^import (\{[^\n]+\}) from 'pixelbolt\/draw'$/gm, (_, names) =>
     `import {pathToFileURL} from 'node:url'
-const ${names}=await import(process.argv[2]?pathToFileURL(process.argv[2]+'/src/draw.js'):'pixelbolt/draw')`);
+const ${names}=await import(process.argv[2]?pathToFileURL(process.argv[2]+'/src/${engine}.js'):'pixelbolt/draw')`);
 
-async function drawingFiles(version) {
+async function drawingFiles(version, preload) {
   const { helpText } = await import('./help.js');
   const { presetReply } = await import('./presets.js');
-  const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim());
+  const section = async name => localExample((await helpText('craft', name, 'cli')).replace(/^# .+\n+/, '').trim(), preload ? 'draw-library' : 'draw');
   const brushes = await section('Brushes');
   const more = await Promise.all(['Sketch', 'Still', 'GIF', 'Drawing in Node', 'Ink', 'Drawing tools', 'Drawing with a preset'].map(section));
   const skill = `---
@@ -139,6 +140,10 @@ ${brushes}
     ['PRESETS.txt', Buffer.from(names + '\n')],
     ['package.json', Buffer.from(JSON.stringify({ private: true, type: 'module', version }) + '\n')]
   ]);
+  if (preload) {
+    const { prepareLibrary } = await import('./draw-library.js');
+    out.set('src/poses.bin', await prepareLibrary());
+  }
   // The drawing API uses the preset compilers and export modules. Match the top-level
   // engine and example files in the MCP bundle, without its executable or server.
   const direct = async (folder, suffix) => (await readdir(path.join(ROOT, folder), { withFileTypes: true }))
@@ -201,9 +206,10 @@ export function skillsFolder({ dir, project, cwd = process.cwd(), home = os.home
   return dir !== undefined ? path.resolve(cwd, dir) : path.join(project ? cwd : home, '.claude', 'skills');
 }
 
-export async function installSkill({ version, force = false, draw = false, ...where }) {
+export async function installSkill({ version, force = false, draw = false, preload = false, ...where }) {
+  if (preload && !draw) throw new Error('--preload needs --draw. Nothing was written.');
   const folder = path.join(skillsFolder(where), draw ? DRAW_SKILL : SKILL_NAME);
-  const files = draw ? await drawingFiles(version) : await skillFiles(version);
+  const files = draw ? await drawingFiles(version, preload) : await skillFiles(version);
   try { return await installFiles(folder, files, version, force, draw); }
   catch (error) {
     if (!error.code) throw error;
@@ -261,7 +267,7 @@ async function installFiles(folder, files, version, force, draw) {
   for (const file of stale) if (await lstatOrNull(target(file))) removed.push(file);
   for (const file of [...removed, ...leftovers]) writes.push({ file: target(file), remove: true });
   writes.push({ file: target(SKILL_MANIFEST), replaceLink: true,
-    data: JSON.stringify({ installedBy: draw ? 'pixelbolt skill install --draw' : 'pixelbolt skill install', version, command, files: hashes }, null, 2) + '\n' });
+    data: JSON.stringify({ installedBy: draw ? 'pixelbolt skill install --draw' + (files.has('src/poses.bin') ? ' --preload' : '') : 'pixelbolt skill install', version, command, files: hashes }, null, 2) + '\n' });
   await writeFileGroup(writes, true);
   return { status, ...result, ...(manifest?.version && manifest.version !== version && { from: manifest.version }), ...(changed.length && { overwrote: changed }), ...(removed.length && { removed }), ...(kept.length && { kept }) };
 }

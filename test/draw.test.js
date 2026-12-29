@@ -591,7 +591,7 @@ test('Drawing with a preset runs as printed, including iterating the notes of a 
   assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', script, dir], { cwd, encoding: 'utf8' }).trim(), '[]');
   const gif = decodeGIF(await readFile(path.join(dir, 'gifs/idle.gif')));
   assert.deepEqual([gif.width, gif.height, gif.loop], [256, 192, 0]);
-  assert.deepEqual(gif.frames.map(f => f.delay), Array(8).fill(210));
+  assert.deepEqual(gif.frames.map(f => f.delay), [210, 210, 280, 210, 210, 210, 140, 210]);
   const first = await picture(dir, 'frames/idle-0.png');
   assert.equal(pixel(first, 0, 0), '221144ff');
   assert.notEqual(pixel(first, 32, 38), '221144ff');

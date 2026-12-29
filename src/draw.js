@@ -586,61 +586,7 @@ export async function gif(file, width, height, timing, draw, options = {}) {
   return { file, width: encoded.width, height: encoded.height, scale, frames: frames.length, duration, loop, notes };
 }
 
-// Only use measured steps. The sidecar fitter checks against the final rendered points, rejects
-// conflicting feet and compares drift against constant speed. Thinning drops contacts with the poses.
-async function travelOf(project, metadata, key) {
-  const clip = project.animations[key], motion = metadata?.animations?.[key];
-  if (metadata?.format !== 'pixelforge-pose-metadata' || !clip.loop || !motion?.speed ||
-    motion.entries?.length !== clip.frames.length || !motion.entries.every(e => Array.isArray(e.contacts))) return;
-  const { clipTrack } = await import('./clip-track.js');
-  const { travel } = clipTrack(project, { animation: key, metadata, travel: true });
-  if (!travel) return;
-  const x = [0];
-  for (const step of travel.steps) x.push(x.at(-1) + travel.direction * step / travel.unitsPerPixel);
-  return x;
-}
-
-// Read a single clip in playback order, retaining its native pixels and clock. Use the same
-// resolver, compiler and playback rules as the CLI and game runtime, without writing a sheet.
-export async function preset(name, options = {}) {
-  fields(options, ['animation', 'frames', 'keyframes', 'size', 'recolor'], 'preset');
-  const { animation, frames, keyframes, size, recolor } = options;
-  if (keyframes !== undefined) {
-    integer(keyframes, 'keyframes', 1, 256);
-    if (frames !== undefined) fail('keyframes', 'choose frames or keyframes');
-  }
-  if (animation !== undefined && (typeof animation !== 'string' || !animation)) fail('animation', 'expected one animation name');
-  const { findPreset, loadPreset, presetPart, effectSource } = await import('./presets.js');
-  const { compileAction } = await import('./actions.js');
-  const { frameAt } = await import('./runtime.js');
-  const { name: whole, effect } = presetPart(name), entry = await findPreset(whole);
-  const { source } = await loadPreset(entry);
-  const document = effect === undefined ? source : effectSource(entry, source, effect, 'preset');
-  if (keyframes !== undefined && document.format === 'pixelforge-autotile') {
-    fail('keyframes', 'expected an animation. The frames of a tile set are its tiles');
-  }
-  const { project, warnings, projectWarnings, metadata } = compileAction(document, {
-    preset: name, frames, size, recolor, animation: animation === undefined ? undefined : [animation]
-  });
-  const { width, height, animations } = project, keys = Object.keys(animations);
-  if (!keys.length) fail('animation', 'expected a preset with at least one animation');
-  if (keys.length > 1) fail('animation', `choose one animation of ${name} with {animation:'${keys[0]}'}. Choices: ${keys.join(', ')}`);
-  const key = keys[0], clip = animations[key];
-  const images = project.frames.map(({ name, data, duration, anchor, points }) => ({
-    name, width, height, data, duration, ...(anchor && { anchor }), ...(points && { points })
-  }));
-  const poses = clip.frames.map(index => images[index]);
-  const shorten = keyframes !== undefined && keyframes < poses.length;
-  const ordered = shorten ? (await import('./draw-poses.js')).keyPoses(poses, keyframes, clip.loop) : poses;
-  const timing = { ms: ordered.map(image => image.duration), loop: clip.loop };
-  const travel = shorten ? undefined : await travelOf(project, metadata, key);
-  const atlas = { frames: ordered, animations: { [key]: { ...clip, frames: ordered.map((_, i) => i) } } };
-  return {
-    width, height, animation: key, duration: clip.duration, timing, frames: ordered, ...(travel && { travel }),
-    frameAt(ms) {
-      if (!Number.isFinite(ms)) fail('time', 'expected milliseconds');
-      return ordered[frameAt(atlas, key, ms)];
-    },
-    notes: [...warnings, ...projectWarnings]
-  };
+export async function preset(name, options) {
+  const { readPreset } = await import('./draw-preset.js');
+  return readPreset(name, options);
 }
