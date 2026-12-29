@@ -41,7 +41,7 @@ test('brief search keeps an exact name, failed measurements, themes and a way fo
   assert.equal(brief('red').theme, 'red');
   const miss = brief('woodpecker');
   assert.deepEqual(Object.keys(miss), ['guide']);
-  assert.match(miss.guide, /pixelbolt help craft "Drawing in Node"/);
+  assert.match(miss.guide, /pixelbolt help draw sheet/);
   assert.deepEqual(brief('shards').parts, { 'flying shards': 'ice-spells:impact' });
   assert.deepEqual(brief('gas').relatedKinds.fluid, ['torch-l', 'torch-s', 'torch-m', 'torch-wall']);
 });
@@ -67,6 +67,50 @@ test('brief search gives the exact playback clock of a clip in either order', ()
   assert.equal(lookup('fox walk', { name:'fox', kind:'poses', unmeasured:true }).animation, undefined);
   assert.equal(lookup('fox walk', { ...item('fox','walk'), durations: {} }).animation, undefined);
   assert.equal(lookup('ground default', { ...item('ground','default'), kind:'autotile' }).animation, undefined);
+});
+
+test('brief clips allow file descriptions and common verbs after checking exact names', () => {
+  const item = (name, clip) => ({
+    name, kind: 'poses', size: '32x24', frames: 6, plays: 'loop', colors: 5,
+    animations: { [clip]: '6 frames, loop' }, durations: { [clip]: 420 }
+  });
+  const lookup = (query, ...presets) => findListing({ presets }, query, '--find', presets, { brief: true });
+  const fox = item('fox', 'run'), runner = item('running-fox', 'bob');
+  const expected = { presets: { fox: 'poses, 32x24, 6 frames, loop, 420 ms' }, animation: 'run' };
+  for (const query of ['a running fox GIF', 'fox-run.gif', 'fox runs', 'fox run sprite sheet', 'pixel art fox run loop']) {
+    assert.deepEqual(lookup(query, fox), expected);
+  }
+  for (const query of ['running fox', 'running fox.png']) {
+    const whole = lookup(query, fox, runner);
+    assert.equal(Object.keys(whole.presets)[0], runner.name);
+    assert.equal(whole.animation, undefined);
+  }
+  const exact = item('fox', 'running');
+  exact.animations.run = '3 frames, loop';
+  exact.durations.run = 210;
+  assert.equal(lookup('fox running.gif', exact).animation, 'running');
+  assert.equal(lookup('a running fox GIF', { ...fox, durations: {} }).animation, undefined);
+  assert.equal(lookup('walking sprite-walk', item('sprite-walk', 'walk')).animation, 'walk');
+  assert.equal(lookup('mage casting down', item('mage', 'cast-down')).animation, 'cast-down');
+  assert.equal(lookup('walk hero.gif', item('walk', 'hero'), item('hero', 'walk')).animation, undefined);
+});
+
+test('a movement or weak mention in a brief query cannot stand in for the subject', () => {
+  const presets = ['faceted-crane', 'sprite-walk', 'slime-idle', 'slime', 'potion', 'wall-torch']
+    .map(name => ({ name, kind: 'poses', unmeasured: true }));
+  const lookup = (query, brief = true) => findListing({ presets }, query, '--find', presets, { brief });
+  for (const query of ['frog walk', 'a walking otter', 'idling bat', 'glowing robot icon']) {
+    const miss = lookup(query);
+    assert.equal(miss.presets, undefined);
+    assert.match(miss.guide, /help draw sheet/);
+  }
+  const face = lookup('smiling face');
+  assert.equal(face.presets, undefined);
+  assert.deepEqual(face.relatedByKeyword, ['faceted-crane']);
+  assert.deepEqual(Object.keys(lookup('glowing potion icon').presets), ['potion']);
+  assert.equal(Object.keys(lookup('idle slime').presets)[0], 'slime-idle');
+  assert.ok(lookup('walk').presets['sprite-walk']);
+  assert.ok(lookup('frog walk', false).presets['sprite-walk']);
 });
 
 test('a list of names never measures and a brief name lookup measures only its matches', async () => {

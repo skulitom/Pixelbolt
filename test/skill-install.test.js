@@ -336,6 +336,11 @@ test('the local launcher and a moved drawing skill give the same examples, image
     assert.ok(copy.stdout.startsWith('// node "<skill-folder>/run.mjs" draw.mjs\n'));
     assert.equal(copy.stdout.slice(copy.stdout.indexOf('\n')), direct.stdout.slice(direct.stdout.indexOf('\n')));
     assert.match(copy.stdout, /gold copper .*snow/);
+    if (kind === 'png') {
+      assert.ok(copy.stdout.includes('box(c,x,y,w,h,r=0) rim(c,fn) 2px'));
+    } else {
+      assert.ok(copy.stdout.includes('turn(x,y,deg)(...xy)'));
+    }
     const draw = async (file, example, folder) => {
       const cwd = path.join(where.dir, kind + folder);
       await mkdir(cwd);

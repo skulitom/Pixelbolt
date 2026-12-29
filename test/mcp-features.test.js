@@ -405,6 +405,8 @@ test('brief MCP discovery agrees with the CLI and distinguishes a colour match f
   for (const [find, name, animation, line] of [
     ['water ring', 'water', 'ring', 'fx, 64x68, 15 frames, one-shot, 1245 ms'],
     ['run fox', 'fox', 'run', 'poses, 48x32, 8 frames, loop, 480 ms'],
+    ['running fox GIF', 'fox', 'run', 'poses, 48x32, 8 frames, loop, 480 ms'],
+    ['water ring sprite sheet', 'water', 'ring', 'fx, 64x68, 15 frames, one-shot, 1245 ms'],
     ['iso-cannon fire-315', 'iso-cannon', 'fire-315', 'stack, 36x29, 5 frames, one-shot, 530 ms']
   ]) {
     const found = await lookup({ find });
@@ -415,7 +417,10 @@ test('brief MCP discovery agrees with the CLI and distinguishes a colour match f
   const miss = await lookup({ find: 'orange bat' });
   assert.ok(!miss.info.presets);
   assert.ok(miss.info.relatedByColour.includes('campfire'));
-  assert.match(miss.info.guide, /pixel_help.*Drawing in Node/);
+  assert.match(miss.info.guide, /pixel_help.*"draw".*"sheet".*"gif".*"png"/);
+  const absent = await lookup({ find: 'frog walk' });
+  assert.ok(!absent.info.presets);
+  assert.match(absent.info.guide, /pixel_help.*"draw"/);
   assert.ok(Buffer.byteLength(miss.result.content[0].text) < 512);
   assert.ok((await lookup({ find: 'torch', brief: false })).info.guide);
   for (const args of [{ full: true }, { topic: 'craft' }, { brief: 'yes' }, { find: '' }]) {

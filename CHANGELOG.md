@@ -4,6 +4,12 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 ## Unreleased
 
+- The drawing launcher’s PNG example lists rounded corners and rims. Its GIF and sheet examples show the rotation helper.
+
+- Add a lit frame around a group in a drawing script with `rim('gold',draw)`. Two outer bands follow the silhouette, leaving even a one-pixel mark visible.
+
+- Brief preset search recognizes file names and motion words such as “running fox GIF”. It keeps a subject separate from its movement, so “frog walk” points to drawing help even when other characters have walk clips.
+
 - `box` takes an optional corner radius. A single call draws a shaded rounded panel, pill or pocket, keeping its full lighting when partly off screen.
 
 - Frame-sized PNG drawings can use the same lossless palette as sprite sheets when it produces a smaller file. Palette lookup now runs once per colour run and preserves all four channels, including RGB in fully transparent pixels.

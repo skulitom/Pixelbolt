@@ -74,6 +74,52 @@ test('the short example draws the timed poses, game sheet and review sheet in on
   assert.deepEqual(await picture(dir, 'frames/idle-0.png'), first);
 });
 
+test('a rim lights the outside of a group and the inside of a hole without touching its paint', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'rim.png'), 24, 22, p => {
+    p.layer(2, 1, null, () => p.rim('gold', () => {
+      p.box('42759d80', 3, 3, 14, 13);
+      p.cut(() => p.box('#fff', 6, 6, 7, 7));
+      p.dot('#f0c', 9, 9);
+    }));
+  });
+  const img = await picture(dir, 'rim.png'), at = (x, y) => pixel(img, x + 2, y + 1);
+  assert.equal(at(8, 0), '00000000');
+  assert.equal(at(8, 1), '571435ff'); // outer line
+  assert.equal(at(8, 2), 'ffe178ff'); // top of the face
+  assert.equal(at(8, 3), '42759d80');
+  assert.equal(at(2, 9), 'ffc940ff');
+  assert.equal(at(17, 9), 'f68c22ff');
+  assert.equal(at(8, 16), 'c45522ff');
+  assert.equal(at(9, 6), 'c45522ff'); // underside of the same strip
+  assert.equal(at(9, 7), '571435ff');
+  assert.equal(at(9, 9), 'ff00ccff');
+  assert.equal(at(9, 12), 'ffe178ff');
+  assert.equal(at(9, 13), '42759d80');
+});
+
+test('rims share the layer footprint across clipping and can use three custom inks', async t => {
+  const dir = await folder(t);
+  await still(path.join(dir, 'clipped.png'), 13, 11, p => {
+    p.ink('klh', '#1378 #08f8 #efa8');
+    const block = () => p.box('white', -2, 3, 7, 5);
+    p.ink({ white: '#fff' });
+    assert.throws(() => p.rim('gold0', block), /rim/);
+    assert.throws(() => p.rim('gold', async () => p.dot('#000', 10, 4)), /rim.*synchronously/);
+    p.rim('klh', block);
+    p.rim('gold', () => {});
+    p.dot('#fff', 10, 9);
+  });
+  const img = await picture(dir, 'clipped.png');
+  assert.equal(pixel(img, 2, 1), '11337788');
+  assert.equal(pixel(img, 2, 2), 'eeffaa88');
+  assert.equal(pixel(img, 2, 3), 'ffffffff');
+  assert.equal(pixel(img, 5, 4), '0088ff88');
+  assert.equal(pixel(img, 2, 8), '11337788');
+  assert.equal(pixel(img, 10, 9), 'ffffffff');
+  for (let y = 0; y < img.height; y++) assert.equal(pixel(img, 12, y), '00000000');
+});
+
 test('a layer outlines the union once, restores its local origin and clips without row wrap', async t => {
   const dir = await folder(t);
   const { animations } = await sprite(dir, 'pin', 8, 8, { icon: 80 }, ({ stamp, dot, box, layer, ink }) => {

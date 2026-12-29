@@ -2,6 +2,7 @@
 // guides, the recipe schema, a complete example, then the schema of each source format. The presets topics are built
 // from examples/ when asked (presets.js), so they are listed here but served by the caller.
 // The draw topic and local launchers use the same runnable examples from the craft notes.
+// In the local launcher mention finishing details for icons and moving parts for animations.
 // Keep clean runs silent. A shifted crop or a rounded delay must still reach the caller.
 import { readFile } from 'node:fs/promises';
 import { PixelError } from './raster.js';
@@ -273,8 +274,10 @@ function drawingExample(text, name, asArray = false) {
     if (!call) throw new Error(`Expected a draw call in the craft notes for ${item}`);
     return [
       'export default [' + call[1] + ']',
-      '// dot box poly eye orb line/curve(c,w,...xy)',
-      ...(item === '.png' ? [] : ['// once {ms,loop:false} star(c,x,y,r,tips) tween(a,b)']),
+      ...(item === '.png'
+        ? ['// dot poly eye orb box(c,x,y,w,h,r=0) rim(c,fn) 2px line/curve(c,w,...xy)']
+        : ['// dot box poly eye orb line/curve(c,w,...xy)',
+          '// once {ms,loop:false} star(c,x,y,r,tips) tween(a,b) turn(x,y,deg)(...xy)']),
       `// ${ramps} +0–6. Tiles {fit:0}`
     ].join('\n');
   }

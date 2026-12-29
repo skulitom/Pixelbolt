@@ -20,6 +20,7 @@
 // the finished left half, including the lighting. A stroke blends just once. Shade its whole surface
 // including one pixel beyond the crop. Clip and cut affect only the current group's pixels.
 // An opaque span covers every pixel between its two clipped ends. Mark both ends in the group.
+// A rim shades the first outer contour from the group's alpha mask. Keep all its original pixels.
 // Composite only a group’s painted bounds plus its contour. Exposing its raw pixels includes the entire canvas.
 // Lines and curves share one round brush. Reversing controls and widths preserves every pixel.
 // Rounded boxes use the same inset on rows and columns, even when clipped.
@@ -721,12 +722,28 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     }
     release(group);
   }
+  // Two outside bands. Light the first from the slope of the binary mask,
+  // including diagonal neighbours, and draw a dark line around it.
+  function rim(c, draw) {
+    const ramp = shades(c, paints);
+    if (ramp.length < 3) fail('rim', 'use a palette name or three shades');
+    outline(0, 0, [ramp[1], ramp[0]], draw, ramp);
+  }
+  function rimColor(src, x, y, ramp) {
+    const hit = (u, v) => inside(u, v) && src[at(u, v) + 3] ? 1 : 0;
+    const slope = (u, v) => hit(x + u, y + v) - hit(x - u, y - v);
+    const light = 4 * slope(0, 1) + 3 * slope(1, 0) + 3 * slope(1, 1) + slope(-1, 1);
+    if (ramp.length === 3) return ramp[light >= 6 ? 2 : light >= -6 ? 1 : 0];
+    return ramp[light >= 9 ? 6 : light >= 7 ? 5 : light >= 2 ? 4 : light >= -6 ? 3 : 2];
+  }
   function layer(dx, dy, edge, draw) {
     if (arguments.length === 2 && typeof dy === 'function') return layer(0, 0, dx, dy);
     const bands = edge == null ? [] : Array.isArray(edge) ? edge : [edge];
     if (bands.length > 255) fail('layer', 'at most 255 contour bands');
-    const tones = Array.from(bands, color);
-    const group = isolate(coord(dx), coord(dy), draw, 'layer');
+    outline(dx, dy, Array.from(bands, color), draw);
+  }
+  function outline(dx, dy, tones, draw, ramp) {
+    const group = isolate(coord(dx), coord(dy), draw, ramp ? 'rim' : 'layer');
     if (group.x1 < 0) return release(group);
     const { src } = group, reach = tones.length;
     const x0 = Math.max(0, group.x0 - reach), x1 = Math.min(width - 1, group.x1 + reach);
@@ -747,7 +764,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
         const k = (y - y0) * pitch + x - x0;
         const d = Math.min(dist[k], x < x1 ? dist[k + 1] + 1 : far, y < y1 ? dist[k + pitch] + 1 : far);
         dist[k] = d;
-        if (d <= reach) put(x, y, tones[d - 1]);
+        if (d <= reach) put(x, y, ramp && d === 1 ? rimColor(src, x, y, ramp) : tones[d - 1]);
       }
     }
     release(group);
@@ -765,7 +782,7 @@ function canvas(width, height, pad, elapsed = 0, duration = 1, starts = [0]) {
     }
   }
   return {
-    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, turn, poly, line, curve, layer, mirror, glow,
+    ink, dot, stamp, box, oval, eye, orb, arc, star, polar, turn, poly, line, curve, layer, rim, mirror, glow,
     ...motion(elapsed, duration, starts),
     clip: draw => mask(draw, false), cut: draw => mask(draw, true),
     get data() {
