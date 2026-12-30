@@ -8,7 +8,7 @@ import {
   stillsHaveNoAnimation, displayScale, displayPixels, scalePixels
 } from './raster.js';
 export {
-  PixelError, fail, own, isObject, integer, name, name as portableName, parseColor, optionColor, blend, polygonSpans,
+  PixelError, fail, own, isObject, integer, name as portableName, parseColor, optionColor, blend,
   CANVAS_SIDE, FRAME_PIXELS, STILL_SIDE, FRAME_AREA, POSE_SIDE, grouped, frameFits, FRAME_LIMIT,
   frameAreaProblem, frameTotalProblem, sheetColumns, PNG_PIXELS, largestScale,
   stillsHaveNoAnimation, displayScale, displayPixels, scalePixels

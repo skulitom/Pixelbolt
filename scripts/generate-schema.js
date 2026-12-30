@@ -1176,7 +1176,7 @@ const crystal = {
 // Falling-sand grids: a material table, a starting scene, scripted inputs and clips sampled into palette grids.
 const opaque = { type: 'string', pattern: opaqueHex, description: 'An opaque colour: #RGB or #RRGGBB.' };
 const powderName = { type: 'string', pattern: '^[a-z][a-z0-9-]{0,23}$', description: 'A material: lower-case letters, digits and hyphens, starting with a letter (to clear cells, erase).' };
-const powderColors = (description, most = 8) => ({ ...array(opaque, most), minItems: 1, description });
+const powderColors = description => ({ ...array(opaque, 8), minItems: 1, description });
 const degreesOf = description => num(-2000, 9000, description);
 const powderChange = description => ({ description, ...object({ temperature: degreesOf('Degrees past which it changes.'), into: { type: 'string', description: 'A material, or "empty".' }, chance: num(0, 1, 'A frame, once past the temperature. Default 1.'), latent: num(0, 9000, 'Degrees more it must take in (above) or give out (below) first, so a hot stone boils a few cells of a pool rather than all of it; the new material starts at the temperature. Default 0.') }, ['temperature', 'into']) });
 const powderEmit = { ...array(object({ material: powderName, chance: num(0, 1, 'A frame.') }, ['material', 'chance']), 2), description: 'Given off into a free neighbour, upward more often than sideways.' };
