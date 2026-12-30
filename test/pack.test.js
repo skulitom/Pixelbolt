@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { encodePNG } from '../src/png.js';
 import { decodePNG } from '../src/import.js';
-import { packRecipe, readFrames, savePack, timed } from '../src/pack.js';
+import { readFrames, savePack, timed } from '../src/pack.js';
 import { packGIFColors } from '../src/pack-colors.js';
 import { decodeGIF } from './fixtures/decode-gif.js';
 
@@ -197,7 +197,7 @@ test('pack takes a scene longer than a recipe holds, with every pixel and time i
   for (const file of ['README.txt', 'preview.html']) assert.doesNotMatch(await readFile(path.join(dir, 'long', file), 'utf8'), /pixel\.json/);
   const gif = await readFile(path.join(dir, 'long', 'gifs', 'sail.gif'));
   assert.deepEqual([gif.readUInt16LE(6), gif.readUInt16LE(8)], [1440, 1440]);
-  assert.throws(() => packRecipe('x', { a: { frames: Array(257).fill(picture(0)) } }), /257 frames; one sheet holds at most 256/);
+  await assert.rejects(savePack(path.join(dir, 'many'), 'x', { a: { frames: Array(257).fill(picture(0)) } }), /257 frames; one sheet holds at most 256/);
   await assert.rejects(savePack(path.join(dir, 'vast'), 'x', { a: { frames: Array(80).fill(frames[0]) } }), /make a sheet of .* pixels; one holds at most 16,777,216/);
 });
 
@@ -213,9 +213,9 @@ test('pack says which frame or time is wrong, and writes nothing', async t => {
   fails('good', /timing\.b: the folder has no animation of that name; it has a/, '--timing', '{"b":80}');
   fails('good', /a frame 0 has no time in whole milliseconds/, '--timing', '{"a":0.5}');
   await assert.rejects(readdir(path.join(dir, 'out')), { code: 'ENOENT' });
-  assert.throws(() => packRecipe('x', {}), /no frames/);
+  await assert.rejects(savePack(dir, 'x', {}), /no frames/);
   const clip = { frames: [picture(0)] };
-  assert.throws(() => packRecipe('hero', { run: clip, Run: clip }), /unique ignoring case: run and Run/);
+  await assert.rejects(savePack(dir, 'hero', { run: clip, Run: clip }), /unique ignoring case: run and Run/);
   await assert.rejects(savePack(dir, 'x', {}, { autoScale: Infinity }), /autoScale/);
 });
 

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { renderProject, buildAtlas, frameTag } from '../src/core.js';
 import { createBundle } from '../src/export.js';
 import { createSceneBundle } from '../src/scene-export.js';
-import { spriteFrames, godotTiming, GODOT_MAX_FPS, tileSet, tileSets, retexture, canvasTexture, normalsYUp, resourceIds } from '../src/godot.js';
+import { spriteFrames, godotTiming, GODOT_MAX_FPS, tileSets, retexture, canvasTexture, normalsYUp, resourceIds } from '../src/godot.js';
 import { compileAutotile } from '../src/authoring.js';
 import { autotileFrames } from '../src/autotile.js';
 import { decodePNG } from '../src/import.js';
@@ -391,7 +391,7 @@ test('autotileFrames finds frames drawn by one autotile mask at the corner, with
 
 test('retexture renames only the sheet a resource names', () => {
   const atlas = { frames: { a: { frame: { x: 0, y: 0, w: 4, h: 4 } }, b: { frame: { x: 4, y: 0, w: 4, h: 4 } } }, animations: {}, meta: { image: 'set.png' } };
-  const { text } = tileSet(atlas, [{ frame: 'a', mask: 0, mode: 'cardinal' }, { frame: 'b', mask: 2, mode: 'cardinal' }], { name: 'set' });
+  const { text } = tileSets([{ atlas, tiles: [{ frame: 'a', mask: 0, mode: 'cardinal' }, { frame: 'b', mask: 2, mode: 'cardinal' }], plain: [], name: 'set' }]);
   const moved = retexture(text, '../art/a "b".png');
   assert.match(moved, /\[ext_resource type="Texture2D" path="\.\.\/art\/a \\"b\\"\.png" id="1_sheet"\]/);
   assert.equal(moved.replace('path="../art/a \\"b\\".png"', 'path="set.png"'), text);
