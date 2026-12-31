@@ -299,7 +299,7 @@ A project with more than one recipe lists them, and what each one makes, in one 
 
 ```json
 {
-  "pixelbolt": "0.27.0",
+  "pixelbolt": "0.28.0",
   "entries": [
     { "name": "hero", "file": "art/hero.pixel.json",
       "outputs": [
