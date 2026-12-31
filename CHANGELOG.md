@@ -152,7 +152,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 - `pack` and `pixelbolt/draw` keep the colours of each GIF frame that fits its own table. Only overfull frames use close colours. Some GIFs are larger because more frames carry their own tables. The sheet and frame PNGs retain all colours.
 - `pack` now reports changes to GIF transparency and timing. A glow over a GIF background that produces more than 256 colours gets a reduced palette after blending. Previously the GIF could be missing from the finished folder.
 - The drawing guide (`help craft "Drawing freely"`) ends in one more pass over a finished picture: its three weakest parts are drawn again from nothing. People preferred three of four pictures after it, and none before. For characters it asks for posed silhouettes and drawn movement; three of four looked more professional that way.
-- `pack` numbers ten frames or more `walk-00`, `walk-01`, so they list in order. In 0.27.0 they were `walk-0`, `walk-1`: a game that names the frames of a packed animation of ten or more follows the new names once it is packed again.
+- `pack` numbers eleven frames or more `walk-00`, `walk-01`, so they list in order. In 0.27.0 they were `walk-0`, `walk-1`: a game that names the frames of a packed animation of eleven or more follows the new names once it is packed again.
 
 ## 0.27.0 (2026-12-25)
 

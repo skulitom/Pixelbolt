@@ -9,25 +9,25 @@ Run `npx -y pixelbolt@0.28.0 --help` with Node.js 20 or newer to see an example,
 - **Draw with a preset:** `stamp` puts a fox, a coin or an explosion into your own drawing, on its own clock, and returns where it landed, so props can follow it.
 - **APNG** keeps partial transparency and exact times where a GIF can't.
 - **Shorter replies for agents:** `--brief` for `render`, `pack`, `gif` and `presets`, and `mcp --brief` for a smaller tool list. `presets --find "fox run" --brief` names the clip with its size, frames and time.
-- A preset renders with a frame count or another colour theme in one call.
+- A preset renders with a frame count, and an effect preset in another colour theme, in one call.
 - `pack` keeps the exact colours of every GIF frame that fits its own table, and says when a GIF loses transparency or timing. A glow over a GIF background could leave the GIF out of the folder; now it is written.
-- **`--force` no longer deletes a picture it was given.** Packing an earlier export's own `frames/` folder over that export could remove the drawings taken out of it, and `render --from-png` its PNG. Both are refused now, and nothing changes.
+- **`--force` no longer deletes a picture it was given.** Packing an earlier export's own `frames/` folder over that export, after some frames were taken out, could delete the rest, and `render --from-png` could delete its PNG. Both are refused now, and nothing changes.
 
 ### Upgrading from 0.27.0
 
-Every other shipped preset renders as in 0.27.0. These can change:
+Every shipped preset but `campfire` renders as in 0.27.0. These can change:
 
 - **The `campfire` preset is a new picture:** a larger, brighter fire with side flames, in the same size, frames and time. A source or recipe you saved from an earlier version stays as it is.
-- `pack` numbers ten frames or more `walk-00`, `walk-01`, where 0.27.0 wrote `walk-0`, `walk-1`. A game that names those frames follows the new names once the animation is packed again; `--force` over the old folder removes the old files and lists them.
+- `pack` numbers eleven frames or more `walk-00`, `walk-01`, where 0.27.0 wrote `walk-0`, `walk-1`. A game that names those frames follows the new names once the animation is packed again; `--force` over the old folder removes the old files and lists them.
 - GIFs of more than 256 colours in all have other bytes, and some are larger. The sheet and the frames are the same.
-- `--force` refuses to write over a PNG it reads.
+- `--force` now also refuses an export that would delete a PNG it reads, or write over one that `pack` left out.
 
 Update the Pixelbolt pin on build manifests when upgrading.
 
 Known issues:
-- In `pixelbolt/draw`, a figure drawn with `mirror` loses its right half when it leaves the canvas on the left, and an outline or bands vanish in the frame in which the shape itself has just left. Draw on a wider canvas, or let it leave on the right.
-- `pack` can leave out or join animations without a note: subfolders beside a numbered sequence, a single `jump_00.png` beside `walk_00.png` and `walk_01.png`, names in Japanese, and names like `walk (1).png`. Give each animation a folder of its own and number its files `00.png`, `01.png`; check the names in the reply.
-- `pack` refuses one picture of 256 colours or fewer that is over 1024 pixels a side.
+- In `pixelbolt/draw`, a figure drawn with `mirror` loses its right half when it leaves the canvas on the left, and an outline or bands vanish in the frame in which the shape itself has just left. Draw on a wider canvas; a mirrored figure can also leave on the right.
+- `pack` can leave out or join animations without a note: subfolders beside a numbered sequence, a single `jump_00.png` beside `walk_00.png` and `walk_01.png`, names in Japanese, and names like `walk (1).png`. Give each animation a folder of its own, named in Latin letters, and number its files `00.png`, `01.png`; check the names in the reply.
+- `pack` refuses a single picture of 256 colours or fewer that is over 1024 pixels a side or 262,144 pixels in all (512×512 fits).
 - `pack` makes a sheet and an atlas from a set of single tiles, but no Godot file. Stills named with a trailing number (`grass_0`, `grass_1`) are read as an animation.
 - A slice sheet (`compile --slices`) leaves out moving parts, animations, facets and paths, and says so: those play from the baked frames.
 - A stack on a map's grid (`cell`) is baked about 1.4 times wider than its slices stack at run time, so bake what stands on a map and stack what turns freely.
