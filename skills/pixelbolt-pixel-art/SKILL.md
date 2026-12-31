@@ -7,7 +7,7 @@ description: Draw and animate pixel art, pack PNGs, export game assets or edit r
 
 Pixelbolt lives at the project root two directories above this skill's directory. Use `node bin/pixelbolt.js <command>` (Node 20+) or MCP.
 
-In a copy of this file alone, as `npx skills add skulitom/Pixelbolt` installs it, use `npx -y pixelbolt@latest <command>` and https://raw.githubusercontent.com/skulitom/Pixelbolt/main/. That copy comes from Pixelbolt's main branch and may lead npm. Check `<command> --help`. For `pixelbolt/draw`, run `npm install --prefix . --no-save pixelbolt@latest` in a fresh folder. On 0.27.0 use `pack` on PNGs. Skip this paragraph where `bin/pixelbolt.js` is two directories above this file.
+In a copy of this file alone, as `npx skills add skulitom/Pixelbolt` installs it, use `npx -y pixelbolt@latest <command>` and https://raw.githubusercontent.com/skulitom/Pixelbolt/main/. That copy comes from Pixelbolt's main branch and may lead npm. Check `<command> --help`. For `pixelbolt/draw`, run `npm install --prefix . --no-save pixelbolt@latest` in a fresh folder. Before 0.28.0 use `pack` on PNGs. Skip this paragraph where `bin/pixelbolt.js` is two directories above this file.
 
 In the portable Pixelbolt Studio build, use `.\pixelbolt` or `./pixelbolt`.
 

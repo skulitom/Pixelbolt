@@ -2,7 +2,9 @@
 
 Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skulitom/Pixelbolt/releases).
 
-## Unreleased
+## 0.28.0 (2027-01-01)
+
+`node bin/draw.mjs` below is the drawing launcher in a checkout. After `npm install pixelbolt` it is `node node_modules/pixelbolt/bin/draw.mjs`. `pixelbolt skill install --draw` copies the same tool into a skill folder, where `node "<skill-folder>/run.mjs"` takes the same arguments.
 
 - Preloading now saves the recipes for effect palettes. Use `--recolor` on an installed effect to change its colours without simulating it again.
 
@@ -90,7 +92,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 - [Draw in a rotated frame](docs/agent-craft.md#drawing-tools) with signed distances in `polar(x,y,distance,degrees)`. Negative values go backwards along the same line.
 
-- The offline drawing skill now runs scripts with `node "<skill-folder>/run.mjs" draw.mjs`. Its examples export one function that receives the brushes. Older scripts that import the engine themselves still work with the folder argument. Try a tilted gold coin in the [one-file example](docs/agent-craft.md#still).
+- The offline drawing skill now runs scripts with `node "<skill-folder>/run.mjs" draw.mjs`. Its examples export an array of drawing arguments or a function that receives the brushes. Older scripts that import the engine themselves still work with the folder argument. Try a tilted gold coin in the [one-file example](docs/agent-craft.md#still).
 
 - Tilt a lit oval for a wing, leaf or lens with `oval('leaf',9,16,6,3,40)`. The last argument is a clockwise angle in degrees.
 
@@ -106,7 +108,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 - Try `fit:1` for a [drawing](docs/agent-craft.md#drawing-tools) that just misses a clear border. After trying a shift it can remove up to two one-pixel seams per axis. The same path must have a duplicate neighbour across every pose. The existing `margin` option still only translates.
 
-- Get the drawing calls, animation clock and palette names in one short example with `help craft Brushes`. The offline drawing skill opens with the same example.
+- Get the drawing calls, animation clock and palette names in one short example with `help craft Brushes`. The offline drawing skill opens with the same drawing in its own form.
 
 - Drawing a single PNG or GIF in Node now skips loading the game exporters, recipe renderer and compilers.
 
@@ -116,7 +118,7 @@ Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skul
 
 - Install the short offline drawing skill with `skill install --draw`. It brings this version of the engine and its presets in a separate `pixelbolt-draw/` folder.
 
-- Name one to seven shades of a [drawing palette](docs/agent-craft.md#ink) with `ink('brh','gold')` or choose a few with dots. The fourteen palettes are also listed by `help craft Ink`.
+- Name one to seven shades of a [drawing palette](docs/agent-craft.md#ink) with `ink('brh','gold')` or choose a few with dots. The palettes are also listed by `help craft Ink`.
 
 - Draw a scrolling path using the foot contacts of a walking preset. The script gets signed travel for supported loops, final anchor and marker positions where available, and elapsed milliseconds as the fourth `sprite` callback argument.
 

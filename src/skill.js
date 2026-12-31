@@ -72,7 +72,7 @@ export function standaloneSkill(text, version, intro = installedIntro(version)) 
     if (/^# /.test(paragraph)) {
       body.push(intro);
       // npx puts the CLI on PATH, but Node resolves an import from the script's folder.
-      body.push(`For releases with \`pixelbolt/draw\`, run \`npm install --prefix . --no-save pixelbolt@${version}\` beside the script in a new folder. With npm 0.27.0, skip the script and use \`pack <folder> --out game\` on your PNGs.`);
+      body.push(`For \`pixelbolt/draw\`, run \`npm install --prefix . --no-save pixelbolt@${version}\` beside the script in a new folder.`);
     }
   }
   return head + body.join('\n\n');
