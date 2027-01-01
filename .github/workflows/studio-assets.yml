@@ -128,7 +128,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.go == 'true'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.target == 'darwin-x64' && 35 || 20 }}
+    # The Intel build's suite runs through Rosetta. 35 minutes cut v0.28.0's off twice, a few minutes before its end.
+    timeout-minutes: ${{ matrix.target == 'darwin-x64' && 50 || 20 }}
     permissions:
       contents: read
     strategy:
