@@ -14,7 +14,7 @@
   "headline": "Pixel art and sprite tools for AI agents: Pixelbolt, aseprite-mcp, pixel-mcp, pixscii, pixelart-mcp, pixelforge-mcp and SpriteCook compared",
   "description": "By the Pixelbolt maintainers: seven of the pixel art and sprite tools an AI agent can call over MCP (Pixelbolt, aseprite-mcp, pixel-mcp, pixscii, pixelart-mcp, pixelforge-mcp and SpriteCook), compared on how each makes the art, what it needs, exports, single-pixel edits, repeatable output and cost. Pixelbolt 0.15.0 measured; the others read from their code and docs. Also: which of five hosted AI sprite generators (SpriteCook, Retro Diffusion, PixelLab, Sprite AI, SpriteFuse) document an effects tool, and Pixelbolt 0.16.0 adding effects to a generator-style PNG sprite sheet, measured. Added 13 December 2026: Pixelbolt 0.24.0's import --pixelize and build, run on files from its own repository.",
   "datePublished": "2026-10-17",
-  "dateModified": "2026-12-15",
+  "dateModified": "2027-01-01",
   "inLanguage": "en",
   "url": "https://skulitom.github.io/Pixelbolt/compare/pixel-art-mcp-servers-for-ai-agents/",
   "mainEntityOfPage": "https://skulitom.github.io/Pixelbolt/compare/pixel-art-mcp-servers-for-ai-agents/",
@@ -87,7 +87,7 @@ repositories called pixelforge-mcp. If we got something wrong,
 <p class="meta">Last checked: 13 November 2026 (UK time) for <a href="#effects-for-generated-sprites">effects on
 AI-generated sprites</a> and SpriteCook's prices; the rest on 11 November, after Pixelbolt 0.15.0, pixelforge-mcp
 0.3.0 and new aseprite-mcp commits; first checked 17 October, refreshed 29 October · Pixelbolt measured on its
-0.15.0 release (0.16.0 in the effects section) · <a href="#changes-1113">What changed on 13 November</a> · <a href="#v0240">Added 13 December: two commands of
+0.15.0 release (0.16.0 in the effects section) · <a href="#changes-1113">What changed on 13 November</a> · <a href="#changes-0101">Lines on three other tools corrected 1 January 2027</a> · <a href="#v0240">Added 13 December: two commands of
 Pixelbolt 0.24.0, run</a>; nothing else was measured that day, and of the other tools we looked only at the commit lists,
 release lists and star counts of their five public GitHub repositories, without reading any commit. This line used to promise a check by 11 December 2026: it was not made, and no date is
 set for the next one (<a href="#changes-1213">what changed on 13 December</a>).</p>
@@ -100,7 +100,7 @@ and Tiled files come from one recipe, effects and simulations (fire, water, fall
 frames, and the agent can fix one pixel or one frame without redrawing the rest. You or the agent still design the
 art; it doesn't generate art from a prompt.</li>
 <li><strong>You already use Aseprite and want the agent to work in <code>.aseprite</code> files:</strong> aseprite-mcp
-(969 GitHub stars, 123 tools in its source) or pixel-mcp (a Go binary with 50 tools; no commits since October 2025).
+(145 tools in its source and 1,339 GitHub stars on 1 January 2027) or pixel-mcp (a Go binary with 50 tools; no commits since October 2025).
 Both need Aseprite, which costs US$19.99 on Steam or can be compiled from its source for personal use.</li>
 <li><strong>You want finished art from a text prompt:</strong> SpriteCook (hosted, with credits and a free plan of 40
 credits every 30 days) or pixelforge-mcp (runs on your machine and generates through Google's Gemini API with your own
@@ -155,7 +155,7 @@ November 2026, not run by us. Tool counts for the others are counted in their so
 higher resolutions and some models cost more</td></tr>
 <tr><th>MCP tools</th>
 <td>8 (counted from <code>tools/list</code>)</td>
-<td>123 (its README's headline says the same)</td>
+<td>145 (its README's headline says the same; read 1 January 2027, 123 on 11 November)</td>
 <td>50 (README tables list 48)</td>
 <td>25</td>
 <td>39</td>
@@ -195,7 +195,7 @@ higher resolutions and some models cost more</td></tr>
 <td>No pixel tools in its server card</td></tr>
 <tr><th>Same input, same output</th>
 <td>Measured on 0.15.0: 10 of 10 example recipes in the npm package (21 of 21 with the release tag's quality set) rendered twice to identical files, and 91 of 91 example sources (fluids, effects, rigid bodies, falling sand and more) compiled twice to identical recipes, on one machine</td>
-<td>No claim found</td>
+<td>No claim found for drawing; its README calls the conversion by <code>pixelate_image</code> deterministic (read 1 January 2027; not run by us)</td>
 <td>No claim found</td>
 <td>Claimed in its README, and its tests check that a seed repeats; not run by us</td>
 <td>Claimed in its README and code; not run by us</td>
@@ -225,8 +225,8 @@ data). The studio listens on your own machine only</td>
 <td>Sends prompts and reference images to Google's Gemini API</td>
 <td>Runs on SpriteCook's servers and its model providers'</td></tr>
 <tr><th>Licence · stars · latest release</th>
-<td>MIT · 80 · 0.15.0, 10 Nov 2026 (npm and GitHub). On 13 December npm's latest was 0.24.0 (11 Dec 2026); the rest of this column, except the sentence added to its first row, describes 0.15.0, and the star counts in this row are November's</td>
-<td>MIT · 969 · no releases; last commit 3 Nov 2026</td>
+<td>MIT · 80 · 0.15.0, 10 Nov 2026 (npm and GitHub). On 13 December npm's latest was 0.24.0 (11 Dec 2026); the rest of this column, except the sentence added to its first row, describes 0.15.0, and the star counts in this row are November's, except aseprite-mcp's</td>
+<td>MIT · 1,339 · no releases; last commit 21 Dec 2026 (read 1 January 2027)</td>
 <td>MIT · 160 · 0.5.0, 18 Oct 2025</td>
 <td>MIT · 3 · npm 0.5.0, 28 Oct 2026</td>
 <td>No licence file · 8 · no releases; last commit 10 Oct 2026</td>
@@ -416,12 +416,12 @@ node pixelbolt-0.24.0-fixture.mjs package Pixelbolt fresh result.json</pre>
 
 <h3 id="aseprite-mcp">aseprite-mcp</h3>
 <p><a href="https://github.com/diivi/aseprite-mcp">diivi/aseprite-mcp</a> is a Python server that runs Aseprite in batch
-mode with a Lua script for each call. Its source registers 123 tools (its README's headline now says the same) across drawing, layers,
+mode with a Lua script for each call. Its source registers 145 tools (its README's headline says the same; read 1 January 2027) across drawing, layers,
 frames and tags, tweening, palettes, tilemaps, slices, text and effects, and it reads and writes native
 <code>.aseprite</code> files. Its README has the agent check each pass with <code>view_sprite</code>, which returns
 the picture inside the MCP reply (zoomed, with a pixel grid and coordinate rulers, up to 16 frames a call, optionally cropped to one region), and
 with <code>lint_sprite</code> for stray and detached pixels; it reads pixels back as JSON, or as rows of characters that
-<code>draw_rows</code> takes back. It has no releases; its latest commit, from 3 November 2026, stops an Aseprite run after 60 seconds by default. Two tools need care: <code>run_lua_script</code> runs any Lua code on your machine
+<code>draw_rows</code> takes back. It has no releases; since 3 November 2026 it stops an Aseprite run after 60 seconds by default, and commits of 21 December added batched edits saved as one, snapshots you can restore, and image-to-pixel-art conversion. Two tools need care: <code>run_lua_script</code> runs any Lua code on your machine
 (its README says so), and <code>start_preview_server</code> starts Python's web server without binding it to your own
 machine only.</p>
 <p><strong>Choose it</strong> when you own Aseprite and want the agent to work in the same <code>.aseprite</code> files
@@ -525,7 +525,7 @@ the limits below.</p>
 </div>
 <p class="muted">Shown at 4× (the frames are 72×52 pixels), straight from <code>pixelbolt render --gif-scale 4</code>.</p>
 
-<h3>What each generator documents today</h3>
+<h3>What each generator documented</h3>
 <div class="wrap">
 <table>
 <thead><tr><th>Generator</th><th>What it makes</th><th>Effects</th><th>MCP server and access</th><th>Price, as listed on 13 November 2026</th></tr></thead>
@@ -555,8 +555,9 @@ animations of 4 to 16 frames</td>
 <tr><th>SpriteFuse</th><td>Animated character sprite sheets, characters and terrain tilesets</td>
 <td>No effects feature found; a spell appears only as a character's move, such as "Raises the staff to charge a
 fireball overhead"</td>
-<td>Hosted; OAuth with an account; 11 tools</td>
-<td>20 free credits for a new account (its home page); a US$9 pack, or US$10 a month</td></tr>
+<td>Hosted; OAuth with an account; 11 tools on 13 November. On 1 January 2027 its MCP page was gone, and its home and pricing pages mentioned no MCP
+server</td>
+<td>12 free credits for a new account; a US$9 pack, or from US$29 a month (read 1 January 2027; 20 credits and US$10 a month on 13 November)</td></tr>
 <tr><th>Pixelbolt 0.16.0</th><td>Whatever you or your agent write as recipes: sprites, effects, simulations</td>
 <td><strong>Yes, measured below:</strong> effects compiled from a JSON file, drawn on your sprite or alone</td>
 <td>Runs on your machine (npm, MIT licence); no account or key</td>
@@ -703,8 +704,9 @@ by us.</li>
 README only.</li>
 <li><a href="https://github.com/uncagedspirit/pixel-art-mcp">uncagedspirit/pixel-art-mcp</a>: 2 tools; its "no API key"
 image backend is Pollinations, an online AI image service.</li>
-<li><a href="https://github.com/syuaibsyuaib/ssyubix-pixelart-mcp">ssyubix-pixelart-mcp</a>: a Python server (Apache-2.0,
-on PyPI) with 24 tools for drawing and building 2D tilesets for Unity.</li>
+<li><a href="https://pypi.org/project/ssyubix-pixelart-mcp/0.1.2/">ssyubix-pixelart-mcp</a>: a Python server (Apache-2.0,
+on PyPI) with 24 tools for drawing and building 2D tilesets for Unity. On 1 January 2027 its GitHub repository returned 404; the
+PyPI package was still there.</li>
 <li>pixelsmith, listed on Glama as <code>liamlz11/pixelsmith</code>: its GitHub repository returned 404 on 17 and 29
 October 2026, its README (as Glama cached it) says it isn't on npm yet, and <code>pixelsmith-mcp</code> doesn't exist there, so
 we couldn't read its code. Glama's npm link for it points at an unrelated package with the same name.</li>
@@ -712,6 +714,12 @@ we couldn't read its code. Glama's npm link for it points at an unrelated packag
 October 2026) is published by another author, not diivi. On this page the name means diivi/aseprite-mcp, the most
 starred Aseprite MCP server we found.</li>
 </ul>
+
+<h2 id="changes-0101">What changed on 1 January 2027</h2>
+<p>Three of the other tools, each from its own pages; nothing else was read again. <strong>aseprite-mcp</strong> has 145 tools
+(123 on 11 November) and 1,339 stars (969). <strong>ssyubix-pixelart-mcp</strong>'s GitHub repository returns 404. <strong>SpriteFuse</strong>'s MCP page is
+gone, so the effects section's "five hosted AI sprite generators with MCP servers" is a record of 13 November, and its free
+credits and monthly price changed.</p>
 
 <h2 id="changes-1213">What changed on 13 December</h2>
 <ul>
@@ -840,7 +848,8 @@ open source, and we didn't buy or build it for this check; aseprite-mcp can also
 SpriteCook need a key or an account and the network, pixscii can download from the web, pixelart-mcp has no licence,
 and pixelsmith's source is gone. We read each README, the files named below and the hosted services' own pages.
 Stars, releases and npm versions come from GitHub and npm on 11 November 2026, except Pixelbolt's latest release and the commit
-counts under <a href="#changes-1213">What changed on 13 December</a>, read on 13 December.</li>
+counts under <a href="#changes-1213">What changed on 13 December</a>, read on 13 December, and aseprite-mcp's stars and last commit,
+read on 1 January 2027.</li>
 <li><strong>The effects section</strong> (13 November): we ran seven searches, among them "add effects to
 AI-generated sprites" and "AI sprite generator effects explosion slash MCP"
 (<a href="data/effects-2026-11-13/searches-2026-11-13.txt">record</a>). Effects tools filled the results:
@@ -870,7 +879,8 @@ repository and the entries under "Also" had not changed since 29 October, except
 <a href="https://www.pixellab.ai/mcp">MCP</a>, <a href="https://api.pixellab.ai/mcp/docs">MCP docs</a>); Sprite AI
 (<a href="https://www.sprite-ai.art/">home</a>, <a href="https://www.sprite-ai.art/pricing">pricing</a>,
 <a href="https://www.sprite-ai.art/mcp">MCP</a>); SpriteFuse (<a href="https://spritefuse.com/">home</a>,
-<a href="https://spritefuse.com/pricing">pricing</a>, <a href="https://spritefuse.com/mcp">MCP</a>). Pixelbolt 0.16.0
+<a href="https://spritefuse.com/pricing">pricing</a>, <a href="https://spritefuse.com/mcp">MCP</a>, which
+answered "410 Gone" on 1 January 2027, when we read its home and pricing pages again). Pixelbolt 0.16.0
 (<a href="https://www.npmjs.com/package/pixelbolt/v/0.16.0">npm</a>, tag
 <a href="https://github.com/skulitom/Pixelbolt/releases/tag/v0.16.0"><code>v0.16.0</code></a> at <code>44d85b6</code>):
 <a href="https://github.com/skulitom/Pixelbolt/blob/44d85b640d2f39d856c533717f89c2c24ec89f98/README.md">README</a>,
@@ -881,7 +891,8 @@ repository and the entries under "Also" had not changed since 29 October, except
 <a href="https://github.com/diivi/aseprite-mcp/blob/4bcdb6f5932116bbdbd1b7d3fcc1e8f965f7657a/README.md">README</a>,
 <a href="https://github.com/diivi/aseprite-mcp/blob/4bcdb6f5932116bbdbd1b7d3fcc1e8f965f7657a/pyproject.toml">pyproject.toml</a>,
 <a href="https://github.com/diivi/aseprite-mcp/tree/4bcdb6f5932116bbdbd1b7d3fcc1e8f965f7657a/aseprite_mcp/tools">tools/</a>
-(123 <code>@mcp.tool()</code> registrations),
+(123 <code>@mcp.tool()</code> registrations; 145 at
+<a href="https://github.com/diivi/aseprite-mcp/tree/a7cda6ae73e288007df83e0b100248b26dc57d3f/aseprite_mcp/tools"><code>a7cda6a</code></a>, 21 December, read 1 January 2027),
 <a href="https://github.com/diivi/aseprite-mcp/blob/4bcdb6f5932116bbdbd1b7d3fcc1e8f965f7657a/aseprite_mcp/core/commands.py">core/commands.py</a>
 (batch Lua),
 <a href="https://github.com/diivi/aseprite-mcp/blob/4bcdb6f5932116bbdbd1b7d3fcc1e8f965f7657a/aseprite_mcp/tools/export.py">tools/export.py</a>,
@@ -942,8 +953,8 @@ at <code>08839ba</code>; <a href="https://www.sprite-ai.art/mcp">Sprite AI MCP d
 <a href="https://www.sprite-ai.art/pricing">pricing</a>; <a href="https://www.pixellab.ai/mcp">PixelLab MCP</a>;
 <a href="https://github.com/uncagedspirit/pixel-art-mcp/tree/83485dc690e92997a06f3bd4cfab6206d6040d60">uncagedspirit/pixel-art-mcp</a>
 at <code>83485dc</code>;
-<a href="https://github.com/syuaibsyuaib/ssyubix-pixelart-mcp/tree/c92482f9a780d9f6cf6305d8c78d23104bdcc19c">ssyubix-pixelart-mcp</a>
-at <code>c92482f</code>; <a href="https://glama.ai/mcp/servers/liamlz11/pixelsmith">Glama's pixelsmith listing</a>.</li>
+ssyubix-pixelart-mcp at <code>c92482f</code> (the repository returned 404 on 1 January 2027;
+<a href="https://pypi.org/project/ssyubix-pixelart-mcp/0.1.2/">PyPI 0.1.2</a>); <a href="https://glama.ai/mcp/servers/liamlz11/pixelsmith">Glama's pixelsmith listing</a>.</li>
 <li>Pixelbolt 0.15.0 (<a href="https://www.npmjs.com/package/pixelbolt/v/0.15.0">npm</a>, tag
 <a href="https://github.com/skulitom/Pixelbolt/releases/tag/v0.15.0"><code>v0.15.0</code></a> at <code>1b9cf2b</code>):
 <a href="https://github.com/skulitom/Pixelbolt/blob/1b9cf2b71a89fe73c3315686af7787667a8ffc70/README.md">README</a>,
@@ -982,7 +993,7 @@ and this page's data: <a href="data/pixelbolt-node-test-main-a2420d5.txt">tests<
 <footer class="muted">
 <p>Last checked 13 November 2026 for the effects section and SpriteCook's prices, 11 November for the rest (first
 checked 17 October; refreshed 29 October). On 13 December 2026 we added a run of two commands of Pixelbolt 0.24.0
-and corrected five lines about Pixelbolt; nothing else was measured, and the other tools were not re-read. A plain static page: no JavaScript, trackers or cookies.
+and corrected five lines about Pixelbolt; nothing else was measured, and the other tools were not re-read. Lines on three other tools were corrected on 1 January 2027. A plain static page: no JavaScript, trackers or cookies.
 <a href="https://skulitom.github.io/Pixelbolt/">Pixelbolt</a> ·
 <a href="https://skulitom.github.io/Pixelbolt/compare/">All comparisons</a> ·
 <a href="https://github.com/skulitom/Pixelbolt">GitHub</a> ·
