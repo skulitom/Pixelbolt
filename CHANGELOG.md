@@ -2,6 +2,10 @@
 
 Releases before 0.9.0 are described on [GitHub Releases](https://github.com/skulitom/Pixelbolt/releases).
 
+## Unreleased
+
+- The browser playground, the fluid toy and the Character Studio load 0.28.0. A link that names an earlier version still opens on it.
+
 ## 0.28.0 (2027-01-01)
 
 `node bin/draw.mjs` below is the drawing launcher in a checkout. After `npm install pixelbolt` it is `node node_modules/pixelbolt/bin/draw.mjs`. `pixelbolt skill install --draw` copies the same tool into a skill folder, where `node "<skill-folder>/run.mjs"` takes the same arguments.
